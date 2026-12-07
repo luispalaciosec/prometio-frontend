@@ -89,7 +89,8 @@ export function DocumentoAlcanceWizard({
   const [errorGuardado, setErrorGuardado] = useState<string | null>(null)
   const draftRef = useRef(draft)
   const skipAutosaveRef = useRef(true)
-  const ignoradasRef = useRef<Set<string>>(new Set())
+  // Sugerencias de la auditoría que el usuario descartó: se muestran, así que son estado y no un ref.
+  const [ignoradas, setIgnoradas] = useState<Set<string>>(() => new Set())
 
   const [auditoria, setAuditoria] = useState(documento.auditoria_ia)
   const [auditando, setAuditando] = useState(false)
@@ -100,7 +101,11 @@ export function DocumentoAlcanceWizard({
   const [enviadoOk, setEnviadoOk] = useState(false)
   const inputDocxRef = useRef<HTMLInputElement>(null)
 
-  draftRef.current = draft
+  // Último borrador para el guardado y las propuestas, que corren fuera del render. Se sincroniza después de cada
+  // render, no durante (regla `react/refs`).
+  useEffect(() => {
+    draftRef.current = draft
+  })
 
   const generando = generacionEnCurso(documento)
 
@@ -528,11 +533,8 @@ export function DocumentoAlcanceWizard({
                 auditando={auditando}
                 error={errorAuditoria}
                 auditoria={auditoria}
-                ignoradas={ignoradasRef.current}
-                onIgnorar={(key) => {
-                  ignoradasRef.current.add(key)
-                  setAuditoria(auditoria ? { ...auditoria } : null)
-                }}
+                ignoradas={ignoradas}
+                onIgnorar={(key) => setIgnoradas((prev) => new Set(prev).add(key))}
                 onIr={(seccion) => irASeccion(seccion, setPaso)}
                 onReintentar={() => void correrAuditoria()}
                 desactualizada={!documento.auditoria_ia && !!auditoria}
