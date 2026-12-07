@@ -206,7 +206,7 @@ export function UsuariosPage() {
         if (row.equipo === "ventas" || row.equipo === "administrativo") {
           toast.info(AVISO_OTRAS_OPORTUNIDADES, {
             duration: 12_000,
-            action: { label: "Ir al Pipeline", onClick: () => navigate("/pipeline") },
+            action: { label: "Ver en Pipeline", onClick: () => navigate(`/pipeline?ejecutivo=${row.id}`) },
           })
         }
       } else {

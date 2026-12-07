@@ -62,7 +62,7 @@ describe("UsuariosPage: avisos al desactivar", () => {
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("1 lead quedó sin reasignar"), expect.anything())
     expect(toast.info).toHaveBeenCalledWith(
       "Revisá sus otras oportunidades en Pipeline: no se reparten solas.",
-      expect.objectContaining({ action: expect.objectContaining({ label: "Ir al Pipeline" }) }),
+      expect.objectContaining({ action: expect.objectContaining({ label: "Ver en Pipeline" }) }),
     )
   })
 

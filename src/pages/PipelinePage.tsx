@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { EmptyState } from "@/components/empty-state"
@@ -64,7 +64,26 @@ export function PipelinePage() {
   const [servicioId, setServicioId] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState("")
   const [etapaId, setEtapaId] = useState<EtapaPipelineCodigo | null>(null)
-  const [ejecutivoId, setEjecutivoId] = useState<string | null>(null)
+  // El filtro de ejecutivo vive en la URL (?ejecutivo=<perfil_id>): un enlace abre el Pipeline ya filtrado y el filtro
+  // sobrevive a recargar. Un vendedor solo ve lo suyo, así que para él el parámetro no aplica.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const ejecutivoId = mostrarAlcance ? searchParams.get("ejecutivo") || null : null
+  const setEjecutivoId = useCallback(
+    (id: string | null) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (id) {
+            next.set("ejecutivo", id)
+          } else {
+            next.delete("ejecutivo")
+          }
+          return next
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  )
   const [vista, setVista] = useState<PipelineVista>(leerVista)
   const [etapas, setEtapas] = useState<EtapaPipeline[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
@@ -158,10 +177,15 @@ export function PipelinePage() {
     for (const row of items) {
       seen.set(row.ejecutivo.id, row.ejecutivo.nombre_completo)
     }
+    // Si la URL trae a alguien sin oportunidades abiertas, igual aparece en el selector (si no, quedaría en blanco).
+    if (ejecutivoId && !seen.has(ejecutivoId)) {
+      const perfilFiltrado = perfilesElegibles.find((p) => p.id === ejecutivoId)
+      seen.set(ejecutivoId, perfilFiltrado?.nombre_completo ?? "Persona sin oportunidades abiertas")
+    }
     return [...seen.entries()]
       .map(([id, nombre_completo]) => ({ id, nombre_completo }))
       .sort((a, b) => a.nombre_completo.localeCompare(b.nombre_completo, "es"))
-  }, [items])
+  }, [items, ejecutivoId, perfilesElegibles])
 
   const filtradas = useMemo(() => {
     return items.filter((row) => {

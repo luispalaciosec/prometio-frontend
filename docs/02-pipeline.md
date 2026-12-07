@@ -227,6 +227,10 @@ cuenta. Agendar una actividad no cuenta: solo las reportadas.
 La barra del pipeline tiene búsqueda (oportunidad, contacto o empresa), filtro por etapa, por ejecutivo, por
 servicio, el selector de alcance y el cambio de vista tablero/lista.
 
+El filtro por ejecutivo vive en la URL: `/pipeline?ejecutivo=<perfil_id>` abre el pipeline ya filtrado por esa persona
+y el filtro sobrevive a recargar. Lo usa, por ejemplo, el aviso «Ver en Pipeline» al desactivar a alguien. Para un
+vendedor el parámetro no aplica: siempre ve solo lo suyo.
+
 | Filtro | Qué hace | Quién lo ve |
 |---|---|---|
 | Alcance **Mío / Equipo** | Mío: solo tus oportunidades. Equipo: todas | Supervisor y admin. El vendedor siempre ve "Mío" |
