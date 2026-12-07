@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { Users } from "lucide-react"
 
@@ -15,6 +16,7 @@ import {
   updatePerfilAdmin,
 } from "@/lib/api/perfil-admin"
 import { formatDateTime } from "@/lib/datetime-local"
+import { AVISO_OTRAS_OPORTUNIDADES, avisoDesactivacion } from "@/lib/reasignacion-mensajes"
 import { useAuthStore } from "@/store/auth-store"
 import {
   EQUIPO_LABELS,
@@ -88,6 +90,7 @@ function editarDe(row: PerfilDetalle): EditarDraft {
 }
 
 export function UsuariosPage() {
+  const navigate = useNavigate()
   const perfilActual = useAuthStore((state) => state.perfil)
   const [rows, setRows] = useState<PerfilListado[] | null>(null)
   const [filtroEquipo, setFiltroEquipo] = useState<string>("all")
@@ -194,18 +197,17 @@ export function UsuariosPage() {
     try {
       if (row.activo) {
         const resultado = await desactivarPerfil(row.id)
-        const reasignados = resultado.leads_reasignados ?? 0
-        const sinReasignar = resultado.leads_sin_reasignar ?? 0
-        toast.success(
-          reasignados > 0
-            ? `Usuario desactivado. Se reasignaron ${reasignados} ${reasignados === 1 ? "lead" : "leads"}.`
-            : "Usuario desactivado.",
-        )
-        if (sinReasignar > 0) {
-          toast.warning(
-            `${sinReasignar} ${sinReasignar === 1 ? "lead quedó" : "leads quedaron"} con esta persona porque nadie estaba disponible. Revisalos en Leads por atender.`,
-            { duration: 12_000 },
-          )
+        const aviso = avisoDesactivacion(resultado)
+        toast.success(aviso.exito)
+        if (aviso.pendiente) {
+          toast.warning(aviso.pendiente, { duration: 12_000 })
+        }
+        // Solo se mueven las oportunidades que acompañan a un lead; Ventas y Administrativo pueden tener otras.
+        if (row.equipo === "ventas" || row.equipo === "administrativo") {
+          toast.info(AVISO_OTRAS_OPORTUNIDADES, {
+            duration: 12_000,
+            action: { label: "Ir al Pipeline", onClick: () => navigate("/pipeline") },
+          })
         }
       } else {
         await reactivarPerfil(row.id)

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select"
 import { getAsignacionLeads, reasignarLead } from "@/lib/api/asignacion-leads"
 import { motivoNoDisponible } from "@/lib/asignacion-leads"
+import { avisoReasignacion } from "@/lib/reasignacion-mensajes"
 import type { PersonaAsignacion } from "@/types/asignacion-leads"
 import type { LeadPendiente } from "@/types/atencion-lead"
 
@@ -66,7 +67,7 @@ export function ReasignarLeadDialog({
     setEnviando(true)
     try {
       const resultado = await reasignarLead(lead.actividad_id, destino)
-      toast.success(`Lead reasignado a ${resultado.responsable_nombre ?? "la persona elegida"}.`)
+      toast.success(avisoReasignacion(resultado))
       onListo()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo reasignar.")

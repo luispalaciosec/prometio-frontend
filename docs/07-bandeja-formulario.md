@@ -97,8 +97,8 @@ leads» encendido y los administrativos, apagado, hasta que el admin lo encienda
 | Pantalla | Qué se hace |
 |---|---|
 | Asignación de leads | Quién recibe, pausa, peso y tope por persona; reglas ordenables; método base y respaldo; simulador («¿a quién le tocaría un lead con estos datos?», sin efectos) |
-| Leads por atender | Supervisor y admin pueden **Reasignar** un lead pendiente a cualquier persona activa de Ventas o Administrativo. El reloj de respuesta no se reinicia |
-| Usuarios | Al **desactivar** a alguien, sus leads pendientes se reparten entre los disponibles; la app avisa cuántos se movieron y cuántos quedaron sin responsable |
+| Leads por atender | Supervisor y admin pueden **Reasignar** un lead pendiente a cualquier persona activa de Ventas o Administrativo. Si el lead tiene una oportunidad abierta del responsable anterior, pasa con él. El reloj de respuesta no se reinicia |
+| Usuarios | Al **desactivar** a alguien, sus leads pendientes se reparten entre los disponibles, y cada uno lleva su oportunidad si estaba abierta y era de esa persona. La app avisa cuántos leads y oportunidades se movieron y cuántos leads quedaron. Sus **otras** oportunidades no se reparten solas: se reasignan desde Pipeline |
 
 «Por geografía» dejó de ser un método base: las provincias ahora son reglas (las de la antigua asignación geográfica se
 migraron como reglas de tipo provincia).

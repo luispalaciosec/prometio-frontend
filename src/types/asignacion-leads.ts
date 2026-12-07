@@ -77,5 +77,7 @@ export type ReasignacionLead = {
   responsable_anterior_id: string
   responsable_id: string
   responsable_nombre: string | null
-  reportada_en: string | null
+  reportada_en?: string | null
+  /** La oportunidad abierta del lead pasó también a la persona nueva. */
+  oportunidad_reasignada?: boolean
 }

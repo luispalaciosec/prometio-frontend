@@ -65,4 +65,6 @@ export type PerfilAdminUpdate = {
 export type PerfilDesactivado = PerfilDetalle & {
   leads_reasignados?: number
   leads_sin_reasignar?: number
+  /** Oportunidades abiertas que se movieron junto con sus leads. */
+  oportunidades_reasignadas?: number
 }

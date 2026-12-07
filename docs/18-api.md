@@ -137,8 +137,8 @@ pasa a «Sí» si estaba sin filtro.
 | POST | `/atencion-leads/{actividad_id}/reasignar` | Supervisor o admin | Reasignar un lead pendiente. No reinicia el reloj |
 
 La disponibilidad de cada persona (`recibe_leads`, `leads_pausado_hasta`, `peso_reparto`, `tope_pendientes`) se edita
-con `PATCH /perfiles/{id}`. `POST /perfiles/{id}/desactivar` devuelve además `leads_reasignados` y
-`leads_sin_reasignar`.
+con `PATCH /perfiles/{id}`. `POST /perfiles/{id}/desactivar` devuelve además `leads_reasignados`,
+`leads_sin_reasignar` y `oportunidades_reasignadas`. Reasignar un lead devuelve `oportunidad_reasignada`.
 
 ### Atención de leads
 
