@@ -87,7 +87,7 @@ export function CotizacionAsistenteLineas({
         <p className="text-ui-medium">Asistente de borrador</p>
       </div>
       <p className="text-kicker">
-        Describe el pedido del cliente. La IA propone líneas para revisar — nada se guarda hasta que
+        Describí el pedido del cliente. La IA propone líneas para revisar — nada se guarda hasta que
         confirmes cada una.
       </p>
       <div className="flex flex-col gap-2">

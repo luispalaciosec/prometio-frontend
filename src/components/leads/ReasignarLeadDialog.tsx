@@ -85,6 +85,11 @@ export function ReasignarLeadDialog({
             {lead.contacto_nombre || "Este lead"} pasa a otra persona. El reloj de respuesta sigue contando desde que
             entró.
           </DialogDescription>
+          <p className="text-kicker text-muted-foreground">
+            {lead.oportunidad_id
+              ? "Su oportunidad pasa con el lead si sigue abierta y a nombre de quien lo tenía."
+              : "Pasan con el lead las oportunidades abiertas del contacto creadas después de que entró y que estén a nombre de quien lo tenía. Las anteriores se reasignan desde Pipeline."}
+          </p>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <Label htmlFor="reasignar-destino">Nuevo responsable</Label>

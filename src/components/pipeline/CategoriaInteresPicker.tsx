@@ -21,10 +21,11 @@ export function CategoriaInteresPicker({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Interés comercial" className="flex flex-wrap gap-2">
       <button
         type="button"
         disabled={disabled}
+        aria-pressed={value == null}
         className={cn(
           "rounded-full border px-3 py-1.5 text-kicker transition-colors",
           value == null
@@ -42,6 +43,7 @@ export function CategoriaInteresPicker({
             key={row.id}
             type="button"
             disabled={disabled}
+            aria-pressed={activo}
             className={cn(
               "rounded-full border px-3 py-1.5 text-kicker transition-colors",
               activo

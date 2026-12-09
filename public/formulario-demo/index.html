@@ -134,6 +134,19 @@
         color: var(--muted);
         font-size: 0.75rem;
       }
+      .aviso {
+        margin-top: 1rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid #f0c36d;
+        border-radius: 0.75rem;
+        background: #fff8e6;
+        color: #5c4200;
+        font-size: 0.875rem;
+        line-height: 1.45;
+      }
+      .aviso strong {
+        color: #3d2c00;
+      }
       code.inline {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 0.78rem;
@@ -149,6 +162,12 @@
           Landing de prueba pública. El formulario de abajo usa el mismo snippet que se copia desde
           prometIO → Configuración → Formulario web.
         </p>
+        <p class="aviso" role="note">
+          <strong>Desde esta página el envío no funciona:</strong> el captcha solo se acepta en los dominios
+          habilitados en el backend (hoy, geeks.com.ec), y vercel.app queda afuera a propósito. Acá podés ver
+          cómo se ve el formulario y qué UTM lee; para un envío de prueba real, usá el formulario publicado en
+          geeks.com.ec con los mismos parámetros en la URL.
+        </p>
       </div>
     </header>
     <main>
@@ -163,8 +182,8 @@
         <aside class="panel" aria-label="Parámetros UTM de la URL">
           <h2>UTM en esta URL</h2>
           <p>
-            El widget lee la query al enviar. Abrí esta misma página con parámetros para probar de
-            punta a punta.
+            El widget lee la query al enviar. Abrí esta misma página con parámetros para ver qué UTM
+            toma; el envío real se prueba desde geeks.com.ec.
           </p>
           <ul class="utm-list" id="utm-list"></ul>
           <p class="utm-empty" id="utm-empty" hidden>Sin parámetros UTM en la URL actual.</p>
@@ -173,8 +192,9 @@
             <a id="link-meta" href="#">Probar ?utm_source=meta&amp;utm_medium=paid&amp;utm_campaign=abril&amp;gclid=demo-123</a>
           </div>
           <p class="footnote">
-            Fase 3: hCaptcha obligatorio antes del envío. El widget incluye
-            <code class="inline">hcaptcha_token</code> en el POST.
+            hCaptcha obligatorio antes del envío. El widget incluye
+            <code class="inline">hcaptcha_token</code> en el POST y el backend lo rechaza (422 «Captcha inválido»)
+            si el dominio no está en su lista de permitidos.
           </p>
           <p class="footnote">
             Ejemplo completo:

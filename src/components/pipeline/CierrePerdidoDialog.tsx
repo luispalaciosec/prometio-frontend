@@ -69,7 +69,7 @@ export function CierrePerdidoDialog({
             <Label htmlFor="causa-principal">Causa principal</Label>
             <Select value={principal || undefined} onValueChange={setPrincipal}>
               <SelectTrigger id="causa-principal">
-                <SelectValue placeholder="Selecciona una causa" />
+                <SelectValue placeholder="Elegí una causa" />
               </SelectTrigger>
               <SelectContent>
                 {causas.map((causa) => (
