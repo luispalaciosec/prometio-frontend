@@ -8,7 +8,11 @@ export const FORMULARIO_UTM_KEYS = [
   "utm_content",
   "utm_term",
   "fclid",
+  "fbclid",
   "gclid",
+  "wbraid",
+  "gbraid",
+  "ttclid",
 ] as const
 
 function apiBase(): string {

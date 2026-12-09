@@ -7,18 +7,16 @@
   const HCAPTCHA_SITE_KEY = "0f7cabfa-c2ba-414e-ade0-2b2472222c96";
   const HCAPTCHA_SCRIPT = "https://js.hcaptcha.com/1/api.js";
 
-  const UTM_KEYS = [
-    "utm_source",
-    "utm_medium",
-    "utm_campaign",
-    "utm_content",
-    "utm_term",
-    // Click id de Meta: `fbclid` es el que agrega Meta; `fclid` queda por enlaces armados a mano (si llegan los dos,
-    // la API se queda con `fclid`).
-    "fbclid",
-    "fclid",
-    "gclid",
-  ];
+  // Atribución: de qué anuncio o página vino la persona. Se captura al cargar el script en CUALQUIER página del sitio
+  // (no solo donde está el formulario) y se recuerda 90 días en el navegador. Solo identificadores de campaña: nunca
+  // datos personales.
+  const CLAVE_ALMACEN = "prometio_atribucion_v1";
+  const VIGENCIA_MS = 90 * 24 * 60 * 60 * 1000;
+  const MAX_VALOR = 500;
+  const CLAVES_UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+  // `fbclid` es el que agrega Meta; `fclid` queda por enlaces armados a mano (si llegan los dos, la API se queda con
+  // `fclid`). wbraid/gbraid: iOS de Google; ttclid: TikTok.
+  const CLAVES_CLIC = ["fbclid", "fclid", "gclid", "wbraid", "gbraid", "ttclid"];
 
   /** Claves que van sueltas en el body del POST (no en campos_custom). */
   const TOP_LEVEL_KEYS = new Set([
@@ -146,6 +144,42 @@
       border-color: var(--pf-acento);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-acento) 35%, transparent);
     }
+    .consent { margin: 0 0 0.85rem; }
+    .consent label {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+      min-height: 2.75rem;
+      margin: 0;
+      padding: 0.35rem 0;
+      font-weight: 400;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    .consent input[type="checkbox"] {
+      flex: none;
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+      height: 1.25rem;
+      margin: 0.1rem 0 0;
+      padding: 0;
+      accent-color: var(--pf-primario);
+      cursor: pointer;
+    }
+    .consent input[type="checkbox"]:focus-visible {
+      outline: 2px solid var(--pf-acento);
+      outline-offset: 2px;
+      box-shadow: none;
+    }
+    .consent a { color: inherit; text-decoration: underline; }
+    .sr {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     .hp {
       position: absolute;
       left: -10000px;
@@ -237,16 +271,156 @@
       .replace(/>/g, "&gt;");
   }
 
-  function leerUtms() {
+  function limpio(valor) {
+    const texto = typeof valor === "string" ? valor.trim() : "";
+    return texto ? texto.slice(0, MAX_VALOR) : null;
+  }
+
+  /** URL sin parámetros ni #: ahí pueden viajar correos u otros datos personales. */
+  function urlSinConsulta(valor) {
+    try {
+      const url = new URL(valor);
+      return `${url.origin}${url.pathname}`.slice(0, 1000);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Deja solo las claves conocidas y valores de texto acotados (el almacenamiento del navegador no es de fiar). */
+  function normalizarToque(crudo) {
+    if (!crudo || typeof crudo !== "object") {
+      return null;
+    }
+    const toque = {};
+    for (const clave of [...CLAVES_UTM, ...CLAVES_CLIC]) {
+      const valor = limpio(crudo[clave]);
+      if (valor) {
+        toque[clave] = valor;
+      }
+    }
+    const pagina = urlSinConsulta(crudo.pagina_entrada);
+    const referente = urlSinConsulta(crudo.referente);
+    if (pagina) toque.pagina_entrada = pagina;
+    if (referente) toque.referente = referente;
+    const cuando = Date.parse(crudo.ocurrido_en);
+    if (!Number.isFinite(cuando)) {
+      return null;
+    }
+    toque.ocurrido_en = new Date(cuando).toISOString();
+    return toque;
+  }
+
+  function toqueVigente(crudo) {
+    const toque = normalizarToque(crudo);
+    return toque && Date.now() - Date.parse(toque.ocurrido_en) < VIGENCIA_MS ? toque : null;
+  }
+
+  function leerAlmacen() {
+    try {
+      const crudo = window.localStorage.getItem(CLAVE_ALMACEN);
+      const dato = crudo ? JSON.parse(crudo) : null;
+      return dato && typeof dato === "object" ? dato : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function guardarAlmacen(estado) {
+    try {
+      window.localStorage.setItem(CLAVE_ALMACEN, JSON.stringify(estado));
+    } catch {
+      /* sin almacenamiento (modo privado, bloqueado): la atribución vive solo en memoria en esta página */
+    }
+  }
+
+  let atribucion = { primero: null, ultimo: null };
+
+  /** Se llama al cargar el script. Un clic de anuncio actualiza el "último toque"; el "primero" no se pisa mientras
+   *  esté vigente. Una visita desde un buscador o una red social (sin parámetros) cuenta como primer toque si no hay
+   *  otro, pero nunca reemplaza a un anuncio como último toque. El tráfico directo no se registra. */
+  function capturarAtribucion() {
+    const guardado = leerAlmacen();
+    let primero = toqueVigente(guardado.primero);
+    let ultimo = toqueVigente(guardado.ultimo);
+
     const params = new URLSearchParams(window.location.search);
+    const campana = {};
+    for (const clave of [...CLAVES_UTM, ...CLAVES_CLIC]) {
+      const valor = limpio(params.get(clave));
+      if (valor) {
+        campana[clave] = valor;
+      }
+    }
+    let referente = null;
+    try {
+      if (document.referrer && new URL(document.referrer).host !== window.location.host) {
+        referente = urlSinConsulta(document.referrer);
+      }
+    } catch {
+      referente = null;
+    }
+    const hayCampana = Object.keys(campana).length > 0;
+
+    if (hayCampana || referente) {
+      const toque = normalizarToque({
+        ...campana,
+        pagina_entrada: window.location.href,
+        referente,
+        ocurrido_en: new Date().toISOString(),
+      });
+      if (hayCampana) {
+        ultimo = toque;
+      } else if (!ultimo) {
+        ultimo = toque;
+      }
+      if (!primero) {
+        primero = toque;
+      }
+    }
+
+    atribucion = { primero, ultimo };
+    guardarAlmacen(atribucion);
+  }
+
+  function camposDeToque(toque) {
     const out = {};
-    for (const key of UTM_KEYS) {
-      const value = params.get(key);
-      if (value) {
-        out[key] = value;
+    for (const clave of [...CLAVES_UTM, ...CLAVES_CLIC]) {
+      if (toque?.[clave]) {
+        out[clave] = toque[clave];
       }
     }
     return out;
+  }
+
+  function leerCookie(nombre) {
+    try {
+      const par = document.cookie.split("; ").find((c) => c.startsWith(`${nombre}=`));
+      return par ? decodeURIComponent(par.slice(nombre.length + 1)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Lo que se suma al POST: el último toque a nivel superior, más _fbp/_fbc y el primer toque aparte. */
+  function atribucionParaEnviar() {
+    const { primero, ultimo } = atribucion;
+    const body = { ...camposDeToque(ultimo) };
+    if (ultimo?.pagina_entrada) body.pagina_entrada = ultimo.pagina_entrada;
+    if (ultimo?.referente) body.referente = ultimo.referente;
+    const fbp = limpio(leerCookie("_fbp"));
+    if (fbp) body.fbp = fbp;
+    // Sin cookie _fbc pero con clic de Meta: se arma con el formato que Meta documenta (fb.1.<ms>.<fbclid>).
+    const fbc = limpio(leerCookie("_fbc")) ?? (ultimo?.fbclid ? `fb.1.${Date.parse(ultimo.ocurrido_en)}.${ultimo.fbclid}` : null);
+    if (fbc) body.fbc = fbc;
+    if (primero) {
+      body.primer_toque = {
+        ...camposDeToque(primero),
+        ...(primero.pagina_entrada ? { pagina_entrada: primero.pagina_entrada } : {}),
+        ...(primero.referente ? { referente: primero.referente } : {}),
+        ocurrido_en: primero.ocurrido_en,
+      };
+    }
+    return body;
   }
 
   /** Solo redirige a https:// absoluto (mismo criterio que la API al guardar la URL). */
@@ -370,6 +544,26 @@
       </div>`;
   }
 
+  /** Casilla de consentimiento: nativa, sin marcar, no obligatoria. Atributos del elemento: `texto-consentimiento`,
+   *  `politica-url` (https) y `sin-consentimiento` para ocultarla. */
+  function htmlConsentimiento(elemento) {
+    if (elemento.hasAttribute("sin-consentimiento")) {
+      return "";
+    }
+    const texto = vacioANull(elemento.getAttribute("texto-consentimiento")) ?? "Acepto recibir comunicaciones comerciales.";
+    const politica = urlRedireccionValida(elemento.getAttribute("politica-url"));
+    const enlace = politica
+      ? ` <a href="${escapeHtml(politica)}" target="_blank" rel="noopener noreferrer">Política de privacidad<span class="sr"> (se abre en una pestaña nueva)</span></a>`
+      : "";
+    return `
+      <div class="consent">
+        <label for="pf-consentimiento">
+          <input id="pf-consentimiento" name="consentimiento_marketing" type="checkbox" />
+          <span>${escapeHtml(texto)}${enlace}</span>
+        </label>
+      </div>`;
+  }
+
   function htmlCampo(def) {
     const id = `pf-${def.clave}`;
     const reqAttr = def.requerido ? " required" : "";
@@ -415,7 +609,7 @@
       honeypot: vacioANull(form.elements.namedItem("honeypot")?.value),
       hcaptcha_token: hcaptchaToken,
       nombre_completo: vacioANull(form.elements.namedItem("nombre_completo")?.value),
-      ...leerUtms(),
+      ...atribucionParaEnviar(),
     };
     const camposCustom = {};
 
@@ -437,6 +631,11 @@
 
     if (Object.keys(camposCustom).length > 0) {
       body.campos_custom = camposCustom;
+    }
+
+    // Solo si la persona marcó la casilla; nunca se asume.
+    if (form.elements.namedItem("consentimiento_marketing")?.checked) {
+      body.consentimiento_marketing = true;
     }
 
     return body;
@@ -698,6 +897,7 @@
           <p class="err" hidden></p>
           ${htmlNombreCompleto()}
           ${camposHtml}
+          ${htmlConsentimiento(this)}
           <div class="hp" aria-hidden="true">
             <label for="prometio-hp">Sitio web</label>
             <input id="prometio-hp" name="honeypot" type="text" tabindex="-1" autocomplete="off" />
@@ -877,5 +1077,6 @@
     }
   }
 
+  capturarAtribucion();
   customElements.define("prometio-formulario", PrometioFormulario);
 })();
