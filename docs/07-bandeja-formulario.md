@@ -122,8 +122,11 @@ La pestaña Embed muestra el snippet exacto listo para copiar. El widget no llev
 endpoints públicos de marca y campos a partir del atributo `api`. El atributo `tema="oscuro"` fuerza
 el tema oscuro.
 
-Hay una página pública de prueba, `/formulario-demo`, con el mismo embed y un panel para probar UTM sin
-sesión.
+Hay una página pública de prueba, `/formulario-demo`, con el mismo embed y un panel para ver qué UTM lee el widget,
+sin sesión. **Desde ahí el envío no funciona:** el backend solo acepta captchas resueltos en los dominios de
+`HCAPTCHA_HOSTNAMES` (hoy, `geeks.com.ec`) y `vercel.app` queda afuera a propósito, porque habilitarlo abriría a
+cualquier sitio alojado en Vercel. El envío devuelve 422 «Captcha inválido». Para una prueba de punta a punta, usá el
+formulario publicado en `geeks.com.ec` con los UTM en la URL. La página lo avisa arriba.
 
 **Endpoints públicos.** Son los únicos del backend sin autenticación, y los únicos que aceptan
 cualquier origen (CORS `*`): `POST /formulario`, `GET /formulario/marca` y `GET /formulario/campos`.

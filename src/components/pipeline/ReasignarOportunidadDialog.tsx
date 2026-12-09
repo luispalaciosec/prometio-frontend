@@ -63,14 +63,14 @@ export function ReasignarOportunidadDialog({
                   )
                   return nombre ? `${nombre} — ${contactoEmpresa}` : contactoEmpresa
                 })()
-              : "Elige un perfil activo de ventas o administrativo."}
+              : "Elegí un perfil activo de ventas o administrativo."}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <Label htmlFor="nuevo-ejecutivo">Ejecutivo</Label>
           <Select value={destinoId || undefined} onValueChange={setDestinoId}>
             <SelectTrigger id="nuevo-ejecutivo">
-              <SelectValue placeholder="Selecciona un perfil" />
+              <SelectValue placeholder="Elegí un perfil" />
             </SelectTrigger>
             <SelectContent>
               {perfiles.map((item) => (

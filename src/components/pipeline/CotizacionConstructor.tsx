@@ -370,7 +370,7 @@ export function CotizacionConstructor({
       ) : null}
       <p className="text-sm text-muted-foreground">
         {esBorrador
-          ? "Puedes agregar, editar valores del mismo camino o borrar para re-alta."
+          ? "Podés agregar líneas y editar sus montos. Para pasar una línea de catálogo a medida (o al revés), borrala y cargala de nuevo."
           : "Solo lectura — la edición de líneas es para borrador."}
       </p>
       <ul className="space-y-3">

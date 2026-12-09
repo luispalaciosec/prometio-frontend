@@ -88,7 +88,9 @@ export function DocumentoAlcanceWizard({
   const [guardando, setGuardando] = useState(false)
   const [errorGuardado, setErrorGuardado] = useState<string | null>(null)
   const draftRef = useRef(draft)
-  const skipAutosaveRef = useRef(true)
+  // Cuenta las ediciones del usuario. El autoguardado corre solo cuando sube: un borrador que llega de afuera (abrir el
+  // documento, el polling de la generación, un Word subido) ya es lo que tiene el servidor y no se vuelve a mandar.
+  const [ediciones, setEdiciones] = useState(0)
   // Sugerencias de la auditoría que el usuario descartó: se muestran, así que son estado y no un ref.
   const [ignoradas, setIgnoradas] = useState<Set<string>>(() => new Set())
 
@@ -137,11 +139,7 @@ export function DocumentoAlcanceWizard({
   }, [documento.id, generando, onDocumentoChange, onDraftChange, documento])
 
   useEffect(() => {
-    if (!editable) {
-      return
-    }
-    if (skipAutosaveRef.current) {
-      skipAutosaveRef.current = false
+    if (!editable || ediciones === 0) {
       return
     }
     const timer = window.setTimeout(() => {
@@ -149,7 +147,7 @@ export function DocumentoAlcanceWizard({
     }, AUTOSAVE_MS)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, editable])
+  }, [ediciones, editable])
 
   useEffect(() => {
     setAuditoria(documento.auditoria_ia)
@@ -246,7 +244,12 @@ export function DocumentoAlcanceWizard({
   }
 
   function marcarDirty(next: DocumentoAlcanceDraft) {
+    // Un editor que se re-sincroniza puede avisar un cambio sin cambio: eso no es una edición.
+    if (JSON.stringify(next) === JSON.stringify(draftRef.current)) {
+      return
+    }
     onDraftChange(next)
+    setEdiciones((n) => n + 1)
     if (auditoria) {
       setAuditoria(null)
     }

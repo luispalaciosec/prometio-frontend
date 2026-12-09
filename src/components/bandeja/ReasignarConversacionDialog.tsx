@@ -51,14 +51,14 @@ export function ReasignarConversacionDialog({
           <DialogDescription>
             {conversacion
               ? conversacion.remitente_nombre ?? conversacion.remitente_identificador ?? "Sin nombre"
-              : "Elige un perfil activo de ventas o marketing."}
+              : "Elegí un perfil activo de ventas o marketing."}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <Label htmlFor="nuevo-asignado">Asignar a</Label>
           <Select value={destinoId || undefined} onValueChange={setDestinoId}>
             <SelectTrigger id="nuevo-asignado">
-              <SelectValue placeholder="Selecciona un perfil" />
+              <SelectValue placeholder="Elegí un perfil" />
             </SelectTrigger>
             <SelectContent>
               {perfiles.map((item) => (

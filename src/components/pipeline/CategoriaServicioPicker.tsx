@@ -31,7 +31,7 @@ export function CategoriaServicioPicker({
           ? "Clasificá el ítem para reportes y mix comercial."
           : "Categoría comercial del ítem."}
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Categoría" className="flex flex-wrap gap-2">
         {categorias.map((row) => {
           const activo = value === row.id
           return (
@@ -39,6 +39,7 @@ export function CategoriaServicioPicker({
               key={row.id}
               type="button"
               disabled={disabled}
+              aria-pressed={activo}
               className={cn(
                 "rounded-full border px-3 py-1.5 text-kicker transition-colors",
                 activo
