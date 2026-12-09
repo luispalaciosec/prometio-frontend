@@ -72,8 +72,11 @@ export function EmbedTab() {
       <section className="space-y-3">
         <h2 className="text-section">UTM y click IDs</h2>
         <p className="text-kicker">
-          El widget lee <span className="font-mono text-micro">window.location.search</span> de la página
-          anfitriona al enviar. Si un parámetro no está en la URL, no se incluye en el POST.
+          El script lee estos parámetros en <strong>cualquier página del sitio donde esté instalado</strong> (no solo en
+          la del formulario) y recuerda el primer y el último anuncio de la persona durante 90 días en su navegador.
+          Al enviar, manda ambos junto con las cookies <span className="font-mono text-micro">_fbp</span>/
+          <span className="font-mono text-micro">_fbc</span>. Instalá el script en todas las páginas, no solo en la del
+          formulario: si solo está ahí, la atribución se pierde cuando la persona navega antes de llenarlo.
         </p>
         <ul className="divide-y divide-border surface-card">
           {FORMULARIO_UTM_KEYS.map((key) => (
