@@ -48,7 +48,9 @@ export function DuplicarCotizacionDialog({
             .filter((row) => row.activo)
             .map((row) => ({
               id: row.id,
-              label: `${etiquetaContacto(row.contacto_id)} · ${etiquetaEmpresa(row.empresa_id)}`,
+              label: [row.nombre?.trim(), etiquetaContacto(row.contacto_id), etiquetaEmpresa(row.empresa_id)]
+                .filter(Boolean)
+                .join(" · "),
             })),
         )
       })
@@ -59,11 +61,12 @@ export function DuplicarCotizacionDialog({
     <Dialog open={open} onOpenChange={(next) => !next && !enviando && onCancel()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Duplicar como plantilla</DialogTitle>
+          <DialogTitle>Duplicar cotización</DialogTitle>
         </DialogHeader>
         <p className="text-kicker">
-          Copia todas las líneas a una cotización nueva en borrador sobre otra oportunidad. No es
-          una nueva versión de la misma negociación.
+          Copia todas las líneas a una cotización nueva en borrador, en la oportunidad que elijas. No es
+          una nueva versión de la misma negociación. Si el cliente es nuevo, creá primero su oportunidad
+          en Pipeline.
         </p>
         <div className="flex flex-col gap-2">
           <Label htmlFor="dup-opp">Oportunidad destino</Label>

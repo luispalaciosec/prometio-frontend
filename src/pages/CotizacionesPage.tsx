@@ -46,7 +46,6 @@ import { useAuthStore } from "@/store/auth-store"
 import {
   COTIZACION_ESTADO_LABELS,
   COTIZACION_ESTADOS,
-  COTIZACION_ESTADOS_GANADA,
   type CotizacionConLineas,
   type CotizacionEstado,
 } from "@/types/cotizacion"
@@ -174,7 +173,7 @@ export function CotizacionesPage() {
     try {
       const nueva = await duplicarCotizacion(duplicarId, oportunidadIdDestino)
       setDuplicarId(null)
-      toast.success(`Plantilla copiada como ${nueva.numero}.`)
+      toast.success(`Cotización duplicada como ${nueva.numero}.`)
       navigate(rutaConstructorCotizacion(nueva.id))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo duplicar la cotización.")
@@ -280,7 +279,7 @@ export function CotizacionesPage() {
                   {formatDateTime(row.created_at)}
                 </TableCell>
                 <TableCell className="text-right">
-                  {COTIZACION_ESTADOS_GANADA.includes(row.estado) && row.lineas.length > 0 ? (
+                  {row.lineas.length > 0 ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -290,7 +289,7 @@ export function CotizacionesPage() {
                         setDuplicarId(row.id)
                       }}
                     >
-                      Duplicar plantilla
+                      Duplicar
                     </Button>
                   ) : null}
                 </TableCell>
