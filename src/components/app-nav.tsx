@@ -7,6 +7,7 @@ import {
   Cake,
   Calendar,
   CalendarClock,
+  ChartColumn,
   CircleUser,
   Columns3,
   History,
@@ -58,6 +59,7 @@ const negociosNav: NavItem[] = [
 ]
 
 const herramientasNav: NavItem[] = [
+  { to: "/atribucion", label: "Atribución", icon: ChartColumn },
   { to: "/seo", label: "SEO", icon: Search },
   { to: "/tv", label: "Modo TV", icon: Tv },
 ]

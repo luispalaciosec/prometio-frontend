@@ -23,6 +23,7 @@ import { BasecampCallbackPage } from "@/pages/BasecampCallbackPage"
 import { AlertasPage } from "@/pages/AlertasPage"
 import { ActividadesPage } from "@/pages/ActividadesPage"
 import { ResumenPage } from "@/pages/ResumenPage"
+import { AtribucionPage } from "@/pages/AtribucionPage"
 import { AuditoriaPage } from "@/pages/AuditoriaPage"
 import { CumpleanosPage } from "@/pages/CumpleanosPage"
 import { LeadsPorAtenderPage } from "@/pages/LeadsPorAtenderPage"
@@ -296,6 +297,14 @@ export default function App() {
                   <VentasRoute>
                     <CumpleanosPage />
                   </VentasRoute>
+                }
+              />
+              <Route
+                path="/atribucion"
+                element={
+                  <MarketingRoute>
+                    <AtribucionPage />
+                  </MarketingRoute>
                 }
               />
               <Route
