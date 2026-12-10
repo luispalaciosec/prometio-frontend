@@ -4,6 +4,12 @@ export const ESTADOS_ALERTA = ["alerta", "escalada"] as const
 
 export type EstadoAlerta = (typeof ESTADOS_ALERTA)[number]
 
+export type MotivoAlerta =
+  | "sin_actividad_reciente"
+  | "sin_proxima_actividad"
+  | "actividad_vencida"
+  | "tiempo_en_etapa"
+
 export type Alerta = {
   oportunidad_id: string
   etapa: EtapaPipelineCodigo
@@ -12,6 +18,9 @@ export type Alerta = {
   empresa_id: string
   fecha_ultima_actividad: string
   horas_transcurridas: number
-  umbral_alerta_horas: number
+  umbral_alerta_horas: number | null
   estado_alerta: EstadoAlerta
+  motivos?: MotivoAlerta[]
+  dias_en_etapa?: number | null
+  max_dias_en_etapa?: number | null
 }

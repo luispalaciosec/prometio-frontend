@@ -20,4 +20,7 @@ export type EtapaPipeline = {
   orden: number
   probabilidad_cierre_default_pct: number
   umbral_alerta_horas: number | null
+  /** null hasta que el servidor tenga las reglas por etapa. */
+  exige_proxima_actividad?: boolean | null
+  max_dias_en_etapa?: number | null
 }

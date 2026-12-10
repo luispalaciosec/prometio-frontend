@@ -25,7 +25,13 @@ const reporte = {
 }
 const gasto = [{ id: "g1", plataforma: "meta", campana: null, desde: "2026-11-01", hasta: "2026-11-30", monto: 200, nota: null }]
 
+const publicos = {
+  clientes: { incluidos: 0, sin_consentimiento: 7 },
+  potenciales: { incluidos: 3, sin_consentimiento: 0 },
+}
+
 function responder(path: string, init?: RequestInit) {
+  if (path === "/atribucion/publicos") return Promise.resolve(publicos)
   if (init?.method) return Promise.resolve(init.method === "DELETE" ? undefined : {})
   return Promise.resolve(path.startsWith("/atribucion/reporte") ? reporte : gasto)
 }
@@ -45,6 +51,14 @@ describe("AtribucionPage", () => {
     expect(screen.getByText("Total")).toBeTruthy()
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3)
     expect(pedidos("/atribucion/reporte")).toHaveLength(1)
+  })
+
+  it("un público sin nadie con consentimiento no se puede descargar y dice cuántos quedan fuera", async () => {
+    render(<AtribucionPage />)
+    const clientes = await screen.findByRole("button", { name: "Descargar CSV de clientes" })
+    expect((clientes as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/Quedan fuera 7 sin consentimiento/)).toBeTruthy()
+    expect((screen.getByRole("button", { name: "Descargar CSV de potenciales" }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it("con un rango invertido no pide nada y lo explica", async () => {

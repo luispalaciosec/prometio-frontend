@@ -80,7 +80,7 @@ async function errorDeRespuesta(response: Response): Promise<ApiError> {
   return new ApiError(response.status, detail)
 }
 
-function apiBase(): string {
+export function apiBase(): string {
   const fromEnv = import.meta.env.VITE_API_URL?.replace(/\/$/, "")
   if (fromEnv) {
     return fromEnv

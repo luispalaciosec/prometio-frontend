@@ -63,7 +63,7 @@ export function PipelineLista({
           <TableHead className="text-center" title="Lead score de 0 a 100: frescura, seguimiento, respuesta, tamaño y fit">
             Score
           </TableHead>
-          <TableHead title="Días desde la última actividad (o desde la creación). Es lo que dispara la alerta de la etapa">
+          <TableHead title="Días desde la última actividad (o desde la creación). El motivo de cada alerta se ve en Alertas">
             Sin actividad
           </TableHead>
           {mostrarEtapa ? <TableHead>Etapa</TableHead> : null}

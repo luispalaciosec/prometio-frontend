@@ -4,6 +4,7 @@ import { Banknote, Percent, Plus, Target, TriangleAlert, Trophy, Upload, Users }
 import { GastoCargado } from "@/components/atribucion/GastoCargado"
 import { GastoDialog } from "@/components/atribucion/GastoDialog"
 import { ImportarGastoDialog } from "@/components/atribucion/ImportarGastoDialog"
+import { Publicos } from "@/components/atribucion/Publicos"
 import { EmptyState } from "@/components/empty-state"
 import { KpiCard } from "@/components/kpi-card"
 import { PageHeader } from "@/components/page-header"
@@ -254,6 +255,8 @@ export function AtribucionPage() {
           )}
         </>
       ) : null}
+
+      <Publicos />
 
       <GastoDialog open={cargando === "gasto"} onOpenChange={(a) => setCargando(a ? "gasto" : null)} onGuardado={recargar} />
       <ImportarGastoDialog open={cargando === "csv"} onOpenChange={(a) => setCargando(a ? "csv" : null)} onGuardado={recargar} />
