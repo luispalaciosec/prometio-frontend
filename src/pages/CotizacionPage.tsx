@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Link, useParams, useSearchParams } from "react-router-dom"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { Copy } from "lucide-react"
+import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
 import { CotizacionConstructor } from "@/components/pipeline/CotizacionConstructor"
+import { DuplicarCotizacionDialog } from "@/components/pipeline/DuplicarCotizacionDialog"
 import { OportunidadValor } from "@/components/pipeline/OportunidadValor"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api-client"
-import { getCotizacion, listProveedores } from "@/lib/api/cotizacion"
+import { duplicarCotizacion, getCotizacion, listProveedores } from "@/lib/api/cotizacion"
 import { listDocumentosAlcance } from "@/lib/api/documento-alcance"
 import {
   OportunidadFueraDeAlcanceError,
@@ -21,6 +24,7 @@ import {
 } from "@/lib/config-api"
 import { subtotalCotizacionSinIva } from "@/lib/cotizacion-montos-ui"
 import { formatMoney } from "@/lib/costo-interno"
+import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
 import { compareTextoLocale } from "@/lib/lista-filtros"
 import { useAuthStore } from "@/store/auth-store"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
@@ -56,6 +60,26 @@ export function CotizacionPage() {
   const perfil = useAuthStore((state) => state.perfil)
   const [state, setState] = useState<LoadState>({ status: "loading" })
   const etapasRef = useRef<EtapaPipeline[]>([])
+  const navigate = useNavigate()
+  const [duplicarAbierto, setDuplicarAbierto] = useState(false)
+  const [duplicando, setDuplicando] = useState(false)
+
+  async function confirmarDuplicar(oportunidadIdDestino: string) {
+    if (!id) {
+      return
+    }
+    setDuplicando(true)
+    try {
+      const nueva = await duplicarCotizacion(id, oportunidadIdDestino)
+      setDuplicarAbierto(false)
+      toast.success(`Cotización duplicada como ${nueva.numero}.`)
+      navigate(rutaConstructorCotizacion(nueva.id))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo duplicar la cotización.")
+    } finally {
+      setDuplicando(false)
+    }
+  }
 
   // Una transición puede mover la oportunidad (aprobar la gana): se recarga también para el encabezado.
   const reloadCotizacion = useCallback(async () => {
@@ -192,13 +216,22 @@ export function CotizacionPage() {
             </>
           }
           action={
-            <Button asChild variant="outline">
-              <Link to={`/pipeline/${oportunidad.id}`}>Volver al deal</Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {cotizacion.lineas.length > 0 ? (
+                <Button type="button" variant="outline" onClick={() => setDuplicarAbierto(true)}>
+                  <Copy className="size-4" strokeWidth={1.75} aria-hidden />
+                  Duplicar
+                </Button>
+              ) : null}
+              <Button asChild variant="outline">
+                <Link to={`/pipeline/${oportunidad.id}`}>Volver al deal</Link>
+              </Button>
+            </div>
           }
         />
         {perfil ? (
           <CotizacionConstructor
+            key={cotizacion.id}
             cotizacion={cotizacion}
             clienteNombre={oportunidad.contacto.nombre_completo}
             perfil={perfil}
@@ -262,6 +295,12 @@ export function CotizacionPage() {
           </p>
         </div>
       </aside>
+      <DuplicarCotizacionDialog
+        open={duplicarAbierto}
+        enviando={duplicando}
+        onConfirm={(destino) => void confirmarDuplicar(destino)}
+        onCancel={() => setDuplicarAbierto(false)}
+      />
     </div>
   )
 }
