@@ -1,0 +1,156 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
+import { toast } from "sonner"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { ApiError } from "@/lib/api-client"
+import { crearNuevaVersionCotizacion, getCotizacion, listVersionesCotizacion } from "@/lib/api/cotizacion"
+import { CotizacionPage } from "@/pages/CotizacionPage"
+import { useAuthStore } from "@/store/auth-store"
+import type { CotizacionConLineas, CotizacionEstado, CotizacionVersion } from "@/types/cotizacion"
+
+vi.mock("@/components/pipeline/CotizacionConstructor", () => ({ CotizacionConstructor: () => null }))
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("@/lib/api/cotizacion", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/cotizacion")>()),
+  getCotizacion: vi.fn(),
+  listProveedores: vi.fn().mockResolvedValue([]),
+  listVersionesCotizacion: vi.fn(),
+  crearNuevaVersionCotizacion: vi.fn(),
+}))
+vi.mock("@/lib/api/documento-alcance", () => ({ listDocumentosAlcance: vi.fn().mockResolvedValue([]) }))
+vi.mock("@/lib/api/oportunidad", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/oportunidad")>()),
+  getOportunidad: vi.fn().mockResolvedValue({
+    id: "opp-1",
+    nombre: null,
+    etapa: "propuesta",
+    valor_referencial: 1000,
+    valor_cotizado: null,
+    categoria_interes_id: null,
+    categoria_interes_nombre: null,
+    contacto: { id: "c1", nombre_completo: "Contacto Prueba" },
+    empresa: { id: "e1", nombre: "Empresa Prueba" },
+    ejecutivo: { id: "p1", nombre_completo: "Ejecutiva" },
+  }),
+}))
+vi.mock("@/lib/config-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/config-api")>()),
+  listEtapasPipeline: vi.fn().mockResolvedValue([]),
+  listServicios: vi.fn().mockResolvedValue([]),
+  listCategoriasServicio: vi.fn().mockResolvedValue([]),
+  getConfiguracionGeneral: vi.fn().mockResolvedValue(null),
+}))
+
+function cotizacion(id: string, estado: CotizacionEstado, version: number): CotizacionConLineas {
+  return {
+    id,
+    numero: `COT-${id}`,
+    oportunidad_id: "opp-1",
+    estado,
+    requiere_aprobacion: false,
+    aprobado_por: null,
+    tasa_impuesto_pct_aplicada: 15,
+    version,
+    created_at: "2026-12-01T10:00:00-05:00",
+    lineas: [],
+    subtotal_cotizacion: 1000,
+    total_cotizacion: 1150,
+  }
+}
+
+function version(id: string, n: number, estado: CotizacionEstado): CotizacionVersion {
+  return {
+    id,
+    numero: `COT-${id}`,
+    version: n,
+    estado,
+    created_at: "2026-12-01T10:00:00-05:00",
+    total_cotizacion: 1150,
+    subtotal_cotizacion: 1000,
+  }
+}
+
+function Ubicacion() {
+  return <p data-testid="ruta">{useLocation().pathname}</p>
+}
+
+function montar(id: string) {
+  render(
+    <MemoryRouter initialEntries={[`/cotizaciones/${id}`]}>
+      <Routes>
+        <Route path="/cotizaciones/:id" element={<CotizacionPage />} />
+      </Routes>
+      <Ubicacion />
+    </MemoryRouter>,
+  )
+}
+
+describe("CotizacionPage: versiones", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAuthStore.setState({
+      perfil: {
+        id: "p1",
+        organizacion_id: "o",
+        nombre_completo: "Ejecutiva",
+        email: "ejecutiva@ejemplo.ec",
+        equipo: "ventas",
+        rol_ventas: "vendedor",
+        tema_preferido: "light",
+        activo: true,
+        created_at: "",
+      },
+    })
+  })
+
+  it("en borrador no ofrece «Nueva versión» y avisa que es la única", async () => {
+    vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "borrador", 1))
+    vi.mocked(listVersionesCotizacion).mockResolvedValue([version("1", 1, "borrador")])
+    montar("1")
+    expect(await screen.findByText(/Es la única versión/)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /Nueva versión/ })).toBeNull()
+  })
+
+  it("lista las versiones, marca la actual y enlaza las demás", async () => {
+    vi.mocked(getCotizacion).mockResolvedValue(cotizacion("2", "enviada", 2))
+    vi.mocked(listVersionesCotizacion).mockResolvedValue([version("1", 1, "rechazada"), version("2", 2, "enviada")])
+    montar("2")
+    const anterior = await screen.findByRole("link", { name: /Versión 1/ })
+    expect(anterior.getAttribute("href")).toBe("/cotizaciones/1")
+    const actual = within(screen.getByRole("region", { name: "Versiones" })).getByText(/Versión 2/)
+    expect(actual.closest("[aria-current]")?.getAttribute("aria-current")).toBe("page")
+    expect(screen.queryByRole("link", { name: /Versión 2/ })).toBeNull()
+  })
+
+  it("«Nueva versión» abre la cotización recién creada", async () => {
+    vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "enviada", 1))
+    vi.mocked(listVersionesCotizacion).mockResolvedValue([version("1", 1, "enviada")])
+    vi.mocked(crearNuevaVersionCotizacion).mockResolvedValue(cotizacion("9", "borrador", 2))
+    montar("1")
+    fireEvent.click(await screen.findByRole("button", { name: /Nueva versión/ }))
+    await waitFor(() => expect(screen.getByTestId("ruta").textContent).toBe("/cotizaciones/9"))
+  })
+
+  it("si el servidor la rechaza (403) muestra su motivo y no navega", async () => {
+    vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "aprobada", 1))
+    vi.mocked(listVersionesCotizacion).mockResolvedValue([version("1", 1, "aprobada")])
+    vi.mocked(crearNuevaVersionCotizacion).mockRejectedValue(
+      new ApiError(403, "No tenés acceso a esta oportunidad"),
+    )
+    montar("1")
+    fireEvent.click(await screen.findByRole("button", { name: /Nueva versión/ }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No tenés acceso a esta oportunidad"))
+    expect(screen.getByTestId("ruta").textContent).toBe("/cotizaciones/1")
+  })
+
+  it("si falla la lista de versiones ofrece reintentar", async () => {
+    vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "enviada", 1))
+    vi.mocked(listVersionesCotizacion)
+      .mockRejectedValueOnce(new Error("Sin conexión"))
+      .mockResolvedValueOnce([version("1", 1, "enviada")])
+    montar("1")
+    fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }))
+    expect(await screen.findByText(/Es la única versión/)).toBeTruthy()
+  })
+})
