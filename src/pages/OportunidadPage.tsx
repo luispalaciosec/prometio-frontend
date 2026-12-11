@@ -7,6 +7,7 @@ import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
 import { CotizacionesSection } from "@/components/pipeline/CotizacionesSection"
 import { LeadScoreDesglosePanel } from "@/components/pipeline/LeadScoreDesglosePanel"
 import { OportunidadDetalle } from "@/components/pipeline/OportunidadDetalle"
+import { OportunidadRecorridoEtapas } from "@/components/pipeline/OportunidadRecorridoEtapas"
 import { OportunidadEditarDialog } from "@/components/pipeline/OportunidadEditarDialog"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
@@ -40,6 +41,7 @@ import type { Empresa } from "@/types/empresa"
 import type { OportunidadKanban, OportunidadUpdate } from "@/types/oportunidad"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Servicio } from "@/types/servicio"
+import type { EtapaPipeline } from "@/types/etapa-pipeline"
 
 type LoadState =
   | { status: "loading" }
@@ -50,6 +52,7 @@ type LoadState =
       status: "ok"
       oportunidad: OportunidadKanban
       etapaNombre: string
+      etapas: EtapaPipeline[]
       servicios: { id: string; nombre: string }[]
       catalogoServicios: Servicio[]
       causaPrincipal: string | null
@@ -95,6 +98,7 @@ export function OportunidadPage() {
           status: "ok",
           oportunidad,
           etapaNombre,
+          etapas,
           servicios: oportunidad.servicios_ids.map((servicioId) => ({
             id: servicioId,
             nombre:
@@ -290,6 +294,13 @@ export function OportunidadPage() {
         }
         onGuardarProbabilidad={guardarProbabilidad}
       />
+      <div className="mt-6">
+        <OportunidadRecorridoEtapas
+          oportunidadId={state.oportunidad.id}
+          etapaActual={state.oportunidad.etapa}
+          etapas={state.etapas}
+        />
+      </div>
       <div className="mt-6">
         <LeadScoreDesglosePanel
           score={state.oportunidad.lead_score}
