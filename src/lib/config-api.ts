@@ -253,6 +253,13 @@ export function deleteTipoDocumento(id: string): Promise<void> {
   return apiFetch(`/config/tipos-documento/${id}`, { method: "DELETE" })
 }
 
+/** Sube o reemplaza la plantilla (PDF o DOCX, hasta 10 MB). Solo administrativo; 422 trae el motivo en `detail`. */
+export function subirPlantillaTipoDocumento(id: string, file: File): Promise<TipoDocumento> {
+  const body = new FormData()
+  body.append("file", file)
+  return apiFetch(`/config/tipos-documento/${id}/plantilla`, { method: "POST", body })
+}
+
 export async function getConfiguracionGeneral(): Promise<ConfiguracionGeneral | null> {
   try {
     return await apiFetch("/config/general")
