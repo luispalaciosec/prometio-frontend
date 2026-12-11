@@ -49,7 +49,29 @@ export type Cotizacion = {
   contrato_recurrente_id?: string | null
   /** `YYYY-MM-DD`, primer día del mes que cubre. */
   periodo_contrato?: string | null
+  /** 1 en la original; sube con cada "Nueva versión" de la misma negociación. */
+  version?: number
+  /** Primera versión de la cadena; null en la original. */
+  cotizacion_raiz_id?: string | null
   created_at: string
+}
+
+/** Una versión de la cadena (`GET /cotizaciones/{id}/versiones`), ordenada por `version`. */
+export type CotizacionVersion = {
+  id: string
+  numero: string
+  version: number
+  estado: CotizacionEstado
+  created_at: string
+  /** Con IVA: no usar en UI. */
+  total_cotizacion: number
+  /** Sin IVA: el monto que se muestra. */
+  subtotal_cotizacion: number
+}
+
+/** En borrador y preparación la cotización se edita directamente: el backend da 409 a "Nueva versión". */
+export function admiteNuevaVersion(estado: CotizacionEstado): boolean {
+  return estado !== "borrador" && estado !== "preparacion"
 }
 
 export type CotizacionConLineas = Cotizacion & {

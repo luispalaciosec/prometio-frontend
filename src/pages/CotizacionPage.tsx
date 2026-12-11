@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { Copy } from "lucide-react"
+import { Copy, GitBranchPlus } from "lucide-react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
 import { CotizacionConstructor } from "@/components/pipeline/CotizacionConstructor"
+import { CotizacionVersiones, type VersionesEstado } from "@/components/pipeline/CotizacionVersiones"
 import { DuplicarCotizacionDialog } from "@/components/pipeline/DuplicarCotizacionDialog"
 import { OportunidadValor } from "@/components/pipeline/OportunidadValor"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api-client"
-import { duplicarCotizacion, getCotizacion, listProveedores } from "@/lib/api/cotizacion"
+import {
+  crearNuevaVersionCotizacion,
+  duplicarCotizacion,
+  getCotizacion,
+  listProveedores,
+  listVersionesCotizacion,
+} from "@/lib/api/cotizacion"
 import { listDocumentosAlcance } from "@/lib/api/documento-alcance"
 import {
   OportunidadFueraDeAlcanceError,
@@ -28,7 +35,7 @@ import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
 import { compareTextoLocale } from "@/lib/lista-filtros"
 import { useAuthStore } from "@/store/auth-store"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
-import type { CotizacionConLineas } from "@/types/cotizacion"
+import { admiteNuevaVersion, type CotizacionConLineas } from "@/types/cotizacion"
 import type { DocumentoAlcance } from "@/types/documento-alcance"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import { oportunidadNombreLibre } from "@/lib/oportunidad-presentacion"
@@ -63,6 +70,53 @@ export function CotizacionPage() {
   const navigate = useNavigate()
   const [duplicarAbierto, setDuplicarAbierto] = useState(false)
   const [duplicando, setDuplicando] = useState(false)
+  const [versiones, setVersiones] = useState<VersionesEstado>({ status: "loading" })
+  const [versionesIntento, setVersionesIntento] = useState(0)
+  const [creandoVersion, setCreandoVersion] = useState(false)
+  const estadoActual = state.status === "ok" ? state.cotizacion.estado : null
+
+  // Se recargan al abrir otra versión y cuando cambia el estado de la actual (aparece en la lista).
+  useEffect(() => {
+    if (!id) {
+      return
+    }
+    let cancelled = false
+    setVersiones({ status: "loading" })
+    listVersionesCotizacion(id)
+      .then((rows) => {
+        if (!cancelled) {
+          setVersiones({ status: "ok", versiones: rows })
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setVersiones({
+            status: "error",
+            message: error instanceof Error ? error.message : "No se pudieron cargar las versiones.",
+          })
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [id, estadoActual, versionesIntento])
+
+  async function crearNuevaVersion() {
+    if (!id) {
+      return
+    }
+    setCreandoVersion(true)
+    try {
+      const nueva = await crearNuevaVersionCotizacion(id)
+      toast.success(`Nueva versión creada: ${nueva.numero}. Ya podés editarla.`)
+      navigate(rutaConstructorCotizacion(nueva.id))
+    } catch (error) {
+      // 403 (sin permiso sobre la oportunidad) y 409 (otra persona la dejó en borrador) traen el motivo en detail.
+      toast.error(error instanceof ApiError ? error.detail : "No se pudo crear la nueva versión.")
+    } finally {
+      setCreandoVersion(false)
+    }
+  }
 
   async function confirmarDuplicar(oportunidadIdDestino: string) {
     if (!id) {
@@ -197,6 +251,12 @@ export function CotizacionPage() {
           title={cotizacion.numero}
           description={
             <>
+              {cotizacion.version ? (
+                <>
+                  <span>Versión {cotizacion.version}</span>
+                  <span className="text-muted-foreground">·</span>
+                </>
+              ) : null}
               <Link
                 to={`/pipeline/${oportunidad.id}`}
                 className="text-primary underline-offset-4 hover:underline"
@@ -217,6 +277,17 @@ export function CotizacionPage() {
           }
           action={
             <div className="flex flex-wrap gap-2">
+              {admiteNuevaVersion(cotizacion.estado) ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={creandoVersion}
+                  onClick={() => void crearNuevaVersion()}
+                >
+                  <GitBranchPlus className="size-4" strokeWidth={1.75} aria-hidden />
+                  {creandoVersion ? "Creando…" : "Nueva versión"}
+                </Button>
+              ) : null}
               {cotizacion.lineas.length > 0 ? (
                 <Button type="button" variant="outline" onClick={() => setDuplicarAbierto(true)}>
                   <Copy className="size-4" strokeWidth={1.75} aria-hidden />
@@ -294,6 +365,11 @@ export function CotizacionPage() {
             {cotizacion.lineas.length === 1 ? "línea" : "líneas"}
           </p>
         </div>
+        <CotizacionVersiones
+          actualId={cotizacion.id}
+          estado={versiones}
+          onReintentar={() => setVersionesIntento((n) => n + 1)}
+        />
       </aside>
       <DuplicarCotizacionDialog
         open={duplicarAbierto}

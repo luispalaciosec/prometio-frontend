@@ -8,6 +8,7 @@ import { puedeVerDesgloseCotizacion } from "@/lib/pipeline-acceso"
 import type {
   CotizacionConLineas,
   CotizacionEstado,
+  CotizacionVersion,
   PlantillaCotizacion,
   PreviewAprobacion,
   SugerirLineasResponse,
@@ -235,6 +236,16 @@ export function duplicarCotizacion(
     method: "POST",
     body: JSON.stringify({ oportunidad_id_destino: oportunidadIdDestino }),
   })
+}
+
+/** Todas las versiones de la negociación, la original incluida, ordenadas por versión. */
+export function listVersionesCotizacion(cotizacionId: string): Promise<CotizacionVersion[]> {
+  return apiFetch(`/cotizaciones/${cotizacionId}/versiones`)
+}
+
+/** Copia la cotización y sus líneas como la versión siguiente. 409 en borrador y preparación. */
+export function crearNuevaVersionCotizacion(cotizacionId: string): Promise<CotizacionConLineas> {
+  return apiFetch(`/cotizaciones/${cotizacionId}/nueva-version`, { method: "POST" })
 }
 
 export function sugerirLineasCotizacion(

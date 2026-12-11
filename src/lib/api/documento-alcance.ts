@@ -3,6 +3,7 @@ import type {
   AuditoriaIaResultado,
   DocumentoAlcance,
   DocumentoAlcanceUpdate,
+  DocumentoAlcanceVersionListItem,
   RegenerarSeccionBody,
   RegenerarSeccionResponse,
 } from "@/types/documento-alcance"
@@ -92,4 +93,9 @@ export function regenerarSeccionDocumento(
     method: "POST",
     body: JSON.stringify(body),
   })
+}
+
+/** Cadena de versiones del documento (la raíz y sus copias), ordenada por versión. */
+export function listVersionesDocumentoAlcance(id: string): Promise<DocumentoAlcanceVersionListItem[]> {
+  return apiFetch(`/documentos-alcance/${id}/versiones`)
 }
