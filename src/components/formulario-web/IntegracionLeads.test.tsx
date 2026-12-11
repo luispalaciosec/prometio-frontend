@@ -10,24 +10,35 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
   apiFetch,
 }))
 
+const leads = {
+  conectada: false, pagina_id: null, pagina_nombre: null, app_secret_configurado: false,
+  token_verificacion: "verifica", recibidos: 0, pendientes: 0, ultimo_error: null,
+}
 const ventas = { activo: false, desde: null, meta_configurado: true, enviadas: 0, con_error: 0 }
 
 describe("IntegracionLeads", () => {
   beforeEach(() => {
     apiFetch.mockReset()
     apiFetch.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === "/config/leads-entrada") return Promise.resolve({ configurada: false })
-      if (path === "/config/leads-entrada/clave") return Promise.resolve({ clave: "pk_leads_abc" })
+      if (path === "/config/meta-leads") {
+        return Promise.resolve(init?.method ? { ...leads, conectada: true, pagina_nombre: "Geeks" } : leads)
+      }
       return Promise.resolve(init?.method ? { ...ventas, activo: true } : ventas)
     })
   })
 
   const enviados = () => apiFetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([path]) => path)
 
-  it("muestra la clave recién generada", async () => {
+  it("conecta la página con los datos escritos", async () => {
     render(<IntegracionLeads />)
-    fireEvent.click(await screen.findByRole("button", { name: "Generar clave" }))
-    expect(await screen.findByDisplayValue("pk_leads_abc")).toBeTruthy()
+    fireEvent.change(await screen.findByLabelText("ID de la página de Facebook"), { target: { value: "123456" } })
+    fireEvent.change(screen.getByLabelText("Clave secreta de la app"), { target: { value: "s".repeat(32) } })
+    fireEvent.change(screen.getByLabelText("Token del usuario del sistema"), { target: { value: "t".repeat(40) } })
+    fireEvent.click(screen.getByRole("button", { name: "Conectar página" }))
+    expect(await screen.findByText("Conectada: Geeks")).toBeTruthy()
+    const [, init] = apiFetch.mock.calls.find(([path, i]) => path === "/config/meta-leads" && i?.method === "POST")!
+    expect(JSON.parse(String(init?.body))).toEqual({ pagina_id: "123456", app_secret: "s".repeat(32), token: "t".repeat(40) })
+    expect(screen.queryByLabelText("Clave secreta de la app")).toBeNull()
   })
 
   it("no envía ventas a Meta sin confirmar", async () => {

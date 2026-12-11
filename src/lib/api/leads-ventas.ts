@@ -11,16 +11,27 @@ export type VentasMeta = {
 export type TipoPublico = "clientes" | "potenciales"
 export type Publicos = Record<TipoPublico, { incluidos: number; sin_consentimiento: number }>
 
-export function getClaveEntrada(): Promise<{ configurada: boolean }> {
-  return apiFetch("/config/leads-entrada")
+export type MetaLeads = {
+  conectada: boolean
+  pagina_id: string | null
+  pagina_nombre: string | null
+  app_secret_configurado: boolean
+  token_verificacion: string
+  recibidos: number
+  pendientes: number
+  ultimo_error: string | null
 }
 
-export function generarClaveEntrada(): Promise<{ clave: string }> {
-  return apiFetch("/config/leads-entrada/clave", { method: "POST" })
+export function getMetaLeads(): Promise<MetaLeads> {
+  return apiFetch("/config/meta-leads")
 }
 
-export function revocarClaveEntrada(): Promise<void> {
-  return apiFetch("/config/leads-entrada/clave", { method: "DELETE" })
+export function conectarMetaLeads(body: { app_secret: string; token: string; pagina_id: string }): Promise<MetaLeads> {
+  return apiFetch("/config/meta-leads", { method: "POST", body: JSON.stringify(body) })
+}
+
+export function desconectarMetaLeads(): Promise<void> {
+  return apiFetch("/config/meta-leads", { method: "DELETE" })
 }
 
 export function getVentasMeta(): Promise<VentasMeta> {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Copy, KeyRound } from "lucide-react"
+import { Copy } from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
@@ -11,10 +11,11 @@ import { Label } from "@/components/ui/label"
 import { apiBase } from "@/lib/api-client"
 import {
   activarVentasMeta,
-  generarClaveEntrada,
-  getClaveEntrada,
+  conectarMetaLeads,
+  desconectarMetaLeads,
+  getMetaLeads,
   getVentasMeta,
-  revocarClaveEntrada,
+  type MetaLeads,
   type VentasMeta,
 } from "@/lib/api/leads-ventas"
 
@@ -41,101 +42,173 @@ function Copiable({ id, etiqueta, valor }: { id: string; etiqueta: string; valor
   )
 }
 
-function FormulariosNativos() {
-  const [configurada, setConfigurada] = useState<boolean | null>(null)
+const CAMPOS_CONEXION = [
+  { nombre: "pagina_id", etiqueta: "ID de la página de Facebook", tipo: "text", patron: "[0-9]{5,30}", ayuda: "Solo números." },
+  { nombre: "app_secret", etiqueta: "Clave secreta de la app", tipo: "password", minimo: 16, ayuda: "En Meta: Configuración de la app → Básica." },
+  {
+    nombre: "token",
+    etiqueta: "Token del usuario del sistema",
+    tipo: "password",
+    minimo: 20,
+    ayuda: "Con los permisos leads_retrieval, pages_show_list, pages_read_engagement, pages_manage_metadata y pages_manage_ads. Sumá ads_read para ver el nombre de la campaña.",
+  },
+] as const
+
+function ConexionForm({ onConectada, onCancelar }: { onConectada: (e: MetaLeads) => void; onCancelar?: () => void }) {
   const [error, setError] = useState<string | null>(null)
-  const [clave, setClave] = useState<string | null>(null)
-  const [confirmar, setConfirmar] = useState<"reemplazar" | "revocar" | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+
+  async function enviar(evento: React.FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const datos = new FormData(evento.currentTarget)
+    const valor = (campo: string) => String(datos.get(campo) ?? "").trim()
+    setOcupado(true)
+    setError(null)
+    try {
+      onConectada(await conectarMetaLeads({ pagina_id: valor("pagina_id"), app_secret: valor("app_secret"), token: valor("token") }))
+      toast.success("Página conectada.")
+    } catch (e) {
+      setError(mensaje(e))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <form onSubmit={enviar} className="space-y-3">
+      {CAMPOS_CONEXION.map((c) => (
+        <div key={c.nombre} className="space-y-1">
+          <Label htmlFor={`meta-${c.nombre}`}>{c.etiqueta}</Label>
+          <Input
+            id={`meta-${c.nombre}`}
+            name={c.nombre}
+            type={c.tipo}
+            required
+            pattern={"patron" in c ? c.patron : undefined}
+            minLength={"minimo" in c ? c.minimo : undefined}
+            inputMode={c.nombre === "pagina_id" ? "numeric" : undefined}
+            autoComplete={c.tipo === "password" ? "new-password" : "off"}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-describedby={`meta-${c.nombre}-ayuda`}
+          />
+          <p id={`meta-${c.nombre}-ayuda`} className="text-micro text-muted-foreground">
+            {c.ayuda}
+          </p>
+        </div>
+      ))}
+      {error ? (
+        <p role="alert" className="text-kicker text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={ocupado}>
+          {ocupado ? "Conectando…" : "Conectar página"}
+        </Button>
+        {onCancelar ? (
+          <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={onCancelar}>
+            Cancelar
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  )
+}
+
+function FormulariosMeta() {
+  const [estado, setEstado] = useState<MetaLeads | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [editando, setEditando] = useState(false)
+  const [confirmar, setConfirmar] = useState(false)
   const [ocupado, setOcupado] = useState(false)
 
   useEffect(() => {
-    getClaveEntrada()
-      .then((r) => setConfigurada(r.configurada))
+    getMetaLeads()
+      .then(setEstado)
       .catch((e: unknown) => setError(mensaje(e)))
   }, [])
 
-  async function ejecutar(accion: "generar" | "revocar") {
+  async function desconectar() {
     setOcupado(true)
     try {
-      if (accion === "generar") {
-        setClave((await generarClaveEntrada()).clave)
-        setConfigurada(true)
-      } else {
-        await revocarClaveEntrada()
-        setClave(null)
-        setConfigurada(false)
-        toast.success("Clave revocada.")
-      }
+      await desconectarMetaLeads()
+      setEstado((e) => e && { ...e, conectada: false, pagina_id: null, pagina_nombre: null })
+      toast.success("Página desconectada.")
     } catch (e) {
       toast.error(mensaje(e))
     } finally {
       setOcupado(false)
-      setConfirmar(null)
+      setConfirmar(false)
     }
   }
 
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-section">Formularios de Meta y TikTok</CardTitle>
+        <CardTitle className="text-section">Formularios de Meta</CardTitle>
         <CardDescription className="text-kicker">
-          Los leads de formularios de la plataforma entran por Zapier o Make y se asignan como los de la web.
+          Con la app de prometIO en Meta, los leads de tus formularios entran solos y se asignan como los de la web.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {error ? (
           <p className="text-kicker text-muted-foreground">{error}</p>
-        ) : configurada == null ? (
+        ) : !estado ? (
           <span className="inline-block h-5 w-28 animate-pulse rounded-full bg-muted" aria-hidden />
         ) : (
           <>
-            <Badge variant={configurada ? "success" : "warning"}>{configurada ? "Clave activa" : "Sin clave"}</Badge>
-            <Copiable id="leads-url" etiqueta="Dirección (POST, JSON)" valor={new URL(`${apiBase()}/leads/entrada`, window.location.origin).href} />
-            {clave ? (
-              <>
-                <Copiable id="leads-clave" etiqueta="Clave (cabecera X-Leads-Key)" valor={clave} />
-                <p className="text-kicker text-warning">Copiala ahora: no se vuelve a mostrar.</p>
-              </>
+            <Badge variant={estado.conectada ? "success" : "warning"}>
+              {estado.conectada ? `Conectada: ${estado.pagina_nombre ?? estado.pagina_id}` : "Sin conectar"}
+            </Badge>
+            {estado.conectada ? (
+              <p className="text-kicker tabular-nums">
+                {estado.recibidos} leads recibidos
+                {estado.pendientes ? ` · ${estado.pendientes} pendientes` : ""}
+              </p>
             ) : null}
-            <p className="text-kicker text-muted-foreground">
-              Campos: <span className="font-mono text-micro">plataforma</span> (meta o tiktok),{" "}
-              <span className="font-mono text-micro">lead_id, nombre_completo, email, telefono, empresa, producto_interes,
-              ciudad, campana, conjunto, anuncio, consentimiento_marketing</span>. Hace falta correo o teléfono.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                disabled={ocupado}
-                onClick={() => (configurada ? setConfirmar("reemplazar") : void ejecutar("generar"))}
-              >
-                <KeyRound className="size-4" strokeWidth={1.75} aria-hidden />
-                {configurada ? "Generar clave nueva" : "Generar clave"}
-              </Button>
-              {configurada ? (
-                <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => setConfirmar("revocar")}>
-                  Revocar
-                </Button>
-              ) : null}
+            {estado.ultimo_error ? <p className="text-kicker text-destructive">{estado.ultimo_error}</p> : null}
+
+            <div className="space-y-3">
+              <p className="text-kicker">En tu app de Meta, producto Webhooks → Page → campo leadgen, pegá:</p>
+              <Copiable id="meta-url" etiqueta="URL de devolución de llamada" valor={new URL(`${apiBase()}/webhooks/meta`, window.location.origin).href} />
+              <Copiable id="meta-verificacion" etiqueta="Token de verificación" valor={estado.token_verificacion} />
             </div>
+
+            {!estado.conectada || editando ? (
+              <ConexionForm
+                onConectada={(e) => {
+                  setEstado(e)
+                  setEditando(false)
+                }}
+                onCancelar={editando ? () => setEditando(false) : undefined}
+              />
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => setEditando(true)}>
+                  Cambiar conexión
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setConfirmar(true)}>
+                  Desconectar
+                </Button>
+              </div>
+            )}
           </>
         )}
       </CardContent>
-      <Dialog open={confirmar !== null} onOpenChange={(a) => !a && !ocupado && setConfirmar(null)}>
+      <Dialog open={confirmar} onOpenChange={(a) => !a && !ocupado && setConfirmar(false)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{confirmar === "revocar" ? "Revocar la clave" : "Reemplazar la clave"}</DialogTitle>
+            <DialogTitle>Desconectar la página</DialogTitle>
           </DialogHeader>
-          <p className="text-kicker">
-            La clave actual deja de funcionar al instante. Los leads de Meta y TikTok no entrarán hasta que Zapier o Make
-            tengan una clave válida.
-          </p>
+          <p className="text-kicker">Los leads de Meta dejan de entrar hasta que la conectes de nuevo.</p>
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={ocupado} onClick={() => setConfirmar(null)}>
+            <Button type="button" variant="outline" disabled={ocupado} onClick={() => setConfirmar(false)}>
               Cancelar
             </Button>
-            <Button type="button" disabled={ocupado} onClick={() => void ejecutar(confirmar === "revocar" ? "revocar" : "generar")}>
-              {confirmar === "revocar" ? "Revocar" : "Reemplazar"}
+            <Button type="button" disabled={ocupado} onClick={() => void desconectar()}>
+              Desconectar
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -238,7 +311,7 @@ export function IntegracionLeads() {
     <section className="space-y-4">
       <h2 className="text-section">Leads y ventas con las plataformas</h2>
       <div className="grid items-start gap-4 md:grid-cols-2">
-        <FormulariosNativos />
+        <FormulariosMeta />
         <VentasAMeta />
       </div>
     </section>
