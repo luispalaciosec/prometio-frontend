@@ -1,6 +1,7 @@
 /**
  * Fachada del pipeline de Oportunidad. Apunta al backend real (GET/PATCH /oportunidades).
  */
+import type { CambioEtapa } from "@/types/historial-etapas"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
 import { listPerfiles } from "@/lib/api/perfiles"
@@ -315,4 +316,9 @@ export async function reasignarOportunidad(input: ReasignarOportunidadInput): Pr
   } catch (error) {
     mapearError(error)
   }
+}
+
+/** Recorrido por etapas, del más viejo al actual. Puede venir vacío. */
+export function listHistorialEtapas(oportunidadId: string): Promise<CambioEtapa[]> {
+  return apiFetch(`/oportunidades/${oportunidadId}/historial-etapas`)
 }
