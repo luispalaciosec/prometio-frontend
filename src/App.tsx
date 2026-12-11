@@ -29,6 +29,7 @@ import { CumpleanosPage } from "@/pages/CumpleanosPage"
 import { LeadsPorAtenderPage } from "@/pages/LeadsPorAtenderPage"
 import { BandejaPage } from "@/pages/BandejaPage"
 import { CategoriasServicioPage } from "@/pages/CategoriasServicioPage"
+import { ContificoProductosPage } from "@/pages/ContificoProductosPage"
 import { CausasPerdidaPage } from "@/pages/CausasPerdidaPage"
 import { CalendarioPage } from "@/pages/CalendarioPage"
 import { ConfiguracionPage } from "@/pages/ConfiguracionPage"
@@ -395,6 +396,14 @@ export default function App() {
                 element={
                   <AdminRoute>
                     <TiposDocumentoPage />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/configuracion/contifico-productos"
+                element={
+                  <AdminRoute>
+                    <ContificoProductosPage />
                   </AdminRoute>
                 }
               />

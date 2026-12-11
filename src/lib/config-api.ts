@@ -4,10 +4,11 @@
 import { ApiError, apiFetch } from "@/lib/api-client"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { CausaPerdida } from "@/types/causa-perdida"
+import type { ContificoProductoPilar } from "@/types/contifico-producto-pilar"
 import type { ClienteMedios, ClienteMediosCreate } from "@/types/cliente-medios"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
-import type { Servicio } from "@/types/servicio"
+import type { Pilar, Servicio } from "@/types/servicio"
 import type { TarifaInterna } from "@/types/tarifa-interna"
 import type { TipoDocumento } from "@/types/tipo-documento"
 
@@ -340,4 +341,32 @@ export function updateParametrosGenerales(patch: ParametrosGeneralesUpdate): Pro
     method: "PATCH",
     body: JSON.stringify(patch),
   })
+}
+
+export function listContificoProductoPilar(): Promise<ContificoProductoPilar[]> {
+  return apiFetch("/config/contifico-producto-pilar")
+}
+
+/** Solo administrativo. */
+export function crearContificoProductoPilar(input: {
+  nombre_producto: string
+  pilar: Pilar
+}): Promise<ContificoProductoPilar> {
+  return apiFetch("/config/contifico-producto-pilar", {
+    method: "POST",
+    body: JSON.stringify({ nombre_producto: input.nombre_producto, pilar: input.pilar }),
+  })
+}
+
+/** Solo administrativo. El nombre no se edita: para corregirlo se borra y se crea de nuevo. */
+export function cambiarPilarContificoProducto(id: string, pilar: Pilar): Promise<ContificoProductoPilar> {
+  return apiFetch(`/config/contifico-producto-pilar/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ pilar }),
+  })
+}
+
+/** Solo administrativo. 204. */
+export function eliminarContificoProductoPilar(id: string): Promise<void> {
+  return apiFetch(`/config/contifico-producto-pilar/${id}`, { method: "DELETE" })
 }
