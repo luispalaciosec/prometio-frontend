@@ -11,6 +11,7 @@ import {
   type LineaCotizacionResumen,
 } from "@/components/documento-alcance-wizard/DocumentoAlcanceWizard"
 import { DocumentoAlcanceEstadoBadge } from "@/components/pipeline/DocumentoAlcanceEstadoBadge"
+import { DocumentoAlcanceVersiones } from "@/components/pipeline/DocumentoAlcanceVersiones"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -45,7 +46,6 @@ import {
   type AccionDocumentoAlcance,
 } from "@/lib/documento-alcance-transiciones"
 import { formatDateTime } from "@/lib/datetime-local"
-import { cn } from "@/lib/utils"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type { DocumentoAlcance } from "@/types/documento-alcance"
 import type { Perfil } from "@/types/perfil"
@@ -264,7 +264,6 @@ export function DocumentoAlcanceSection({
   }
 
   const lista = docs ?? []
-  const vigente = documentoVigente(lista)
   const sinDocs = docs !== null && lista.length === 0
   const puedeGenerar = lista.every((row) => !documentoUsable(row))
   const editable = documentoEditable(abierto)
@@ -330,29 +329,12 @@ export function DocumentoAlcanceSection({
         />
       ) : (
         <>
-          {lista.length > 1 ? (
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {lista.map((row) => {
-                const esVigente = vigente?.id === row.id
-                const seleccionado = abiertoId === row.id
-                return (
-                  <button
-                    key={row.id}
-                    type="button"
-                    onClick={() => setAbiertoId(row.id)}
-                    className={cn(
-                      "shrink-0 rounded-full border border-transparent px-3 py-1 text-micro",
-                      seleccionado && "border-primary/40 bg-muted",
-                    )}
-                  >
-                    v{row.version}
-                    {esVigente ? " · vigente" : ""}
-                    {" · "}
-                    {row.estado === "pendiente_aprobacion" ? "pendiente" : row.estado}
-                  </button>
-                )
-              })}
-            </div>
+          {abiertoId ? (
+            <DocumentoAlcanceVersiones
+              documentoId={abiertoId}
+              recarga={lista.map((row) => `${row.id}:${row.estado}`).join(",")}
+              onAbrir={setAbiertoId}
+            />
           ) : null}
 
           {abierto && draft ? (
