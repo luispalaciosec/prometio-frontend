@@ -40,6 +40,24 @@ function formatHoras(horas: number): string {
   return `${rounded} h`
 }
 
+function textoMotivos(alerta: Alerta): string[] {
+  const motivos = alerta.motivos?.length ? alerta.motivos : (["sin_actividad_reciente"] as const)
+  return motivos.map((motivo) => {
+    switch (motivo) {
+      case "sin_proxima_actividad":
+        return "Sin próxima actividad"
+      case "actividad_vencida":
+        return "Actividad vencida"
+      case "tiempo_en_etapa":
+        return `${alerta.dias_en_etapa} días en la etapa (máximo ${alerta.max_dias_en_etapa})`
+      default:
+        return alerta.umbral_alerta_horas == null
+          ? "Sin actividad reciente"
+          : `Sin actividad reciente (umbral ${formatHoras(alerta.umbral_alerta_horas)})`
+    }
+  })
+}
+
 export function AlertaLista({
   alertas,
   etapas,
@@ -88,7 +106,7 @@ export function AlertaLista({
       <EmptyState
         icon={Bell}
         title="Todo al día"
-        body="Ninguna oportunidad cruzó el umbral de estancamiento."
+        body="Ninguna oportunidad abierta rompe las reglas de su etapa."
       />
     )
   }
@@ -173,7 +191,7 @@ export function AlertaLista({
           body={
             hayFiltro
               ? "Ninguna alerta pasa esos filtros."
-              : "Ninguna oportunidad cruzó el umbral de estancamiento."
+              : "Ninguna oportunidad abierta rompe las reglas de su etapa."
           }
         />
       ) : (
@@ -181,12 +199,13 @@ export function AlertaLista({
           <TableHeader>
             <TableRow>
               <TableHead>Estado</TableHead>
+              <TableHead>Motivo</TableHead>
               <TableHead>Contacto</TableHead>
               <TableHead>Empresa</TableHead>
               <TableHead>Etapa</TableHead>
               <TableHead>Ejecutivo</TableHead>
               <TableHead>Última actividad</TableHead>
-              <TableHead className="text-right">Horas</TableHead>
+              <TableHead className="text-right whitespace-nowrap">Sin actividad</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -203,6 +222,11 @@ export function AlertaLista({
                 <TableCell>
                   <AlertaEstadoBadge estado={alerta.estado_alerta} />
                 </TableCell>
+                <TableCell className="min-w-48 whitespace-normal">
+                  {textoMotivos(alerta).map((texto) => (
+                    <p key={texto}>{texto}</p>
+                  ))}
+                </TableCell>
                 <TableCell className="text-ui-medium">{alerta.contactoNombre}</TableCell>
                 <TableCell>{alerta.empresaNombre}</TableCell>
                 <TableCell>{alerta.etapaNombre}</TableCell>
@@ -218,9 +242,6 @@ export function AlertaLista({
                   )}
                 >
                   {formatHoras(alerta.horas_transcurridas)}
-                  <span className="block text-kicker">
-                    umbral {formatHoras(alerta.umbral_alerta_horas)}
-                  </span>
                 </TableCell>
               </TableRow>
             ))}

@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -40,6 +41,12 @@ export function EtapasConfigPage() {
     )
   }, [])
 
+  const hayReglas = etapas?.some((row) => row.exige_proxima_actividad != null) ?? false
+
+  function patchRegla(id: string, cambio: Partial<EtapaPipeline>) {
+    setEtapas((prev) => prev?.map((row) => (row.id === id ? { ...row, ...cambio } : row)) ?? prev)
+  }
+
   function patchEtapa(
     id: string,
     field: "probabilidad_cierre_default_pct" | "umbral_alerta_horas",
@@ -70,6 +77,9 @@ export function EtapasConfigPage() {
         updateEtapaPipeline(row.id, {
           probabilidad_cierre_default_pct: row.probabilidad_cierre_default_pct,
           umbral_alerta_horas: row.umbral_alerta_horas,
+          ...(hayReglas
+            ? { exige_proxima_actividad: row.exige_proxima_actividad, max_dias_en_etapa: row.max_dias_en_etapa }
+            : {}),
         }),
       ),
     )
@@ -95,7 +105,7 @@ export function EtapasConfigPage() {
     <>
       <PageHeader
         title="Etapas y alertas"
-        description="Las 9 etapas son fijas: código, nombre y orden no se editan. Si el umbral de alerta queda vacío, esa etapa no genera alerta (cierres)."
+        description="Las 9 etapas son fijas: código, nombre y orden no se editan. Cada oportunidad en alerta muestra el motivo; los cierres no se vigilan."
         action={<Button onClick={() => void save()}>Guardar</Button>}
       />
       <div className="mb-6 max-w-lg space-y-2">
@@ -115,6 +125,7 @@ export function EtapasConfigPage() {
           Es global, no cambia por etapa. Si una oportunidad se queda sin actividad más allá del
           umbral de la etapa, entra en alerta. Si además supera umbral × este número (2 = el doble
           de horas), escala al supervisor.{" "}
+          {hayReglas ? "El máximo de días escala igual: máximo × este número. " : null}
           {general
             ? null
             : "Creá la fila en Márgenes e impuestos para poder editarlo."}
@@ -128,12 +139,18 @@ export function EtapasConfigPage() {
             <TableHead>Etapa</TableHead>
             <TableHead>Probabilidad de cierre (%)</TableHead>
             <TableHead>Umbral de alerta (horas)</TableHead>
+            {hayReglas ? (
+              <>
+                <TableHead>Máximo de días en la etapa</TableHead>
+                <TableHead>Exige próxima actividad</TableHead>
+              </>
+            ) : null}
           </TableRow>
         </TableHeader>
         {etapas == null ? (
           <TableBody>
             <TableRow>
-              <TableCell colSpan={5} className="p-0">
+              <TableCell colSpan={hayReglas ? 7 : 5} className="p-0">
                 <TableSkeleton rows={9} />
               </TableCell>
             </TableRow>
@@ -174,6 +191,36 @@ export function EtapasConfigPage() {
                   }
                 />
               </TableCell>
+              {hayReglas ? (
+                <>
+                  <TableCell>
+                    <Input
+                      type="number"
+                      min="1"
+                      max="3650"
+                      step="1"
+                      className="h-8 w-24"
+                      aria-label={`Máximo de días en ${row.nombre}`}
+                      value={row.max_dias_en_etapa ?? ""}
+                      placeholder="—"
+                      disabled={row.codigo.startsWith("cierre_")}
+                      onChange={(event) =>
+                        patchRegla(row.id, {
+                          max_dias_en_etapa: event.target.value === "" ? null : Number(event.target.value),
+                        })
+                      }
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Checkbox
+                      aria-label={`Exigir próxima actividad en ${row.nombre}`}
+                      checked={Boolean(row.exige_proxima_actividad)}
+                      disabled={row.codigo.startsWith("cierre_")}
+                      onCheckedChange={(v) => patchRegla(row.id, { exige_proxima_actividad: v === true })}
+                    />
+                  </TableCell>
+                </>
+              ) : null}
             </TableRow>
           ))}
         </TableBody>

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
 import { EmptyState } from "@/components/empty-state"
+import { IntegracionLeads } from "@/components/formulario-web/IntegracionLeads"
 import { TableSkeleton } from "@/components/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -337,6 +338,8 @@ export function MedicionTab() {
           </p>
         </div>
       </section>
+
+      <IntegracionLeads />
 
       <section className="max-w-2xl space-y-6">
         <h2 className="text-section">Configuración</h2>

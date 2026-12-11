@@ -31,7 +31,8 @@ export function listEtapasPipeline(): Promise<EtapaPipeline[]> {
 
 export function updateEtapaPipeline(
   id: string,
-  patch: Pick<EtapaPipeline, "probabilidad_cierre_default_pct" | "umbral_alerta_horas">,
+  patch: Pick<EtapaPipeline, "probabilidad_cierre_default_pct" | "umbral_alerta_horas"> &
+    Partial<Pick<EtapaPipeline, "exige_proxima_actividad" | "max_dias_en_etapa">>,
 ): Promise<EtapaPipeline> {
   return apiFetch(`/config/etapas-pipeline/${id}`, {
     method: "PATCH",
