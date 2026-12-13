@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -83,6 +83,15 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState<"password" | "google" | "reset" | null>(null)
   const [vista, setVista] = useState<"entrar" | "olvide">("entrar")
   const [enlaceEnviado, setEnlaceEnviado] = useState(false)
+  const botonOlvidePassword = useRef<HTMLButtonElement>(null)
+  const devolverFoco = useRef(false)
+
+  useEffect(() => {
+    if (vista === "entrar" && devolverFoco.current) {
+      devolverFoco.current = false
+      botonOlvidePassword.current?.focus()
+    }
+  }, [vista])
 
   async function handleResetPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -94,7 +103,7 @@ export function LoginPage() {
     }
 
     setSubmitting("reset")
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/restablecer`,
     })
     setSubmitting(null)
@@ -108,6 +117,7 @@ export function LoginPage() {
   }
 
   function volverAEntrar() {
+    devolverFoco.current = true
     setVista("entrar")
     setEnlaceEnviado(false)
     setError(null)
@@ -195,45 +205,42 @@ export function LoginPage() {
         <CardContent>
           {vista === "olvide" ? (
             enlaceEnviado ? (
-              <>
-          <div className="flex flex-col gap-4">
-            <p className="text-sm" role="status">
-              Si ese correo tiene cuenta, te llegará un enlace para crear una contraseña nueva.
-            </p>
-            <Button type="button" variant="outline" className="h-9 w-full" onClick={volverAEntrar}>
-              Volver a iniciar sesión
-            </Button>
-          </div>
-              </>
+              <div className="flex flex-col gap-4">
+                <p className="text-sm" role="status">
+                  Si ese correo tiene cuenta, te llegará un enlace para crear una contraseña nueva.
+                </p>
+                <Button type="button" variant="outline" className="h-9 w-full" onClick={volverAEntrar}>
+                  Volver a iniciar sesión
+                </Button>
+              </div>
             ) : (
-              <>
-          <form className="flex flex-col gap-4" onSubmit={handleResetPassword}>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email">Correo</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="h-9"
-                placeholder="peter.m@example.com"
-              />
-            </div>
-            {error ? (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            ) : null}
-            <Button type="submit" className="h-9 w-full" disabled={submitting !== null}>
-              {submitting === "reset" ? <Loader2 className="animate-spin" /> : "Enviar enlace"}
-            </Button>
-            <Button type="button" variant="ghost" className="h-9 w-full" onClick={volverAEntrar}>
-              Volver a iniciar sesión
-            </Button>
-          </form>
-              </>
+              <form className="flex flex-col gap-4" onSubmit={handleResetPassword}>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="email">Correo</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    autoFocus
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="h-9"
+                    placeholder="peter.m@example.com"
+                  />
+                </div>
+                {error ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+                <Button type="submit" className="h-9 w-full" disabled={submitting !== null}>
+                  {submitting === "reset" ? <Loader2 className="animate-spin" /> : "Enviar enlace"}
+                </Button>
+                <Button type="button" variant="ghost" className="h-9 w-full" onClick={volverAEntrar}>
+                  Volver a iniciar sesión
+                </Button>
+              </form>
             )
           ) : (
             <>
@@ -269,6 +276,7 @@ export function LoginPage() {
               </p>
             ) : null}
             <button
+              ref={botonOlvidePassword}
               type="button"
               className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               onClick={() => {

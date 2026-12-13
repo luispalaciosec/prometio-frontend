@@ -86,6 +86,19 @@ describe("LoginPage: recuperar contraseña", () => {
     })
   })
 
+  it("envía el correo sin espacios sobrantes", async () => {
+    auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null })
+    renderLogin()
+
+    fireEvent.click(await screen.findByRole("button", { name: "¿Olvidaste tu contraseña?" }))
+    fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "  nadie@example.com  " } })
+    fireEvent.click(screen.getByRole("button", { name: "Enviar enlace" }))
+
+    await waitFor(() =>
+      expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("nadie@example.com", expect.anything()),
+    )
+  })
+
   it("avisa con un toast si falla el envío y no muestra el mensaje neutro", async () => {
     auth.resetPasswordForEmail.mockResolvedValue({ data: null, error: new Error("Demasiados intentos") })
     renderLogin()

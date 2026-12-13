@@ -52,6 +52,8 @@ describe("RestablecerPage", () => {
     renderPage("/restablecer?token_hash=abc&type=recovery")
 
     expect(await screen.findByText(MENSAJE_VENCIDO)).toBeTruthy()
+    expect(screen.getByText("Este enlace ya no sirve.")).toBeTruthy()
+    expect(screen.queryByText(/Elige la contraseña/)).toBeNull()
     expect(screen.getByRole("link", { name: "Ir al inicio de sesión" })).toBeTruthy()
   })
 

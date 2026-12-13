@@ -134,7 +134,7 @@ export function InicioMarketingPage() {
       {error ? (
         <EmptyState
           icon={TriangleAlert}
-          title="Sin datos"
+          title="No se pudo cargar"
           body={error}
           action={<Button type="button" variant="outline" onClick={cargar}>Reintentar</Button>}
         />
