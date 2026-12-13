@@ -32,6 +32,7 @@ import { HORAS_LABORALES_MES_DEFAULT } from "@/lib/costo-interno"
 import { useAuthStore } from "@/store/auth-store"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
+import { usaPilares as empresaUsaPilares } from "@/lib/instancia"
 import type { Servicio } from "@/types/servicio"
 import type { TarifaInterna } from "@/types/tarifa-interna"
 import type { TipoDocumento } from "@/types/tipo-documento"
@@ -126,6 +127,7 @@ export function ServicioWizardPage() {
   const indice = visibles.indexOf(paso)
   const esUltimo = indice === visibles.length - 1
   const archivado = current.estado === "archivado"
+  const conPilares = empresaUsaPilares(defaults)
   const horasLaboralesMes = defaults?.horas_laborales_mes ?? HORAS_LABORALES_MES_DEFAULT
 
   function update(updater: (prev: Servicio) => Servicio) {
@@ -169,7 +171,7 @@ export function ServicioWizardPage() {
       toast.error("El nombre es obligatorio para guardar el borrador.")
       return null
     }
-    if (!current.id && !current.pilar) {
+    if (conPilares && !current.id && !current.pilar) {
       toast.error("El pilar es obligatorio en servicios nuevos.")
       return null
     }
@@ -297,6 +299,7 @@ export function ServicioWizardPage() {
           setDraft={update}
           categorias={categorias}
           esNuevo={!draft.id}
+          usaPilares={conPilares}
         />
       ) : null}
       {paso === 2 ? <PasoModeloCobro draft={draft} setDraft={update} /> : null}
@@ -322,7 +325,12 @@ export function ServicioWizardPage() {
         />
       ) : null}
       {paso === 8 ? (
-        <PasoRevision draft={draft} tarifas={tarifas} horasLaboralesMes={horasLaboralesMes} />
+        <PasoRevision
+          draft={draft}
+          tarifas={tarifas}
+          horasLaboralesMes={horasLaboralesMes}
+          usaPilares={conPilares}
+        />
       ) : null}
 
       <div className="mt-8 flex items-center gap-2">

@@ -45,11 +45,13 @@ export function PasoDatosBasicos({
   setDraft,
   categorias,
   esNuevo,
+  usaPilares = true,
 }: {
   draft: Servicio
   setDraft: SetDraft
   categorias: CategoriaServicio[]
   esNuevo: boolean
+  usaPilares?: boolean
 }) {
   return (
     <div className="grid max-w-lg gap-4">
@@ -96,35 +98,37 @@ export function PasoDatosBasicos({
             : "Elegí una categoría del catálogo. Para agregar una nueva, usá la pestaña Categorías."}
         </CampoAyuda>
       </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="pilar">Pilar</Label>
-        <Select
-          value={draft.pilar ?? SIN_PILAR}
-          onValueChange={(value) =>
-            setDraft((prev) => ({
-              ...prev,
-              pilar: value === SIN_PILAR ? null : (value as Pilar),
-            }))
-          }
-        >
-          <SelectTrigger id="pilar">
-            <SelectValue placeholder={esNuevo ? "Elegí un pilar" : "Sin pilar"} />
-          </SelectTrigger>
-          <SelectContent>
-            {!esNuevo ? <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem> : null}
-            {PILARES.map((item) => (
-              <SelectItem key={item} value={item}>
-                {PILAR_LABELS[item]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <CampoAyuda>
-          {esNuevo
-            ? "Obligatorio en servicios nuevos: Marca, Crecimiento, Transformación o Transversal."
-            : "Opcional al editar servicios existentes que todavía no tienen pilar asignado."}
-        </CampoAyuda>
-      </div>
+      {usaPilares ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="pilar">Pilar</Label>
+          <Select
+            value={draft.pilar ?? SIN_PILAR}
+            onValueChange={(value) =>
+              setDraft((prev) => ({
+                ...prev,
+                pilar: value === SIN_PILAR ? null : (value as Pilar),
+              }))
+            }
+          >
+            <SelectTrigger id="pilar">
+              <SelectValue placeholder={esNuevo ? "Elegí un pilar" : "Sin pilar"} />
+            </SelectTrigger>
+            <SelectContent>
+              {!esNuevo ? <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem> : null}
+              {PILARES.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {PILAR_LABELS[item]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <CampoAyuda>
+            {esNuevo
+              ? "Obligatorio en servicios nuevos: Marca, Crecimiento, Transformación o Transversal."
+              : "Opcional al editar servicios existentes que todavía no tienen pilar asignado."}
+          </CampoAyuda>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor="descripcion">Descripción</Label>
         <Textarea
@@ -596,10 +600,12 @@ export function PasoRevision({
   draft,
   tarifas,
   horasLaboralesMes = HORAS_LABORALES_MES_DEFAULT,
+  usaPilares = true,
 }: {
   draft: Servicio
   tarifas: TarifaInterna[]
   horasLaboralesMes?: number
+  usaPilares?: boolean
 }) {
   const total = costoInterno(draft.estimacion_interna_por_rol, tarifas, horasLaboralesMes)
   return (
@@ -612,10 +618,12 @@ export function PasoRevision({
         <dt className="text-muted-foreground">Categoría</dt>
         <dd>{draft.categoria_nombre || "—"}</dd>
       </div>
-      <div>
-        <dt className="text-muted-foreground">Pilar</dt>
-        <dd>{draft.pilar ? PILAR_LABELS[draft.pilar] : "—"}</dd>
-      </div>
+      {usaPilares ? (
+        <div>
+          <dt className="text-muted-foreground">Pilar</dt>
+          <dd>{draft.pilar ? PILAR_LABELS[draft.pilar] : "—"}</dd>
+        </div>
+      ) : null}
       <div>
         <dt className="text-muted-foreground">Descripción</dt>
         <dd>{draft.descripcion || "—"}</dd>

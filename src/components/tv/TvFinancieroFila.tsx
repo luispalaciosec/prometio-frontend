@@ -25,9 +25,14 @@ export function TvFinancieroFila({
         ? "Contífico temporalmente no disponible"
         : undefined
 
+  // Sin datos todavía se reserva el lugar; con datos, `null` es una empresa que no usa pilares.
+  const mostrarPilares = !datos || datos.facturacion_por_pilar !== null
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        className={`grid gap-3 sm:grid-cols-2 ${mostrarPilares ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}
+      >
         <KpiCard
           title="Facturado mes"
           value={datos ? formatMoney(datos.facturado_mes_actual) : "—"}
@@ -62,21 +67,23 @@ export function TvFinancieroFila({
           tone="bg-highlight/15 text-highlight"
           density="tv"
         />
-        <div className="surface-card p-4">
-          <p className="text-kicker">Facturación por pilar</p>
-          <p className="mb-3 text-micro text-muted-foreground">Sin IVA · mes actual</p>
-          {datos ? (
-            <TvFacturacionPilarBarras pilares={datos.facturacion_por_pilar} />
-          ) : (
-            <p className="text-kicker text-muted-foreground">—</p>
-          )}
-          {avisoContifico ? (
-            <p className="mt-3 flex items-start gap-1.5 text-micro text-warning">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              {avisoContifico}
-            </p>
-          ) : null}
-        </div>
+        {mostrarPilares ? (
+          <div className="surface-card p-4">
+            <p className="text-kicker">Facturación por pilar</p>
+            <p className="mb-3 text-micro text-muted-foreground">Sin IVA · mes actual</p>
+            {datos?.facturacion_por_pilar ? (
+              <TvFacturacionPilarBarras pilares={datos.facturacion_por_pilar} />
+            ) : (
+              <p className="text-kicker text-muted-foreground">—</p>
+            )}
+            {avisoContifico ? (
+              <p className="mt-3 flex items-start gap-1.5 text-micro text-warning">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                {avisoContifico}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   )

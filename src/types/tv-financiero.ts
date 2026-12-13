@@ -9,7 +9,8 @@ export type TvFinanciero = {
   facturado_mes_actual: number
   pendiente_por_facturar_aproximado: number
   cotizaciones_pendientes_aproximado: number
-  facturacion_por_pilar: FacturacionPorPilar
+  /** `null` cuando la empresa no usa pilares. */
+  facturacion_por_pilar: FacturacionPorPilar | null
 }
 
 export const PILAR_FINANCIERO_ORDEN: (Pilar | "sin_clasificar")[] = [

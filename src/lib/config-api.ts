@@ -79,7 +79,10 @@ function cuerpoServicio(
     requiere_documento_alcance: input.requiere_documento_alcance === true,
   }
   if (mode === "create") {
-    body.pilar = input.pilar
+    // Sin pilar se omite: la empresa que no los usa no lo manda, y si sí los usa el backend responde 422.
+    if (input.pilar != null) {
+      body.pilar = input.pilar
+    }
   } else {
     body.pilar = input.pilar ?? null
     // El alta no lo acepta (se mapea una vez que el servicio existe).
@@ -182,12 +185,14 @@ export function upsertCategoriaServicio(input: {
       body: JSON.stringify(body),
     })
   }
-  if (input.pilar == null) {
-    return Promise.reject(new Error("El pilar es obligatorio al crear una categoría."))
+  // Sin pilar se omite: lo exige el backend solo si la empresa usa pilares (422 «Elegí un pilar»).
+  const body: { nombre: string; pilar?: CategoriaServicio["pilar"] } = { nombre: input.nombre.trim() }
+  if (input.pilar != null) {
+    body.pilar = input.pilar
   }
   return apiFetch("/config/categorias-servicio", {
     method: "POST",
-    body: JSON.stringify({ nombre: input.nombre.trim(), pilar: input.pilar }),
+    body: JSON.stringify(body),
   })
 }
 
