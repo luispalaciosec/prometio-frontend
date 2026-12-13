@@ -3,6 +3,7 @@ import type {
   AgruparAtribucion,
   GastoPauta,
   GastoPautaNuevo,
+  InicioMarketing,
   ModeloAtribucion,
   ReporteAtribucion,
 } from "@/types/atribucion"
@@ -34,4 +35,8 @@ export function importarGastoPauta(csv: string): Promise<{ importados: number; m
     headers: { "Content-Type": "text/csv; charset=utf-8" },
     body: csv,
   })
+}
+
+export function getInicioMarketing(): Promise<InicioMarketing> {
+  return apiFetch("/atribucion/inicio-marketing")
 }

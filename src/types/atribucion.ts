@@ -40,3 +40,24 @@ export interface GastoPauta {
 }
 
 export type GastoPautaNuevo = Omit<GastoPauta, "id">
+
+export interface InicioMarketingConteo {
+  nombre: string
+  leads: number
+}
+
+export interface InicioMarketingMedicion {
+  plataforma: "meta" | "ga4"
+  configurada: boolean
+  ultimo_evento: { fecha: string; exito: boolean; mensaje_error: string | null } | null
+  fallos_7d: number
+}
+
+/** GET /atribucion/inicio-marketing */
+export interface InicioMarketing {
+  leads_7d: number
+  leads_30d: number
+  por_origen: InicioMarketingConteo[]
+  por_campana: InicioMarketingConteo[]
+  medicion: InicioMarketingMedicion[]
+}
