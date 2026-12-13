@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { ContactoRecorrido } from "@/components/contactos/ContactoRecorrido"
+import { EliminarDatosContacto } from "@/components/contactos/EliminarDatosContacto"
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
 import { DetailSkeleton } from "@/components/skeleton"
 import { EntityAvatar } from "@/components/entity-avatar"
@@ -60,6 +61,8 @@ export function ContactoPage() {
   const [guardando, setGuardando] = useState(false)
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
   const [enriqueciendo, setEnriqueciendo] = useState(false)
+  // Tras borrar los datos, actividades y recorrido se vuelven a pedir.
+  const [version, setVersion] = useState(0)
 
   async function reload(contactoId: string) {
     setContacto(null)
@@ -165,6 +168,18 @@ export function ContactoPage() {
     }
   }
 
+  async function datosEliminados() {
+    if (!id) {
+      return
+    }
+    setVersion((actual) => actual + 1)
+    try {
+      aplicar(await getContacto(id))
+    } catch {
+      toast.error("Los datos se eliminaron, pero no se pudo actualizar la ficha. Recargá la página.")
+    }
+  }
+
   async function enriquecer() {
     if (!id) {
       return
@@ -254,12 +269,13 @@ export function ContactoPage() {
       />
       <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
         <ActividadesSection
+          key={`actividades-${version}`}
           oportunidadId={searchParams.get("oportunidad")}
           contactoId={contacto.id}
           listarPor="contacto"
           reportarInicial={reportar == null ? undefined : { tipo: esTipoManual(reportar) ? reportar : undefined }}
         />
-        <ContactoRecorrido contactoId={contacto.id} />
+        <ContactoRecorrido key={`recorrido-${version}`} contactoId={contacto.id} />
       </div>
       <section className="mb-8 space-y-4">
         <h2 className="text-section">Datos</h2>
@@ -364,6 +380,14 @@ export function ContactoPage() {
             <Field label="utm_campaign" value={contacto.utm_campaign} />
           </dl>
         </section>
+      ) : null}
+      {esAdmin ? (
+        <EliminarDatosContacto
+          key={contacto.id}
+          contactoId={contacto.id}
+          nombre={contacto.nombre_completo}
+          onEliminado={() => void datosEliminados()}
+        />
       ) : null}
     </>
   )
