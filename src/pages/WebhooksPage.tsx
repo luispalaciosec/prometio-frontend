@@ -63,6 +63,7 @@ function draftVacio(): Draft {
 export function WebhooksPage() {
   const [eventos, setEventos] = useState<EventoWebhookInfo[]>([])
   const [rows, setRows] = useState<OrganizacionWebhook[] | null>(null)
+  const [errorCarga, setErrorCarga] = useState(false)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>(() => draftVacio())
   const [guardando, setGuardando] = useState(false)
@@ -71,7 +72,13 @@ export function WebhooksPage() {
   const [rotando, setRotando] = useState(false)
 
   async function reload() {
-    setRows(await listOrganizacionWebhooks())
+    try {
+      setRows(await listOrganizacionWebhooks())
+      setErrorCarga(false)
+    } catch {
+      toast.error("No se pudieron cargar los webhooks.")
+      setErrorCarga(true)
+    }
   }
 
   useEffect(() => {
@@ -172,7 +179,14 @@ export function WebhooksPage() {
         (<span className="font-mono text-micro">sha256=…</span>) con el secreto generado al crear el webhook.
       </p>
 
-      {rows == null ? (
+      {rows == null && errorCarga ? (
+        <div role="alert" className="flex items-center gap-3 text-kicker">
+          <span>No se pudieron cargar los webhooks.</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => void reload()}>
+            Reintentar
+          </Button>
+        </div>
+      ) : rows == null ? (
         <TableSkeleton />
       ) : rows.length === 0 ? (
         <EmptyState

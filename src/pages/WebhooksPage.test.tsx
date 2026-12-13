@@ -62,6 +62,16 @@ describe("WebhooksPage", () => {
     await screen.findByText("Secreto del webhook")
   })
 
+  it("si la lista falla, avisa y ofrece reintentar en vez de quedarse cargando", async () => {
+    api.listOrganizacionWebhooks.mockRejectedValueOnce(new Error("boom"))
+    render(<WebhooksPage />)
+    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect(screen.getByText("No se pudieron cargar los webhooks.", { selector: "span" })).toBeTruthy()
+    api.listOrganizacionWebhooks.mockResolvedValue([fila("empresa.creada")])
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }))
+    expect(await screen.findByText("Empresa creada")).toBeTruthy()
+  })
+
   it("muestra el nombre legible del evento en la lista", async () => {
     api.listOrganizacionWebhooks.mockResolvedValue([fila("empresa.creada")])
     render(<WebhooksPage />)

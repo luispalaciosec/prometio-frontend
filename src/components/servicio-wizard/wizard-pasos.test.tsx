@@ -10,7 +10,7 @@ describe("PasoConfigFee", () => {
     expect(screen.getByLabelText("Monto del fee (USD)")).toBeTruthy()
     expect(screen.getByLabelText("Duración mínima")).toBeTruthy()
     expect(screen.getByLabelText("Ciclo de renovación")).toBeTruthy()
-    expect(screen.getByText("Cuántos ciclos como mínimo. Aparece en el documento de alcance.")).toBeTruthy()
+    expect(screen.getByText("Cuántos meses como mínimo. Aparece en el documento de alcance.")).toBeTruthy()
     expect(screen.queryByText(/pendiente de definir/i)).toBeNull()
     expect(screen.queryByText("ciclo_renovacion")).toBeNull()
   })

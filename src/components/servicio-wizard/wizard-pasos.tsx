@@ -328,7 +328,7 @@ export function PasoConfigFee({
           value={fee.duracion_minima}
           onChange={(event) => patch({ duracion_minima: Number(event.target.value) })}
         />
-        <CampoAyuda>Cuántos ciclos como mínimo. Aparece en el documento de alcance.</CampoAyuda>
+        <CampoAyuda>Cuántos meses como mínimo. Aparece en el documento de alcance.</CampoAyuda>
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="ciclo_renovacion">Ciclo de renovación</Label>
