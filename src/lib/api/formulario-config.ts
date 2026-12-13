@@ -15,6 +15,7 @@ import type {
 } from "@/types/formulario-campo"
 import type { FormularioMeta } from "@/types/formulario-meta"
 import type {
+  EventoWebhookInfo,
   OrganizacionWebhook,
   OrganizacionWebhookCreate,
   OrganizacionWebhookCreateResponse,
@@ -48,6 +49,10 @@ export function updateFormularioCampo(
 
 export function deleteFormularioCampo(id: string): Promise<void> {
   return apiFetch(`/config/formulario-campos/${id}`, { method: "DELETE" })
+}
+
+export function listEventosWebhook(): Promise<EventoWebhookInfo[]> {
+  return apiFetch("/config/organizacion-webhooks/eventos")
 }
 
 export function listOrganizacionWebhooks(): Promise<OrganizacionWebhook[]> {

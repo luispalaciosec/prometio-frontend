@@ -34,7 +34,7 @@ export function FormularioWebPage() {
     <>
       <PageHeader
         title="Formulario web"
-        description="Widget público: snippet, campos, look & feel, webhooks y medición."
+        description="Widget público: snippet, campos, look & feel y medición."
         action={
           <Button type="button" variant="outline" asChild>
             <a href={formularioDemoUrl()} target="_blank" rel="noreferrer">

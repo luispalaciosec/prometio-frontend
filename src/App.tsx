@@ -68,6 +68,7 @@ import { TimelinePage } from "@/pages/TimelinePage"
 import { CuentaPage } from "@/pages/CuentaPage"
 import { UsuariosPage } from "@/pages/UsuariosPage"
 import { FormularioWebPage } from "@/pages/FormularioWebPage"
+import { WebhooksPage } from "@/pages/WebhooksPage"
 import { LinkedInCriteriosPage } from "@/pages/LinkedInCriteriosPage"
 import { ProspeccionLinkedInLayout } from "@/components/prospeccion/ProspeccionLinkedInLayout"
 import { ProspeccionLinkedInPage } from "@/pages/ProspeccionLinkedInPage"
@@ -468,6 +469,14 @@ export default function App() {
                 element={
                   <AdminRoute>
                     <FormularioWebPage />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/configuracion/webhooks"
+                element={
+                  <AdminRoute>
+                    <WebhooksPage />
                   </AdminRoute>
                 }
               />
