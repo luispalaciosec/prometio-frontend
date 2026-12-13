@@ -11,7 +11,26 @@ export default defineConfig(({ command, mode }) => {
   const proxyTarget = env.DEV_API_PROXY_TARGET?.replace(/\/$/, "") ?? ""
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        // La demo pública usa el backend de este despliegue; nunca uno recibido por la URL.
+        name: "formulario-demo-api",
+        transformIndexHtml(html: string) {
+          const api = env.VITE_API_URL?.replace(/\/$/, "") || (command === "serve" ? "/api-backend" : "")
+          return html.replaceAll("__DEMO_API_URL__", api)
+        },
+      },
+    ],
+    build: {
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, "index.html"),
+          formularioDemo: path.resolve(__dirname, "formulario-demo/index.html"),
+        },
+      },
+    },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

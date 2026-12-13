@@ -175,8 +175,8 @@
         <section aria-label="Formulario embebido">
           <!-- Snippet real (FormularioWebPage) -->
           <p class="footnote" id="demo-sin-api" hidden>
-            Falta el parámetro <code class="inline">api</code>. Abrí esta demo desde prometIO → Configuración →
-            Formulario web.
+            Esta demo se construyó sin <code class="inline">VITE_API_URL</code>, así que no sabe a qué backend
+            conectarse.
           </p>
         </section>
         <aside class="panel" aria-label="Parámetros UTM de la URL">
@@ -242,11 +242,7 @@
 
       function demoUrl(extra) {
         const url = new URL(window.location.href)
-        const api = url.searchParams.get("api")
         url.search = extra
-        if (api) {
-          url.searchParams.set("api", api)
-        }
         return url.toString()
       }
 
@@ -259,20 +255,11 @@
 
       renderUtmPanel()
 
-      // El widget sale del mismo origen que esta página; el backend llega por ?api= (lo agrega prometIO al
-      // abrir la demo). Solo se aceptan URLs http(s) o rutas del mismo origen.
+      // El widget sale del mismo origen que esta página; el backend es el de este despliegue
+      // (VITE_API_URL en el build), no se acepta desde la URL.
       function montarWidget() {
-        const api = new URLSearchParams(window.location.search).get("api")
-        let valida = false
-        if (api) {
-          try {
-            const url = new URL(api, window.location.origin)
-            valida = url.protocol === "https:" || url.origin === window.location.origin
-          } catch {
-            valida = false
-          }
-        }
-        if (!valida) {
+        const api = "__DEMO_API_URL__"
+        if (!api || api.startsWith("__")) {
           document.getElementById("demo-sin-api").hidden = false
           return
         }
@@ -280,7 +267,7 @@
         script.src = "/widget/prometio-form.js"
         script.onload = () => {
           const widget = document.createElement("prometio-formulario")
-          widget.setAttribute("api", api)
+          widget.setAttribute("api", api + "/formulario")
           document.querySelector('section[aria-label="Formulario embebido"]').append(widget)
         }
         document.head.append(script)

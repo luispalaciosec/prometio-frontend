@@ -5,6 +5,13 @@
 
   /** Respaldo (clave de la primera instancia): se usa si la marca pública no trae `hcaptcha_site_key` o no carga. */
   const HCAPTCHA_SITE_KEY_RESPALDO = "0f7cabfa-c2ba-414e-ade0-2b2472222c96";
+  /** Señal que aborta a los `ms`; sin soporte (navegadores viejos) devuelve undefined y el fetch no tiene tope. */
+  function senalConTimeout(ms) {
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      return AbortSignal.timeout(ms);
+    }
+    return undefined;
+  }
   const HCAPTCHA_SCRIPT = "https://js.hcaptcha.com/1/api.js";
 
   // Atribución: de qué anuncio o página vino la persona. Se captura al cargar el script en CUALQUIER página del sitio
@@ -816,7 +823,7 @@
 
       const [marcaResult, camposResult, hcaptchaResult] = await Promise.allSettled([
         marcaUrl
-          ? fetch(marcaUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) })
+          ? fetch(marcaUrl, { headers: { Accept: "application/json" }, signal: senalConTimeout(8000) })
           : Promise.reject(),
         camposUrl ? fetch(camposUrl, { headers: { Accept: "application/json" } }) : Promise.reject(),
         cargarHcaptchaScript(),

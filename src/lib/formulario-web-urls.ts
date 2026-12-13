@@ -59,7 +59,7 @@ export function widgetScriptUrl(origin = typeof window !== "undefined" ? window.
 }
 
 export function formularioDemoUrl(origin = typeof window !== "undefined" ? window.location.origin : ""): string {
-  return `${origin}/formulario-demo?api=${encodeURIComponent(formularioPostUrl())}`
+  return `${origin}/formulario-demo`
 }
 
 export function buildSnippet(origin = typeof window !== "undefined" ? window.location.origin : ""): string {
