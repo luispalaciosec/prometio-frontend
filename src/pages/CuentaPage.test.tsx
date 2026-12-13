@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -11,6 +11,12 @@ vi.mock("@/lib/supabase", () => ({
 }))
 vi.mock("@/lib/api/basecamp", () => ({ getEstadoBasecamp: vi.fn() }))
 vi.mock("@/lib/api/google-calendar", () => ({ getEstadoCalendar: vi.fn() }))
+
+const { getMiPerfil, actualizarMiPerfil } = vi.hoisted(() => ({
+  getMiPerfil: vi.fn(),
+  actualizarMiPerfil: vi.fn(),
+}))
+vi.mock("@/lib/api/perfil-admin", () => ({ getMiPerfil, actualizarMiPerfil }))
 
 function conIdentidades(providers: string[]) {
   useAuthStore.setState({
@@ -26,6 +32,7 @@ function conIdentidades(providers: string[]) {
 
 describe("CuentaPage: contraseña", () => {
   beforeEach(() => {
+    getMiPerfil.mockResolvedValue({ telefono: null, linkedin_url: null })
     useAuthStore.setState({ perfil: null, user: null })
   })
 
@@ -37,5 +44,34 @@ describe("CuentaPage: contraseña", () => {
   it("muestra la sección si tiene identidad de correo", () => {
     conIdentidades(["google", "email"])
     expect(screen.getByRole("heading", { name: "Contraseña" })).toBeTruthy()
+  })
+})
+
+describe("CuentaPage: teléfono y LinkedIn", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAuthStore.setState({ perfil: null, user: null })
+    getMiPerfil.mockResolvedValue({ telefono: "0991112222", linkedin_url: null })
+  })
+
+  it("guarda solo el teléfono cuando es lo único que cambió", async () => {
+    actualizarMiPerfil.mockResolvedValue({ telefono: "+593 99 333 4444", linkedin_url: null })
+    conIdentidades(["google"])
+    const campo = (await screen.findByLabelText("Teléfono")) as HTMLInputElement
+    await waitFor(() => expect(campo.value).toBe("0991112222"))
+    fireEvent.change(campo, { target: { value: " +593 99 333 4444 " } })
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
+    await waitFor(() => expect(actualizarMiPerfil).toHaveBeenCalledTimes(1))
+    expect(actualizarMiPerfil).toHaveBeenCalledWith({ telefono: "+593 99 333 4444" })
+  })
+
+  it("muestra el mensaje del backend cuando rechaza el dato", async () => {
+    actualizarMiPerfil.mockRejectedValue(new Error("El LinkedIn debe empezar con https://"))
+    conIdentidades(["google"])
+    const campo = (await screen.findByLabelText("LinkedIn")) as HTMLInputElement
+    await waitFor(() => expect(campo.disabled).toBe(false))
+    fireEvent.change(campo, { target: { value: "http://linkedin.com/in/yo" } })
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
+    expect((await screen.findByRole("alert")).textContent).toContain("El LinkedIn debe empezar con https://")
   })
 })

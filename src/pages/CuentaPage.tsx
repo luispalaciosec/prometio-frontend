@@ -8,8 +8,11 @@ import { KindMark } from "@/components/kind-mark"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { getEstadoBasecamp } from "@/lib/api/basecamp"
 import { getEstadoCalendar } from "@/lib/api/google-calendar"
+import { actualizarMiPerfil, getMiPerfil } from "@/lib/api/perfil-admin"
 import { iniciarConexionBasecamp } from "@/lib/basecamp-oauth"
 import { iniciarConexionCalendar } from "@/lib/google-oauth"
 import { puedeVerModuloVentas } from "@/lib/pipeline-acceso"
@@ -42,6 +45,63 @@ export function CuentaPage() {
   const [estadoBasecamp, setEstadoBasecamp] = useState<EstadoBasecamp | null>(null)
   const [conectandoCalendar, setConectandoCalendar] = useState(false)
   const [conectandoBasecamp, setConectandoBasecamp] = useState(false)
+  // Valores guardados (para enviar solo lo que cambió) y valores en edición.
+  const [guardado, setGuardado] = useState<{ telefono: string; linkedin: string } | null>(null)
+  const [telefono, setTelefono] = useState("")
+  const [linkedin, setLinkedin] = useState("")
+  const [guardandoPerfil, setGuardandoPerfil] = useState(false)
+  const [errorPerfil, setErrorPerfil] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void getMiPerfil()
+      .then((row) => {
+        if (cancelled) {
+          return
+        }
+        const inicial = { telefono: row.telefono ?? "", linkedin: row.linkedin_url ?? "" }
+        setGuardado(inicial)
+        setTelefono(inicial.telefono)
+        setLinkedin(inicial.linkedin)
+      })
+      .catch(() => {
+        // sin datos propios no se puede editar; el resto de la pantalla sigue funcionando
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function guardarPerfil() {
+    if (!guardado) {
+      return
+    }
+    const cambios: { telefono?: string | null; linkedin_url?: string | null } = {}
+    if (telefono.trim() !== guardado.telefono) {
+      cambios.telefono = telefono.trim() || null
+    }
+    if (linkedin.trim() !== guardado.linkedin) {
+      cambios.linkedin_url = linkedin.trim() || null
+    }
+    if (Object.keys(cambios).length === 0) {
+      toast.info("No hay cambios por guardar.")
+      return
+    }
+    setGuardandoPerfil(true)
+    setErrorPerfil(null)
+    try {
+      const row = await actualizarMiPerfil(cambios)
+      const nuevo = { telefono: row.telefono ?? "", linkedin: row.linkedin_url ?? "" }
+      setGuardado(nuevo)
+      setTelefono(nuevo.telefono)
+      setLinkedin(nuevo.linkedin)
+      toast.success("Perfil actualizado.")
+    } catch (error) {
+      setErrorPerfil(error instanceof Error ? error.message : "No se pudo guardar.")
+    } finally {
+      setGuardandoPerfil(false)
+    }
+  }
 
   useEffect(() => {
     const state = location.state as CuentaLocationState | null
@@ -149,6 +209,43 @@ export function CuentaPage() {
               <dd className="text-ui-medium">{rol ? `${equipo} · ${rol}` : equipo}</dd>
             </div>
           </dl>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="cuenta-telefono">Teléfono</Label>
+              <Input
+                id="cuenta-telefono"
+                type="tel"
+                autoComplete="tel"
+                value={telefono}
+                disabled={!guardado}
+                onChange={(event) => setTelefono(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="cuenta-linkedin">LinkedIn</Label>
+              <Input
+                id="cuenta-linkedin"
+                type="url"
+                placeholder="https://www.linkedin.com/in/…"
+                value={linkedin}
+                disabled={!guardado}
+                onChange={(event) => setLinkedin(event.target.value)}
+              />
+            </div>
+          </div>
+          {errorPerfil ? (
+            <p role="alert" className="mt-3 text-kicker text-destructive">
+              {errorPerfil}
+            </p>
+          ) : null}
+          <Button
+            type="button"
+            className="mt-3"
+            disabled={!guardado || guardandoPerfil}
+            onClick={() => void guardarPerfil()}
+          >
+            {guardandoPerfil ? "Guardando…" : "Guardar"}
+          </Button>
         </section>
 
         {tieneContrasena ? (

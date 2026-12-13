@@ -29,6 +29,7 @@ export type Organizacion = {
 }
 
 export type OrganizacionUpdate = {
+  nombre?: string
   sitio_web_url?: string | null
   color_primario?: string | null
   color_secundario?: string | null

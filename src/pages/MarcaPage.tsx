@@ -21,6 +21,16 @@ import type { Organizacion } from "@/types/organizacion"
 
 const HEX = /^#[0-9A-Fa-f]{6}$/
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const MARCA_NOMBRE_KEY = "prometio-marca-nombre"
+
+/** La pantalla de login muestra este nombre antes de tener sesión. */
+function recordarNombre(nombre: string) {
+  try {
+    window.localStorage.setItem(MARCA_NOMBRE_KEY, nombre)
+  } catch {
+    // almacenamiento no disponible: se ignora
+  }
+}
 
 function vacio(value: string): string | null {
   const trimmed = value.trim()
@@ -34,6 +44,8 @@ export function MarcaPage() {
   const [sitio, setSitio] = useState("")
   const [email, setEmail] = useState("")
   const [telefono, setTelefono] = useState("")
+  const [nombre, setNombre] = useState("")
+  const [errorNombre, setErrorNombre] = useState<string | null>(null)
   const [descripcion, setDescripcion] = useState("")
   const [ruc, setRuc] = useState("")
   const [primario, setPrimario] = useState("")
@@ -49,6 +61,7 @@ export function MarcaPage() {
     setSitio(row.sitio_web_url ?? "")
     setEmail(row.email ?? "")
     setTelefono(row.telefono ?? "")
+    setNombre(row.nombre)
     setDescripcion(row.descripcion_negocio ?? "")
     setRuc(row.ruc ?? "")
     setPrimario(row.color_primario ?? "")
@@ -98,6 +111,12 @@ export function MarcaPage() {
         return
       }
     }
+    const nombreTrim = nombre.trim()
+    if (nombreTrim === "") {
+      setErrorNombre("Escribe el nombre de la empresa.")
+      return
+    }
+    setErrorNombre(null)
     const emailTrim = email.trim()
     if (emailTrim && !EMAIL.test(emailTrim)) {
       toast.error("El email de la organización no es válido.")
@@ -108,6 +127,9 @@ export function MarcaPage() {
       const cambios: Parameters<typeof updateOrganizacion>[0] = {}
       // RUC y descripción solo viajan si cambiaron: un backend sin la migración 0108 no conoce esas columnas
       // y rechazaría cada guardado de la marca (aunque nadie las haya tocado).
+      if (nombreTrim !== org?.nombre) {
+        cambios.nombre = nombreTrim
+      }
       if (vacio(descripcion) !== (org?.descripcion_negocio ?? null)) {
         cambios.descripcion_negocio = vacio(descripcion)
       }
@@ -125,6 +147,7 @@ export function MarcaPage() {
         color_cuaternario: vacio(cuaternario),
       })
       aplicar(row)
+      recordarNombre(row.nombre)
       toast.success("Marca actualizada.")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo guardar.")
@@ -290,6 +313,25 @@ export function MarcaPage() {
         <section className="space-y-4">
           <h2 className="text-section">Empresa</h2>
           <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="marca-nombre">Nombre de la empresa</Label>
+              <Input
+                id="marca-nombre"
+                value={nombre}
+                maxLength={120}
+                aria-invalid={errorNombre ? true : undefined}
+                aria-describedby={errorNombre ? "marca-nombre-error" : undefined}
+                onChange={(event) => {
+                  setNombre(event.target.value)
+                  setErrorNombre(null)
+                }}
+              />
+              {errorNombre ? (
+                <p id="marca-nombre-error" role="alert" className="text-kicker text-destructive">
+                  {errorNombre}
+                </p>
+              ) : null}
+            </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="marca-ruc">RUC de la empresa</Label>
               <Input
