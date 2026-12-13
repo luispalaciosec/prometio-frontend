@@ -19,6 +19,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   Table,
   TableBody,
   TableCell,
@@ -237,20 +244,21 @@ export function WebhooksPage() {
               {draft.id ? (
                 <p className="text-ui">{eventoSeleccionado?.nombre ?? draft.evento}</p>
               ) : (
-                <select
-                  id="webhook-evento"
+                <Select
                   value={draft.evento}
-                  onChange={(event) =>
-                    setDraft((prev) => ({ ...prev, evento: event.target.value as EventoWebhook }))
-                  }
-                  className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-raised outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+                  onValueChange={(evento) => setDraft((prev) => ({ ...prev, evento: evento as EventoWebhook }))}
                 >
-                  {eventos.map((evento) => (
-                    <option key={evento.clave} value={evento.clave}>
-                      {evento.nombre}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="webhook-evento" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {eventos.map((evento) => (
+                      <SelectItem key={evento.clave} value={evento.clave}>
+                        {evento.nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
               {eventoSeleccionado ? (
                 <p className="text-kicker text-muted-foreground">{eventoSeleccionado.descripcion}</p>

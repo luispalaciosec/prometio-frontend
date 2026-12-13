@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { WebhooksTab } from "@/components/formulario-web/WebhooksTab"
 import { WebhooksPage } from "@/pages/WebhooksPage"
@@ -27,6 +27,13 @@ function fila(evento: string) {
   return { id: "w1", organizacion_id: "o1", evento, url: "https://a.example/hook", activo: true }
 }
 
+// jsdom no trae lo que el Select de Radix usa al abrirse.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture ??= () => false
+  Element.prototype.releasePointerCapture ??= () => {}
+  Element.prototype.scrollIntoView ??= () => {}
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
   api.listEventosWebhook.mockResolvedValue(EVENTOS)
@@ -39,9 +46,9 @@ describe("WebhooksPage", () => {
     render(<WebhooksPage />)
     await screen.findByText("Sin webhooks")
     fireEvent.click(screen.getAllByRole("button", { name: "Nuevo webhook" })[0])
-    const select = await screen.findByLabelText("Evento")
-    await waitFor(() => expect(select.querySelectorAll("option")).toHaveLength(4))
-    fireEvent.change(select, { target: { value: "cotizacion.aprobada" } })
+    const select = await screen.findByRole("combobox", { name: "Evento" })
+    fireEvent.pointerDown(select, { button: 0, ctrlKey: false, pointerType: "mouse" })
+    fireEvent.click(await screen.findByRole("option", { name: "Cotización aprobada" }))
     expect(screen.getByText("Se aprueba una cotización.")).toBeTruthy()
     fireEvent.change(screen.getByLabelText("URL de destino"), { target: { value: "https://a.example/hook" } })
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
