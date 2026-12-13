@@ -105,12 +105,20 @@ export function MarcaPage() {
     }
     setGuardando(true)
     try {
+      const cambios: Parameters<typeof updateOrganizacion>[0] = {}
+      // RUC y descripción solo viajan si cambiaron: un backend sin la migración 0108 no conoce esas columnas
+      // y rechazaría cada guardado de la marca (aunque nadie las haya tocado).
+      if (vacio(descripcion) !== (org?.descripcion_negocio ?? null)) {
+        cambios.descripcion_negocio = vacio(descripcion)
+      }
+      if (vacio(ruc) !== (org?.ruc ?? null)) {
+        cambios.ruc = vacio(ruc)
+      }
       const row = await updateOrganizacion({
+        ...cambios,
         sitio_web_url: vacio(sitio),
         email: vacio(email),
         telefono: vacio(telefono),
-        descripcion_negocio: vacio(descripcion),
-        ruc: vacio(ruc),
         color_primario: vacio(primario),
         color_secundario: vacio(secundario),
         color_terciario: vacio(terciario),
