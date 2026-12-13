@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ApiError } from "@/lib/api-client"
 import { regenerarSeccionDocumento } from "@/lib/api/documento-alcance"
-import { TITULO_SECCION } from "@/lib/documento-alcance-draft"
+import { useOrgStore } from "@/store/org-store"
+import { tituloSeccion } from "@/lib/documento-alcance-draft"
 import { cn } from "@/lib/utils"
 import type { RegenerarSeccionResponse, SeccionRegenerable } from "@/types/documento-alcance"
 
@@ -22,6 +23,7 @@ export function CopilotoPanel({
   disabled: boolean
   onAceptar: (propuesta: RegenerarSeccionResponse) => void
 }) {
+  const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
   const [instruccion, setInstruccion] = useState("")
   const [generando, setGenerando] = useState(false)
   const [propuesta, setPropuesta] = useState<RegenerarSeccionResponse | null>(null)
@@ -68,7 +70,7 @@ export function CopilotoPanel({
       </div>
 
       <p className="text-kicker">
-        Sección: <span className="text-foreground">{TITULO_SECCION[seccion]}</span>
+        Sección: <span className="text-foreground">{tituloSeccion(seccion, nombreOrg)}</span>
       </p>
 
       <div className="flex flex-wrap gap-1.5">

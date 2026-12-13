@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react"
 import { Link } from "react-router-dom"
-import { useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { CopyBlock } from "@/components/conectores/CopyBlock"
 import { Badge } from "@/components/ui/badge"
@@ -14,6 +14,7 @@ import {
   formularioDemoUrl,
   formularioMarcaUrl,
   formularioPostUrl,
+  getMarcaPublica,
   widgetScriptUrl,
 } from "@/lib/formulario-web-urls"
 
@@ -29,6 +30,21 @@ export function EmbedTab() {
     }),
     [],
   )
+
+  const [siteKey, setSiteKey] = useState(HCAPTCHA_SITE_KEY_RESPALDO)
+  useEffect(() => {
+    let activo = true
+    getMarcaPublica()
+      .then((marca) => {
+        if (activo) {
+          setSiteKey(marca.hcaptcha_site_key ?? HCAPTCHA_SITE_KEY_RESPALDO)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      activo = false
+    }
+  }, [])
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -106,7 +122,7 @@ export function EmbedTab() {
           </Link>
           .
         </p>
-        <p className="break-all font-mono text-ui">{HCAPTCHA_SITE_KEY_RESPALDO}</p>
+        <p className="break-all font-mono text-ui">{siteKey}</p>
       </section>
     </div>
   )

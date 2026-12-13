@@ -64,7 +64,16 @@ export const TITULO_SECCION: Record<SeccionRegenerable, string> = {
   condiciones_pago_texto: "Condiciones de pago",
   exclusiones_texto: "Exclusiones",
   consideraciones_texto: "Consideraciones",
-  por_que_geeks_texto: "Por qué Geeks",
+  por_que_geeks_texto: "Por qué nosotros",
+}
+
+/** Título de la sección con el nombre de la organización («Por qué Stackio»); sin nombre, «Por qué nosotros». */
+export function tituloSeccion(seccion: SeccionRegenerable, nombreOrganizacion?: string | null): string {
+  const nombre = nombreOrganizacion?.trim()
+  if (seccion === "por_que_geeks_texto" && nombre) {
+    return `Por qué ${nombre}`
+  }
+  return TITULO_SECCION[seccion]
 }
 
 export function guardadoHaceTexto(iso: string | null): string | null {

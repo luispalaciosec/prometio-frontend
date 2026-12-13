@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Geeks Ecuador — Demo formulario web</title>
+    <title>Demo del formulario web</title>
     <style>
       :root {
         color-scheme: light;
@@ -156,7 +156,7 @@
   <body>
     <header>
       <div class="wrap">
-        <p class="brand">Geeks Ecuador</p>
+        <p class="brand">Demo del formulario web</p>
         <h1>Transformá tu operación digital</h1>
         <p class="lead">
           Landing de prueba pública. El formulario de abajo usa el mismo snippet que se copia desde
@@ -164,9 +164,9 @@
         </p>
         <p class="aviso" role="note">
           <strong>Desde esta página el envío no funciona:</strong> el captcha solo se acepta en los dominios
-          habilitados en el backend (hoy, geeks.com.ec), y vercel.app queda afuera a propósito. Acá podés ver
+          habilitados en el backend, y el dominio de esta demo puede no estar entre ellos. Acá podés ver
           cómo se ve el formulario y qué UTM lee; para un envío de prueba real, usá el formulario publicado en
-          geeks.com.ec con los mismos parámetros en la URL.
+          tu sitio con los mismos parámetros en la URL.
         </p>
       </div>
     </header>
@@ -174,16 +174,16 @@
       <div class="wrap grid">
         <section aria-label="Formulario embebido">
           <!-- Snippet real (FormularioWebPage) -->
-          <script src="https://prometio.vercel.app/widget/prometio-form.js"></script>
-          <prometio-formulario
-            api="https://prometio-backend-production.up.railway.app/formulario"
-          ></prometio-formulario>
+          <p class="footnote" id="demo-sin-api" hidden>
+            Falta el parámetro <code class="inline">api</code>. Abrí esta demo desde prometIO → Configuración →
+            Formulario web.
+          </p>
         </section>
         <aside class="panel" aria-label="Parámetros UTM de la URL">
           <h2>UTM en esta URL</h2>
           <p>
             El widget lee la query al enviar. Abrí esta misma página con parámetros para ver qué UTM
-            toma; el envío real se prueba desde geeks.com.ec.
+            toma; el envío real se prueba desde el formulario publicado en tu sitio.
           </p>
           <ul class="utm-list" id="utm-list"></ul>
           <p class="utm-empty" id="utm-empty" hidden>Sin parámetros UTM en la URL actual.</p>
@@ -242,7 +242,11 @@
 
       function demoUrl(extra) {
         const url = new URL(window.location.href)
+        const api = url.searchParams.get("api")
         url.search = extra
+        if (api) {
+          url.searchParams.set("api", api)
+        }
         return url.toString()
       }
 
@@ -254,6 +258,35 @@
       )
 
       renderUtmPanel()
+
+      // El widget sale del mismo origen que esta página; el backend llega por ?api= (lo agrega prometIO al
+      // abrir la demo). Solo se aceptan URLs http(s) o rutas del mismo origen.
+      function montarWidget() {
+        const api = new URLSearchParams(window.location.search).get("api")
+        let valida = false
+        if (api) {
+          try {
+            const url = new URL(api, window.location.origin)
+            valida = url.protocol === "https:" || url.origin === window.location.origin
+          } catch {
+            valida = false
+          }
+        }
+        if (!valida) {
+          document.getElementById("demo-sin-api").hidden = false
+          return
+        }
+        const script = document.createElement("script")
+        script.src = "/widget/prometio-form.js"
+        script.onload = () => {
+          const widget = document.createElement("prometio-formulario")
+          widget.setAttribute("api", api)
+          document.querySelector('section[aria-label="Formulario embebido"]').append(widget)
+        }
+        document.head.append(script)
+      }
+
+      montarWidget()
     </script>
   </body>
 </html>

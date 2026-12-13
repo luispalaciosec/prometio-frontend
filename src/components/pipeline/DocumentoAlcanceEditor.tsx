@@ -2,6 +2,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { DocumentoAlcanceRichText } from "@/components/pipeline/DocumentoAlcanceRichText"
+import { useOrgStore } from "@/store/org-store"
+import { tituloSeccion } from "@/lib/documento-alcance-draft"
 import type { EntregableDocumento, SeccionAlcanceFuncional } from "@/types/documento-alcance"
 
 export type DocumentoAlcanceDraft = {
@@ -31,10 +33,12 @@ export function DocumentoAlcanceEditor({
   defaultsCapa2: {
     exclusiones: string | null
     consideraciones: string | null
-    porQueGeeks: string | null
+    porQue: string | null
   }
   onChange: (next: DocumentoAlcanceDraft) => void
 }) {
+  const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
+
   function setCampo<K extends keyof DocumentoAlcanceDraft>(campo: K, valor: DocumentoAlcanceDraft[K]) {
     onChange({ ...draft, [campo]: valor })
   }
@@ -129,10 +133,10 @@ export function DocumentoAlcanceEditor({
           onChange={(consideraciones_texto) => setCampo("consideraciones_texto", consideraciones_texto)}
         />
         <CampoRich
-          label="Por qué Geeks"
+          label={tituloSeccion("por_que_geeks_texto", nombreOrg)}
           value={draft.por_que_geeks_texto}
           disabled={disabled}
-          placeholder={placeholderDefault(defaultsCapa2.porQueGeeks)}
+          placeholder={placeholderDefault(defaultsCapa2.porQue)}
           onChange={(por_que_geeks_texto) => setCampo("por_que_geeks_texto", por_que_geeks_texto)}
         />
       </div>

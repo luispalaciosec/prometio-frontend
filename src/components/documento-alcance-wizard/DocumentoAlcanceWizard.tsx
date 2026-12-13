@@ -28,9 +28,10 @@ import {
   subirDocxDocumentoAlcance,
   updateDocumentoAlcance,
 } from "@/lib/api/documento-alcance"
-import { guardadoHaceTexto, patchDesdeDraft, TITULO_SECCION } from "@/lib/documento-alcance-draft"
+import { guardadoHaceTexto, patchDesdeDraft, TITULO_SECCION, tituloSeccion } from "@/lib/documento-alcance-draft"
 import { generacionEnCurso } from "@/lib/documento-alcance"
 import { cn } from "@/lib/utils"
+import { useOrgStore } from "@/store/org-store"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type {
   AdvertenciaAuditoria,
@@ -81,6 +82,7 @@ export function DocumentoAlcanceWizard({
   onNuevaVersionTrasWord?: (doc: DocumentoAlcance) => void
   onSolicitarGeneracion?: () => Promise<void>
 }) {
+  const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
   const [paso, setPaso] = useState<WizardPasoId>(() => pasoInicial(documento))
   const [omitirCondiciones, setOmitirCondiciones] = useState(false)
   const [copilotoSeccion, setCopilotoSeccion] = useState<SeccionRegenerable>("objetivo")
@@ -313,7 +315,7 @@ export function DocumentoAlcanceWizard({
   const defaultsCapa2 = {
     exclusiones: config?.exclusiones_default_texto ?? null,
     consideraciones: config?.consideraciones_default_texto ?? null,
-    porQueGeeks: config?.por_que_geeks_default_texto ?? null,
+    porQue: config?.por_que_geeks_default_texto ?? null,
   }
 
   const copilotoCampo = {
@@ -379,7 +381,7 @@ export function DocumentoAlcanceWizard({
             {paso === "condiciones" ? (
               <PasoEncabezado
                 titulo="Condiciones y textos de agencia"
-                ayuda="Opcional. Si los dejás vacíos, en el PDF van los defaults de Geeks."
+                ayuda="Opcional. Si los dejás vacíos, en el PDF van los textos por defecto de la empresa."
               />
             ) : null}
             {paso === "auditoria" ? (
@@ -519,10 +521,10 @@ export function DocumentoAlcanceWizard({
                   onChange={(consideraciones_texto) => marcarDirty({ ...draft, consideraciones_texto })}
                 />
                 <CampoWizard
-                  label="Por qué Geeks"
+                  label={tituloSeccion("por_que_geeks_texto", nombreOrg)}
                   value={draft.por_que_geeks_texto}
                   disabled={!editable}
-                  placeholder={placeholderDefault(defaultsCapa2.porQueGeeks)}
+                  placeholder={placeholderDefault(defaultsCapa2.porQue)}
                   copilotoSeccion="por_que_geeks_texto"
                   {...copilotoCampo}
                   onFocus={() => setCopilotoSeccion("por_que_geeks_texto")}
@@ -892,7 +894,10 @@ function advKey(adv: AdvertenciaAuditoria, i: number) {
 
 function irASeccion(tituloSeccion: string, setPaso: (p: WizardPasoId) => void) {
   const entry = Object.entries(TITULO_SECCION).find(([, t]) => t.toLowerCase() === tituloSeccion.toLowerCase())
-  const campo = entry?.[0] as SeccionRegenerable | undefined
+  const campo = (entry?.[0] ??
+    (tituloSeccion.toLowerCase().startsWith("por qué ") ? "por_que_geeks_texto" : undefined)) as
+    | SeccionRegenerable
+    | undefined
   if (!campo) {
     setPaso("objetivo")
     return

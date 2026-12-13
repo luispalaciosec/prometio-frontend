@@ -1,4 +1,4 @@
-/** Site key pública de respaldo (la de Geeks) — misma constante que `public/widget/prometio-form.js`. */
+/** Site key pública de respaldo (la de la primera instancia) — misma constante que `public/widget/prometio-form.js`. */
 export const HCAPTCHA_SITE_KEY_RESPALDO = "0f7cabfa-c2ba-414e-ade0-2b2472222c96"
 
 export const FORMULARIO_UTM_KEYS = [
@@ -59,7 +59,7 @@ export function widgetScriptUrl(origin = typeof window !== "undefined" ? window.
 }
 
 export function formularioDemoUrl(origin = typeof window !== "undefined" ? window.location.origin : ""): string {
-  return `${origin}/formulario-demo`
+  return `${origin}/formulario-demo?api=${encodeURIComponent(formularioPostUrl())}`
 }
 
 export function buildSnippet(origin = typeof window !== "undefined" ? window.location.origin : ""): string {

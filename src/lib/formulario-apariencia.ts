@@ -10,7 +10,7 @@ export const TIPOGRAFIA_FORMULARIO_LABELS: Record<TipografiaFormulario, string> 
 
 export const TEMA_FORMULARIO_LABELS: Record<TemaFormulario, string> = {
   claro: "Claro — fondo blanco (landings claras)",
-  oscuro: "Oscuro — integrado con sitios dark (Geeks, careers)",
+  oscuro: "Oscuro — para sitios con fondo oscuro",
 }
 
 export function fontFamilyFormulario(tipografia: TipografiaFormulario): string | undefined {

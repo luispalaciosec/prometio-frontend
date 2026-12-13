@@ -3,8 +3,8 @@
     return;
   }
 
-  /** Site key hCaptcha (pública, hardcodeada). */
-  const HCAPTCHA_SITE_KEY = "0f7cabfa-c2ba-414e-ade0-2b2472222c96";
+  /** Respaldo (clave de la primera instancia): se usa si la marca pública no trae `hcaptcha_site_key` o no carga. */
+  const HCAPTCHA_SITE_KEY_RESPALDO = "0f7cabfa-c2ba-414e-ade0-2b2472222c96";
   const HCAPTCHA_SCRIPT = "https://js.hcaptcha.com/1/api.js";
 
   // Atribución: de qué anuncio o página vino la persona. Se captura al cargar el script en CUALQUIER página del sitio
@@ -775,6 +775,10 @@
     }
 
     async montarCaptcha() {
+      const siteKey =
+        typeof this.marca?.hcaptcha_site_key === "string" && this.marca.hcaptcha_site_key.trim()
+          ? this.marca.hcaptcha_site_key.trim()
+          : HCAPTCHA_SITE_KEY_RESPALDO;
       const wrap = this.asegurarContenedorCaptcha();
       wrap.replaceChildren();
       if (this.captchaWidgetId !== null) {
@@ -794,7 +798,7 @@
       }
 
       this.captchaWidgetId = window.hcaptcha.render(wrap, {
-        sitekey: HCAPTCHA_SITE_KEY,
+        sitekey: siteKey,
       });
     }
 
@@ -811,7 +815,9 @@
       const camposUrl = urlCampos(api);
 
       const [marcaResult, camposResult, hcaptchaResult] = await Promise.allSettled([
-        marcaUrl ? fetch(marcaUrl, { headers: { Accept: "application/json" } }) : Promise.reject(),
+        marcaUrl
+          ? fetch(marcaUrl, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) })
+          : Promise.reject(),
         camposUrl ? fetch(camposUrl, { headers: { Accept: "application/json" } }) : Promise.reject(),
         cargarHcaptchaScript(),
       ]);
@@ -839,6 +845,7 @@
         .slice()
         .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
 
+      // Si la marca no llegó (error o más de 8 s), `this.marca` queda vacío y el captcha usa la clave de respaldo.
       this.marca = {};
       if (marcaResult.status === "fulfilled" && marcaResult.value.ok) {
         try {

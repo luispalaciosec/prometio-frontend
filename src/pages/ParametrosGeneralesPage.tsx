@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
 import { usaPilares } from "@/lib/instancia"
 import { setUsaPilares } from "@/lib/usa-pilares-store"
+import { useOrgStore } from "@/store/org-store"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
 
 type CampoEntero =
@@ -103,6 +104,7 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 }
 
 export function ParametrosGeneralesPage() {
+  const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
   const [original, setOriginal] = useState<ConfiguracionGeneral | null>(null)
   const [form, setForm] = useState<Form | null>(null)
   const [cargando, setCargando] = useState(true)
@@ -319,7 +321,7 @@ export function ParametrosGeneralesPage() {
             )}
             {campoTexto(
               "por_que_geeks_default_texto",
-              "«Por qué Geeks» por defecto",
+              `«Por qué ${nombreOrg ?? "nosotros"}» por defecto`,
               "Sección de presentación de la agencia en un documento nuevo.",
             )}
           </Seccion>
