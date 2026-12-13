@@ -309,7 +309,7 @@ export function PasoConfigFee({
   return (
     <div className="grid max-w-lg gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="monto">Monto del fee</Label>
+        <Label htmlFor="monto">Monto del fee (USD)</Label>
         <Input
           id="monto"
           type="number"
@@ -317,10 +317,10 @@ export function PasoConfigFee({
           value={fee.monto}
           onChange={(event) => patch({ monto: Number(event.target.value) })}
         />
-        <CampoAyuda>Importe en USD. Cómo entra al cobro está pendiente de definir junto con el resto del fee.</CampoAyuda>
+        <CampoAyuda>Precio de referencia al cotizar si el servicio no tiene otro.</CampoAyuda>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="duracion_minima">duracion_minima</Label>
+        <Label htmlFor="duracion_minima">Duración mínima</Label>
         <Input
           id="duracion_minima"
           type="number"
@@ -328,19 +328,16 @@ export function PasoConfigFee({
           value={fee.duracion_minima}
           onChange={(event) => patch({ duracion_minima: Number(event.target.value) })}
         />
-        <CampoAyuda>Configuración pendiente de definir. La unidad depende de ciclo_renovacion.</CampoAyuda>
+        <CampoAyuda>Cuántos meses como mínimo. Aparece en el documento de alcance.</CampoAyuda>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="ciclo_renovacion">ciclo_renovacion</Label>
+        <Label htmlFor="ciclo_renovacion">Ciclo de renovación</Label>
         <Input
           id="ciclo_renovacion"
           value={fee.ciclo_renovacion}
           onChange={(event) => patch({ ciclo_renovacion: event.target.value })}
         />
-        <CampoAyuda>
-          Configuración pendiente de definir. En producción hay valores que no encajan con un ciclo
-          de cobro (vacío, «2», etc.). No traducir hasta que producto lo cierre.
-        </CampoAyuda>
+        <CampoAyuda>Por ejemplo: mensual, trimestral, anual. Aparece en el documento de alcance.</CampoAyuda>
       </div>
     </div>
   )

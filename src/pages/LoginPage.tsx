@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Loader2 } from "lucide-react"
+import { toast } from "sonner"
 
 import { PrometioLogo } from "@/components/prometio-logo"
 import { ModeToggle } from "@/components/mode-toggle"
@@ -79,7 +80,48 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(
     searchParams.get("error_description") || searchParams.get("error"),
   )
-  const [submitting, setSubmitting] = useState<"password" | "google" | null>(null)
+  const [submitting, setSubmitting] = useState<"password" | "google" | "reset" | null>(null)
+  const [vista, setVista] = useState<"entrar" | "olvide">("entrar")
+  const [enlaceEnviado, setEnlaceEnviado] = useState(false)
+  const botonOlvidePassword = useRef<HTMLButtonElement>(null)
+  const devolverFoco = useRef(false)
+
+  useEffect(() => {
+    if (vista === "entrar" && devolverFoco.current) {
+      devolverFoco.current = false
+      botonOlvidePassword.current?.focus()
+    }
+  }, [vista])
+
+  async function handleResetPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+
+    if (!isSupabaseConfigured) {
+      setError("Faltan VITE_SUPABASE_URL o VITE_SUPABASE_ANON_KEY en el entorno.")
+      return
+    }
+
+    setSubmitting("reset")
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/restablecer`,
+    })
+    setSubmitting(null)
+
+    if (resetError) {
+      toast.error(resetError.message)
+      return
+    }
+    // Misma respuesta exista o no la cuenta: no revela qué correos están registrados.
+    setEnlaceEnviado(true)
+  }
+
+  function volverAEntrar() {
+    devolverFoco.current = true
+    setVista("entrar")
+    setEnlaceEnviado(false)
+    setError(null)
+  }
 
   async function handlePasswordSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -150,15 +192,58 @@ export function LoginPage() {
         <CardHeader className="gap-2">
           <PrometioLogo className="mb-1" />
           <CardTitle className="font-heading text-2xl tracking-tight">
-            Iniciar sesión
+            {vista === "olvide" ? "Recuperar contraseña" : "Iniciar sesión"}
           </CardTitle>
           <CardDescription>
-            {nombreEmpresa
-              ? `Accede con tu correo de ${nombreEmpresa} o con Google.`
-              : "Accede con tu correo o con Google."}
+            {vista === "olvide"
+              ? "Te enviaremos un enlace para crear una contraseña nueva."
+              : nombreEmpresa
+                ? `Accede con tu correo de ${nombreEmpresa} o con Google.`
+                : "Accede con tu correo o con Google."}
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {vista === "olvide" ? (
+            enlaceEnviado ? (
+              <div className="flex flex-col gap-4">
+                <p className="text-sm" role="status">
+                  Si ese correo tiene cuenta, te llegará un enlace para crear una contraseña nueva.
+                </p>
+                <Button type="button" variant="outline" className="h-9 w-full" onClick={volverAEntrar}>
+                  Volver a iniciar sesión
+                </Button>
+              </div>
+            ) : (
+              <form className="flex flex-col gap-4" onSubmit={handleResetPassword}>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="email">Correo</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    autoFocus
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="h-9"
+                    placeholder="peter.m@example.com"
+                  />
+                </div>
+                {error ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+                <Button type="submit" className="h-9 w-full" disabled={submitting !== null}>
+                  {submitting === "reset" ? <Loader2 className="animate-spin" /> : "Enviar enlace"}
+                </Button>
+                <Button type="button" variant="ghost" className="h-9 w-full" onClick={volverAEntrar}>
+                  Volver a iniciar sesión
+                </Button>
+              </form>
+            )
+          ) : (
+            <>
           <form className="flex flex-col gap-4" onSubmit={handlePasswordSignIn}>
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">Correo</Label>
@@ -190,6 +275,17 @@ export function LoginPage() {
                 {error}
               </p>
             ) : null}
+            <button
+              ref={botonOlvidePassword}
+              type="button"
+              className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              onClick={() => {
+                setError(null)
+                setVista("olvide")
+              }}
+            >
+              ¿Olvidaste tu contraseña?
+            </button>
             <Button type="submit" className="h-9 w-full" disabled={submitting !== null}>
               {submitting === "password" ? (
                 <Loader2 className="animate-spin" />
@@ -219,6 +315,8 @@ export function LoginPage() {
             )}
             Continuar con Google
           </Button>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

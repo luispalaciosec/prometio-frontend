@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MarcaPage } from "@/pages/MarcaPage"
+import { useOrgStore } from "@/store/org-store"
 import type { Organizacion } from "@/types/organizacion"
 
 const org = {
@@ -76,5 +77,37 @@ describe("MarcaPage: RUC y descripción solo viajan si cambiaron", () => {
     )
     expect(body.descripcion_negocio).toBe("una empresa de software")
     expect("ruc" in body).toBe(false)
+  })
+})
+
+describe("MarcaPage: nombre de la empresa", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+    getOrganizacion.mockResolvedValue(org)
+    updateOrganizacion.mockResolvedValue(org)
+  })
+
+  it("no manda el nombre si no cambió", async () => {
+    const body = await montarYGuardar()
+    expect("nombre" in body).toBe(false)
+  })
+
+  it("manda el nombre recortado cuando cambió y actualiza el store y el login", async () => {
+    updateOrganizacion.mockResolvedValue({ ...org, nombre: "Stackio" })
+    const body = await montarYGuardar(() =>
+      fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "  Stackio  " } }),
+    )
+    expect(body.nombre).toBe("Stackio")
+    await waitFor(() => expect(useOrgStore.getState().organizacion?.nombre).toBe("Stackio"))
+    expect(window.localStorage.getItem("prometio-marca-nombre")).toBe("Stackio")
+  })
+
+  it("un nombre vacío bloquea el guardado sin llamar al backend", async () => {
+    render(<MarcaPage />)
+    fireEvent.change(await screen.findByLabelText("Nombre de la empresa"), { target: { value: "   " } })
+    fireEvent.click(screen.getByRole("button", { name: /guardar/i }))
+    expect((await screen.findByRole("alert")).textContent).toContain("nombre de la empresa")
+    expect(updateOrganizacion).not.toHaveBeenCalled()
   })
 })

@@ -51,3 +51,23 @@ export function guardarTemaPreferido(tema: "light" | "dark"): Promise<unknown> {
     body: JSON.stringify({ tema_preferido: tema }),
   })
 }
+
+/** Datos propios editables (`GET/PATCH /perfiles/me`). */
+export type MiPerfilContacto = {
+  telefono: string | null
+  linkedin_url: string | null
+}
+
+export function getMiPerfil(): Promise<MiPerfilContacto> {
+  return apiFetch("/perfiles/me")
+}
+
+export function actualizarMiPerfil(cambios: {
+  telefono?: string | null
+  linkedin_url?: string | null
+}): Promise<MiPerfilContacto> {
+  return apiFetch("/perfiles/me", {
+    method: "PATCH",
+    body: JSON.stringify(cambios),
+  })
+}

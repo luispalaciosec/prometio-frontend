@@ -1,6 +1,17 @@
 export const EVENTO_WEBHOOK_FORMULARIO = "contacto.creado_formulario" as const
 
-export type EventoWebhook = typeof EVENTO_WEBHOOK_FORMULARIO
+export type EventoWebhook =
+  | typeof EVENTO_WEBHOOK_FORMULARIO
+  | "cotizacion.aprobada"
+  | "empresa.creada"
+  | "empresa.actualizada"
+
+/** Catálogo de eventos que dispara el backend (`GET /config/organizacion-webhooks/eventos`). */
+export type EventoWebhookInfo = {
+  clave: EventoWebhook
+  nombre: string
+  descripcion: string
+}
 
 export type OrganizacionWebhook = {
   id: string

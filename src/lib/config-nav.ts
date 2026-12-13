@@ -14,6 +14,7 @@ import {
   Shuffle,
   Target,
   Users,
+  Webhook,
 } from "lucide-react"
 
 export type ConfigNavItem = {
@@ -117,14 +118,20 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
       {
         to: "/configuracion/conectores",
         label: "Conectores",
-        body: "Claude por MCP stdio local. ChatGPT y Gemini todavía no.",
+        body: "Claude por MCP en tu computadora.",
         icon: Plug,
       },
       {
         to: "/configuracion/formulario-web",
         label: "Formulario web",
-        body: "Campos, apariencia, webhooks y snippet del embed público.",
+        body: "Campos, apariencia, medición y snippet del embed público.",
         icon: Code2,
+      },
+      {
+        to: "/configuracion/webhooks",
+        label: "Webhooks",
+        body: "Avisos salientes a otras herramientas cuando ocurre algo en prometIO.",
+        icon: Webhook,
       },
     ],
   },
