@@ -14,6 +14,8 @@ export type Organizacion = {
   sitio_web_url: string | null
   email: string | null
   telefono: string | null
+  descripcion_negocio?: string | null
+  ruc?: string | null
   formulario_radio_bordes_px: number
   formulario_tipografia: TipografiaFormulario
   formulario_tema: TemaFormulario
@@ -34,6 +36,8 @@ export type OrganizacionUpdate = {
   color_cuaternario?: string | null
   email?: string | null
   telefono?: string | null
+  descripcion_negocio?: string | null
+  ruc?: string | null
   formulario_radio_bordes_px?: number | null
   formulario_tipografia?: TipografiaFormulario | null
   formulario_tema?: TemaFormulario | null

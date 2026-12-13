@@ -8,6 +8,7 @@ import { DetailSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import {
   getOrganizacion,
   updateOrganizacion,
@@ -33,6 +34,8 @@ export function MarcaPage() {
   const [sitio, setSitio] = useState("")
   const [email, setEmail] = useState("")
   const [telefono, setTelefono] = useState("")
+  const [descripcion, setDescripcion] = useState("")
+  const [ruc, setRuc] = useState("")
   const [primario, setPrimario] = useState("")
   const [secundario, setSecundario] = useState("")
   const [terciario, setTerciario] = useState("")
@@ -46,6 +49,8 @@ export function MarcaPage() {
     setSitio(row.sitio_web_url ?? "")
     setEmail(row.email ?? "")
     setTelefono(row.telefono ?? "")
+    setDescripcion(row.descripcion_negocio ?? "")
+    setRuc(row.ruc ?? "")
     setPrimario(row.color_primario ?? "")
     setSecundario(row.color_secundario ?? "")
     setTerciario(row.color_terciario ?? "")
@@ -104,6 +109,8 @@ export function MarcaPage() {
         sitio_web_url: vacio(sitio),
         email: vacio(email),
         telefono: vacio(telefono),
+        descripcion_negocio: vacio(descripcion),
+        ruc: vacio(ruc),
         color_primario: vacio(primario),
         color_secundario: vacio(secundario),
         color_terciario: vacio(terciario),
@@ -260,6 +267,26 @@ export function MarcaPage() {
                 value={telefono}
                 onChange={(event) => setTelefono(event.target.value)}
               />
+            </div>
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              <Label htmlFor="marca-descripcion">Descripción del negocio</Label>
+              <Textarea
+                id="marca-descripcion"
+                rows={3}
+                value={descripcion}
+                onChange={(event) => setDescripcion(event.target.value)}
+              />
+              <p className="text-kicker">Una o dos frases. La IA la usa para describir a tu empresa.</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="marca-ruc">RUC de la empresa</Label>
+              <Input
+                id="marca-ruc"
+                inputMode="numeric"
+                value={ruc}
+                onChange={(event) => setRuc(event.target.value)}
+              />
+              <p className="text-kicker">Se compara con la cuenta de Contífico.</p>
             </div>
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor="marca-web">Sitio web</Label>

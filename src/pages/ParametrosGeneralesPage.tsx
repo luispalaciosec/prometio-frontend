@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
+import { usaPilares } from "@/lib/instancia"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
 
 type CampoEntero =
@@ -34,6 +35,7 @@ type CampoTexto =
 type Form = Record<CampoEntero, string> &
   Record<CampoTexto, string> & {
     requiere_documento_alcance: boolean
+    usa_pilares: boolean
   }
 
 /** Mínimo aceptado por campo: el cooldown puede ser 0 (sin espera); el resto, al menos 1. */
@@ -83,6 +85,7 @@ function formDesde(row: ConfiguracionGeneral): Form {
     consideraciones_default_texto: row.consideraciones_default_texto ?? "",
     por_que_geeks_default_texto: row.por_que_geeks_default_texto ?? "",
     requiere_documento_alcance: row.requiere_documento_alcance === true,
+    usa_pilares: usaPilares(row),
   }
 }
 
@@ -206,6 +209,9 @@ export function ParametrosGeneralesPage() {
     if (form.requiere_documento_alcance !== (original.requiere_documento_alcance === true)) {
       patch.requiere_documento_alcance = form.requiere_documento_alcance
     }
+    if (form.usa_pilares !== usaPilares(original)) {
+      patch.usa_pilares = form.usa_pilares
+    }
     if (Object.keys(patch).length === 0) {
       toast.message("No hay cambios para guardar.")
       return
@@ -264,6 +270,22 @@ export function ParametrosGeneralesPage() {
               "Condiciones comerciales",
               "Texto fijo que acompaña a las cotizaciones. Vacío = sin condiciones.",
             )}
+          </Seccion>
+
+          <Seccion titulo="Servicios" descripcion="Cómo se organiza el catálogo y la facturación.">
+            <label className="flex items-start gap-2 text-ui">
+              <Checkbox
+                checked={form.usa_pilares}
+                onCheckedChange={(value) =>
+                  setForm((prev) => (prev ? { ...prev, usa_pilares: value === true } : prev))
+                }
+                className="mt-0.5"
+              />
+              <span>
+                Usar pilares
+                <span className="block text-kicker">Agrupa servicios y facturación por línea de negocio.</span>
+              </span>
+            </label>
           </Seccion>
 
           <Seccion

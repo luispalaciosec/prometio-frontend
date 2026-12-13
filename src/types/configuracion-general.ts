@@ -24,6 +24,7 @@ export type ConfiguracionGeneral = {
   lead_sla_minutos?: number
   lead_horario_inicio?: number
   lead_horario_fin?: number
+  usa_pilares?: boolean
 }
 
 /** Desde la migración 0102, "geografia" ya no es un método: las provincias son reglas de Asignación de leads. */
@@ -55,5 +56,6 @@ export type ParametrosGeneralesUpdate = Partial<
     | "lead_sla_minutos"
     | "lead_horario_inicio"
     | "lead_horario_fin"
+    | "usa_pilares"
   >
 >

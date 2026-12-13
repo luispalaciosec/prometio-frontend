@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   FORMULARIO_UTM_KEYS,
-  HCAPTCHA_SITE_KEY,
+  HCAPTCHA_SITE_KEY_RESPALDO,
   buildSnippet,
   dominioDe,
   formularioCamposPublicUrl,
@@ -106,7 +106,7 @@ export function EmbedTab() {
           </Link>
           .
         </p>
-        <p className="break-all font-mono text-ui">{HCAPTCHA_SITE_KEY}</p>
+        <p className="break-all font-mono text-ui">{HCAPTCHA_SITE_KEY_RESPALDO}</p>
       </section>
     </div>
   )

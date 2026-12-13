@@ -12,7 +12,7 @@ export const SALUD_SERVICIOS = [
 
 export type SaludServicioNombre = (typeof SALUD_SERVICIOS)[number]
 
-export const SALUD_ESTADOS = ["operativo", "degradado", "caido"] as const
+export const SALUD_ESTADOS = ["operativo", "degradado", "caido", "no_configurado"] as const
 
 export type SaludEstado = (typeof SALUD_ESTADOS)[number]
 
@@ -49,4 +49,5 @@ export const SALUD_ESTADO_LABELS: Record<SaludEstado, string> = {
   operativo: "Operativo",
   degradado: "Degradado",
   caido: "Caído",
+  no_configurado: "No configurado",
 }

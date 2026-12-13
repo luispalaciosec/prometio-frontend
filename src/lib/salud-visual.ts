@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import type { SaludServicioNombre } from "@/types/salud"
+import type { SaludEstado, SaludServicioNombre } from "@/types/salud"
 
 type SaludVisual = { icon: LucideIcon; tone: string }
 
@@ -42,4 +42,12 @@ export function visualSaludServicio(nombre: string): SaludVisual {
     return SALUD_SERVICIO_VISUAL[nombre as SaludServicioNombre]
   }
   return SALUD_SERVICIO_FALLBACK
+}
+
+/** Punto de color por estado; `no_configurado` es neutro: el servicio no se usa en esta instancia, no está roto. */
+export const SALUD_ESTADO_PUNTO: Record<SaludEstado, string> = {
+  operativo: "bg-success",
+  degradado: "bg-warning",
+  caido: "bg-destructive",
+  no_configurado: "bg-muted-foreground/40",
 }
