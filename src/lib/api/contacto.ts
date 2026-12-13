@@ -112,6 +112,16 @@ export function reactivarContacto(id: string): Promise<Contacto> {
   return apiFetch(`/contactos/${id}/reactivar`, { method: "POST" })
 }
 
+/** Anonimiza a la persona (irreversible). Devuelve lo que hay que borrar a mano fuera de prometIO. */
+export function eliminarDatosContacto(
+  id: string,
+): Promise<{ contacto_id: string; pendiente_fuera_de_prometio: string[] }> {
+  return apiFetch(`/contactos/${id}/eliminar-datos`, {
+    method: "POST",
+    body: JSON.stringify({ confirmacion: "ELIMINAR" }),
+  })
+}
+
 export function enriquecerContacto(id: string): Promise<Contacto> {
   return apiFetch(`/contactos/${id}/enriquecer`, { method: "POST" })
 }
