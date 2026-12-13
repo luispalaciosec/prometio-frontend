@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom"
 import { CalendarDays, Tent } from "lucide-react"
 import { toast } from "sonner"
 
+import { NuevaContrasenaForm } from "@/components/auth/NuevaContrasenaForm"
 import { KindMark } from "@/components/kind-mark"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
@@ -33,6 +34,8 @@ type CuentaLocationState = {
 
 export function CuentaPage() {
   const perfil = useAuthStore((state) => state.perfil)
+  const user = useAuthStore((state) => state.user)
+  const tieneContrasena = user?.identities?.some((identidad) => identidad.provider === "email") ?? false
   const location = useLocation()
   const puedeIntegraciones = perfil ? puedeVerModuloVentas(perfil) : false
   const [estadoCalendar, setEstadoCalendar] = useState<EstadoCalendar | null>(null)
@@ -147,6 +150,20 @@ export function CuentaPage() {
             </div>
           </dl>
         </section>
+
+        {tieneContrasena ? (
+          <section className="surface-card p-4">
+            <h2 className="text-section">Contraseña</h2>
+            <p className="mt-1 text-kicker">Elige una contraseña nueva para entrar con tu correo.</p>
+            <div className="mt-3 max-w-sm">
+              <NuevaContrasenaForm
+                idPrefix="cuenta"
+                textoBoton="Cambiar contraseña"
+                onGuardado={() => toast.success("Contraseña actualizada.")}
+              />
+            </div>
+          </section>
+        ) : null}
 
         {puedeIntegraciones ? (
           <section className="surface-card p-4">

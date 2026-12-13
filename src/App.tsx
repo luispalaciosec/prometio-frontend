@@ -19,6 +19,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { AuthCallbackPage } from "@/pages/AuthCallbackPage"
 import { InvitacionPage } from "@/pages/InvitacionPage"
+import { RestablecerPage } from "@/pages/RestablecerPage"
 import { BasecampCallbackPage } from "@/pages/BasecampCallbackPage"
 import { AlertasPage } from "@/pages/AlertasPage"
 import { ActividadesPage } from "@/pages/ActividadesPage"
@@ -88,6 +89,7 @@ export default function App() {
           <Routes>
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
             <Route path="/auth/invitacion" element={<InvitacionPage />} />
+            <Route path="/restablecer" element={<RestablecerPage />} />
             <Route path="/auth/basecamp/callback" element={<BasecampCallbackPage />} />
             <Route
               path="/login"

@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 import type { Session } from "@supabase/supabase-js"
 
 import { PrometioLogo } from "@/components/prometio-logo"
 import { ModeToggle } from "@/components/mode-toggle"
+import { NuevaContrasenaForm } from "@/components/auth/NuevaContrasenaForm"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -13,8 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   establecerSesionDesdeHashInvitacion,
   esHashInvitacion,
@@ -26,10 +25,7 @@ import { useAuthStore } from "@/store/auth-store"
 export function InvitacionPage() {
   const navigate = useNavigate()
   const session = useAuthStore((state) => state.session)
-  const [password, setPassword] = useState("")
-  const [confirmacion, setConfirmacion] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
   const [esperandoSesion, setEsperandoSesion] = useState(true)
 
   useEffect(() => {
@@ -51,7 +47,7 @@ export function InvitacionPage() {
     const timeout = window.setTimeout(() => {
       if (!done) {
         setError(
-          "El enlace de invitación expiró o ya fue usado. Pedí una nueva invitación al administrador.",
+          "El enlace de invitación expiró o ya fue usado. Pide una nueva invitación al administrador.",
         )
         setEsperandoSesion(false)
       }
@@ -95,38 +91,9 @@ export function InvitacionPage() {
 
   useEffect(() => {
     if (!esperandoSesion && !session && !error) {
-      setError("Enlace inválido o expirado. Pedí una nueva invitación.")
+      setError("Enlace inválido o expirado. Pide una nueva invitación.")
     }
   }, [esperandoSesion, session, error])
-
-  async function crearContrasena(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setError(null)
-
-    if (!session) {
-      setError("La sesión de invitación ya no está activa. Pedí un nuevo enlace.")
-      return
-    }
-    if (password.length < 8) {
-      setError("La contraseña debe tener al menos 8 caracteres.")
-      return
-    }
-    if (password !== confirmacion) {
-      setError("Las contraseñas no coinciden.")
-      return
-    }
-
-    setSubmitting(true)
-    const { error: updateError } = await supabase.auth.updateUser({ password })
-    setSubmitting(false)
-
-    if (updateError) {
-      setError(updateError.message)
-      return
-    }
-
-    navigate("/", { replace: true })
-  }
 
   const email = session?.user.email
 
@@ -144,8 +111,8 @@ export function InvitacionPage() {
           </CardTitle>
           <CardDescription>
             {email
-              ? `Activá tu acceso a prometIO con ${email}.`
-              : "Activá tu acceso a prometIO con la contraseña que vas a usar de ahora en adelante."}
+              ? `Activa tu acceso a prometIO con ${email}.`
+              : "Activa tu acceso a prometIO con la contraseña que usarás de ahora en adelante."}
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0">
@@ -164,42 +131,11 @@ export function InvitacionPage() {
               </Button>
             </div>
           ) : (
-            <form className="flex flex-col gap-4" onSubmit={(event) => void crearContrasena(event)}>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="invite-password">Contraseña</Label>
-                <Input
-                  id="invite-password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="h-9"
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="invite-confirm">Confirmar contraseña</Label>
-                <Input
-                  id="invite-confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  value={confirmacion}
-                  onChange={(event) => setConfirmacion(event.target.value)}
-                  className="h-9"
-                />
-              </div>
-              {error ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
-              ) : null}
-              <Button type="submit" className="h-9 w-full" disabled={submitting}>
-                {submitting ? <Loader2 className="animate-spin" /> : "Activar cuenta"}
-              </Button>
-            </form>
+            <NuevaContrasenaForm
+              idPrefix="invite"
+              textoBoton="Activar cuenta"
+              onGuardado={() => navigate("/", { replace: true })}
+            />
           )}
         </CardContent>
       </Card>
