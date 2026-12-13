@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 
 import { Badge } from "@/components/ui/badge"
 
-import { ConectorCard } from "@/components/conectores/ConectorCard"
 import { ConectorMark } from "@/components/conectores/ConectorMark"
 import { CopyBlock } from "@/components/conectores/CopyBlock"
 import { PageHeader } from "@/components/page-header"
@@ -39,7 +38,7 @@ export function ConectoresPage() {
     <>
       <PageHeader
         title="Conectores"
-        description="Claude se instala en tu máquina vía MCP. ChatGPT y Gemini todavía no tienen integración."
+        description="Claude se instala en tu computadora vía MCP."
       />
       <div className="space-y-4">
         <section className="surface-card p-4">
@@ -95,10 +94,6 @@ export function ConectoresPage() {
             </Paso>
           </ol>
         </section>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ConectorCard id="chatgpt" estado="proximamente" />
-          <ConectorCard id="gemini" estado="proximamente" />
-        </div>
       </div>
     </>
   )

@@ -118,7 +118,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
       {
         to: "/configuracion/conectores",
         label: "Conectores",
-        body: "Claude por MCP stdio local. ChatGPT y Gemini todavía no.",
+        body: "Claude por MCP en tu computadora.",
         icon: Plug,
       },
       {
