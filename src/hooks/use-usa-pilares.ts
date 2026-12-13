@@ -1,51 +1,35 @@
-import { useEffect, useState } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 
 import { getConfiguracionGeneral } from "@/lib/config-api"
 import { usaPilares } from "@/lib/instancia"
+import {
+  cargarUsaPilares,
+  leerUsaPilares,
+  suscribirUsaPilares,
+  usaPilaresConocido,
+} from "@/lib/usa-pilares-store"
 
-// Una sola lectura de /config/general compartida por todos los componentes que preguntan.
-// Solo se guarda el resultado bueno: si falla, el próximo montaje vuelve a intentar.
-let valor: boolean | null = null
-let pendiente: Promise<boolean> | null = null
-
-function leer(): Promise<boolean> {
-  if (!pendiente) {
-    pendiente = getConfiguracionGeneral()
-      .then((config) => {
-        valor = usaPilares(config)
-        return valor
-      })
-      .catch(() => {
-        pendiente = null
-        return true
-      })
-  }
-  return pendiente
-}
-
-/** Solo para pruebas: olvida la lectura guardada. */
-export function reiniciarUsaPilares() {
-  valor = null
-  pendiente = null
-}
+export { reiniciarUsaPilares, setUsaPilares } from "@/lib/usa-pilares-store"
 
 /**
  * ¿La empresa agrupa su negocio en pilares? Mientras carga (o si la lectura falla) responde
- * `true`, para que la instancia que sí los usa no vea parpadeos.
+ * `true`, para que la instancia que sí los usa no vea parpadeos. Una sola lectura compartida;
+ * `setUsaPilares` la actualiza en todos los componentes montados.
  */
 export function useUsaPilares(): boolean {
-  const [usa, setUsa] = useState(valor ?? true)
+  const usa = useSyncExternalStore(suscribirUsaPilares, leerUsaPilares)
 
   useEffect(() => {
-    let cancelled = false
-    void leer().then((resultado) => {
-      if (!cancelled) {
-        setUsa(resultado)
+    const pedir = () => {
+      void cargarUsaPilares(() => getConfiguracionGeneral().then((config) => usaPilares(config)))
+    }
+    pedir()
+    // Tras un reinicio (cierre de sesión) hay que volver a pedir aunque la respuesta por defecto no cambie.
+    return suscribirUsaPilares(() => {
+      if (!usaPilaresConocido()) {
+        pedir()
       }
     })
-    return () => {
-      cancelled = true
-    }
   }, [])
 
   return usa

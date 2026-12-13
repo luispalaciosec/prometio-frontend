@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
 import { usaPilares } from "@/lib/instancia"
+import { setUsaPilares } from "@/lib/usa-pilares-store"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
 
 type CampoEntero =
@@ -221,6 +222,9 @@ export function ParametrosGeneralesPage() {
       const row = await updateParametrosGenerales(patch)
       setOriginal(row)
       setForm(formDesde(row))
+      if ("usa_pilares" in patch) {
+        setUsaPilares(usaPilares(row))
+      }
       toast.success("Parámetros guardados.")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudieron guardar los parámetros.")

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { reiniciarUsaPilares } from "@/hooks/use-usa-pilares"
+import { reiniciarUsaPilares } from "@/lib/usa-pilares-store"
 import {
   getConfiguracionGeneral,
   listCategoriasServicio,
