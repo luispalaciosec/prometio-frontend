@@ -1,5 +1,5 @@
-/** Site key pública — misma constante que `public/widget/prometio-form.js`. */
-export const HCAPTCHA_SITE_KEY = "0f7cabfa-c2ba-414e-ade0-2b2472222c96"
+/** Site key pública de respaldo (la de la primera instancia) — misma constante que `public/widget/prometio-form.js`. */
+export const HCAPTCHA_SITE_KEY_RESPALDO = "0f7cabfa-c2ba-414e-ade0-2b2472222c96"
 
 export const FORMULARIO_UTM_KEYS = [
   "utm_source",
@@ -32,6 +32,22 @@ export function formularioPostUrl(): string {
 
 export function formularioMarcaUrl(): string {
   return `${apiBase()}/formulario/marca`
+}
+
+export type MarcaPublica = { nombre?: string | null; hcaptcha_site_key?: string }
+
+/** Marca pública del formulario (sin sesión). Si falla, devuelve `{}` para que cada uso caiga a su valor de respaldo. */
+export async function getMarcaPublica(): Promise<MarcaPublica> {
+  try {
+    const response = await fetch(formularioMarcaUrl())
+    if (!response.ok) {
+      return {}
+    }
+    const data = (await response.json()) as MarcaPublica
+    return { nombre: data.nombre ?? null, hcaptcha_site_key: data.hcaptcha_site_key || undefined }
+  } catch {
+    return {}
+  }
 }
 
 export function formularioCamposPublicUrl(): string {

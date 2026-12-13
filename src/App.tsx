@@ -30,6 +30,7 @@ import { LeadsPorAtenderPage } from "@/pages/LeadsPorAtenderPage"
 import { BandejaPage } from "@/pages/BandejaPage"
 import { CategoriasServicioPage } from "@/pages/CategoriasServicioPage"
 import { ContificoProductosPage } from "@/pages/ContificoProductosPage"
+import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { CausasPerdidaPage } from "@/pages/CausasPerdidaPage"
 import { CalendarioPage } from "@/pages/CalendarioPage"
 import { ConfiguracionPage } from "@/pages/ConfiguracionPage"
@@ -72,6 +73,11 @@ import { ProspeccionLinkedInPage } from "@/pages/ProspeccionLinkedInPage"
 import { ProspeccionLinkedInRendimientoPage } from "@/pages/ProspeccionLinkedInRendimientoPage"
 import { TiposDocumentoPage } from "@/pages/TiposDocumentoPage"
 import { TvPanelPage } from "@/pages/TvPanelPage"
+
+/** Sin pilares no hay nada que mapear: se vuelve a Configuración. */
+function ContificoProductosSoloConPilares() {
+  return useUsaPilares() ? <ContificoProductosPage /> : <Navigate to="/configuracion" replace />
+}
 
 export default function App() {
   return (
@@ -403,7 +409,7 @@ export default function App() {
                 path="/configuracion/contifico-productos"
                 element={
                   <AdminRoute>
-                    <ContificoProductosPage />
+                    <ContificoProductosSoloConPilares />
                   </AdminRoute>
                 }
               />

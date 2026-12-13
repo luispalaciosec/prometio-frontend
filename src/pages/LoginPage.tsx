@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 
@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
+import { getMarcaPublica } from "@/lib/formulario-web-urls"
 import { isSupabaseConfigured, supabase } from "@/lib/supabase"
 
 function mapAuthError(message: string): string {
@@ -50,8 +51,29 @@ function GoogleIcon() {
   )
 }
 
+const MARCA_NOMBRE_KEY = "prometio-marca-nombre"
+
+/** Último nombre de empresa visto: evita que el texto cambie tras la petición. */
+function leerNombreCacheado(): string | null {
+  try {
+    return window.localStorage.getItem(MARCA_NOMBRE_KEY)?.trim() || null
+  } catch {
+    return null
+  }
+}
+
+function guardarNombreCacheado(nombre: string | null) {
+  try {
+    if (nombre) window.localStorage.setItem(MARCA_NOMBRE_KEY, nombre)
+    else window.localStorage.removeItem(MARCA_NOMBRE_KEY)
+  } catch {
+    // almacenamiento no disponible: se ignora
+  }
+}
+
 export function LoginPage() {
   const [searchParams] = useSearchParams()
+  const [nombreEmpresa, setNombreEmpresa] = useState<string | null>(leerNombreCacheado)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(
@@ -102,6 +124,22 @@ export function LoginPage() {
     }
   }
 
+  useEffect(() => {
+    let activo = true
+    getMarcaPublica()
+      .then((marca) => {
+        if (activo) {
+          const nombre = marca.nombre?.trim() || null
+          setNombreEmpresa(nombre)
+          guardarNombreCacheado(nombre)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      activo = false
+    }
+  }, [])
+
   return (
     <div className="relative flex min-h-svh flex-col items-center justify-center bg-muted/40 px-4">
       <div className="absolute top-4 right-4">
@@ -115,7 +153,9 @@ export function LoginPage() {
             Iniciar sesión
           </CardTitle>
           <CardDescription>
-            Accede con tu correo de Geeks o con Google.
+            {nombreEmpresa
+              ? `Accede con tu correo de ${nombreEmpresa} o con Google.`
+              : "Accede con tu correo o con Google."}
           </CardDescription>
         </CardHeader>
         <CardContent>

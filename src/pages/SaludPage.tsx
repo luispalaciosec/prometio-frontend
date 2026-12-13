@@ -8,20 +8,13 @@ import { TilesSkeleton } from "@/components/skeleton"
 import { Activity } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { getSalud } from "@/lib/api/salud"
-import { visualSaludServicio } from "@/lib/salud-visual"
+import { SALUD_ESTADO_PUNTO, visualSaludServicio } from "@/lib/salud-visual"
 import { cn } from "@/lib/utils"
 import {
   etiquetaSaludServicio,
   SALUD_ESTADO_LABELS,
-  type SaludEstado,
   type SaludSistema,
 } from "@/types/salud"
-
-const ESTADO_CLASE: Record<SaludEstado, string> = {
-  operativo: "bg-success",
-  degradado: "bg-warning",
-  caido: "bg-destructive",
-}
 
 function formatoHora(iso: string): string {
   const fecha = new Date(iso)
@@ -79,8 +72,16 @@ export function SaludPage() {
         <>
           <SaludResumen servicios={data.servicios} />
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {data.servicios.map((servicio) => {
-            const visual = visualSaludServicio(servicio.nombre)
+          {[...data.servicios]
+            .sort(
+              (a, b) =>
+                Number(a.estado === "no_configurado") - Number(b.estado === "no_configurado"),
+            )
+            .map((servicio) => {
+            const visual =
+              servicio.estado === "no_configurado"
+                ? { ...visualSaludServicio(servicio.nombre), tone: "bg-muted text-muted-foreground" }
+                : visualSaludServicio(servicio.nombre)
             return (
               <article
                 key={servicio.nombre}
@@ -92,7 +93,7 @@ export function SaludPage() {
                   <p className="mt-1 flex items-center gap-2 text-ui">
                     <span
                       aria-hidden
-                      className={cn("size-2.5 shrink-0 rounded-full", ESTADO_CLASE[servicio.estado])}
+                      className={cn("size-2.5 shrink-0 rounded-full", SALUD_ESTADO_PUNTO[servicio.estado])}
                     />
                     {SALUD_ESTADO_LABELS[servicio.estado]}
                     {servicio.latencia_ms != null ? ` · ${servicio.latencia_ms} ms` : ""}
@@ -109,8 +110,9 @@ export function SaludPage() {
 }
 
 function SaludResumen({ servicios }: { servicios: SaludSistema["servicios"] }) {
-  const todosOperativos = servicios.every((row) => row.estado === "operativo")
-  const algunoCaido = servicios.some((row) => row.estado === "caido")
+  const activos = servicios.filter((row) => row.estado !== "no_configurado")
+  const todosOperativos = activos.every((row) => row.estado === "operativo")
+  const algunoCaido = activos.some((row) => row.estado === "caido")
   const tono = todosOperativos ? "ok" : algunoCaido ? "down" : "warn"
   const titulo =
     tono === "ok"

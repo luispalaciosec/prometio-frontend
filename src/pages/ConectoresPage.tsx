@@ -6,8 +6,8 @@ import { ConectorCard } from "@/components/conectores/ConectorCard"
 import { ConectorMark } from "@/components/conectores/ConectorMark"
 import { CopyBlock } from "@/components/conectores/CopyBlock"
 import { PageHeader } from "@/components/page-header"
+import { apiBase } from "@/lib/api-client"
 
-const BACKEND_URL = "https://prometio-backend-production.up.railway.app"
 
 const MCP_CONFIG = `{
   "mcpServers": {
@@ -59,7 +59,7 @@ export function ConectoresPage() {
             local si hace falta.
           </p>
           <div className="mt-4">
-            <CopyBlock label="Servidor backend" value={BACKEND_URL} />
+            <CopyBlock label="Servidor backend" value={apiBase()} />
           </div>
           <ol className="mt-6 space-y-5">
             <Paso n={1}>

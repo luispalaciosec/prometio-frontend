@@ -21,6 +21,10 @@ export type ConfigNavItem = {
   label: string
   body: string
   icon: LucideIcon
+  /** Solo tiene sentido si la empresa agrupa su negocio en pilares. */
+  soloConPilares?: boolean
+  /** Texto alternativo cuando la empresa no usa pilares. */
+  bodySinPilares?: string
 }
 
 export type ConfigNavGroup = {
@@ -36,6 +40,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
         to: "/configuracion/servicios",
         label: "Servicios",
         body: "Catálogo, categorías, pilares y wizard (borrador → activo).",
+        bodySinPilares: "Catálogo, categorías y wizard (borrador → activo).",
         icon: Package,
       },
       {
@@ -55,6 +60,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
         label: "Productos de Contífico",
         body: "Pilar de cada producto facturado en Contífico.",
         icon: ReceiptText,
+        soloConPilares: true,
       },
     ],
   },
@@ -134,3 +140,16 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
     ],
   },
 ]
+
+/** Grupos de navegación para esta empresa: sin pilares se quitan sus entradas y se ajustan los textos. */
+export function gruposConfigNav(usaPilares: boolean): ConfigNavGroup[] {
+  if (usaPilares) {
+    return CONFIG_NAV_GROUPS
+  }
+  return CONFIG_NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items
+      .filter((item) => !item.soloConPilares)
+      .map((item) => (item.bodySinPilares ? { ...item, body: item.bodySinPilares } : item)),
+  }))
+}

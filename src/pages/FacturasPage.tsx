@@ -22,6 +22,7 @@ import { createClienteMedios, listClientesMedios } from "@/lib/config-api"
 import { formatMoney } from "@/lib/costo-interno"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
+import { useOrgStore } from "@/store/org-store"
 import type {
   FacturaContifico,
   FacturaOrdenDireccion,
@@ -93,6 +94,7 @@ function SortableHead({
 }
 
 export function FacturasPage() {
+  const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
   const perfil = useAuthStore((state) => state.perfil)
   const esAdmin = perfil?.equipo === "administrativo"
 
@@ -364,7 +366,7 @@ export function FacturasPage() {
         )}
         {!cuentaVerificada ? (
           <p className="text-kicker text-warning sm:basis-full">
-            La cuenta de Contífico todavía no fue verificada como la de Geeks.
+            La cuenta de Contífico todavía no fue verificada como la de {nombreOrg ?? "la empresa"}.
           </p>
         ) : null}
         {truncado ? (

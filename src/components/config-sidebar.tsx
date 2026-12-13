@@ -2,12 +2,14 @@ import { useEffect, useState } from "react"
 import { NavLink, useLocation } from "react-router-dom"
 import { ChevronRight, Settings } from "lucide-react"
 
-import { CONFIG_NAV_GROUPS } from "@/lib/config-nav"
+import { useUsaPilares } from "@/hooks/use-usa-pilares"
+import { gruposConfigNav } from "@/lib/config-nav"
 import { sidebarNavClass } from "@/components/sidebar-nav"
 import { cn } from "@/lib/utils"
 
 export function ConfigSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation()
+  const grupos = gruposConfigNav(useUsaPilares())
   const inConfig = location.pathname.startsWith("/configuracion") || location.pathname.startsWith("/usuarios")
   const [open, setOpen] = useState(inConfig)
 
@@ -38,7 +40,7 @@ export function ConfigSidebar({ onNavigate }: { onNavigate?: () => void }) {
         </button>
       </div>
       {open
-        ? CONFIG_NAV_GROUPS.map((group) => (
+        ? grupos.map((group) => (
             <div key={group.title} className="mt-2">
               <p className="px-2 pb-1 text-micro uppercase tracking-[0.04em] text-sidebar-foreground/45">
                 {group.title}

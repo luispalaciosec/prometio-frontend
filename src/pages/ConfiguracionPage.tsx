@@ -4,11 +4,13 @@ import { Link } from "react-router-dom"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { getConfiguracionGeneral } from "@/lib/config-api"
-import { CONFIG_NAV_GROUPS } from "@/lib/config-nav"
+import { useUsaPilares } from "@/hooks/use-usa-pilares"
+import { gruposConfigNav } from "@/lib/config-nav"
 
 const RESEND_FALLBACK = "https://resend.com/overview"
 
 export function ConfiguracionPage() {
+  const grupos = gruposConfigNav(useUsaPilares())
   const [resendUrl, setResendUrl] = useState(RESEND_FALLBACK)
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export function ConfiguracionPage() {
         description="Parámetros de la organización. Lecturas y escrituras van al backend real."
       />
       <div className="space-y-8">
-        {CONFIG_NAV_GROUPS.map((group) => (
+        {grupos.map((group) => (
           <section key={group.title} className="space-y-3">
             <h2 className="text-section">{group.title}</h2>
             <div className="grid gap-4 sm:grid-cols-2">

@@ -37,6 +37,7 @@ import {
   listCategoriasServicio,
   upsertCategoriaServicio,
 } from "@/lib/config-api"
+import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { useAuthStore } from "@/store/auth-store"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import { PILAR_LABELS, type Pilar } from "@/types/servicio"
@@ -53,6 +54,7 @@ function etiquetaPilar(pilar: Pilar | null): string {
 
 export function CategoriasServicioPage() {
   const perfil = useAuthStore((state) => state.perfil)
+  const usaPilares = useUsaPilares()
   const [rows, setRows] = useState<CategoriaServicio[] | null>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>({ nombre: "", pilar: null })
@@ -70,7 +72,7 @@ export function CategoriasServicioPage() {
       toast.error("El nombre es obligatorio.")
       return
     }
-    if (!draft.id && draft.pilar == null) {
+    if (usaPilares && !draft.id && draft.pilar == null) {
       toast.error("Elegí un pilar para la categoría nueva.")
       return
     }
@@ -107,7 +109,11 @@ export function CategoriasServicioPage() {
     <>
       <PageHeader
         title="Categorías de servicio"
-        description="Catálogo comercial para servicios, líneas a medida y oportunidades. Cada categoría pertenece a un pilar de negocio."
+        description={
+          usaPilares
+            ? "Catálogo comercial para servicios, líneas a medida y oportunidades. Cada categoría pertenece a un pilar de negocio."
+            : "Catálogo comercial para servicios, líneas a medida y oportunidades."
+        }
         action={
           <Button
             onClick={() => {
@@ -145,7 +151,7 @@ export function CategoriasServicioPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Nombre</TableHead>
-              <TableHead>Pilar</TableHead>
+              {usaPilares ? <TableHead>Pilar</TableHead> : null}
               <TableHead className="w-40" />
             </TableRow>
           </TableHeader>
@@ -153,9 +159,11 @@ export function CategoriasServicioPage() {
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell className="text-ui-medium">{row.nombre}</TableCell>
-                <TableCell className="text-ui text-muted-foreground">
-                  {etiquetaPilar(row.pilar)}
-                </TableCell>
+                {usaPilares ? (
+                  <TableCell className="text-ui text-muted-foreground">
+                    {etiquetaPilar(row.pilar)}
+                  </TableCell>
+                ) : null}
                 <TableCell className="text-right">
                   <Button
                     variant="ghost"
@@ -193,39 +201,41 @@ export function CategoriasServicioPage() {
                 }
               />
             </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="pilar">
-                Pilar{draft.id ? "" : " (obligatorio)"}
-              </Label>
-              <Select
-                value={draft.pilar ?? SIN_PILAR}
-                onValueChange={(value) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    pilar: value === SIN_PILAR ? null : (value as Pilar),
-                  }))
-                }
-              >
-                <SelectTrigger id="pilar">
-                  <SelectValue placeholder="Elegir pilar" />
-                </SelectTrigger>
-                <SelectContent>
-                  {draft.id ? (
-                    <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem>
-                  ) : null}
-                  {PILARES.map((pilar) => (
-                    <SelectItem key={pilar} value={pilar}>
-                      {PILAR_LABELS[pilar]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {draft.id ? (
-                <p className="text-kicker text-muted-foreground">
-                  Las categorías heredadas pueden mostrar «Sin pilar» hasta que las clasifiques acá.
-                </p>
-              ) : null}
-            </div>
+            {usaPilares ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="pilar">
+                  Pilar{draft.id ? "" : " (obligatorio)"}
+                </Label>
+                <Select
+                  value={draft.pilar ?? SIN_PILAR}
+                  onValueChange={(value) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      pilar: value === SIN_PILAR ? null : (value as Pilar),
+                    }))
+                  }
+                >
+                  <SelectTrigger id="pilar">
+                    <SelectValue placeholder="Elegir pilar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {draft.id ? (
+                      <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem>
+                    ) : null}
+                    {PILARES.map((pilar) => (
+                      <SelectItem key={pilar} value={pilar}>
+                        {PILAR_LABELS[pilar]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {draft.id ? (
+                  <p className="text-kicker text-muted-foreground">
+                    Las categorías heredadas pueden mostrar «Sin pilar» hasta que las clasifiques acá.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>

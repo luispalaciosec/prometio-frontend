@@ -15,11 +15,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { listServicios } from "@/lib/config-api"
 import { MODELO_COBRO_LABELS, PILAR_LABELS, SERVICIO_ESTADO_LABELS, type Servicio } from "@/types/servicio"
 
 export function ServiciosPage() {
   const [rows, setRows] = useState<Servicio[] | null>(null)
+  const usaPilares = useUsaPilares()
 
   useEffect(() => {
     void listServicios().then(setRows)
@@ -55,7 +57,7 @@ export function ServiciosPage() {
           <TableRow>
             <TableHead>Nombre</TableHead>
             <TableHead>Categoría</TableHead>
-            <TableHead>Pilar</TableHead>
+            {usaPilares ? <TableHead>Pilar</TableHead> : null}
             <TableHead>Modelo de cobro</TableHead>
             <TableHead>Estado</TableHead>
             <TableHead />
@@ -66,9 +68,11 @@ export function ServiciosPage() {
               <TableRow key={row.id}>
                 <TableCell className="text-ui-medium">{row.nombre || "Sin nombre"}</TableCell>
                 <TableCell>{row.categoria_nombre ?? "—"}</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {row.pilar ? PILAR_LABELS[row.pilar] : "—"}
-                </TableCell>
+                {usaPilares ? (
+                  <TableCell className="text-muted-foreground">
+                    {row.pilar ? PILAR_LABELS[row.pilar] : "—"}
+                  </TableCell>
+                ) : null}
                 <TableCell>{MODELO_COBRO_LABELS[row.modelo_cobro]}</TableCell>
                 <TableCell>
                   <Badge
