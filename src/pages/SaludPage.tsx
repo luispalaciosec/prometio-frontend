@@ -72,8 +72,16 @@ export function SaludPage() {
         <>
           <SaludResumen servicios={data.servicios} />
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {data.servicios.map((servicio) => {
-            const visual = visualSaludServicio(servicio.nombre)
+          {[...data.servicios]
+            .sort(
+              (a, b) =>
+                Number(a.estado === "no_configurado") - Number(b.estado === "no_configurado"),
+            )
+            .map((servicio) => {
+            const visual =
+              servicio.estado === "no_configurado"
+                ? { ...visualSaludServicio(servicio.nombre), tone: "bg-muted text-muted-foreground" }
+                : visualSaludServicio(servicio.nombre)
             return (
               <article
                 key={servicio.nombre}

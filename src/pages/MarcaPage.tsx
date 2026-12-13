@@ -269,15 +269,19 @@ export function MarcaPage() {
               />
             </div>
             <div className="flex flex-col gap-2 sm:col-span-2">
-              <Label htmlFor="marca-descripcion">Descripción del negocio</Label>
-              <Textarea
-                id="marca-descripcion"
-                rows={3}
-                value={descripcion}
-                onChange={(event) => setDescripcion(event.target.value)}
+              <Label htmlFor="marca-web">Sitio web</Label>
+              <Input
+                id="marca-web"
+                value={sitio}
+                onChange={(event) => setSitio(event.target.value)}
+                placeholder="https://"
               />
-              <p className="text-kicker">Una o dos frases. La IA la usa para describir a tu empresa.</p>
             </div>
+          </div>
+        </section>
+        <section className="space-y-4">
+          <h2 className="text-section">Empresa</h2>
+          <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="marca-ruc">RUC de la empresa</Label>
               <Input
@@ -288,14 +292,15 @@ export function MarcaPage() {
               />
               <p className="text-kicker">Se compara con la cuenta de Contífico.</p>
             </div>
-            <div className="flex flex-col gap-2 sm:col-span-2">
-              <Label htmlFor="marca-web">Sitio web</Label>
-              <Input
-                id="marca-web"
-                value={sitio}
-                onChange={(event) => setSitio(event.target.value)}
-                placeholder="https://"
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="marca-descripcion">Descripción del negocio</Label>
+              <Textarea
+                id="marca-descripcion"
+                rows={3}
+                value={descripcion}
+                onChange={(event) => setDescripcion(event.target.value)}
               />
+              <p className="text-kicker">Una o dos frases. La IA la usa para describir a tu empresa.</p>
             </div>
           </div>
           <Button type="button" disabled={guardando || !org} onClick={() => void guardar()}>

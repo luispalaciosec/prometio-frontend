@@ -51,9 +51,29 @@ function GoogleIcon() {
   )
 }
 
+const MARCA_NOMBRE_KEY = "prometio-marca-nombre"
+
+/** Último nombre de empresa visto: evita que el texto cambie tras la petición. */
+function leerNombreCacheado(): string | null {
+  try {
+    return window.localStorage.getItem(MARCA_NOMBRE_KEY)?.trim() || null
+  } catch {
+    return null
+  }
+}
+
+function guardarNombreCacheado(nombre: string | null) {
+  try {
+    if (nombre) window.localStorage.setItem(MARCA_NOMBRE_KEY, nombre)
+    else window.localStorage.removeItem(MARCA_NOMBRE_KEY)
+  } catch {
+    // almacenamiento no disponible: se ignora
+  }
+}
+
 export function LoginPage() {
   const [searchParams] = useSearchParams()
-  const [nombreEmpresa, setNombreEmpresa] = useState<string | null>(null)
+  const [nombreEmpresa, setNombreEmpresa] = useState<string | null>(leerNombreCacheado)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(
@@ -109,7 +129,9 @@ export function LoginPage() {
     getMarcaPublica()
       .then((marca) => {
         if (activo) {
-          setNombreEmpresa(marca.nombre?.trim() || null)
+          const nombre = marca.nombre?.trim() || null
+          setNombreEmpresa(nombre)
+          guardarNombreCacheado(nombre)
         }
       })
       .catch(() => {})

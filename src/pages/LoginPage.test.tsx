@@ -24,6 +24,7 @@ function renderLogin() {
 describe("LoginPage: texto con el nombre de la empresa", () => {
   beforeEach(() => {
     getMarcaPublica.mockReset()
+    window.localStorage.clear()
   })
 
   it("nombra a la empresa cuando la marca pública trae el nombre", async () => {
@@ -42,5 +43,12 @@ describe("LoginPage: texto con el nombre de la empresa", () => {
     getMarcaPublica.mockRejectedValue(new Error("red"))
     renderLogin()
     expect(await screen.findByText("Accede con tu correo o con Google.")).toBeTruthy()
+  })
+
+  it("pinta de inmediato el nombre cacheado, sin esperar la petición", () => {
+    window.localStorage.setItem("prometio-marca-nombre", "Geeks Ecuador")
+    getMarcaPublica.mockReturnValue(new Promise(() => {}))
+    renderLogin()
+    expect(screen.getByText("Accede con tu correo de Geeks Ecuador o con Google.")).toBeTruthy()
   })
 })
