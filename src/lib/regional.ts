@@ -162,7 +162,10 @@ export function formatMoney(value: number | null | undefined, reg: Regional = le
   return texto.startsWith("-") ? `-${simbolo}${texto.slice(1)}` : `${simbolo}${texto}`
 }
 
-/** `$12k`, `$1.200k`: miles abreviados para ejes de gráficos (siempre en miles, con los separadores de la empresa). Menos de mil, el monto entero. */
+/**
+ * Montos abreviados para ejes de gráficos: `$12k` en miles; desde un millón, `$1,2M`, `$10M`, `$1.250M` (M con un
+ * decimal como máximo y los separadores de la empresa). Menos de mil, el monto entero.
+ */
 export function formatMoneyCorto(valor: number, reg: Regional = leerRegional()): string {
   const value = comoNumero(valor)
   const { simbolo } = monedaDe(reg.moneda)
@@ -172,9 +175,27 @@ export function formatMoneyCorto(valor: number, reg: Regional = leerRegional()):
   const signo = value < 0 ? "-" : ""
   const abs = Math.abs(value)
   if (abs >= 1000) {
-    return `${signo}${simbolo}${numeroTexto(Math.round(abs / 1000), 0, reg)}k`
+    const miles = Math.round(abs / 1000)
+    if (miles < 1000) {
+      return `${signo}${simbolo}${numeroTexto(miles, 0, reg)}k`
+    }
+    const millones = Math.round(abs / 100_000) / 10
+    const decimales = Number.isInteger(millones) ? 0 : 1
+    return `${signo}${simbolo}${numeroTexto(millones, decimales, reg)}M`
   }
   return `${signo}${simbolo}${numeroTexto(Math.round(abs), 0, reg)}`
+}
+
+/** Ancho (px) de un eje Y de montos con letra de 11 px: el de la etiqueta más larga que puede salir de esos valores. */
+export function anchoEjeMonto(valores: number[], reg: Regional = leerRegional()): number {
+  const maximo = Math.max(0, ...valores.filter(Number.isFinite).map(Math.abs))
+  const largo = Math.max(formatMoneyCorto(maximo, reg).length, formatMoneyCorto(-maximo, reg).length)
+  return Math.max(40, Math.ceil(largo * 6.5) + 12)
+}
+
+/** `22,5%`, `100,0%`: porcentaje con los separadores de la empresa y los decimales que pida cada pantalla. */
+export function formatPorcentaje(valor: number, decimales: number, reg: Regional = leerRegional()): string {
+  return `${formatNumero(valor, decimales, reg)}%`
 }
 
 // ---------------------------------------------------------------- hora de la empresa

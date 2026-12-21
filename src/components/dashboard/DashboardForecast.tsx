@@ -7,7 +7,7 @@ import { DashboardKpiTrigger } from "@/components/dashboard/DashboardKpiTrigger"
 import { EmptyState } from "@/components/empty-state"
 import { KpiCard } from "@/components/kpi-card"
 import { TilesSkeleton } from "@/components/skeleton"
-import { formatMoney, mesActualEmpresa } from "@/lib/regional"
+import { formatMoney, formatPorcentaje, mesActualEmpresa } from "@/lib/regional"
 import { calcularForecast, detalleFeesPorGenerar, detallePipelinePonderado } from "@/lib/dashboard-comercial"
 import { formatDateOnly } from "@/lib/datetime-local"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
@@ -105,7 +105,7 @@ export function DashboardForecast({
             <KpiCard
               title="Forecast"
               value={formatMoney(forecast)}
-              hint={avance != null ? `${avance.toFixed(0)}% de la meta de ${formatMoney(meta)}` : undefined}
+              hint={avance != null ? `${formatPorcentaje(avance, 0)} de la meta de ${formatMoney(meta)}` : undefined}
               icon={TrendingUp}
               tone="bg-primary/15 text-primary"
             />

@@ -10,7 +10,7 @@ import { TvPipelineBarras } from "@/components/tv/TvPipelineBarras"
 import { getDashboardKpis, getTvFinanciero } from "@/lib/api/dashboard"
 import { listTimeline } from "@/lib/api/timeline"
 import { ApiError } from "@/lib/api-client"
-import { formatMoney, localeEmpresa } from "@/lib/regional"
+import { formatMoney, formatPorcentaje, localeEmpresa } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import { useOrgStore } from "@/store/org-store"
 import type { DashboardKPIs } from "@/types/dashboard"
@@ -131,7 +131,7 @@ export function TvPanelPage() {
   const tasa =
     conversion?.tasa_conversion_pct == null
       ? "—"
-      : `${conversion.tasa_conversion_pct.toFixed(1)}%`
+      : formatPorcentaje(conversion.tasa_conversion_pct, 1)
   const metaPct =
     kpis?.metas.avance_total_pct == null ? "—" : `${Math.round(kpis.metas.avance_total_pct)}%`
 

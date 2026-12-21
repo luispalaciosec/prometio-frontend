@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { boundsMesCalendario, getFacturasResumen } from "@/lib/api/factura"
 import { formatPeriodo, sumarMeses } from "@/lib/contrato-recurrente"
-import { formatMoney, formatMoneyCorto, mesActualEmpresa } from "@/lib/regional"
+import { anchoEjeMonto, formatMoney, formatMoneyCorto, mesActualEmpresa } from "@/lib/regional"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 import type { FacturasResumen } from "@/types/factura"
 
@@ -163,7 +163,7 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
                     tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
-                    width={52}
+                    width={anchoEjeMonto(puntos.map((p) => p.agencia + p.medios))}
                   />
                   <Tooltip cursor={{ fill: "var(--muted)" }} content={<TooltipHistorial />} />
                   <Bar

@@ -111,9 +111,12 @@ export function OportunidadEditarDialog({
       return
     }
     const texto = draft.valor_referencial.trim()
+    // Sin tocar el campo se envía el número guardado: un monto con tres decimales (5.125) no se puede releer del texto.
+    const original = oportunidad?.valor_referencial ?? null
+    const originalTexto = original != null ? textoEditableMonto(original) : null
     let valor: number | null = null
     if (texto !== "") {
-      const leido = leerMonto(texto)
+      const leido = original != null && texto === originalTexto ? { valor: original } : leerMonto(texto)
       if (leido.valor === null) {
         // Ambiguo o mal escrito: no se adivina; se dice cómo escribirlo y el foco vuelve al campo.
         setErrorValor(mensajeMonto(texto))

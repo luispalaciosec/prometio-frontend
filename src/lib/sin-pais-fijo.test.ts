@@ -10,7 +10,7 @@ import { sinComentarios } from "@/test/sin-comentarios"
  * Recorre src/**\/*.{ts,tsx} y public/widget/*.{js,html}. Busca sobre TODO el código salvo comentarios, así que cubre
  * literales, texto JSX, atributos y plantillas. Quedan fuera los tests, `src/test/` (datos de prueba) y `src/types/`
  * (solo declaraciones y su documentación). Busca: IVA, RUC, USD, «dólares», Ecuador, Guayaquil (America/Guayaquil),
- * es-EC y un `$` escrito a mano antes de un monto.
+ * es-EC, un `$` escrito a mano antes de un monto y `toFixed(n)%` en un porcentaje.
  *
  * LÍMITES (lo que NO puede atrapar):
  *  - Un `$` en texto JSX seguido de una expresión (`<p>${total}</p>`): no se distingue de `${…}` de una plantilla.
@@ -29,6 +29,8 @@ const PATRONES: [nombre: string, patron: RegExp][] = [
   ["Guayaquil", /Guayaquil/],
   ["es-EC", /\bes-EC\b/],
   // `$12.450`, `$ 12` o `$${valor}`: el signo de pesos pegado a un monto; `"$"` suelto como símbolo.
+  // `x.toFixed(1)%`: el punto decimal fijo en un porcentaje; va por `formatPorcentaje`.
+  ["porcentaje con punto fijo", /\.toFixed\(\d*\)\s*\}?\s*%/],
   ["$ antes de un monto", /(?<![\\$])\$\s?\d|\$\$\{|["'`]\$["'`]/],
 ]
 
@@ -84,7 +86,7 @@ export const PERMITIDOS: Record<string, Permitido> = {
   },
   "src/components/facturas/FacturasResumenKpis.tsx": {
     motivo: "Resumen de las facturas de Contífico (solo Ecuador): montos sin IVA del SRI.",
-    lineas: ["sin IVA"],
+    lineas: ["facturas · sin IVA ·"],
   },
   "src/components/facturas/FacturasResumenPanel.tsx": {
     motivo: "Descripción de línea de una factura de Contífico (solo Ecuador).",
@@ -177,6 +179,8 @@ describe("el detector", () => {
     ['const zona = "America/Guayaquil"', "Guayaquil"],
     ['placeholder="Ej. Quito, Guayaquil…"', "Guayaquil"],
     ['fecha.toLocaleString("es-EC")', "es-EC"],
+    ["return `${pct.toFixed(1)}%`", "porcentaje con punto fijo"],
+    ["{row.tasa.toFixed(1)} %", "porcentaje con punto fijo"],
     ["<p>$12.450,00</p>", "$ antes de un monto"],
     ["return `$${Math.round(value / 1000)}k`", "$ antes de un monto"],
     ['const simbolo = "$"', "$ antes de un monto"],

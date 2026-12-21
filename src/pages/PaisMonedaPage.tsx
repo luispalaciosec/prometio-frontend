@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Globe } from "lucide-react"
+import { ChevronDown, Globe } from "lucide-react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -30,6 +30,7 @@ import {
 import { getConfiguracionGeneral } from "@/lib/config-api"
 import { formatMoney, localeEmpresa, regionalDesde, type Regional } from "@/lib/regional"
 import { setRegional } from "@/lib/regional-store"
+import { cn } from "@/lib/utils"
 
 const OTRO = "OTRO"
 const MONTO_EJEMPLO = 1234.56
@@ -38,8 +39,10 @@ const MOTIVO_MONEDA_BLOQUEADA = "La moneda no se puede cambiar si ya hay cotizac
 type Borrador = Regional
 
 /** Foco del título tras guardar: la pantalla se vuelve a montar al cambiar los datos y el foco se perdería.
- *  La pantalla nueva lo toma al crearse; al salir de la página se borra. */
-let enfocarTituloAlMontar = false
+ *  Se guarda hasta cuándo vale (no un sí/no): la pantalla nueva lo lee al montar, y como leerlo no lo gasta, sobrevive
+ *  al doble montaje de StrictMode; se gasta al enfocar. Si nadie lo usa, caduca solo. */
+let enfocarTituloHasta = 0
+const VIGENCIA_FOCO_MS = 5000
 
 const valido = {
   texto: (v: string) => v.trim() !== "" && v.trim().length <= 30,
@@ -124,12 +127,20 @@ export function PaisMonedaPage() {
   const raiz = useRef<HTMLDivElement>(null)
   const [recarga, setRecarga] = useState(0)
   const enviando = useRef(false)
-  const [enfocarInicial] = useState(() => {
-    const pendiente = enfocarTituloAlMontar
-    enfocarTituloAlMontar = false
-    return pendiente
-  })
-  const enfocarAlListo = useRef(enfocarInicial)
+  const enfocarAlListo = useRef(false)
+  const montada = useRef(false)
+  useEffect(() => {
+    montada.current = true
+    if (Date.now() < enfocarTituloHasta) enfocarAlListo.current = true
+    return () => {
+      montada.current = false
+      // Al salir de verdad de la página el aviso se borra. El doble montaje de StrictMode vuelve a montar enseguida
+      // (montada = true) y la pantalla nueva de la puerta ya lo leyó al montar: ninguno de los dos lo pierde.
+      setTimeout(() => {
+        if (!montada.current) enfocarTituloHasta = 0
+      }, 0)
+    }
+  }, [])
   const [carga, setCarga] = useState<
     { estado: "cargando" } | { estado: "fallo" } | { estado: "listo"; catalogo: CatalogoPaises; actual: Regional; editable: boolean }
   >({ estado: "cargando" })
@@ -167,16 +178,10 @@ export function PaisMonedaPage() {
   useEffect(() => {
     if (carga.estado === "listo" && enfocarAlListo.current) {
       enfocarAlListo.current = false
+      enfocarTituloHasta = 0
       enfocarTitulo()
     }
   }, [carga.estado, enfocarAlListo, enfocarTitulo])
-
-  useEffect(
-    () => () => {
-      enfocarTituloAlMontar = false
-    },
-    [],
-  )
 
   const listo = carga.estado === "listo" ? carga : null
   const catalogo = listo?.catalogo
@@ -194,7 +199,8 @@ export function PaisMonedaPage() {
   const nombreZona = useCallback(
     (zona: string) => {
       if (!zona) return "—"
-      const z = catalogo?.zonas.find((x) => x.zona === zona) ?? catalogo?.paises.flatMap((p) => p.zonas).find((x) => x.zona === zona)
+      // Primero el nombre que da el país (con tildes: «Bogotá»); el catálogo global es el respaldo.
+      const z = catalogo?.paises.flatMap((p) => p.zonas).find((x) => x.zona === zona) ?? catalogo?.zonas.find((x) => x.zona === zona)
       return z?.nombre ?? zona
     },
     [catalogo],
@@ -239,9 +245,9 @@ export function PaisMonedaPage() {
   const opcionesZona = useMemo<SearchComboboxOption[]>(
     () => {
       const ancladas = new Set((catalogo?.paises.find((p) => p.codigo === borrador?.pais)?.zonas ?? []).map((z) => z.zona))
-      return (catalogo?.zonas ?? []).filter((z) => !ancladas.has(z.zona)).map((z) => ({ value: z.zona, label: z.nombre }))
+      return (catalogo?.zonas ?? []).filter((z) => !ancladas.has(z.zona)).map((z) => ({ value: z.zona, label: nombreZona(z.zona) }))
     },
-    [catalogo, borrador?.pais],
+    [catalogo, borrador?.pais, nombreZona],
   )
 
   if (carga.estado !== "listo" || !catalogo || !actual || !borrador) {
@@ -323,7 +329,7 @@ export function PaisMonedaPage() {
       })
       const nuevo = regionalDesde(respuesta)
       // El toast vive fuera de la puerta que vuelve a montar las pantallas, así que sobrevive; el foco se recupera al montar.
-      enfocarTituloAlMontar = true
+      enfocarTituloHasta = Date.now() + VIGENCIA_FOCO_MS
       setRegional(nuevo)
       toast.success("País y moneda guardados. Todo prometIO ya usa los datos nuevos.")
       setCarga({ estado: "listo", catalogo, actual: nuevo, editable: respuesta.moneda_editable !== false })
@@ -331,7 +337,7 @@ export function PaisMonedaPage() {
       setAjustar(false)
       requestAnimationFrame(() => {
         if (raiz.current?.isConnected) {
-          enfocarTituloAlMontar = false
+          enfocarTituloHasta = 0
           enfocarTitulo()
         }
       })
@@ -409,7 +415,12 @@ export function PaisMonedaPage() {
               aria-controls="pais-ajustes"
               onClick={() => setAjustar(!abierto)}
             >
-              Ajustar
+              Ajustar los detalles
+              <ChevronDown
+                className={cn("size-4 transition-transform duration-150", abierto && "rotate-180")}
+                strokeWidth={1.75}
+                aria-hidden
+              />
             </Button>
           )}
         </div>
@@ -571,7 +582,7 @@ export function PaisMonedaPage() {
             <Button variant="ghost" onClick={() => setConfirmando(false)}>
               Cancelar
             </Button>
-            <Button onClick={() => void enviar()}>Cambiar moneda</Button>
+            <Button onClick={() => void enviar()}>Guardar y cambiar la moneda</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

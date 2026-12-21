@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatMoney } from "@/lib/regional"
+import { formatMoney, formatPorcentaje } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { etiquetaPeriodo } from "@/lib/meta-comercial"
 import type { MetasComerciales } from "@/types/dashboard"
@@ -26,7 +26,7 @@ function avanceLabel(pct: number | null | undefined): string {
   if (pct == null) {
     return "—"
   }
-  return `${pct.toFixed(1)}%`
+  return formatPorcentaje(pct, 1)
 }
 
 export function DashboardMetas({

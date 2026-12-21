@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react"
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 
 import { KindMark } from "@/components/kind-mark"
 import { cn } from "@/lib/utils"
@@ -21,20 +21,21 @@ export function KpiCard({
   density?: "default" | "tv"
 }) {
   const tv = density === "tv"
+  // Cuántos caracteres tiene el valor (si es texto o número): el CSS lo usa para que quepa en la tarjeta.
+  const largo = typeof value === "string" || typeof value === "number" ? String(value).length : undefined
 
   return (
     <div className={cn("surface-card transition-shadow duration-150 hover:shadow-modal", tv ? "p-4" : "p-5")}>
       <div className={cn("flex items-start", tv ? "gap-3" : "gap-4")}>
         <KindMark icon={icon} tone={tone} size={tv ? "md" : "lg"} />
-        <div className="min-w-0 flex-1">
+        <div className="kpi-columna min-w-0 flex-1">
           <p className={tv ? "text-micro" : "text-kicker"}>{title}</p>
           <p
             className={cn(
               "mt-1 tabular-nums leading-tight",
-              tv
-                ? "font-heading text-[clamp(1rem,1.65vw,1.375rem)] font-semibold tracking-tight"
-                : "text-page",
+              tv ? "kpi-valor-tv font-heading font-semibold tracking-tight" : "text-page kpi-valor",
             )}
+            style={largo ? ({ "--kpi-largo": largo } as CSSProperties) : undefined}
           >
             {value}
           </p>

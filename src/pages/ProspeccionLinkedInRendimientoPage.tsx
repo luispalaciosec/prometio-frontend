@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { BarChart3 } from "lucide-react"
 
+import { formatPorcentaje } from "@/lib/regional"
 import { EmptyState } from "@/components/empty-state"
 import { TableSkeleton } from "@/components/skeleton"
 import {
@@ -59,7 +60,7 @@ export function ProspeccionLinkedInRendimientoPage() {
               <TableCell className="text-ui text-right tabular-nums">{row.total_leads}</TableCell>
               <TableCell className="text-ui text-right tabular-nums">{row.convertidos}</TableCell>
               <TableCell className="text-ui text-right tabular-nums">
-                {row.tasa_conversion_pct.toFixed(1)} %
+                {formatPorcentaje(row.tasa_conversion_pct, 1)}
               </TableCell>
             </TableRow>
           ))}

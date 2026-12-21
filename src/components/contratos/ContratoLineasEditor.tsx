@@ -13,11 +13,11 @@ import {
 } from "@/components/ui/select"
 import {
   idMontoLinea,
+  montoDeLinea,
   lineaBorradorVacia,
   type ContratoLineaBorrador,
   type ErrorMontoLinea,
 } from "@/lib/contrato-lineas-borrador"
-import { leerMonto } from "@/lib/monto-escrito"
 import { formatMoney } from "@/lib/regional"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Servicio } from "@/types/servicio"
@@ -43,10 +43,10 @@ export function ContratoLineasEditor({
   const { nombre_impuesto: impuesto, formato_numeros: formato } = useRegional()
   const decimal = formato === "coma" ? "," : "."
   const serviciosActivos = servicios.filter((row) => row.estado === "activo")
-  const total = lineas.reduce((sum, linea) => {
-    const { valor: monto } = leerMonto(linea.monto)
-    return monto !== null && monto > 0 ? sum + monto : sum
-  }, 0)
+  // Una línea escrita que no se puede leer (ambigua o mal escrita) deja el total en «—»: no se suma de menos en silencio.
+  const montos = lineas.map((linea) => ({ vacia: linea.monto.trim() === "", ...montoDeLinea(linea) }))
+  const hayIlegible = montos.some((m) => !m.vacia && m.valor === null)
+  const total = montos.reduce((sum, m) => (m.valor !== null && m.valor > 0 ? sum + m.valor : sum), 0)
 
   function actualizar(key: string, cambios: Partial<ContratoLineaBorrador>) {
     onChange(lineas.map((linea) => (linea.key === key ? { ...linea, ...cambios } : linea)))
@@ -174,7 +174,7 @@ export function ContratoLineasEditor({
         </Button>
         <p className="text-kicker">
           Subtotal mensual (sin {impuesto}){" "}
-          <span className="text-ui-medium tabular-nums text-foreground">{formatMoney(total)}</span>
+          <span className="text-ui-medium tabular-nums text-foreground">{hayIlegible ? "—" : formatMoney(total)}</span>
         </p>
       </div>
     </div>

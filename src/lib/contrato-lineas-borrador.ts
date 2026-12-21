@@ -8,6 +8,8 @@ export type ContratoLineaBorrador = {
   categoria_servicio_id: string | null
   descripcion: string
   monto: string
+  /** El número guardado del que salió el texto. Mientras el texto no cambie, se envía este (un monto con tres decimales no se relee). */
+  original?: number
 }
 
 let siguienteKey = 0
@@ -30,7 +32,16 @@ export function lineasBorradorDesde(lineas: ContratoLineaInput[]): ContratoLinea
     categoria_servicio_id: linea.categoria_servicio_id,
     descripcion: linea.descripcion,
     monto: textoEditableMonto(linea.monto_mensual),
+    original: linea.monto_mensual,
   }))
+}
+
+/** El monto de la línea: el original si el texto no se tocó; si no, lo que se lee del texto. */
+export function montoDeLinea(linea: ContratoLineaBorrador): { valor: number | null; ambiguo: boolean } {
+  if (linea.original !== undefined && linea.monto === textoEditableMonto(linea.original)) {
+    return { valor: linea.original, ambiguo: false }
+  }
+  return leerMonto(linea.monto)
 }
 
 /** El monto de una línea que no se pudo guardar: qué decirle a la persona y en qué campo. */
@@ -62,7 +73,7 @@ export function validarLineasBorrador(
     if (!linea.descripcion.trim()) {
       return { error: `Línea ${n}: falta la descripción.` }
     }
-    const { valor: monto } = leerMonto(linea.monto)
+    const { valor: monto } = montoDeLinea(linea)
     if (monto === null || monto <= 0) {
       return {
         error: mensajeMonto(linea.monto) ?? `Línea ${n}: el monto mensual tiene que ser mayor a 0.`,

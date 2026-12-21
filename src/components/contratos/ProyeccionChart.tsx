@@ -11,7 +11,7 @@ import {
 } from "recharts"
 
 import { formatPeriodo } from "@/lib/contrato-recurrente"
-import { formatMoney, formatMoneyCorto } from "@/lib/regional"
+import { anchoEjeMonto, formatMoney, formatMoneyCorto } from "@/lib/regional"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 
 const SERIES = [
@@ -92,7 +92,7 @@ export function ProyeccionChart({ meses }: { meses: ProyeccionMes[] }) {
                 tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
-                width={52}
+                width={anchoEjeMonto(data.flatMap((d) => [d.piso, d.facturado + d.por_facturar + d.resto]))}
               />
               <Tooltip cursor={{ fill: "var(--muted)" }} content={<TooltipProyeccion />} />
               {SERIES.map((serie, index) => (

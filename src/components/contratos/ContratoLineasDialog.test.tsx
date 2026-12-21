@@ -17,10 +17,10 @@ const contrato = {
   ],
 } as unknown as ContratoRecurrente
 
-function montar() {
+function montar(c: ContratoRecurrente = contrato) {
   render(
     <ContratoLineasDialog
-      contrato={contrato}
+      contrato={c}
       servicios={[]}
       categorias={[]}
       onGuardado={() => {}}
@@ -92,5 +92,26 @@ describe("Editar líneas de un contrato: monto escrito", () => {
     expect(reemplazarLineasContrato).not.toHaveBeenCalled()
     expect(descripcion(monto)).toMatch(/1500,50/)
     expect(document.activeElement).toBe(monto)
+  })
+
+  it("un monto guardado con tres decimales (5.125) se guarda igual si no se toca", async () => {
+    vi.mocked(reemplazarLineasContrato).mockResolvedValue({} as never)
+    montar({
+      ...contrato,
+      lineas: [{ id: "l1", servicio_id: "s1", categoria_servicio_id: null, descripcion: "Soporte", monto_mensual: 5.125 }],
+    } as unknown as ContratoRecurrente)
+    fireEvent.click(screen.getByRole("button", { name: "Guardar líneas" }))
+    await waitFor(() => expect(reemplazarLineasContrato).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(reemplazarLineasContrato).mock.calls[0][1][0].monto_mensual).toBe(5.125)
+  })
+
+  it("el total muestra «—» mientras una línea no se pueda leer, y vuelve al total cuando se aclara", () => {
+    const monto = montar()
+    expect(screen.getByText(/Subtotal mensual \(sin IVA\)/).textContent).toContain("$500,00")
+    fireEvent.change(monto, { target: { value: "1.500" } })
+    expect(screen.getByText(/Subtotal mensual \(sin IVA\)/).textContent).toContain("—")
+    expect(screen.getByText(/Subtotal mensual \(sin IVA\)/).textContent).not.toContain("$")
+    fireEvent.change(monto, { target: { value: "1500,50" } })
+    expect(screen.getByText(/Subtotal mensual \(sin IVA\)/).textContent).toContain("$1.500,50")
   })
 })

@@ -1,3 +1,4 @@
+import { StrictMode } from "react"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -45,8 +46,8 @@ const CATALOGO: CatalogoPaises = {
     { codigo: "JPY", nombre: "Yen japonés", simbolo: "JPY", decimales: 2 },
   ],
   zonas: [
-    Z("America/Guayaquil", "Guayaquil"), Z("America/Bogota", "Bogotá"), Z("America/Lima", "Lima"),
-    Z("Pacific/Galapagos", "Galápagos"), Z("Asia/Tokyo", "Tokio"),
+    Z("America/Guayaquil", "Guayaquil"), Z("America/Bogota", "Bogota"), Z("America/Lima", "Lima"),
+    Z("Pacific/Galapagos", "Galapagos"), Z("Asia/Tokyo", "Tokio"),
   ],
 }
 
@@ -135,7 +136,7 @@ describe("PaisMonedaPage", () => {
     montar()
     await elegirPais("Colombia")
     fireEvent.click(guardar())
-    fireEvent.click(await screen.findByRole("button", { name: "Cambiar moneda" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar y cambiar la moneda" }))
     await waitFor(() => expect(guardarPaisMoneda).toHaveBeenCalledTimes(1))
     expect(guardarPaisMoneda).toHaveBeenCalledWith({
       pais: "CO", pais_nombre: "Colombia", moneda: "COP", zona_horaria: "America/Bogota", formato_numeros: "coma",
@@ -159,7 +160,7 @@ describe("PaisMonedaPage", () => {
   it("sin cambio de moneda guarda sin pedir confirmación", async () => {
     montar()
     await elegirPais("Perú") // la moneda se vuelve a poner a mano en USD: sin cambio de moneda no hay diálogo
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar" }))
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar los detalles" }))
     fireEvent.click(screen.getByRole("button", { name: /Sol peruano/ }))
     fireEvent.click(await screen.findByRole("option", { name: /Dólar estadounidense/ }))
     fireEvent.click(guardar())
@@ -204,7 +205,7 @@ describe("PaisMonedaPage", () => {
     montar()
     await elegirPais("Colombia")
     fireEvent.click(guardar())
-    fireEvent.click(await screen.findByRole("button", { name: "Cambiar moneda" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar y cambiar la moneda" }))
     expect((await screen.findByRole("alert")).textContent).toContain("No se pudo comprobar. Intenta de nuevo.")
     expect(within(screen.getByRole("group", { name: "Así se verá" })).getByText("$1.235")).toBeTruthy()
     expect(leerRegional().pais).toBe("EC")
@@ -231,7 +232,7 @@ describe("PaisMonedaPage", () => {
     await elegirPais("Colombia")
     fireEvent.click(guardar())
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Cambiar moneda" }))
+      fireEvent.click(await screen.findByRole("button", { name: "Guardar y cambiar la moneda" }))
     })
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })))
   })
@@ -239,7 +240,7 @@ describe("PaisMonedaPage", () => {
   it("la lista de zonas de un país muestra una sola opción por zona", async () => {
     montar()
     await elegirPais("Colombia")
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar" }))
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar los detalles" }))
     fireEvent.click(screen.getByRole("button", { name: /Zona horaria: Bogotá/ }))
     const opciones = await screen.findAllByRole("option", { name: "Bogotá" })
     expect(opciones).toHaveLength(1)
@@ -250,7 +251,7 @@ describe("PaisMonedaPage", () => {
   it("el botón del selector anuncia su campo y el foco se queda ahí tras elegir", async () => {
     montar()
     await elegirPais("Perú")
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar" }))
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar los detalles" }))
     fireEvent.click(screen.getByRole("button", { name: /Moneda: Sol peruano/ }))
     fireEvent.click(await screen.findByRole("option", { name: /Dólar estadounidense/ }))
     const boton = screen.getByRole("button", { name: /Moneda: Dólar estadounidense/ })
@@ -263,7 +264,7 @@ describe("PaisMonedaPage", () => {
     montar()
     await elegirPais("Colombia")
     fireEvent.click(guardar())
-    const confirmar = await screen.findByRole("button", { name: "Cambiar moneda" })
+    const confirmar = await screen.findByRole("button", { name: "Guardar y cambiar la moneda" })
     act(() => {
       confirmar.click()
       confirmar.click()
@@ -276,7 +277,7 @@ describe("PaisMonedaPage", () => {
     vi.mocked(guardarPaisMoneda).mockRejectedValue(new ApiError(422, "Regla incumplida."))
     montar()
     await elegirPais("Perú")
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar" }))
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar los detalles" }))
     fireEvent.click(screen.getByRole("button", { name: /Moneda: Sol peruano/ }))
     fireEvent.click(await screen.findByRole("option", { name: /Dólar estadounidense/ }))
     guardar().focus()
@@ -289,7 +290,7 @@ describe("PaisMonedaPage", () => {
   it("con el panel forzado abierto (Otro) no hay botón Ajustar", async () => {
     montar()
     await elegirPais("Otro país")
-    expect(screen.queryByRole("button", { name: "Ajustar" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Ajustar los detalles" })).toBeNull()
   })
 
   it("«Otro» se guarda con los nombres sin espacios sobrantes y el payload exacto", async () => {
@@ -304,7 +305,7 @@ describe("PaisMonedaPage", () => {
     fireEvent.change(screen.getByLabelText("Identificación fiscal"), { target: { value: " RUC " } })
     fireEvent.change(screen.getByLabelText("Prefijo telefónico"), { target: { value: "81" } })
     fireEvent.click(guardar())
-    fireEvent.click(await screen.findByRole("button", { name: "Cambiar moneda" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar y cambiar la moneda" }))
     await waitFor(() => expect(guardarPaisMoneda).toHaveBeenCalledTimes(1))
     expect(guardarPaisMoneda).toHaveBeenCalledWith({
       pais: "OTRO", pais_nombre: "Japón", moneda: "JPY", zona_horaria: "Asia/Tokyo", formato_numeros: "coma",
@@ -342,10 +343,67 @@ describe("PaisMonedaPage", () => {
     )
     await elegirPais("Colombia")
     fireEvent.click(guardar())
-    fireEvent.click(await screen.findByRole("button", { name: "Cambiar moneda" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar y cambiar la moneda" }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.getByRole("combobox", { name: "País" }).textContent).toContain("Colombia"))
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })))
     expect(guardar().disabled).toBe(true)
+  })
+
+  it("la zona sale con el nombre del país (Bogotá) en el ejemplo y en la lista de cambios, aunque el catálogo global no lleve tilde", async () => {
+    montar()
+    await elegirPais("Colombia")
+    const ejemplo = screen.getByRole("group", { name: "Así se verá" })
+    expect(within(ejemplo).getByText(/Hora ahora \(Bogotá\)/)).toBeTruthy()
+    const cambios = screen.getByRole("list", { name: "Qué va a cambiar" })
+    expect(within(cambios).getByText("Zona horaria").parentElement?.textContent).toContain("Bogotá")
+    expect(within(cambios).getByText("Zona horaria").parentElement?.textContent).not.toContain("Bogota,")
+  })
+
+  it("la lista de zonas ofrece el nombre con tilde cuando un país lo define", async () => {
+    montar()
+    await elegirPais("Perú")
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar los detalles" }))
+    fireEvent.click(screen.getByRole("button", { name: /Zona horaria: Lima/ }))
+    expect(await screen.findByRole("option", { name: "Bogotá" })).toBeTruthy()
+    expect(screen.queryByRole("option", { name: "Bogota" })).toBeNull()
+    expect(screen.getByRole("option", { name: "Galápagos" })).toBeTruthy()
+  })
+
+  it("«Ajustar los detalles» es un botón con chevron que gira al abrirse", async () => {
+    montar()
+    await elegirPais("Colombia")
+    const boton = screen.getByRole("button", { name: "Ajustar los detalles" })
+    const chevron = boton.querySelector("svg")
+    expect(chevron).not.toBeNull()
+    expect(boton.getAttribute("aria-expanded")).toBe("false")
+    expect(chevron?.getAttribute("class")).not.toContain("rotate-180")
+    fireEvent.click(boton)
+    expect(boton.getAttribute("aria-expanded")).toBe("true")
+    expect(chevron?.getAttribute("class")).toContain("rotate-180")
+  })
+
+  it("dentro de StrictMode y de la puerta real, el foco queda en el título tras guardar", async () => {
+    let guardada = cfg()
+    vi.mocked(getConfiguracionGeneral).mockImplementation(async () => guardada)
+    vi.mocked(guardarPaisMoneda).mockImplementation(async (r) => (guardada = cfg({ ...r })))
+    useAuthStore.setState({ perfil: { equipo: "administrativo", organizacion_id: "org-1" } as Perfil, loading: false })
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={["/configuracion/pais"]}>
+          <RegionalGate>
+            <Routes>
+              <Route path="/configuracion/pais" element={<AdminRoute><PaisMonedaPage /></AdminRoute>} />
+            </Routes>
+          </RegionalGate>
+        </MemoryRouter>
+      </StrictMode>,
+    )
+    await elegirPais("Colombia")
+    fireEvent.click(guardar())
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar y cambiar la moneda" }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "País" }).textContent).toContain("Colombia"))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })))
   })
 })

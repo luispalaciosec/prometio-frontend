@@ -5,6 +5,8 @@ import {
   formatMoney,
   formatMoneyCorto,
   formatNumero,
+  anchoEjeMonto,
+  formatPorcentaje,
   hoyEmpresa,
   localeEmpresa,
   mesActualEmpresa,
@@ -122,8 +124,19 @@ describe("valores que llegan como texto numérico", () => {
 
 describe("formatMoneyCorto", () => {
   it("los miles redondeados que llegan a mil se agrupan, no dan «1000k»", () => {
-    expect(formatMoneyCorto(999600)).toBe("$1.000k")
-    expect(formatMoneyCorto(1200000)).toBe("$1.200k")
+    expect(formatMoneyCorto(999400)).toBe("$999k")
+    expect(formatMoneyCorto(999600)).toBe("$1M")
+  })
+
+  it("desde un millón usa M con un decimal como máximo, en el formato de la empresa", () => {
+    expect(formatMoneyCorto(1200000)).toBe("$1,2M")
+    expect(formatMoneyCorto(1000000)).toBe("$1M")
+    expect(formatMoneyCorto(10000000)).toBe("$10M")
+    expect(formatMoneyCorto(1250000000)).toBe("$1.250M")
+    expect(formatMoneyCorto(-2500000)).toBe("-$2,5M")
+    usarRegional(PRUEBA_PERU)
+    expect(formatMoneyCorto(1200000)).toBe("S/1.2M")
+    expect(formatMoneyCorto(1250000000)).toBe("S/1,250M")
   })
 
   it("miles abreviados con el símbolo de la empresa", () => {
@@ -229,5 +242,25 @@ describe("localeEmpresa", () => {
     expect(localeEmpresa(PRUEBA_COLOMBIA)).toBe("es-CO")
     expect(localeEmpresa(PRUEBA_ESPANA)).toBe("es-ES")
     expect(localeEmpresa(PRUEBA_JAPON)).toBe("es")
+  })
+})
+
+describe("formatPorcentaje", () => {
+  it("usa los separadores de la empresa y los decimales que se pidan", () => {
+    expect(formatPorcentaje(100, 1)).toBe("100,0%")
+    expect(formatPorcentaje(22.5, 1)).toBe("22,5%")
+    expect(formatPorcentaje(22.5, 0)).toBe("23%")
+    usarRegional(PRUEBA_PERU)
+    expect(formatPorcentaje(22.5, 1)).toBe("22.5%")
+  })
+})
+
+describe("anchoEjeMonto", () => {
+  it("da a un eje de montos el ancho de su etiqueta más larga", () => {
+    expect(anchoEjeMonto([900])).toBeGreaterThanOrEqual(40)
+    expect(anchoEjeMonto([1250000000])).toBeGreaterThan(anchoEjeMonto([12000]))
+    // «$1.250M» (8 caracteres) cabe en 11 px de fuente
+    expect(anchoEjeMonto([1250000000])).toBeGreaterThanOrEqual(8 * 6 + 8)
+    expect(anchoEjeMonto([])).toBeGreaterThanOrEqual(40)
   })
 })

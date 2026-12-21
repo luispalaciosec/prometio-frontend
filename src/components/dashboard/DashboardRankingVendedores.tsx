@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/table"
 import { etiquetaEjecutivo } from "@/lib/api/oportunidad"
 import { formatPeriodo } from "@/lib/contrato-recurrente"
-import { formatMoney, hoyEmpresa } from "@/lib/regional"
+import { formatMoney, formatPorcentaje, hoyEmpresa } from "@/lib/regional"
 import { rankingVendedores } from "@/lib/dashboard-comercial"
 import { cn } from "@/lib/utils"
 import type { MetaVendedor } from "@/types/dashboard"
@@ -83,7 +83,7 @@ export function DashboardRankingVendedores({
                     {formatMoney(fila.ponderado)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {meta ? `${meta.avance_pct.toFixed(0)}% de ${formatMoney(meta.monto_meta)}` : "Sin meta"}
+                    {meta ? `${formatPorcentaje(meta.avance_pct, 0)} de ${formatMoney(meta.monto_meta)}` : "Sin meta"}
                   </TableCell>
                 </TableRow>
               )

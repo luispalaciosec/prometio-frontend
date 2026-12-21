@@ -31,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { getDashboardKpis } from "@/lib/api/dashboard"
-import { formatMoney, mesActualEmpresa, rangoDatetimeEmpresa } from "@/lib/regional"
+import { formatMoney, formatPorcentaje, mesActualEmpresa, rangoDatetimeEmpresa } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { esSoloLoPropio, puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
@@ -100,7 +100,7 @@ export function DashboardPage() {
   const tasa =
     conversion?.tasa_conversion_pct == null
       ? "—"
-      : `${conversion.tasa_conversion_pct.toFixed(1)}%`
+      : formatPorcentaje(conversion.tasa_conversion_pct, 1)
   const pipelineAbierto =
     kpis?.pipeline_por_etapa
       .filter((row) => row.etapa !== "cierre_ganado" && row.etapa !== "cierre_perdido")

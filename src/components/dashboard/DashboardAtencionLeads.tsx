@@ -15,7 +15,7 @@ import {
 import { getResumenSla } from "@/lib/api/atencion-lead"
 import { formatMinutos } from "@/lib/atencion-lead"
 import { formatDateOnly } from "@/lib/datetime-local"
-import { rangoDatetimeEmpresa } from "@/lib/regional"
+import { formatPorcentaje, rangoDatetimeEmpresa } from "@/lib/regional"
 import type { ResumenSla, ResumenVendedorSla } from "@/types/atencion-lead"
 
 function vencidos(cantidad: number): string {
@@ -23,7 +23,7 @@ function vencidos(cantidad: number): string {
 }
 
 function porcentaje(fila: ResumenVendedorSla): string {
-  return fila.pct_a_tiempo == null ? "—" : `${fila.pct_a_tiempo.toFixed(0)}%`
+  return fila.pct_a_tiempo == null ? "—" : formatPorcentaje(fila.pct_a_tiempo, 0)
 }
 
 function mediana(fila: ResumenVendedorSla): string {

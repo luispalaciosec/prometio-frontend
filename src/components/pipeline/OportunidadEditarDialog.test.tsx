@@ -17,12 +17,12 @@ const oportunidad = {
   empresa: { id: "e1", nombre: "Acme" },
 } as unknown as OportunidadKanban
 
-function montar(onConfirm: (input: OportunidadUpdate) => void = () => {}) {
+function montar(onConfirm: (input: OportunidadUpdate) => void = () => {}, base: OportunidadKanban = oportunidad) {
   render(
     <OportunidadEditarDialog
       open
       enviando={false}
-      oportunidad={oportunidad}
+      oportunidad={base}
       contactos={[]}
       empresas={[]}
       categorias={[]}
@@ -93,5 +93,21 @@ describe("Editar oportunidad: valor estimado escrito", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
     expect(onConfirm).not.toHaveBeenCalled()
     expect(descripcion(valor)).toContain("«mucho»")
+  })
+
+  it("un valor guardado con tres decimales (5.125) se guarda igual si no se toca", () => {
+    const onConfirm = vi.fn()
+    const valor = montar(onConfirm, { ...oportunidad, valor_referencial: 5.125 } as unknown as OportunidadKanban)
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ valor_referencial: 5.125 }))
+    expect(valor.getAttribute("aria-invalid")).not.toBe("true")
+  })
+
+  it("si se toca y queda en el mismo texto ambiguo, deja de ser el original y se pide aclararlo", () => {
+    const onConfirm = vi.fn()
+    const valor = montar(onConfirm, { ...oportunidad, valor_referencial: 5.125 } as unknown as OportunidadKanban)
+    fireEvent.change(valor, { target: { value: "5,126" } })
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
+    expect(onConfirm).not.toHaveBeenCalled()
   })
 })
