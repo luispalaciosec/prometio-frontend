@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AdminRoute } from "@/components/auth-routes"
+import { RegionalGate } from "@/components/regional-gate"
 import { ApiError } from "@/lib/api-client"
 import { getCatalogoPaises, guardarPaisMoneda, type CatalogoPaises } from "@/lib/api/paises"
 import { getConfiguracionGeneral } from "@/lib/config-api"
@@ -171,8 +172,10 @@ describe("PaisMonedaPage", () => {
     vi.mocked(getConfiguracionGeneral).mockResolvedValue(cfg({ moneda_editable: false }))
     montar()
     await elegirPais("Colombia")
-    expect(screen.getByText(/Ya hay cotizaciones enviadas, contratos o ventas ganadas/)).toBeTruthy()
-    expect((screen.getByRole("button", { name: /Dólar estadounidense/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/ya hay cotizaciones enviadas, contratos o ventas ganadas/i)).toBeTruthy()
+    const botonMoneda = screen.getByRole("button", { name: /Moneda/ }) as HTMLButtonElement
+    expect(botonMoneda.disabled).toBe(true)
+    expect(document.getElementById(botonMoneda.getAttribute("aria-describedby") ?? "")?.textContent).toMatch(/no se puede cambiar/)
     fireEvent.click(guardar())
     expect(screen.queryByRole("dialog")).toBeNull()
     await waitFor(() => expect(guardarPaisMoneda).toHaveBeenCalled())
@@ -231,5 +234,118 @@ describe("PaisMonedaPage", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Cambiar moneda" }))
     })
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })))
+  })
+
+  it("la lista de zonas de un país muestra una sola opción por zona", async () => {
+    montar()
+    await elegirPais("Colombia")
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar" }))
+    fireEvent.click(screen.getByRole("button", { name: /Zona horaria: Bogotá/ }))
+    const opciones = await screen.findAllByRole("option", { name: "Bogotá" })
+    expect(opciones).toHaveLength(1)
+    const ids = screen.getAllByRole("option").map((o) => o.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it("el botón del selector anuncia su campo y el foco se queda ahí tras elegir", async () => {
+    montar()
+    await elegirPais("Perú")
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar" }))
+    fireEvent.click(screen.getByRole("button", { name: /Moneda: Sol peruano/ }))
+    fireEvent.click(await screen.findByRole("option", { name: /Dólar estadounidense/ }))
+    const boton = screen.getByRole("button", { name: /Moneda: Dólar estadounidense/ })
+    await waitFor(() => expect(document.activeElement).toBe(boton))
+  })
+
+  it("dos clics rápidos en confirmar mandan un solo PATCH", async () => {
+    let resolver!: (c: ConfiguracionGeneral) => void
+    vi.mocked(guardarPaisMoneda).mockReturnValue(new Promise((r) => (resolver = r)))
+    montar()
+    await elegirPais("Colombia")
+    fireEvent.click(guardar())
+    const confirmar = await screen.findByRole("button", { name: "Cambiar moneda" })
+    act(() => {
+      confirmar.click()
+      confirmar.click()
+    })
+    expect(guardarPaisMoneda).toHaveBeenCalledTimes(1)
+    await act(async () => resolver(cfg()))
+  })
+
+  it("tras un error al guardar, el foco queda en el botón Guardar y no cae al documento", async () => {
+    vi.mocked(guardarPaisMoneda).mockRejectedValue(new ApiError(422, "Regla incumplida."))
+    montar()
+    await elegirPais("Perú")
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar" }))
+    fireEvent.click(screen.getByRole("button", { name: /Moneda: Sol peruano/ }))
+    fireEvent.click(await screen.findByRole("option", { name: /Dólar estadounidense/ }))
+    guardar().focus()
+    fireEvent.click(guardar())
+    await screen.findByRole("alert")
+    expect(document.activeElement).toBe(guardar())
+    expect(guardar().getAttribute("aria-disabled")).not.toBe("true")
+  })
+
+  it("con el panel forzado abierto (Otro) no hay botón Ajustar", async () => {
+    montar()
+    await elegirPais("Otro país")
+    expect(screen.queryByRole("button", { name: "Ajustar" })).toBeNull()
+  })
+
+  it("«Otro» se guarda con los nombres sin espacios sobrantes y el payload exacto", async () => {
+    montar()
+    await elegirPais("Otro país")
+    fireEvent.change(screen.getByLabelText("Nombre del país"), { target: { value: "  Japón " } })
+    fireEvent.change(screen.getByRole("combobox", { name: "Zona horaria" }), { target: { value: "tok" } })
+    fireEvent.click(await screen.findByRole("option", { name: /Tokio/ }))
+    fireEvent.change(screen.getByRole("combobox", { name: "Moneda" }), { target: { value: "yen" } })
+    fireEvent.click(await screen.findByRole("option", { name: /Yen japonés/ }))
+    fireEvent.change(screen.getByLabelText("Nombre del impuesto"), { target: { value: " IVA " } })
+    fireEvent.change(screen.getByLabelText("Identificación fiscal"), { target: { value: " RUC " } })
+    fireEvent.change(screen.getByLabelText("Prefijo telefónico"), { target: { value: "81" } })
+    fireEvent.click(guardar())
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar moneda" }))
+    await waitFor(() => expect(guardarPaisMoneda).toHaveBeenCalledTimes(1))
+    expect(guardarPaisMoneda).toHaveBeenCalledWith({
+      pais: "OTRO", pais_nombre: "Japón", moneda: "JPY", zona_horaria: "Asia/Tokyo", formato_numeros: "coma",
+      nombre_impuesto: "IVA", nombre_id_fiscal: "RUC", prefijo_telefono: "81",
+    })
+  })
+
+  it("volver al país de origen deja sin cambios, y de «Otro» a un país de la lista propone todo de nuevo", async () => {
+    montar()
+    await elegirPais("Colombia")
+    await elegirPais("Ecuador")
+    expect(screen.getByText("No hay cambios para guardar.")).toBeTruthy()
+    expect(guardar().disabled).toBe(true)
+    await elegirPais("Otro país")
+    await elegirPais("Perú")
+    const cambios = screen.getByRole("list", { name: "Qué va a cambiar" })
+    expect(within(cambios).getByText("Moneda").parentElement?.textContent).toContain("Sol peruano (PEN)")
+    expect(within(cambios).getByText("Nombre del impuesto").parentElement?.textContent).toContain("IGV")
+    expect(guardar().disabled).toBe(false)
+  })
+
+  it("dentro de la puerta real: guardar deja el aviso, la pantalla con lo nuevo y el foco en el título", async () => {
+    let guardada = cfg()
+    vi.mocked(getConfiguracionGeneral).mockImplementation(async () => guardada)
+    vi.mocked(guardarPaisMoneda).mockImplementation(async (r) => (guardada = cfg({ ...r })))
+    useAuthStore.setState({ perfil: { equipo: "administrativo", organizacion_id: "org-1" } as Perfil, loading: false })
+    render(
+      <MemoryRouter initialEntries={["/configuracion/pais"]}>
+        <RegionalGate>
+          <Routes>
+            <Route path="/configuracion/pais" element={<AdminRoute><PaisMonedaPage /></AdminRoute>} />
+          </Routes>
+        </RegionalGate>
+      </MemoryRouter>,
+    )
+    await elegirPais("Colombia")
+    fireEvent.click(guardar())
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar moneda" }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "País" }).textContent).toContain("Colombia"))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })))
+    expect(guardar().disabled).toBe(true)
   })
 })

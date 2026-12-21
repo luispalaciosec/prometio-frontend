@@ -33,11 +33,12 @@ import { setRegional } from "@/lib/regional-store"
 
 const OTRO = "OTRO"
 const MONTO_EJEMPLO = 1234.56
-const MOTIVO_MONEDA_BLOQUEADA = "Ya hay cotizaciones enviadas, contratos o ventas ganadas."
+const MOTIVO_MONEDA_BLOQUEADA = "La moneda no se puede cambiar si ya hay cotizaciones enviadas, contratos o ventas ganadas."
 
 type Borrador = Regional
 
-/** Foco del título tras guardar: la pantalla se vuelve a montar al cambiar los datos y el foco se perdería. */
+/** Foco del título tras guardar: la pantalla se vuelve a montar al cambiar los datos y el foco se perdería.
+ *  La pantalla nueva lo toma al crearse; al salir de la página se borra. */
 let enfocarTituloAlMontar = false
 
 const valido = {
@@ -122,6 +123,13 @@ export function PaisMonedaPage() {
   const ahora = useAhora()
   const raiz = useRef<HTMLDivElement>(null)
   const [recarga, setRecarga] = useState(0)
+  const enviando = useRef(false)
+  const [enfocarInicial] = useState(() => {
+    const pendiente = enfocarTituloAlMontar
+    enfocarTituloAlMontar = false
+    return pendiente
+  })
+  const enfocarAlListo = useRef(enfocarInicial)
   const [carga, setCarga] = useState<
     { estado: "cargando" } | { estado: "fallo" } | { estado: "listo"; catalogo: CatalogoPaises; actual: Regional; editable: boolean }
   >({ estado: "cargando" })
@@ -157,11 +165,18 @@ export function PaisMonedaPage() {
   }, [recarga])
 
   useEffect(() => {
-    if (carga.estado === "listo" && enfocarTituloAlMontar) {
-      enfocarTituloAlMontar = false
+    if (carga.estado === "listo" && enfocarAlListo.current) {
+      enfocarAlListo.current = false
       enfocarTitulo()
     }
-  }, [carga.estado, enfocarTitulo])
+  }, [carga.estado, enfocarAlListo, enfocarTitulo])
+
+  useEffect(
+    () => () => {
+      enfocarTituloAlMontar = false
+    },
+    [],
+  )
 
   const listo = carga.estado === "listo" ? carga : null
   const catalogo = listo?.catalogo
@@ -222,8 +237,11 @@ export function PaisMonedaPage() {
     [catalogo],
   )
   const opcionesZona = useMemo<SearchComboboxOption[]>(
-    () => (catalogo?.zonas ?? []).map((z) => ({ value: z.zona, label: z.nombre })),
-    [catalogo],
+    () => {
+      const ancladas = new Set((catalogo?.paises.find((p) => p.codigo === borrador?.pais)?.zonas ?? []).map((z) => z.zona))
+      return (catalogo?.zonas ?? []).filter((z) => !ancladas.has(z.zona)).map((z) => ({ value: z.zona, label: z.nombre }))
+    },
+    [catalogo, borrador?.pais],
   )
 
   if (carga.estado !== "listo" || !catalogo || !actual || !borrador) {
@@ -261,11 +279,12 @@ export function PaisMonedaPage() {
   const paisElegido = catalogo.paises.find((p) => p.codigo === borrador.pais)
   const falta = faltantes(borrador)
   const propuestaDeMoneda = paisElegido?.moneda
-  const abierto = ajustar || esOtro || (monedaBloqueada && propuestaDeMoneda !== undefined && propuestaDeMoneda !== actual.moneda)
+  const forzado = esOtro || (monedaBloqueada && propuestaDeMoneda !== undefined && propuestaDeMoneda !== actual.moneda)
+  const abierto = ajustar || forzado
   const cambiaMoneda = borrador.moneda !== actual.moneda
   const contificoEncendido = modulos.contifico
   const bloqueaContifico = borrador.pais !== "EC" && contificoEncendido
-  const puedeGuardar = cambios.length > 0 && falta.length === 0 && !bloqueaContifico && !guardando
+  const puedeGuardar = cambios.length > 0 && falta.length === 0 && !bloqueaContifico
 
   // El ejemplo usa lo elegido; lo que todavía falta o no es válido cae a lo vigente para no romper el formato.
   const ejemplo: Regional = {
@@ -290,6 +309,8 @@ export function PaisMonedaPage() {
   }
 
   const enviar = async () => {
+    if (enviando.current) return
+    enviando.current = true
     setConfirmando(false)
     setGuardando(true)
     setError(null)
@@ -317,11 +338,13 @@ export function PaisMonedaPage() {
     } catch (e) {
       setError(textoDeError(e))
     } finally {
+      enviando.current = false
       setGuardando(false)
     }
   }
 
   const alGuardar = () => {
+    if (guardando) return
     if (cambiaMoneda) {
       setConfirmando(true)
     } else {
@@ -377,17 +400,18 @@ export function PaisMonedaPage() {
         </div>
 
         <div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={abierto}
-            aria-controls="pais-ajustes"
-            onClick={() => setAjustar(!abierto)}
-            disabled={esOtro}
-          >
-            Ajustar
-          </Button>
+          {forzado ? null : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={abierto}
+              aria-controls="pais-ajustes"
+              onClick={() => setAjustar(!abierto)}
+            >
+              Ajustar
+            </Button>
+          )}
         </div>
 
         {abierto ? (
@@ -407,6 +431,9 @@ export function PaisMonedaPage() {
               <SearchCombobox
                 id="pais-moneda"
                 label="Moneda"
+                fieldLabel="Moneda"
+                describedBy={monedaBloqueada ? "pais-moneda-motivo" : undefined}
+                keepFocusAfterChoose
                 placeholder="Busca una moneda"
                 value={borrador.moneda}
                 onChange={(valor) => cambiar({ moneda: valor })}
@@ -414,14 +441,16 @@ export function PaisMonedaPage() {
                 disabled={monedaBloqueada}
               />
               {monedaBloqueada ? (
-                <p className="text-kicker text-muted-foreground">
-                  La moneda no se puede cambiar. {MOTIVO_MONEDA_BLOQUEADA}
+                <p id="pais-moneda-motivo" className="text-kicker text-muted-foreground">
+                  {MOTIVO_MONEDA_BLOQUEADA}
                 </p>
               ) : null}
             </div>
             <SearchCombobox
               id="pais-zona"
               label="Zona horaria"
+              fieldLabel="Zona horaria"
+              keepFocusAfterChoose
               placeholder="Busca una ciudad"
               value={borrador.zona_horaria}
               onChange={(valor) => cambiar({ zona_horaria: valor })}
@@ -513,7 +542,7 @@ export function PaisMonedaPage() {
           .
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <Button type="button" disabled={!puedeGuardar} aria-busy={guardando} onClick={alGuardar}>
+          <Button type="button" disabled={!puedeGuardar} aria-disabled={guardando || undefined} aria-busy={guardando} onClick={alGuardar}>
             Guardar cambios
           </Button>
           {guardando ? (
