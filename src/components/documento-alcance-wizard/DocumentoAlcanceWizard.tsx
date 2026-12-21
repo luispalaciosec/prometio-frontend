@@ -187,7 +187,7 @@ export function DocumentoAlcanceWizard({
       draft.condiciones_pago_texto?.trim() ||
       draft.exclusiones_texto?.trim() ||
       draft.consideraciones_texto?.trim() ||
-      draft.por_que_geeks_texto?.trim()
+      draft.por_que_nosotros_texto?.trim()
     ) {
       set.add("condiciones")
     }
@@ -315,7 +315,7 @@ export function DocumentoAlcanceWizard({
   const defaultsCapa2 = {
     exclusiones: config?.exclusiones_default_texto ?? null,
     consideraciones: config?.consideraciones_default_texto ?? null,
-    porQue: config?.por_que_geeks_default_texto ?? null,
+    porQue: config?.por_que_nosotros_default_texto ?? null,
   }
 
   const copilotoCampo = {
@@ -380,7 +380,7 @@ export function DocumentoAlcanceWizard({
             ) : null}
             {paso === "condiciones" ? (
               <PasoEncabezado
-                titulo="Condiciones y textos de agencia"
+                titulo="Condiciones y textos de tu empresa"
                 ayuda="Opcional. Si los dejás vacíos, en el PDF van los textos por defecto de la empresa."
               />
             ) : null}
@@ -521,14 +521,14 @@ export function DocumentoAlcanceWizard({
                   onChange={(consideraciones_texto) => marcarDirty({ ...draft, consideraciones_texto })}
                 />
                 <CampoWizard
-                  label={tituloSeccion("por_que_geeks_texto", nombreOrg)}
-                  value={draft.por_que_geeks_texto}
+                  label={tituloSeccion("por_que_nosotros_texto", nombreOrg)}
+                  value={draft.por_que_nosotros_texto}
                   disabled={!editable}
                   placeholder={placeholderDefault(defaultsCapa2.porQue)}
-                  copilotoSeccion="por_que_geeks_texto"
+                  copilotoSeccion="por_que_nosotros_texto"
                   {...copilotoCampo}
-                  onFocus={() => setCopilotoSeccion("por_que_geeks_texto")}
-                  onChange={(por_que_geeks_texto) => marcarDirty({ ...draft, por_que_geeks_texto })}
+                  onFocus={() => setCopilotoSeccion("por_que_nosotros_texto")}
+                  onChange={(por_que_nosotros_texto) => marcarDirty({ ...draft, por_que_nosotros_texto })}
                 />
               </div>
             ) : null}
@@ -621,7 +621,7 @@ function importDraft(doc: DocumentoAlcance): DocumentoAlcanceDraft {
     condiciones_pago_texto: doc.condiciones_pago_texto,
     exclusiones_texto: doc.exclusiones_texto,
     consideraciones_texto: doc.consideraciones_texto,
-    por_que_geeks_texto: doc.por_que_geeks_texto,
+    por_que_nosotros_texto: doc.por_que_nosotros_texto,
   }
 }
 
@@ -728,9 +728,9 @@ function CampoWizard({
 
 function placeholderDefault(valor: string | null): string | undefined {
   if (!valor?.trim()) {
-    return "Vacío = default de agencia en el PDF."
+    return "Vacío = default de tu empresa en el PDF."
   }
-  return `Default de agencia si lo dejás vacío:\n${valor.slice(0, 200)}${valor.length > 200 ? "…" : ""}`
+  return `Default de tu empresa si lo dejas vacío:\n${valor.slice(0, 200)}${valor.length > 200 ? "…" : ""}`
 }
 
 function WizardNav({
@@ -895,7 +895,7 @@ function advKey(adv: AdvertenciaAuditoria, i: number) {
 function irASeccion(tituloSeccion: string, setPaso: (p: WizardPasoId) => void) {
   const entry = Object.entries(TITULO_SECCION).find(([, t]) => t.toLowerCase() === tituloSeccion.toLowerCase())
   const campo = (entry?.[0] ??
-    (tituloSeccion.toLowerCase().startsWith("por qué ") ? "por_que_geeks_texto" : undefined)) as
+    (tituloSeccion.toLowerCase().startsWith("por qué ") ? "por_que_nosotros_texto" : undefined)) as
     | SeccionRegenerable
     | undefined
   if (!campo) {

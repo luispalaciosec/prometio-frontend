@@ -11,7 +11,7 @@ export type ConfiguracionGeneral = {
   resend_dashboard_url: string
   exclusiones_default_texto?: string | null
   consideraciones_default_texto?: string | null
-  por_que_geeks_default_texto?: string | null
+  por_que_nosotros_default_texto?: string | null
   requiere_documento_alcance?: boolean
   condiciones_comerciales_texto?: string | null
   dias_validez_cotizacion?: number
@@ -55,7 +55,7 @@ export type ParametrosGeneralesUpdate = Partial<
     | "requiere_documento_alcance"
     | "exclusiones_default_texto"
     | "consideraciones_default_texto"
-    | "por_que_geeks_default_texto"
+    | "por_que_nosotros_default_texto"
     | "contrato_dias_aviso_renovacion"
     | "linkedin_cooldown_horas"
     | "linkedin_max_criterios_por_corrida"

@@ -15,7 +15,7 @@ export function patchDesdeDraft(draft: DocumentoAlcanceDraft): DocumentoAlcanceU
     condiciones_pago_texto: draft.condiciones_pago_texto,
     exclusiones_texto: draft.exclusiones_texto,
     consideraciones_texto: draft.consideraciones_texto,
-    por_que_geeks_texto: draft.por_que_geeks_texto,
+    por_que_nosotros_texto: draft.por_que_nosotros_texto,
   }
 }
 
@@ -64,13 +64,13 @@ export const TITULO_SECCION: Record<SeccionRegenerable, string> = {
   condiciones_pago_texto: "Condiciones de pago",
   exclusiones_texto: "Exclusiones",
   consideraciones_texto: "Consideraciones",
-  por_que_geeks_texto: "Por qué nosotros",
+  por_que_nosotros_texto: "Por qué nosotros",
 }
 
 /** Título de la sección con el nombre de la organización («Por qué Stackio»); sin nombre, «Por qué nosotros». */
 export function tituloSeccion(seccion: SeccionRegenerable, nombreOrganizacion?: string | null): string {
   const nombre = nombreOrganizacion?.trim()
-  if (seccion === "por_que_geeks_texto" && nombre) {
+  if (seccion === "por_que_nosotros_texto" && nombre) {
     return `Por qué ${nombre}`
   }
   return TITULO_SECCION[seccion]
@@ -112,6 +112,6 @@ export function draftDesdeDocumento(doc: DocumentoAlcance): DocumentoAlcanceDraf
     condiciones_pago_texto: doc.condiciones_pago_texto,
     exclusiones_texto: doc.exclusiones_texto,
     consideraciones_texto: doc.consideraciones_texto,
-    por_que_geeks_texto: doc.por_que_geeks_texto,
+    por_que_nosotros_texto: doc.por_que_nosotros_texto,
   }
 }

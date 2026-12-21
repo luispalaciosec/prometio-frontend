@@ -33,7 +33,7 @@ type CampoTexto =
   | "condiciones_comerciales_texto"
   | "exclusiones_default_texto"
   | "consideraciones_default_texto"
-  | "por_que_geeks_default_texto"
+  | "por_que_nosotros_default_texto"
 
 type Form = Record<CampoEntero, string> &
   Record<CampoTexto, string> & {
@@ -86,7 +86,7 @@ function formDesde(row: ConfiguracionGeneral): Form {
     condiciones_comerciales_texto: row.condiciones_comerciales_texto ?? "",
     exclusiones_default_texto: row.exclusiones_default_texto ?? "",
     consideraciones_default_texto: row.consideraciones_default_texto ?? "",
-    por_que_geeks_default_texto: row.por_que_geeks_default_texto ?? "",
+    por_que_nosotros_default_texto: row.por_que_nosotros_default_texto ?? "",
     requiere_documento_alcance: row.requiere_documento_alcance === true,
     usa_pilares: usaPilares(row),
   }
@@ -204,7 +204,7 @@ export function ParametrosGeneralesPage() {
       "condiciones_comerciales_texto",
       "exclusiones_default_texto",
       "consideraciones_default_texto",
-      "por_que_geeks_default_texto",
+      "por_que_nosotros_default_texto",
     ] as CampoTexto[]) {
       const valor = form[campo].trim() || null
       if (valor !== (original[campo] ?? null)) {
@@ -247,7 +247,7 @@ export function ParametrosGeneralesPage() {
     >
       <PageHeader
         title="Parámetros generales"
-        description="Reglas de toda la agencia que no son márgenes ni impuestos. Aplican desde que guardás."
+        description="Reglas de toda tu empresa que no son márgenes ni impuestos. Aplican desde que guardas."
         action={
           form ? (
             <Button type="submit" disabled={guardando}>
@@ -322,9 +322,9 @@ export function ParametrosGeneralesPage() {
               "Sección «Consideraciones» de un documento nuevo.",
             )}
             {campoTexto(
-              "por_que_geeks_default_texto",
+              "por_que_nosotros_default_texto",
               `«Por qué ${nombreOrg ?? "nosotros"}» por defecto`,
-              "Sección de presentación de la agencia en un documento nuevo.",
+              "Sección de presentación de tu empresa en un documento nuevo.",
             )}
           </Seccion>
 
