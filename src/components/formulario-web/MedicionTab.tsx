@@ -8,13 +8,6 @@ import { IntegracionLeads } from "@/components/formulario-web/IntegracionLeads"
 import { TableSkeleton } from "@/components/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -48,6 +41,7 @@ import type {
   OrganizacionAdsConfig,
   PlataformaAdsTracking,
 } from "@/types/ads-tracking"
+import { EstadoCard } from "@/components/formulario-web/EstadoCard"
 import type { FormularioMeta } from "@/types/formulario-meta"
 
 const PLATAFORMA_LABELS: Record<PlataformaAdsTracking, string> = {
@@ -66,38 +60,6 @@ function formatoFecha(iso: string): string {
 function vacio(value: string): string | null {
   const trimmed = value.trim()
   return trimmed === "" ? null : trimmed
-}
-
-function EstadoCard({
-  titulo,
-  descripcion,
-  activo,
-  activoLabel,
-  inactivoLabel,
-}: {
-  titulo: string
-  descripcion: string
-  activo: boolean | null
-  activoLabel: string
-  inactivoLabel: string
-}) {
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-section">{titulo}</CardTitle>
-        <CardDescription className="text-kicker">{descripcion}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {activo == null ? (
-          <span className="inline-block h-5 w-28 animate-pulse rounded-full bg-muted" aria-hidden />
-        ) : activo ? (
-          <Badge variant="success">{activoLabel}</Badge>
-        ) : (
-          <Badge variant="warning">{inactivoLabel}</Badge>
-        )}
-      </CardContent>
-    </Card>
-  )
 }
 
 export function MedicionTab() {
@@ -287,11 +249,11 @@ export function MedicionTab() {
   const hayFiltrosEventos = Boolean(filtrosAplicados.plataforma || filtrosAplicados.exito)
 
   const metaTokenPlaceholder = metaAccessTokenConfigurado
-    ? "Configurado — dejá vacío para no cambiar"
-    : "Pegá el access token de Meta"
+    ? "Configurado — deja vacío para no cambiar"
+    : "Pega el access token de Meta"
   const ga4SecretPlaceholder = ga4ApiSecretConfigurado
-    ? "Configurado — dejá vacío para no cambiar"
-    : "Pegá el api secret de GA4"
+    ? "Configurado — deja vacío para no cambiar"
+    : "Pega el api secret de GA4"
 
   return (
     <div className="space-y-10">

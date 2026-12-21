@@ -9,6 +9,7 @@ import { WebhooksTab } from "@/components/formulario-web/WebhooksTab"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useModulo } from "@/hooks/use-modulos"
 import { formularioDemoUrl } from "@/lib/formulario-web-urls"
 
 const TAB_IDS = ["embed", "campos", "apariencia", "webhooks", "medicion"] as const
@@ -20,11 +21,13 @@ function esTabId(value: string | null): value is TabId {
 
 export function FormularioWebPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const conMedicion = useModulo("medicion_ads")
   const tabParam = searchParams.get("tab")
-  const tab = esTabId(tabParam) ? tabParam : "embed"
+  // Una pestaña oculta (enlace viejo) cae en la primera visible.
+  const tab = esTabId(tabParam) && (conMedicion || tabParam !== "medicion") ? tabParam : "embed"
 
   function setTab(next: string) {
-    if (!esTabId(next)) {
+    if (!esTabId(next) || (next === "medicion" && !conMedicion)) {
       return
     }
     setSearchParams(next === "embed" ? {} : { tab: next }, { replace: true })
@@ -34,7 +37,11 @@ export function FormularioWebPage() {
     <>
       <PageHeader
         title="Formulario web"
-        description="Widget público: snippet, campos, look & feel y medición."
+        description={
+          conMedicion
+            ? "Widget público: snippet, campos, look & feel y medición."
+            : "Widget público: snippet, campos y look & feel."
+        }
         action={
           <Button type="button" variant="outline" asChild>
             <a href={formularioDemoUrl()} target="_blank" rel="noreferrer">
@@ -50,7 +57,7 @@ export function FormularioWebPage() {
           <TabsTrigger value="campos">Campos</TabsTrigger>
           <TabsTrigger value="apariencia">Look & feel</TabsTrigger>
           <TabsTrigger value="webhooks">Webhooks</TabsTrigger>
-          <TabsTrigger value="medicion">Medición</TabsTrigger>
+          {conMedicion ? <TabsTrigger value="medicion">Medición</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="embed">
           <EmbedTab />
@@ -64,9 +71,11 @@ export function FormularioWebPage() {
         <TabsContent value="webhooks">
           <WebhooksTab />
         </TabsContent>
-        <TabsContent value="medicion">
-          <MedicionTab />
-        </TabsContent>
+        {conMedicion ? (
+          <TabsContent value="medicion">
+            <MedicionTab />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </>
   )

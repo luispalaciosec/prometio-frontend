@@ -33,15 +33,25 @@ import { ModeToggle } from "@/components/mode-toggle"
 import { SidebarSection } from "@/components/sidebar-section"
 import { sidebarNavClass } from "@/components/sidebar-nav"
 import { Button } from "@/components/ui/button"
+import { useModulos } from "@/hooks/use-modulos"
+import type { ClaveModulo } from "@/lib/modulos"
 import { puedeVerModuloMarketing, puedeVerModuloVentas } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 
-type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; adminOnly?: boolean }
+type NavItem = {
+  to: string
+  label: string
+  icon: LucideIcon
+  end?: boolean
+  adminOnly?: boolean
+  /** Solo se ofrece si este módulo está encendido. */
+  modulo?: ClaveModulo
+}
 
 const crmNav: NavItem[] = [
   { to: "/resumen", label: "Resumen", icon: LayoutList },
   { to: "/leads", label: "Leads por atender", icon: AlarmClock },
-  { to: "/prospeccion-linkedin", label: "LinkedIn", icon: UserSearch },
+  { to: "/prospeccion-linkedin", label: "LinkedIn", icon: UserSearch, modulo: "linkedin" },
   { to: "/contactos", label: "Contactos", icon: Users },
   { to: "/empresas", label: "Empresas", icon: Building2 },
   { to: "/bandeja", label: "Bandeja", icon: Inbox },
@@ -52,16 +62,16 @@ const negociosNav: NavItem[] = [
   { to: "/pipeline", label: "Pipeline", icon: Columns3 },
   { to: "/cotizaciones", label: "Cotizaciones", icon: FileText },
   { to: "/contratos", label: "Contratos", icon: Repeat },
-  { to: "/facturas", label: "Facturas", icon: Receipt },
+  { to: "/facturas", label: "Facturas", icon: Receipt, modulo: "contifico" },
   { to: "/alertas", label: "Alertas", icon: Bell },
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/proveedores", label: "Proveedores", icon: Truck },
 ]
 
 const herramientasNav: NavItem[] = [
-  { to: "/atribucion", label: "Atribución", icon: ChartColumn },
-  { to: "/seo", label: "SEO", icon: Search },
-  { to: "/tv", label: "Modo TV", icon: Tv },
+  { to: "/atribucion", label: "Atribución", icon: ChartColumn, modulo: "atribucion" },
+  { to: "/seo", label: "SEO", icon: Search, modulo: "seo" },
+  { to: "/tv", label: "Modo TV", icon: Tv, modulo: "tv" },
 ]
 
 function itemActive(pathname: string, item: NavItem) {
@@ -76,12 +86,17 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
   const user = useAuthStore((state) => state.user)
   const signOut = useAuthStore((state) => state.signOut)
   const location = useLocation()
+  const modulos = useModulos()
   const isAdmin = perfil?.equipo === "administrativo"
   const isVentas = perfil ? puedeVerModuloVentas(perfil) : false
   const isMarketing = perfil ? puedeVerModuloMarketing(perfil) : false
   const isProveedores = perfil ? perfil.equipo === "proveedores" : false
+  const crmVisible = crmNav.filter((item) => !item.modulo || modulos[item.modulo])
   const crmActivo = crmNav.some((item) => itemActive(location.pathname, item))
   const negociosVisible = negociosNav.filter((item) => {
+    if (item.modulo && !modulos[item.modulo]) {
+      return false
+    }
     if (item.to === "/proveedores") {
       return isAdmin
     }
@@ -92,8 +107,8 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
   const saludActivo =
     location.pathname.startsWith("/salud") || location.pathname.startsWith("/auditoria")
   // SEO es de marketing; el Modo TV muestra datos de ventas (su API exige acceso a ventas).
-  const herramientasVisible = herramientasNav.filter((item) =>
-    item.to === "/tv" ? isVentas : isMarketing,
+  const herramientasVisible = herramientasNav.filter(
+    (item) => (!item.modulo || modulos[item.modulo]) && (item.to === "/tv" ? isVentas : isMarketing),
   )
   const herramientasActivo = herramientasNav.some((item) => itemActive(location.pathname, item))
 
@@ -115,7 +130,7 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
               Bienvenida
             </NavLink>
             <SidebarSection title="CRM" active={crmActivo}>
-              {crmNav.map((item) => (
+              {crmVisible.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -197,15 +212,17 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
         ) : null}
         {isAdmin ? (
           <>
-            <SidebarSection title="Salud del sistema" active={saludActivo}>
-              <NavLink
-                to="/salud"
-                onClick={onNavigate}
-                className={({ isActive }) => sidebarNavClass(isActive)}
-              >
-                <Activity className="size-[18px] shrink-0 opacity-80" aria-hidden />
-                Servicios
-              </NavLink>
+            <SidebarSection title={modulos.salud ? "Salud del sistema" : "Sistema"} active={saludActivo}>
+              {modulos.salud ? (
+                <NavLink
+                  to="/salud"
+                  onClick={onNavigate}
+                  className={({ isActive }) => sidebarNavClass(isActive)}
+                >
+                  <Activity className="size-[18px] shrink-0 opacity-80" aria-hidden />
+                  Servicios
+                </NavLink>
+              ) : null}
               <NavLink
                 to="/auditoria"
                 onClick={onNavigate}

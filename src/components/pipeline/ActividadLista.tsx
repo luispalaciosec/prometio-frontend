@@ -52,7 +52,7 @@ export function ActividadLista({
       <EmptyState
         icon={CalendarClock}
         title="Nada programado"
-        body="Las visitas y llamadas aparecen acá. Programá la primera para que el seguimiento no se estanque."
+        body="Las visitas y llamadas aparecen aquí. Programa la primera para que el seguimiento no se estanque."
         action={
           onProgramar ? (
             <Button type="button" variant="ghost" size="sm" onClick={onProgramar}>

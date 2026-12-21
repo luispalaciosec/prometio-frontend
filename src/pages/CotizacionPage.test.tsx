@@ -136,11 +136,11 @@ describe("CotizacionPage: versiones", () => {
     vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "aprobada", 1))
     vi.mocked(listVersionesCotizacion).mockResolvedValue([version("1", 1, "aprobada")])
     vi.mocked(crearNuevaVersionCotizacion).mockRejectedValue(
-      new ApiError(403, "No tenés acceso a esta oportunidad"),
+      new ApiError(403, "No tienes acceso a esta oportunidad"),
     )
     montar("1")
     fireEvent.click(await screen.findByRole("button", { name: /Nueva versión/ }))
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No tenés acceso a esta oportunidad"))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No tienes acceso a esta oportunidad"))
     expect(screen.getByTestId("ruta").textContent).toBe("/cotizaciones/1")
   })
 

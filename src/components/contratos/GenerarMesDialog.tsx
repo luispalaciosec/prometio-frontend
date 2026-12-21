@@ -38,7 +38,7 @@ export function GenerarMesDialog({
 
   async function generar() {
     if (!mes) {
-      toast.error("Elegí el mes.")
+      toast.error("Elige el mes.")
       return
     }
     setEnviando(true)

@@ -118,7 +118,7 @@ export function DocumentoAlcanceWizard({
       setPaso("generando")
     } else if (paso === "generando") {
       setPaso("objetivo")
-      toast.success("Borrador listo. Seguí editando cuando quieras.")
+      toast.success("Borrador listo. Sigue editando cuando quieras.")
     }
   }, [generando, documento.objetivo, paso])
 
@@ -187,7 +187,7 @@ export function DocumentoAlcanceWizard({
       draft.condiciones_pago_texto?.trim() ||
       draft.exclusiones_texto?.trim() ||
       draft.consideraciones_texto?.trim() ||
-      draft.por_que_geeks_texto?.trim()
+      draft.por_que_nosotros_texto?.trim()
     ) {
       set.add("condiciones")
     }
@@ -236,7 +236,7 @@ export function DocumentoAlcanceWizard({
       onDocumentoChange({ ...documento, auditoria_ia: result, auditoria_ia_en: result.auditado_en })
     } catch (error) {
       if (error instanceof ApiError && error.status === 502) {
-        setErrorAuditoria("El auditor no respondió. Reintentá en un rato.")
+        setErrorAuditoria("El auditor no respondió. Reintenta en un rato.")
       } else {
         setErrorAuditoria(error instanceof Error ? error.message : "No se pudo auditar.")
       }
@@ -268,7 +268,7 @@ export function DocumentoAlcanceWizard({
       ;(next as Record<string, unknown>)[seccion] = typeof valor === "string" ? valor : String(valor ?? "")
     }
     marcarDirty(next)
-    toast.success("Listo, aplicamos la propuesta. Revisala y ajustá si hace falta.")
+    toast.success("Listo, aplicamos la propuesta. Revísala y ajusta si hace falta.")
   }
 
   async function onSubirWord(file: File) {
@@ -315,7 +315,7 @@ export function DocumentoAlcanceWizard({
   const defaultsCapa2 = {
     exclusiones: config?.exclusiones_default_texto ?? null,
     consideraciones: config?.consideraciones_default_texto ?? null,
-    porQue: config?.por_que_geeks_default_texto ?? null,
+    porQue: config?.por_que_nosotros_default_texto ?? null,
   }
 
   const copilotoCampo = {
@@ -350,7 +350,7 @@ export function DocumentoAlcanceWizard({
           }}
           onBlanco={() => {
             setPaso("objetivo")
-            toast.message("Seguí en blanco: escribí vos o pedile propuestas al copiloto en cada paso.")
+            toast.message("Sigue en blanco: escribe tú o pídele propuestas al copiloto en cada paso.")
           }}
         />
       ) : null}
@@ -380,20 +380,20 @@ export function DocumentoAlcanceWizard({
             ) : null}
             {paso === "condiciones" ? (
               <PasoEncabezado
-                titulo="Condiciones y textos de agencia"
-                ayuda="Opcional. Si los dejás vacíos, en el PDF van los textos por defecto de la empresa."
+                titulo="Condiciones y textos de tu empresa"
+                ayuda="Opcional. Si los dejas vacíos, en el PDF van los textos por defecto de la empresa."
               />
             ) : null}
             {paso === "auditoria" ? (
               <PasoEncabezado
                 titulo="Revisión con el auditor de IA"
-                ayuda="Son avisos, no bloqueos. Vos decidís qué corregir."
+                ayuda="Son avisos, no bloqueos. Tú decides qué corregir."
               />
             ) : null}
             {paso === "word" ? (
               <PasoEncabezado
                 titulo="Word y envío a aprobación"
-                ayuda="Descargá, editá en Word sin borrar títulos de sección, y subí de nuevo si hace falta."
+                ayuda="Descarga, edita en Word sin borrar títulos de sección, y sube de nuevo si hace falta."
               />
             ) : null}
 
@@ -521,14 +521,14 @@ export function DocumentoAlcanceWizard({
                   onChange={(consideraciones_texto) => marcarDirty({ ...draft, consideraciones_texto })}
                 />
                 <CampoWizard
-                  label={tituloSeccion("por_que_geeks_texto", nombreOrg)}
-                  value={draft.por_que_geeks_texto}
+                  label={tituloSeccion("por_que_nosotros_texto", nombreOrg)}
+                  value={draft.por_que_nosotros_texto}
                   disabled={!editable}
                   placeholder={placeholderDefault(defaultsCapa2.porQue)}
-                  copilotoSeccion="por_que_geeks_texto"
+                  copilotoSeccion="por_que_nosotros_texto"
                   {...copilotoCampo}
-                  onFocus={() => setCopilotoSeccion("por_que_geeks_texto")}
-                  onChange={(por_que_geeks_texto) => marcarDirty({ ...draft, por_que_geeks_texto })}
+                  onFocus={() => setCopilotoSeccion("por_que_nosotros_texto")}
+                  onChange={(por_que_nosotros_texto) => marcarDirty({ ...draft, por_que_nosotros_texto })}
                 />
               </div>
             ) : null}
@@ -621,7 +621,7 @@ function importDraft(doc: DocumentoAlcance): DocumentoAlcanceDraft {
     condiciones_pago_texto: doc.condiciones_pago_texto,
     exclusiones_texto: doc.exclusiones_texto,
     consideraciones_texto: doc.consideraciones_texto,
-    por_que_geeks_texto: doc.por_que_geeks_texto,
+    por_que_nosotros_texto: doc.por_que_nosotros_texto,
   }
 }
 
@@ -652,7 +652,7 @@ function PasoArranque({
       <div>
         <h4 className="text-page">Hola, armemos el alcance para {clienteNombre || "tu cliente"}</h4>
         <p className="mt-2 text-kicker">
-          Partimos de lo que ya cotizaste. La IA redacta un borrador; vos lo afinás con el copiloto.
+          Partimos de lo que ya cotizaste. La IA redacta un borrador; tú lo afinas con el copiloto.
         </p>
       </div>
       {lineas.length > 0 ? (
@@ -669,7 +669,7 @@ function PasoArranque({
       )}
       {errorGeneracion ? (
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-kicker text-destructive" role="alert">
-          La última generación falló: {errorGeneracion}. Podés reintentar o empezar en blanco.
+          La última generación falló: {errorGeneracion}. Puedes reintentar o empezar en blanco.
         </p>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -728,9 +728,9 @@ function CampoWizard({
 
 function placeholderDefault(valor: string | null): string | undefined {
   if (!valor?.trim()) {
-    return "Vacío = default de agencia en el PDF."
+    return "Vacío = default de tu empresa en el PDF."
   }
-  return `Default de agencia si lo dejás vacío:\n${valor.slice(0, 200)}${valor.length > 200 ? "…" : ""}`
+  return `Default de tu empresa si lo dejas vacío:\n${valor.slice(0, 200)}${valor.length > 200 ? "…" : ""}`
 }
 
 function WizardNav({
@@ -846,7 +846,7 @@ function PasoAuditoria({
           <CheckCircle2 className="size-5 shrink-0 text-success" strokeWidth={1.75} />
           <div>
             <p className="text-ui-medium">Lo demás está en orden</p>
-            <p className="text-kicker text-muted-foreground">No vimos alertas pendientes. Igual revisá vos antes de enviar.</p>
+            <p className="text-kicker text-muted-foreground">No vimos alertas pendientes. Igual revisa tú antes de enviar.</p>
           </div>
         </div>
       ) : (
@@ -895,7 +895,7 @@ function advKey(adv: AdvertenciaAuditoria, i: number) {
 function irASeccion(tituloSeccion: string, setPaso: (p: WizardPasoId) => void) {
   const entry = Object.entries(TITULO_SECCION).find(([, t]) => t.toLowerCase() === tituloSeccion.toLowerCase())
   const campo = (entry?.[0] ??
-    (tituloSeccion.toLowerCase().startsWith("por qué ") ? "por_que_geeks_texto" : undefined)) as
+    (tituloSeccion.toLowerCase().startsWith("por qué ") ? "por_que_nosotros_texto" : undefined)) as
     | SeccionRegenerable
     | undefined
   if (!campo) {
@@ -1026,7 +1026,7 @@ function PasoWord({
           <PartyPopper className="size-6 text-success" strokeWidth={1.75} />
           <div>
             <p className="text-section">Listo, quedó en la bandeja de aprobación</p>
-            <p className="mt-1 text-kicker">Tu supervisor recibe el aviso. Mientras tanto podés seguir la cotización.</p>
+            <p className="mt-1 text-kicker">Tu supervisor recibe el aviso. Mientras tanto puedes seguir la cotización.</p>
           </div>
         </div>
       ) : null}

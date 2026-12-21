@@ -149,7 +149,7 @@ export function OportunidadEditarDialog({
             <Label htmlFor="opp-edit-contacto">Contacto</Label>
             <Select value={draft.contacto_id || undefined} onValueChange={elegirContacto}>
               <SelectTrigger id="opp-edit-contacto">
-                <SelectValue placeholder="Elegí un contacto" />
+                <SelectValue placeholder="Elige un contacto" />
               </SelectTrigger>
               <SelectContent>
                 {contactosOpciones.map((row) => (
@@ -167,7 +167,7 @@ export function OportunidadEditarDialog({
               onValueChange={(value) => setDraft((prev) => ({ ...prev, empresa_id: value }))}
             >
               <SelectTrigger id="opp-edit-empresa">
-                <SelectValue placeholder="Elegí una empresa" />
+                <SelectValue placeholder="Elige una empresa" />
               </SelectTrigger>
               <SelectContent>
                 {empresasOpciones.map((row) => (

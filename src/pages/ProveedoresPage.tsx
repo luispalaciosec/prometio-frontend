@@ -302,7 +302,7 @@ export function ProveedoresPage() {
             rows.length === 0
               ? incluirInactivos
                 ? "Ningún proveedor pasa esos filtros."
-                : "El cotizador los pide al armar una línea con costo. Creá el primero."
+                : "El cotizador los pide al armar una línea con costo. Crea el primero."
               : "Ningún proveedor pasa esa búsqueda o servicio."
           }
           action={

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/empty-state"
 import { KindMark } from "@/components/kind-mark"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useModulo } from "@/hooks/use-modulos"
 import { getSugerenciasInicio } from "@/lib/api/inicio"
 import { rutaEnlaceSugerenciaAsync } from "@/lib/inicio-sugerencias-rutas"
 import {
@@ -50,6 +51,7 @@ function ordenar(sugerencias: SugerenciaInicio[]): SugerenciaInicio[] {
 export function SugerenciasCard() {
   const navigate = useNavigate()
   const reduceMotion = usePrefersReducedMotion()
+  const conLinkedin = useModulo("linkedin")
   const [estado, setEstado] = useState<Estado>("idle")
   const [data, setData] = useState<SugerenciasInicioResponse | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -75,8 +77,16 @@ export function SugerenciasCard() {
 
   const listaSugerencias = data?.sugerencias
   const sugerencias = useMemo(
-    () => (listaSugerencias ? ordenar(listaSugerencias) : []),
-    [listaSugerencias],
+    () =>
+      listaSugerencias
+        ? ordenar(
+            // Un lead de LinkedIn no lleva a ninguna parte si ese módulo está apagado.
+            listaSugerencias.filter(
+              (s) => conLinkedin || (s.tipo !== "lead_linkedin_prioritario" && s.enlace.tipo !== "lead_linkedin"),
+            ),
+          )
+        : [],
+    [listaSugerencias, conLinkedin],
   )
 
   const pulse = !reduceMotion && estado === "cargando"
@@ -165,7 +175,7 @@ export function SugerenciasCard() {
           <EmptyState
             icon={CheckCircle2}
             title="Nada urgente hoy"
-            body="Tu cartera está al día. Volvé más tarde o pedí una actualización."
+            body="Tu cartera está al día. Vuelve más tarde o pide una actualización."
           />
         ) : null}
 
@@ -270,7 +280,7 @@ function SugerenciaFila({
       {mostrarMensaje && expandido ? (
         <div className="mt-3 border-t border-border pt-3">
           <label className="text-kicker text-muted-foreground" htmlFor={`msg-${row.id}`}>
-            Borrador para el cliente (podés editarlo antes de copiar)
+            Borrador para el cliente (puedes editarlo antes de copiar)
           </label>
           <textarea
             id={`msg-${row.id}`}

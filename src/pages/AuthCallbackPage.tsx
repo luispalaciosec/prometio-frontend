@@ -73,7 +73,7 @@ export function AuthCallbackPage() {
             replace: true,
             state: {
               calendarError:
-                "Google no devolvió el permiso de Calendar. Volvé a conectar y aceptá el consentimiento.",
+                "Google no devolvió el permiso de Calendar. Vuelve a conectar y acepta el consentimiento.",
             },
           })
           return
@@ -89,7 +89,7 @@ export function AuthCallbackPage() {
               calendarError:
                 exc instanceof Error
                   ? exc.message
-                  : "Google rechazó el permiso. Pedí de nuevo el consentimiento.",
+                  : "Google rechazó el permiso. Pide de nuevo el consentimiento.",
             },
           })
           return

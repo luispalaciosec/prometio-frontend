@@ -79,7 +79,7 @@ export function ContratoLineasEditor({
                   }}
                 >
                   <SelectTrigger id={`${id}-servicio`}>
-                    <SelectValue placeholder="Elegí un servicio" />
+                    <SelectValue placeholder="Elige un servicio" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={A_MEDIDA}>A medida (sin catálogo)</SelectItem>
@@ -120,7 +120,7 @@ export function ContratoLineasEditor({
                     value={linea.descripcion}
                     disabled={disabled}
                     onChange={(event) => actualizar(linea.key, { descripcion: event.target.value })}
-                    placeholder="Gestión de redes, fee mensual"
+                    placeholder="Mantenimiento mensual"
                   />
                 </div>
                 <div className="flex flex-col gap-2 sm:w-40">

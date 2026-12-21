@@ -122,7 +122,7 @@ export function ReglaDialog({
             <SearchCombobox
               id="regla-valor"
               label="Igual a"
-              placeholder={conocidos.length > 0 ? "Elegí o escribí un valor" : "Escribí el valor"}
+              placeholder={conocidos.length > 0 ? "Elige o escribe un valor" : "Escribe el valor"}
               value={valor}
               onChange={setValor}
               options={opciones}

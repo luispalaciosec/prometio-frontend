@@ -138,7 +138,7 @@ export function TarifasInternasPage() {
         <EmptyState
           icon={Clock}
           title="Sin tarifas"
-          body="El costeo interno usa roles, nunca personas. Creá la primera tarifa y elegí su modelo."
+          body="El costeo interno usa roles, nunca personas. Crea la primera tarifa y elige su modelo."
           action={
             <Button type="button" variant="ghost" size="sm" onClick={startCreate}>
               Nueva tarifa
@@ -192,7 +192,7 @@ export function TarifasInternasPage() {
                   setDraft((prev) => ({ ...prev, nombre_rol: event.target.value }))
                 }
               />
-              <p className="text-kicker">Se costea por rol (ej. Diseñador), nunca por una persona.</p>
+              <p className="text-kicker">Se costea por rol (ej. Consultor), nunca por una persona.</p>
             </div>
             <div className="flex flex-col gap-2">
               <Label>Modelo</Label>

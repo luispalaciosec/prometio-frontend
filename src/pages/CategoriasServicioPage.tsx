@@ -73,7 +73,7 @@ export function CategoriasServicioPage() {
       return
     }
     if (usaPilares && !draft.id && draft.pilar == null) {
-      toast.error("Elegí un pilar para la categoría nueva.")
+      toast.error("Elige un pilar para la categoría nueva.")
       return
     }
     try {
@@ -131,7 +131,7 @@ export function CategoriasServicioPage() {
         <EmptyState
           icon={FolderTree}
           title="Sin categorías"
-          body="Creá categorías acá y asignalas desde el wizard de cada servicio."
+          body="Crea categorías aquí y asígnalas desde el wizard de cada servicio."
           action={
             <Button
               type="button"
@@ -231,7 +231,7 @@ export function CategoriasServicioPage() {
                 </Select>
                 {draft.id ? (
                   <p className="text-kicker text-muted-foreground">
-                    Las categorías heredadas pueden mostrar «Sin pilar» hasta que las clasifiques acá.
+                    Las categorías heredadas pueden mostrar «Sin pilar» hasta que las clasifiques aquí.
                   </p>
                 ) : null}
               </div>

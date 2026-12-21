@@ -126,8 +126,8 @@ export function AsignacionLeadsPage() {
               </p>
             ) : (
               <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-ui text-foreground" role="alert">
-                <strong>Los leads nuevos quedarán sin asignar.</strong> Nadie está disponible y no hay respaldo: encendé
-                «Recibe leads» en al menos una persona o elegí un respaldo.
+                <strong>Los leads nuevos quedarán sin asignar.</strong> Nadie está disponible y no hay respaldo: enciende
+                «Recibe leads» en al menos una persona o elige un respaldo.
               </p>
             )
           ) : null}
@@ -199,7 +199,7 @@ export function AsignacionLeadsPage() {
 
           <Seccion
             titulo="Reglas"
-            descripcion="Por producto, provincia, campaña u origen. Se prueban de arriba hacia abajo; cambiá el orden con las flechas."
+            descripcion="Por producto, provincia, campaña u origen. Se prueban de arriba hacia abajo; cambia el orden con las flechas."
           >
             <ReglasAsignacion
               reglas={datos.reglas}

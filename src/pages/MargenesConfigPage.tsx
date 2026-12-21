@@ -131,7 +131,7 @@ export function MargenesConfigPage() {
     for (const key of DEFAULT_FIELDS) {
       const parsed = parseOptionalNumber(form[key])
       if (parsed === "invalid") {
-        toast.error("Revisá que todos los porcentajes sean números.")
+        toast.error("Revisa que todos los porcentajes sean números.")
         return
       }
       if (parsed !== "empty") {
@@ -200,7 +200,7 @@ export function MargenesConfigPage() {
           title="Márgenes e impuestos"
           description={
             exists
-              ? "Valores por defecto de toda la agencia. Un campo en blanco no se envía y deja el valor actual."
+              ? "Valores por defecto de toda la empresa. Un campo en blanco no se envía y deja el valor actual."
               : "Todavía no hay configuración. La tasa de impuesto es obligatoria; el resto, si queda en blanco, usa el default del sistema."
           }
           action={

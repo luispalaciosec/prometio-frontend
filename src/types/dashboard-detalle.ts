@@ -45,6 +45,8 @@ export type DashboardDetalleMeta = {
   cerrado_crm?: number
   cerrado_no_disponible?: boolean
   cerrado_truncado?: boolean
+  medido_con?: "facturacion" | "ventas_ganadas"
+  facturacion_disponible?: boolean
 }
 
 export type DashboardDetalle = {

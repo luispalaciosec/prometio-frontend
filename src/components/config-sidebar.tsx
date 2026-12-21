@@ -3,13 +3,14 @@ import { NavLink, useLocation } from "react-router-dom"
 import { ChevronRight, Settings } from "lucide-react"
 
 import { useUsaPilares } from "@/hooks/use-usa-pilares"
+import { useModulos } from "@/hooks/use-modulos"
 import { gruposConfigNav } from "@/lib/config-nav"
 import { sidebarNavClass } from "@/components/sidebar-nav"
 import { cn } from "@/lib/utils"
 
 export function ConfigSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation()
-  const grupos = gruposConfigNav(useUsaPilares())
+  const grupos = gruposConfigNav(useUsaPilares(), useModulos())
   const inConfig = location.pathname.startsWith("/configuracion") || location.pathname.startsWith("/usuarios")
   const [open, setOpen] = useState(inConfig)
 

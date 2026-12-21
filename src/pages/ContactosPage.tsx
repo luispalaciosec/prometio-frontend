@@ -190,8 +190,8 @@ export function ContactosPage() {
           title={qDebounced || etapa || incluirInactivos ? "Nada coincide" : "Sin contactos"}
           body={
             qDebounced || etapa || incluirInactivos
-              ? "Ningún contacto pasa esos filtros. Probá limpiar búsqueda o etapa."
-              : "Creá el primero para que el CRM deje de estar vacío."
+              ? "Ningún contacto pasa esos filtros. Prueba limpiar búsqueda o etapa."
+              : "Crea el primero para que el CRM deje de estar vacío."
           }
           action={
             !qDebounced && !etapa ? (

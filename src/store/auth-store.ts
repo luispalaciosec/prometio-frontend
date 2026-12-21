@@ -4,6 +4,7 @@ import { create } from "zustand"
 import { sentryUsuario } from "@/lib/sentry"
 import { supabase } from "@/lib/supabase"
 import { clearOrganizationTheme } from "@/lib/theme"
+import { reiniciarModulos } from "@/lib/modulos-store"
 import { reiniciarUsaPilares } from "@/lib/usa-pilares-store"
 import { useOrgStore } from "@/store/org-store"
 import type { Perfil } from "@/types/perfil"
@@ -40,6 +41,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     clearOrganizationTheme()
     sentryUsuario(null)
     reiniciarUsaPilares()
+    reiniciarModulos()
     set({ session: null, user: null, perfil: null, loading: false })
   },
 }))

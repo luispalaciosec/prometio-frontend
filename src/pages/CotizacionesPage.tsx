@@ -231,7 +231,7 @@ export function CotizacionesPage() {
           body={
             hayFiltro
               ? "Ninguna cotización pasa esos filtros."
-              : "Cuando armes una en una oportunidad, aparece acá."
+              : "Cuando armes una en una oportunidad, aparece aquí."
           }
         />
       ) : (
@@ -258,7 +258,7 @@ export function CotizacionesPage() {
                   <span className="inline-flex items-center gap-2">
                     {row.numero}
                     {row.contrato_recurrente_id ? (
-                      <Badge variant="outline">Fee recurrente</Badge>
+                      <Badge variant="outline">Servicio recurrente</Badge>
                     ) : null}
                   </span>
                 </TableCell>

@@ -232,8 +232,8 @@ export function ExportarDialog({
       } else if (error instanceof ApiError && error.status === 429) {
         toast.error(
           error.retryAfter
-            ? `Esperá un momento y volvé a intentar (${error.retryAfter} s).`
-            : "Esperá un momento y volvé a intentar.",
+            ? `Espera un momento y vuelve a intentar (${error.retryAfter} s).`
+            : "Espera un momento y vuelve a intentar.",
         )
       } else {
         toast.error(error instanceof Error ? error.message : "No se pudo descargar.")
@@ -389,11 +389,11 @@ export function ExportarDialog({
           <DialogFooter className="sticky bottom-0 -mx-4 -mb-4 flex-col items-stretch gap-2 border-t border-border bg-popover px-4 py-3 sm:flex-row sm:items-center sm:justify-end">
             {excedeXlsx && limites ? (
               <p className="text-kicker text-warning sm:mr-auto">
-                Son más de {limites.xlsx.toLocaleString("es-EC")} filas: afiná los filtros para descargar.
+                Son más de {limites.xlsx.toLocaleString("es-EC")} filas: afina los filtros para descargar.
               </p>
             ) : excedePdf && limites ? (
               <p className="text-kicker text-warning sm:mr-auto">
-                Máximo {limites.pdf.toLocaleString("es-EC")} filas en PDF: descargá en Excel o afiná los filtros.
+                Máximo {limites.pdf.toLocaleString("es-EC")} filas en PDF: descarga en Excel o afina los filtros.
               </p>
             ) : null}
             <Button type="button" variant="outline" disabled={bloqueado || excedeXlsx || excedePdf} onClick={() => void descargar("pdf")}>

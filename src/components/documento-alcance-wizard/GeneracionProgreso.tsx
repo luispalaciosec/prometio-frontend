@@ -41,7 +41,7 @@ export function GeneracionProgreso({ lineasCount }: { lineasCount: number }) {
         <div className="min-w-0 flex-1 space-y-4">
           <div>
             <h4 className="text-section">Armando tu borrador</h4>
-            <p className="mt-1 text-kicker">La IA suele tardar entre 10 y 20 segundos. Podés quedarte acá.</p>
+            <p className="mt-1 text-kicker">La IA suele tardar entre 10 y 20 segundos. Puedes quedarte aquí.</p>
           </div>
           <ul className="space-y-2" aria-live="polite" aria-busy="true">
             {frases.map((frase, i) => {

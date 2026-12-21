@@ -53,7 +53,7 @@ export function LinkedInCriteriosPage({ sinEncabezado = false }: { sinEncabezado
   async function agregar() {
     const texto = nuevoTexto.trim()
     if (!texto) {
-      toast.error("Escribí el criterio de búsqueda.")
+      toast.error("Escribe el criterio de búsqueda.")
       return
     }
     setAgregando(true)
@@ -150,7 +150,7 @@ export function LinkedInCriteriosPage({ sinEncabezado = false }: { sinEncabezado
             id="criterio-nuevo"
             value={nuevoTexto}
             onChange={(event) => setNuevoTexto(event.target.value)}
-            placeholder='Ej. "director de marketing", "gerente comercial"'
+            placeholder='Ej. "gerente de operaciones", "gerente comercial"'
             disabled={agregando}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -176,7 +176,7 @@ export function LinkedInCriteriosPage({ sinEncabezado = false }: { sinEncabezado
         <EmptyState
           icon={Search}
           title="Sin criterios"
-          body="Agregá al menos uno activo para habilitar «Buscar ahora» en Prospección LinkedIn."
+          body="Agrega al menos uno activo para habilitar «Buscar ahora» en Prospección LinkedIn."
         />
       ) : (
         <Table>

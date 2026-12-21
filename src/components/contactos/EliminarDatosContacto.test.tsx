@@ -18,7 +18,7 @@ function abrir() {
 
 const confirmar = () => screen.getByRole("button", { name: "Eliminar definitivamente" }) as HTMLButtonElement
 const escribir = (value: string) =>
-  fireEvent.change(screen.getByLabelText(/Escribí ELIMINAR/), { target: { value } })
+  fireEvent.change(screen.getByLabelText(/Escribe ELIMINAR/), { target: { value } })
 
 describe("EliminarDatosContacto", () => {
   beforeEach(() => {

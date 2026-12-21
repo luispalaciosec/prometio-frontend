@@ -29,7 +29,7 @@ import type { Servicio } from "@/types/servicio"
 const SIN_PROVEEDOR = "none"
 
 const AYUDA_DESCRIPCION_MEDIDA =
-  "La primera línea es el nombre del servicio. Escribí cada punto en su propia línea con «- » y los subtítulos terminados en «:». El PDF respeta ese orden."
+  "La primera línea es el nombre del servicio. Escribe cada punto en su propia línea con «- » y los subtítulos terminados en «:». El PDF respeta ese orden."
 
 type ModoCobro = "directo" | "proveedor"
 
@@ -447,7 +447,7 @@ export function LineaCotizacionForm({
         <div className="space-y-3">
           {!sinCatalogo && precioDirecto != null ? (
             <p className="text-ui text-muted-foreground">
-              Precio de catálogo: {precioDirecto}. Podés ajustarlo con motivo registrado.
+              Precio de catálogo: {precioDirecto}. Puedes ajustarlo con motivo registrado.
             </p>
           ) : null}
           {!sinCatalogo ? (
@@ -533,7 +533,7 @@ export function LineaCotizacionForm({
           <>
             <PasoEncabezado paso={1} titulo="Qué estás cotizando" />
             <p className="text-kicker">
-              Elegí si el ítem existe en catálogo o es trabajo a medida para este cliente.
+              Elige si el ítem existe en catálogo o es trabajo a medida para este cliente.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -616,7 +616,7 @@ export function LineaCotizacionForm({
           <>
             <PasoEncabezado paso={3} titulo="Modelo de cobro" />
             <p className="text-kicker">
-              ¿Lo ejecuta la agencia con precio directo o pasa por costo de proveedor + margen?
+              ¿Lo ejecuta tu empresa con precio directo o pasa por costo de proveedor + margen?
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -629,7 +629,7 @@ export function LineaCotizacionForm({
                   setCaminoProveedorForzado(false)
                 }}
               >
-                Precio directo (agencia)
+                Precio directo (empresa)
               </Button>
               <Button
                 type="button"

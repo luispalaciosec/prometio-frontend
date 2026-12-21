@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react"
 
-import { getConfiguracionGeneral } from "@/lib/config-api"
+import { leerConfigGeneralCompartida } from "@/lib/config-general-compartida"
 import { usaPilares } from "@/lib/instancia"
 import {
   cargarUsaPilares,
@@ -21,7 +21,7 @@ export function useUsaPilares(): boolean {
 
   useEffect(() => {
     const pedir = () => {
-      void cargarUsaPilares(() => getConfiguracionGeneral().then((config) => usaPilares(config)))
+      void cargarUsaPilares(() => leerConfigGeneralCompartida().then((config) => usaPilares(config)))
     }
     pedir()
     // Tras un reinicio (cierre de sesión) hay que volver a pedir aunque la respuesta por defecto no cambie.

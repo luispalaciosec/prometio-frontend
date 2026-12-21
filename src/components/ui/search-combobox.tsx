@@ -286,7 +286,7 @@ export function SearchCombobox({
               {emptyQueryMessage?.(query.trim()) ??
                 (query.trim()
                   ? `Ninguno coincide con «${query.trim()}»`
-                  : "Escribí para buscar")}
+                  : "Escribe para buscar")}
             </li>
           ) : (
             flatList.map((row, index) => {

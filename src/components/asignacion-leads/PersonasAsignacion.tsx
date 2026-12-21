@@ -58,7 +58,7 @@ export function PersonasAsignacion({
       <EmptyState
         icon={Users}
         title="Nadie puede recibir leads"
-        body="Solo los equipos de Ventas y Administrativo reciben leads. Invitá usuarios desde Usuarios."
+        body="Solo los equipos de Ventas y Administrativo reciben leads. Invita usuarios desde Usuarios."
       />
     )
   }

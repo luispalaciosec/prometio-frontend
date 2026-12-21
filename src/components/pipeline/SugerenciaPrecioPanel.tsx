@@ -58,7 +58,7 @@ export function SugerenciaPrecioPanel({
       </p>
       {bajoMinimo ? (
         <p className="mt-1 text-warning">
-          El precio que estás usando está por debajo del mínimo histórico. Revisá antes de enviar.
+          El precio que estás usando está por debajo del mínimo histórico. Revisa antes de enviar.
         </p>
       ) : null}
     </div>

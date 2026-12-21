@@ -74,7 +74,7 @@ export function CotizacionLista({
       <EmptyState
         icon={FileText}
         title="Sin cotizaciones"
-        body="El constructor vive acá. La primera cotización arranca en borrador."
+        body="El constructor vive aquí. La primera cotización arranca en borrador."
         action={
           onNueva ? (
             <Button type="button" variant="ghost" size="sm" onClick={onNueva}>

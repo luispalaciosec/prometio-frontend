@@ -95,7 +95,7 @@ export function ReasignarLeadDialog({
           <Label htmlFor="reasignar-destino">Nuevo responsable</Label>
           <Select value={destino} onValueChange={setDestino} disabled={personas == null || enviando}>
             <SelectTrigger id="reasignar-destino" className="w-full">
-              <SelectValue placeholder={personas == null ? "Cargando…" : "Elegí una persona"} />
+              <SelectValue placeholder={personas == null ? "Cargando…" : "Elige una persona"} />
             </SelectTrigger>
             <SelectContent>
               {candidatos.map((persona) => {

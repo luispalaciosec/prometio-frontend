@@ -67,7 +67,7 @@ export function CausasPerdidaPage() {
     <>
       <PageHeader
         title="Causas de pérdida"
-        description="Catálogo para Cierre Perdido (principal + secundaria). «Competencia» habilita competidor_mencionado."
+        description="Los motivos que tu equipo elige cuando se pierde una venta: uno principal y, si quieres, uno secundario. Al cerrar una venta como perdida también se puede anotar qué competidor ganó, sin importar el motivo elegido."
         action={
           <Button
             onClick={() => {
@@ -85,7 +85,7 @@ export function CausasPerdidaPage() {
         <EmptyState
           icon={CircleOff}
           title="Sin causas"
-          body="Cierre Perdido pide causa principal. Armá el catálogo acá."
+          body="Cierre Perdido pide causa principal. Arma el catálogo aquí."
           action={
             <Button
               type="button"

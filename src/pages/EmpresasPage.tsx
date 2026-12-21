@@ -136,7 +136,7 @@ export function EmpresasPage() {
             rows.length === 0
               ? incluirInactivos
                 ? "Ninguna empresa pasa esos filtros."
-                : "Todavía no hay empresas. Creá la primera para asociar contactos."
+                : "Todavía no hay empresas. Crea la primera para asociar contactos."
               : "Ninguna empresa pasa esa búsqueda."
           }
           action={

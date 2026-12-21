@@ -3,7 +3,7 @@ import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DocumentoAlcanceDraft } from "@/components/pipeline/DocumentoAlcanceEditor"
-import { updateDocumentoAlcance } from "@/lib/api/documento-alcance"
+import { regenerarSeccionDocumento, updateDocumentoAlcance } from "@/lib/api/documento-alcance"
 import { draftDesdeDocumento } from "@/lib/documento-alcance-draft"
 import type { DocumentoAlcance } from "@/types/documento-alcance"
 import { DocumentoAlcanceWizard } from "./DocumentoAlcanceWizard"
@@ -17,8 +17,8 @@ vi.mock("@/components/pipeline/DocumentoAlcanceRichText", () => ({
   }: {
     label: string
     value: string | null
-    onChange: (next: string) => void
-  }) => <textarea aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />,
+    onChange: (next: string | null) => void
+  }) => <textarea aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />,
 }))
 
 vi.mock("@/lib/api/documento-alcance", async (importOriginal) => ({
@@ -26,6 +26,7 @@ vi.mock("@/lib/api/documento-alcance", async (importOriginal) => ({
   updateDocumentoAlcance: vi.fn(),
   getDocumentoAlcance: vi.fn(),
   auditarDocumentoAlcance: vi.fn(),
+  regenerarSeccionDocumento: vi.fn(),
 }))
 
 const DOC = {
@@ -46,7 +47,7 @@ const DOC = {
   condiciones_pago_texto: null,
   exclusiones_texto: null,
   consideraciones_texto: null,
-  por_que_geeks_texto: null,
+  por_que_nosotros_texto: null,
   estado: "borrador",
   generacion_ia_estado: null,
   generacion_ia_error: null,
@@ -84,6 +85,13 @@ function Contenedor({ inicial }: { inicial: DocumentoAlcanceDraft }) {
   )
 }
 
+/** «Por qué nosotros» vive en el paso «Condiciones»: objetivo → alcance → entregables → condiciones. */
+function irACondiciones() {
+  for (let i = 0; i < 3; i++) {
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
+  }
+}
+
 describe("DocumentoAlcanceWizard — autoguardado", () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -110,5 +118,52 @@ describe("DocumentoAlcanceWizard — autoguardado", () => {
     })
     expect(updateDocumentoAlcance).toHaveBeenCalledTimes(1)
     expect(vi.mocked(updateDocumentoAlcance).mock.calls[0][1]).toMatchObject({ objetivo: "Objetivo nuevo" })
+  })
+
+  it("guardar y vaciar «Por qué nosotros» manda el nombre nuevo (null al vaciar)", async () => {
+    const conTexto = { ...DOC, por_que_nosotros_texto: "Texto guardado" } as DocumentoAlcance
+    render(<Contenedor inicial={draftDesdeDocumento(conTexto)} />)
+    irACondiciones()
+    const campo = screen.getByLabelText("Por qué nosotros")
+    fireEvent.change(campo, { target: { value: "Texto nuevo" } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+    })
+    const primero = vi.mocked(updateDocumentoAlcance).mock.calls[0][1] as Record<string, unknown>
+    expect(primero.por_que_nosotros_texto).toBe("Texto nuevo")
+    expect("por_que_geeks_texto" in primero).toBe(false)
+
+    fireEvent.change(campo, { target: { value: "" } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+    })
+    const ultimo = vi.mocked(updateDocumentoAlcance).mock.calls.at(-1)![1] as Record<string, unknown>
+    expect(ultimo.por_que_nosotros_texto).toBeNull()
+    expect("por_que_geeks_texto" in ultimo).toBe(false)
+  })
+
+  it("regenerar «Por qué nosotros» pide el nombre nuevo y aplica la propuesta con ese mismo nombre", async () => {
+    vi.mocked(regenerarSeccionDocumento).mockReset().mockResolvedValue({
+      seccion: "por_que_nosotros_texto",
+      valor: "Propuesta de la IA",
+    })
+    render(<Contenedor inicial={draftDesdeDocumento(DOC)} />)
+    irACondiciones()
+    fireEvent.focus(screen.getByLabelText("Por qué nosotros"))
+    fireEvent.click(screen.getByRole("button", { name: "Más corto" }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(regenerarSeccionDocumento).toHaveBeenCalledWith("doc-1", {
+      seccion: "por_que_nosotros_texto",
+      instruccion: "Más corto",
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Usar esta" }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+    })
+    const enviado = vi.mocked(updateDocumentoAlcance).mock.calls.at(-1)![1] as Record<string, unknown>
+    expect(enviado.por_que_nosotros_texto).toBe("Propuesta de la IA")
+    expect("por_que_geeks_texto" in enviado).toBe(false)
   })
 })

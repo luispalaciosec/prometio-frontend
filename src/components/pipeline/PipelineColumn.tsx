@@ -70,7 +70,7 @@ export function PipelineColumn({
         ))}
         {items.length === 0 ? (
           <p className="px-2 py-4 text-center text-kicker text-muted-foreground">
-            {cerrada && ocultas > 0 ? "Nada cerrado en estos días." : "Sin oportunidades. Arrastrá una tarjeta acá."}
+            {cerrada && ocultas > 0 ? "Nada cerrado en estos días." : "Sin oportunidades. Arrastra una tarjeta aquí."}
           </p>
         ) : null}
         {cerrada && ocultas > 0 && onVerTodas ? (

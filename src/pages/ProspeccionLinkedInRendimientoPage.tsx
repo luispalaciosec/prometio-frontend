@@ -36,7 +36,7 @@ export function ProspeccionLinkedInRendimientoPage() {
       <EmptyState
         icon={BarChart3}
         title="Sin datos de criterios"
-        body="Cuando haya leads asociados a criterios de búsqueda, acá verás volumen y conversión por criterio."
+        body="Cuando haya leads asociados a criterios de búsqueda, aquí verás volumen y conversión por criterio."
       />
     )
   }

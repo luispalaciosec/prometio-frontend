@@ -341,13 +341,13 @@ export function PipelinePage() {
         <EmptyState
           icon={Columns3}
           title="Pipeline vacío"
-          body="Todavía no hay oportunidades en este alcance. Creá la primera para que el tablero tenga movimiento."
+          body="Todavía no hay oportunidades en este alcance. Crea la primera para que el tablero tenga movimiento."
         />
       ) : filtradas.length === 0 && hayFiltroLocal ? (
         <EmptyState
           icon={Columns3}
           title="Nada coincide"
-          body="Ninguna oportunidad pasa los filtros. Probá limpiar búsqueda, etapa o ejecutivo."
+          body="Ninguna oportunidad pasa los filtros. Prueba limpiar búsqueda, etapa o ejecutivo."
         />
       ) : vista === "tablero" ? (
         <PipelineBoard

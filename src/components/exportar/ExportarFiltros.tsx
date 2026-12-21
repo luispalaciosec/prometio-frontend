@@ -17,7 +17,7 @@ import type { FiltroExportacion } from "@/types/exportar"
  */
 const FILTROS_MES: Record<string, { label: string; ayuda: string }> = {
   vigente_en: {
-    label: "Fee que se cobran en…",
+    label: "Servicios recurrentes que se cobran en…",
     ayuda: "Contratos vigentes en algún día de ese mes. Es distinto de «Termina desde / hasta», que filtra por fecha de vencimiento.",
   },
 }

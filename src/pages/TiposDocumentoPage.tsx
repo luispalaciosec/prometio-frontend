@@ -185,7 +185,7 @@ export function TiposDocumentoPage() {
         <EmptyState
           icon={FileText}
           title="Sin tipos"
-          body="El wizard de servicio puede crear uno nuevo sin salir. También se cargan acá."
+          body="El wizard de servicio puede crear uno nuevo sin salir. También se cargan aquí."
           action={
             <Button type="button" variant="ghost" size="sm" onClick={abrirNuevo}>
               Nuevo tipo

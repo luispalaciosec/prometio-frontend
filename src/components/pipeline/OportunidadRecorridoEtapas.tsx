@@ -86,7 +86,7 @@ export function OportunidadRecorridoEtapas({
         <EmptyState
           icon={Route}
           title="Sin recorrido registrado"
-          body="Los cambios de etapa aparecen acá a medida que la oportunidad avanza en el pipeline."
+          body="Los cambios de etapa aparecen aquí a medida que la oportunidad avanza en el pipeline."
           className="py-6"
         />
       ) : (

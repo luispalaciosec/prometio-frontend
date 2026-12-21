@@ -21,7 +21,7 @@ export function CopyBlock({
       toast.success("Copiado.")
       window.setTimeout(() => setCopiado(false), 2000)
     } catch {
-      toast.error("No se pudo copiar. Seleccioná el texto a mano.")
+      toast.error("No se pudo copiar. Selecciona el texto a mano.")
     }
   }
 

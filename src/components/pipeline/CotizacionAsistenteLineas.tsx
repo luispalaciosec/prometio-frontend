@@ -33,7 +33,7 @@ export function CotizacionAsistenteLineas({
   async function generar() {
     const texto = pedido.trim()
     if (!texto) {
-      toast.error("Escribí qué pidió el cliente.")
+      toast.error("Escribe qué pidió el cliente.")
       return
     }
     setCargando(true)
@@ -42,11 +42,11 @@ export function CotizacionAsistenteLineas({
       const resp = await sugerirLineasCotizacion(cotizacionId, texto)
       setSugerencias(resp.sugerencias)
       if (resp.sugerencias.length === 0) {
-        toast.message("Sin sugerencias — probá con más detalle o armá la línea manual.")
+        toast.message("Sin sugerencias — prueba con más detalle o arma la línea manual.")
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 502) {
-        toast.error("No se pudo generar el borrador, intentá de nuevo o armá la línea manualmente.")
+        toast.error("No se pudo generar el borrador, intenta de nuevo o arma la línea manualmente.")
       } else {
         toast.error(error instanceof Error ? error.message : "No se pudo generar el borrador.")
       }
@@ -87,7 +87,7 @@ export function CotizacionAsistenteLineas({
         <p className="text-ui-medium">Asistente de borrador</p>
       </div>
       <p className="text-kicker">
-        Describí el pedido del cliente. La IA propone líneas para revisar — nada se guarda hasta que
+        Describe el pedido del cliente. La IA propone líneas para revisar — nada se guarda hasta que
         confirmes cada una.
       </p>
       <div className="flex flex-col gap-2">
@@ -97,7 +97,7 @@ export function CotizacionAsistenteLineas({
           value={pedido}
           onChange={(event) => setPedido(event.target.value)}
           rows={3}
-          placeholder="Ej. rediseño web corporativo + campaña Google Ads 3 meses…"
+          placeholder="Ej. diagnóstico inicial + implementación del servicio + soporte por 3 meses…"
         />
       </div>
       <Button type="button" disabled={cargando} onClick={() => void generar()}>

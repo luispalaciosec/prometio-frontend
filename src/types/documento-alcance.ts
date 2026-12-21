@@ -46,7 +46,7 @@ export type DocumentoAlcance = {
   condiciones_pago_texto: string | null
   exclusiones_texto: string | null
   consideraciones_texto: string | null
-  por_que_geeks_texto: string | null
+  por_que_nosotros_texto: string | null
   estado: DocumentoAlcanceEstado
   generacion_ia_estado: GeneracionIaEstado | null
   generacion_ia_error: string | null
@@ -75,7 +75,7 @@ export type SeccionRegenerable =
   | "condiciones_pago_texto"
   | "exclusiones_texto"
   | "consideraciones_texto"
-  | "por_que_geeks_texto"
+  | "por_que_nosotros_texto"
 
 export type CambioDocxResumen = {
   seccion: string
@@ -133,7 +133,7 @@ export type DocumentoAlcanceUpdate = {
   condiciones_pago_texto?: string | null
   exclusiones_texto?: string | null
   consideraciones_texto?: string | null
-  por_que_geeks_texto?: string | null
+  por_que_nosotros_texto?: string | null
 }
 
 export type DocumentoAlcanceVersionListItem = {

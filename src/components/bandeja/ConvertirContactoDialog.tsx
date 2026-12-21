@@ -160,7 +160,7 @@ export function ConvertirContactoDialog({
             </SelectContent>
           </Select>
           <p className="text-kicker">
-            Opcional. Si la elegís, se crea una oportunidad en Clasificación y se asigna sola al
+            Opcional. Si la eliges, se crea una oportunidad en Clasificación y se asigna sola al
             ejecutivo.
           </p>
         </div>
@@ -223,7 +223,7 @@ export function ConvertirContactoDialog({
             {elegido ? (
               <p className="text-ui-medium">{etiquetaContacto(elegido)}</p>
             ) : qDebounced.trim().length < 2 ? (
-              <p className="text-kicker">Escribí al menos 2 caracteres.</p>
+              <p className="text-kicker">Escribe al menos 2 caracteres.</p>
             ) : buscando ? (
               <p className="text-kicker">Buscando…</p>
             ) : resultados.length === 0 ? (

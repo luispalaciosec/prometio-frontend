@@ -26,7 +26,7 @@ export function ActividadReportar({
     try {
       const reportada_en = fromDatetimeLocalValue(reportadaRaw)
       if (reportada_en == null) {
-        toast.error("Elegí cuándo fue la actividad.")
+        toast.error("Elige cuándo fue la actividad.")
         return
       }
       onSubmit({ reportada_en, feedback: feedbackRaw })

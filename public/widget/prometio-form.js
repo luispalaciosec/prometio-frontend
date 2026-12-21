@@ -868,7 +868,7 @@
       if (hcaptchaResult.status === "rejected") {
         const err = this.shadowRoot.querySelector(".err");
         if (err) {
-          err.textContent = "No se pudo cargar el captcha. Recargá la página.";
+          err.textContent = "No se pudo cargar el captcha. Recarga la página.";
           err.hidden = false;
         }
         return;
@@ -879,7 +879,7 @@
       } catch {
         const err = this.shadowRoot.querySelector(".err");
         if (err) {
-          err.textContent = "No se pudo cargar el captcha. Recargá la página.";
+          err.textContent = "No se pudo cargar el captcha. Recarga la página.";
           err.hidden = false;
         }
       }
@@ -1024,7 +1024,7 @@
 
       const captchaToken = tokenHcaptcha(this.captchaWidgetId);
       if (!captchaToken) {
-        err.textContent = "Completá el captcha.";
+        err.textContent = "Completa el captcha.";
         err.hidden = false;
         return;
       }
@@ -1043,7 +1043,7 @@
 
         if (res.status === 422) {
           const detail = await leerDetail(res);
-          err.textContent = detail ?? "Revisá los datos e intentá de nuevo.";
+          err.textContent = detail ?? "Revisa los datos e intenta de nuevo.";
           err.hidden = false;
           resetHcaptcha(this.captchaWidgetId);
           this.enviando = false;
@@ -1056,8 +1056,8 @@
         if (res.status === 429 || res.status === 503) {
           err.textContent =
             res.status === 429
-              ? "Recibimos muchos envíos seguidos. Esperá un minuto y volvé a intentar."
-              : "No pudimos verificar el captcha en este momento. Resolvelo de nuevo e intentá otra vez.";
+              ? "Recibimos muchos envíos seguidos. Espera un minuto y vuelve a intentar."
+              : "No pudimos verificar el captcha en este momento. Resuélvelo de nuevo e intenta otra vez.";
           err.hidden = false;
           resetHcaptcha(this.captchaWidgetId);
           this.enviando = false;
@@ -1085,7 +1085,7 @@
         resetHcaptcha(this.captchaWidgetId);
         this.enviando = false;
         btn.disabled = false;
-        err.textContent = "No se pudo enviar. Resolvé el captcha de nuevo e intentá otra vez.";
+        err.textContent = "No se pudo enviar. Resuelve el captcha de nuevo e intenta otra vez.";
         err.hidden = false;
       }
     }

@@ -116,7 +116,7 @@ export function OportunidadAltaDialog({
               id="opp-nombre"
               value={draft.nombre}
               onChange={(event) => setDraft((prev) => ({ ...prev, nombre: event.target.value }))}
-              placeholder="Opcional — ej. Campaña Cyber Monday"
+              placeholder="Opcional — ej. Renovación del contrato anual"
               disabled={enviando}
             />
             <p className="text-xs text-muted-foreground">
@@ -127,7 +127,7 @@ export function OportunidadAltaDialog({
             <Label htmlFor="opp-contacto">Contacto</Label>
             <Select value={draft.contacto_id || undefined} onValueChange={elegirContacto}>
               <SelectTrigger id="opp-contacto">
-                <SelectValue placeholder="Elegí un contacto" />
+                <SelectValue placeholder="Elige un contacto" />
               </SelectTrigger>
               <SelectContent>
                 {contactos.map((row) => (
@@ -139,7 +139,7 @@ export function OportunidadAltaDialog({
             </Select>
             {contactos.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Primero creá un contacto. La oportunidad entra en Clasificación.
+                Primero crea un contacto. La oportunidad entra en Clasificación.
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
@@ -154,7 +154,7 @@ export function OportunidadAltaDialog({
               onValueChange={(value) => setDraft((prev) => ({ ...prev, empresa_id: value }))}
             >
               <SelectTrigger id="opp-empresa">
-                <SelectValue placeholder="Elegí una empresa" />
+                <SelectValue placeholder="Elige una empresa" />
               </SelectTrigger>
               <SelectContent>
                 {empresas.map((row) => (

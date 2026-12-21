@@ -63,7 +63,7 @@ export function EliminarDatosContacto({
     <section className="mt-10 space-y-3 border-t border-border pt-6">
       <h2 className="text-section">Privacidad</h2>
       <p className="max-w-prose text-kicker">
-        Si la persona pide que borremos sus datos, podés eliminarlos de su ficha y de su historial. No se puede deshacer.
+        Si la persona pide que borremos sus datos, puedes eliminarlos de su ficha y de su historial. No se puede deshacer.
       </p>
       <Button type="button" variant="destructive" onClick={() => setAbierto(true)}>
         Eliminar datos personales
@@ -81,7 +81,7 @@ export function EliminarDatosContacto({
                 </DialogDescription>
               </DialogHeader>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="confirmar-eliminar">Escribí {PALABRA} para confirmar</Label>
+                <Label htmlFor="confirmar-eliminar">Escribe {PALABRA} para confirmar</Label>
                 <Input
                   id="confirmar-eliminar"
                   autoComplete="off"
@@ -103,7 +103,7 @@ export function EliminarDatosContacto({
               <DialogHeader>
                 <DialogTitle>Datos eliminados de prometIO</DialogTitle>
                 <DialogDescription>
-                  Para completar el pedido, revisá a mano lo que prometIO no puede borrar:
+                  Para completar el pedido, revisa a mano lo que prometIO no puede borrar:
                 </DialogDescription>
               </DialogHeader>
               <ul className="list-disc space-y-1 pl-5 text-ui">

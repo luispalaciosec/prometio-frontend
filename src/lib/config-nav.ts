@@ -13,9 +13,12 @@ import {
   ReceiptText,
   Shuffle,
   Target,
+  ToggleRight,
   Users,
   Webhook,
 } from "lucide-react"
+
+import { TODOS_ENCENDIDOS, type ClaveModulo, type EstadoModulos } from "@/lib/modulos"
 
 export type ConfigNavItem = {
   to: string
@@ -26,6 +29,12 @@ export type ConfigNavItem = {
   soloConPilares?: boolean
   /** Texto alternativo cuando la empresa no usa pilares. */
   bodySinPilares?: string
+  /** Solo aparece si este módulo está encendido. */
+  modulo?: ClaveModulo
+  /** Texto cuando LinkedIn está apagado. */
+  bodySinLinkedin?: string
+  /** Texto cuando Medición de anuncios está apagada. */
+  bodySinMedicion?: string
 }
 
 export type ConfigNavGroup = {
@@ -62,6 +71,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
         body: "Pilar de cada producto facturado en Contífico.",
         icon: ReceiptText,
         soloConPilares: true,
+        modulo: "contifico",
       },
     ],
   },
@@ -84,6 +94,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
         to: "/configuracion/parametros",
         label: "Parámetros generales",
         body: "Validez de cotizaciones, documento de alcance, aviso de renovación, LinkedIn y cumpleaños.",
+        bodySinLinkedin: "Validez de cotizaciones, documento de alcance, aviso de renovación y cumpleaños.",
         icon: SlidersHorizontal,
       },
       {
@@ -95,7 +106,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
       {
         to: "/configuracion/meta-comercial",
         label: "Meta comercial",
-        body: "Meta de la agencia y por vendedor, mensual o trimestral.",
+        body: "Meta de la empresa y por vendedor, mensual o trimestral.",
         icon: Target,
       },
       {
@@ -125,6 +136,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
         to: "/configuracion/formulario-web",
         label: "Formulario web",
         body: "Campos, apariencia, medición y snippet del embed público.",
+        bodySinMedicion: "Campos, apariencia y snippet del embed público.",
         icon: Code2,
       },
       {
@@ -139,6 +151,12 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
     title: "Organización",
     items: [
       {
+        to: "/configuracion/modulos",
+        label: "Módulos",
+        body: "Enciende solo lo que tu empresa usa; lo apagado desaparece del menú.",
+        icon: ToggleRight,
+      },
+      {
         to: "/usuarios",
         label: "Usuarios",
         body: "Invitar, editar roles y activar o desactivar perfiles.",
@@ -148,15 +166,30 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
   },
 ]
 
-/** Grupos de navegación para esta empresa: sin pilares se quitan sus entradas y se ajustan los textos. */
-export function gruposConfigNav(usaPilares: boolean): ConfigNavGroup[] {
-  if (usaPilares) {
-    return CONFIG_NAV_GROUPS
-  }
+/**
+ * Grupos de navegación para esta empresa: sin pilares se quitan sus entradas y se ajustan los
+ * textos; lo que depende de un módulo apagado desaparece o deja de nombrarlo.
+ */
+export function gruposConfigNav(
+  usaPilares: boolean,
+  modulos: Readonly<EstadoModulos> = TODOS_ENCENDIDOS,
+): ConfigNavGroup[] {
   return CONFIG_NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items
-      .filter((item) => !item.soloConPilares)
-      .map((item) => (item.bodySinPilares ? { ...item, body: item.bodySinPilares } : item)),
+      .filter((item) => (usaPilares || !item.soloConPilares) && (!item.modulo || modulos[item.modulo]))
+      .map((item) => {
+        let body = item.body
+        if (!usaPilares && item.bodySinPilares) {
+          body = item.bodySinPilares
+        }
+        if (!modulos.linkedin && item.bodySinLinkedin) {
+          body = item.bodySinLinkedin
+        }
+        if (!modulos.medicion_ads && item.bodySinMedicion) {
+          body = item.bodySinMedicion
+        }
+        return body === item.body ? item : { ...item, body }
+      }),
   }))
 }

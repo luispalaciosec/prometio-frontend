@@ -19,35 +19,50 @@ export function TvFinancieroFila({
   datos: TvFinanciero | null;
   contificoDisponible: boolean;
 }) {
-  const avisoContifico =
-    !contificoDisponible && datos
+  // Sin Contífico no hay facturación: ni se muestra lo facturado ni se habla de la cuenta.
+  const sinFacturacion = datos?.facturacion_disponible === false;
+  const avisoContifico = sinFacturacion
+    ? undefined
+    : !contificoDisponible && datos
       ? "Contífico no respondió — mostrando último dato conocido"
       : !contificoDisponible && !datos
         ? "Contífico temporalmente no disponible"
         : undefined;
 
   // Sin datos todavía se reserva el lugar; con datos, `null` es una empresa que no usa pilares.
-  const mostrarPilares = !datos || datos.facturacion_por_pilar !== null;
+  const mostrarPilares =
+    !sinFacturacion && (!datos || datos.facturacion_por_pilar !== null);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className={cn(!mostrarPilares && "sm:col-span-2")}>
-          <KpiCard
-            title="Facturado mes"
-            value={datos ? formatMoney(datos.facturado_mes_actual) : "—"}
-            hint={
-              datos && !datos.cuenta_verificada
-                ? "Cuenta Contífico sin verificar"
-                : datos?.facturacion_truncada
-                  ? "Puede estar incompleto · Contífico"
-                  : (avisoContifico ?? "Sin IVA · Contífico")
-            }
-            icon={Receipt}
-            tone="bg-primary/15 text-primary"
-            density="tv"
-          />
-        </div>
+      <div
+        className={cn(
+          "grid gap-3 sm:grid-cols-2",
+          sinFacturacion ? "xl:grid-cols-2" : "xl:grid-cols-4",
+        )}
+      >
+        {sinFacturacion ? null : (
+          <div className={cn(!mostrarPilares && "sm:col-span-2")}>
+            <KpiCard
+              title="Facturado mes"
+              value={
+                datos && datos.facturado_mes_actual !== null
+                  ? formatMoney(datos.facturado_mes_actual)
+                  : "—"
+              }
+              hint={
+                datos && !datos.cuenta_verificada
+                  ? "Cuenta Contífico sin verificar"
+                  : datos?.facturacion_truncada
+                    ? "Puede estar incompleto · Contífico"
+                    : (avisoContifico ?? "Sin IVA · Contífico")
+              }
+              icon={Receipt}
+              tone="bg-primary/15 text-primary"
+              density="tv"
+            />
+          </div>
+        )}
         <KpiCard
           title="Pendiente por facturar"
           value={

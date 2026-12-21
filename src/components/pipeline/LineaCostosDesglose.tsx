@@ -87,9 +87,9 @@ function payloadDe(borrador: BorradorCosto): {
 
 function mensajeValidacionBorrador(borrador: BorradorCosto): string {
   if (borrador.modo === "proveedor") {
-    return "Elegí un proveedor y un monto válido."
+    return "Elige un proveedor y un monto válido."
   }
-  return "Escribí una descripción y un monto válido."
+  return "Escribe una descripción y un monto válido."
 }
 
 export function LineaCostosDesglose({
@@ -255,7 +255,7 @@ export function LineaCostosDesglose({
               onChange={(event) =>
                 setBorrador((prev) => ({ ...prev, descripcion: event.target.value }))
               }
-              placeholder="Ej. Alimentación del equipo, Licencia Adobe…"
+              placeholder="Ej. Transporte del equipo, licencia de software…"
             />
           </div>
         )}

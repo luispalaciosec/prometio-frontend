@@ -31,13 +31,13 @@ export function avisoDesactivacion(resultado: ResultadoDesactivacion): AvisoDesa
 
   const pendiente =
     sinReasignar > 0
-      ? `${cantidad(sinReasignar, "lead quedó", "leads quedaron")} sin reasignar (nadie estaba disponible). Revisalos en Leads por atender.`
+      ? `${cantidad(sinReasignar, "lead quedó", "leads quedaron")} sin reasignar (nadie estaba disponible). Revísalos en Leads por atender.`
       : null
   return { exito, pendiente }
 }
 
 /** Las oportunidades que no acompañaron a un lead no se reparten solas. */
-export const AVISO_OTRAS_OPORTUNIDADES = "Revisá sus otras oportunidades en Pipeline: no se reparten solas."
+export const AVISO_OTRAS_OPORTUNIDADES = "Revisa sus otras oportunidades en Pipeline: no se reparten solas."
 
 export function avisoReasignacion(resultado: {
   responsable_nombre: string | null

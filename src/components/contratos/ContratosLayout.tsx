@@ -69,7 +69,7 @@ export function ContratosLayout() {
     <>
       <PageHeader
         title="Contratos"
-        description="Fees recurrentes: lo que se cobra cada mes, cuándo renovar y el piso de facturación."
+        description="Servicios recurrentes: lo que se cobra cada mes, cuándo renovar y el piso de facturación."
         action={
           <div className="flex flex-wrap gap-2">
             {perfil && puedeVerEquipo(perfil) ? (

@@ -37,13 +37,13 @@ export function validarLineasBorrador(
   lineas: ContratoLineaBorrador[],
 ): { error: string } | { lineas: ContratoLineaInput[] } {
   if (lineas.length === 0) {
-    return { error: "Agregá al menos una línea." }
+    return { error: "Agrega al menos una línea." }
   }
   const salida: ContratoLineaInput[] = []
   for (const [index, linea] of lineas.entries()) {
     const n = index + 1
     if (!linea.servicio_id && !linea.categoria_servicio_id) {
-      return { error: `Línea ${n}: elegí un servicio o, si es a medida, una categoría.` }
+      return { error: `Línea ${n}: elige un servicio o, si es a medida, una categoría.` }
     }
     if (!linea.descripcion.trim()) {
       return { error: `Línea ${n}: falta la descripción.` }

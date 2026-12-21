@@ -153,3 +153,17 @@ export function rankingVendedores(
 export function diasHasta(fecha: string, hoy: string): number {
   return Math.round((Date.parse(`${fecha}T00:00:00`) - Date.parse(`${hoy}T00:00:00`)) / DIA_MS)
 }
+
+export type MontosForecast = { cerrado: number; porFacturar: number; fees: number; pipeline: number }
+
+/**
+ * Comprometido y forecast. Sin facturación (Contífico apagado) lo cerrado son las ventas ganadas,
+ * que ya incluyen las cotizaciones aceptadas por facturar y el valor completo de los contratos
+ * recurrentes: sumarlos otra vez los contaría dos veces.
+ */
+export function calcularForecast(montos: MontosForecast, incluidoEnCerrado: boolean) {
+  const comprometido = incluidoEnCerrado
+    ? montos.cerrado
+    : montos.cerrado + montos.porFacturar + montos.fees
+  return { comprometido, forecast: comprometido + montos.pipeline }
+}

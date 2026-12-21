@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { boundsMesCalendario, getFacturasResumen } from "@/lib/api/factura"
 import { formatPeriodo, mesActualEcuador, sumarMeses } from "@/lib/contrato-recurrente"
 import { formatMoney } from "@/lib/costo-interno"
@@ -68,6 +69,7 @@ function MarcoTooltip({ children }: { children: ReactNode }) {
 }
 
 function TooltipHistorial({ active, payload }: { active?: boolean; payload?: Array<{ payload: Punto }> }) {
+  const conMedios = useFacturacionMedios()
   const row = payload?.[0]?.payload
   if (!active || !row) {
     return null
@@ -75,10 +77,10 @@ function TooltipHistorial({ active, payload }: { active?: boolean; payload?: Arr
   return (
     <MarcoTooltip>
       <p className="text-ui-medium first-letter:uppercase">{formatPeriodo(`${row.mes}-01`, true)}</p>
-      <p className="text-kicker tabular-nums">Agencia {formatMoney(row.agencia)}</p>
-      <p className="text-kicker tabular-nums">Medios {formatMoney(row.medios)}</p>
+      <p className="text-kicker tabular-nums">{conMedios ? "Propia" : "Facturado"} {formatMoney(row.agencia)}</p>
+      {conMedios ? <p className="text-kicker tabular-nums">Medios {formatMoney(row.medios)}</p> : null}
       {row.fees != null ? (
-        <p className="text-kicker tabular-nums">Fees contratados {formatMoney(row.fees)}</p>
+        <p className="text-kicker tabular-nums">Contratos {formatMoney(row.fees)}</p>
       ) : null}
     </MarcoTooltip>
   )
@@ -89,6 +91,7 @@ function formatEje(value: number): string {
 }
 
 export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: ProyeccionMes[] | null }) {
+  const conMedios = useFacturacionMedios()
   const [puntos, setPuntos] = useState<Punto[] | null>(null)
   const [progreso, setProgreso] = useState<number | null>(null)
 
@@ -137,7 +140,7 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
         <div>
           <h2 className="text-section">Facturación últimos 12 meses</h2>
           <p className="mt-1 text-kicker text-muted-foreground">
-            Contífico mes a mes, sin IVA, contra el piso de fees contratados.
+            Contífico mes a mes, sin IVA, contra el piso de lo contratado.
           </p>
         </div>
         {puntos ? null : (
@@ -167,8 +170,16 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
                     width={52}
                   />
                   <Tooltip cursor={{ fill: "var(--muted)" }} content={<TooltipHistorial />} />
-                  <Bar dataKey="agencia" stackId="facturado" fill="var(--primary)" barSize={22} />
-                  <Bar dataKey="medios" stackId="facturado" fill="var(--kind-email)" barSize={22} radius={[4, 4, 0, 0]} />
+                  <Bar
+                    dataKey="agencia"
+                    stackId="facturado"
+                    fill="var(--primary)"
+                    barSize={22}
+                    radius={conMedios ? undefined : [4, 4, 0, 0]}
+                  />
+                  {conMedios ? (
+                    <Bar dataKey="medios" stackId="facturado" fill="var(--kind-email)" barSize={22} radius={[4, 4, 0, 0]} />
+                  ) : null}
                   <Line
                     dataKey="fees"
                     stroke="var(--success)"
@@ -185,15 +196,17 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             <li className="flex items-center gap-1.5 text-kicker">
               <span aria-hidden className="size-2 rounded-full" style={{ background: "var(--primary)" }} />
-              Agencia
+              {conMedios ? "Propia" : "Facturado"}
             </li>
-            <li className="flex items-center gap-1.5 text-kicker">
-              <span aria-hidden className="size-2 rounded-full" style={{ background: "var(--kind-email)" }} />
-              Medios
-            </li>
+            {conMedios ? (
+              <li className="flex items-center gap-1.5 text-kicker">
+                <span aria-hidden className="size-2 rounded-full" style={{ background: "var(--kind-email)" }} />
+                Medios
+              </li>
+            ) : null}
             <li className="flex items-center gap-1.5 text-kicker">
               <span aria-hidden className="h-0.5 w-3" style={{ background: "var(--success)" }} />
-              Fees contratados
+              Contratos
             </li>
           </ul>
         </div>

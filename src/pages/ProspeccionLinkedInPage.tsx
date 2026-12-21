@@ -267,7 +267,7 @@ export function ProspeccionLinkedInPage() {
   async function confirmarBuscarEmpresa() {
     const nombre = empresaNombre.trim()
     if (!nombre) {
-      toast.error("Escribí el nombre de la empresa.")
+      toast.error("Escribe el nombre de la empresa.")
       return
     }
     setBuscandoEmpresa(true)
@@ -375,7 +375,7 @@ export function ProspeccionLinkedInPage() {
 
       {faltaCriterios ? (
         <p className="mb-4 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-kicker">
-          Configurá al menos un criterio de búsqueda activo.{" "}
+          Configura al menos un criterio de búsqueda activo.{" "}
           {isAdmin ? (
             <Link
               to="/prospeccion-linkedin/configuracion"
@@ -384,7 +384,7 @@ export function ProspeccionLinkedInPage() {
               Ir a configuración de criterios
             </Link>
           ) : (
-            "Pedile a un administrador que los cargue en Configuración."
+            "Pídele a un administrador que los cargue en Configuración."
           )}
         </p>
       ) : null}
@@ -473,8 +473,8 @@ export function ProspeccionLinkedInPage() {
                 title={`Sin leads ${PROSPECCION_ESTADO_LABELS[key].toLowerCase()}`}
                 body={
                   key === "nuevo"
-                    ? "Usá «Buscar ahora» o cambiá de pestaña si ya procesaste los anteriores."
-                    : "Los leads aparecen acá cuando cambiás su estado."
+                    ? "Usa «Buscar ahora» o cambia de pestaña si ya procesaste los anteriores."
+                    : "Los leads aparecen aquí cuando cambias su estado."
                 }
                 action={
                   key === "nuevo" ? (
@@ -528,7 +528,7 @@ export function ProspeccionLinkedInPage() {
               id="prospeccion-buscar-empresa"
               value={empresaNombre}
               onChange={(event) => setEmpresaNombre(event.target.value)}
-              placeholder="Ej. Banco Pichincha"
+              placeholder="Ej. Constructora Andina"
               disabled={buscandoEmpresa}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {

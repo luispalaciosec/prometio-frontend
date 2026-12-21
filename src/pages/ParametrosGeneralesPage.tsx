@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
 import { usaPilares } from "@/lib/instancia"
+import { useModulo } from "@/hooks/use-modulos"
 import { setUsaPilares } from "@/lib/usa-pilares-store"
 import { useOrgStore } from "@/store/org-store"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
@@ -32,7 +33,7 @@ type CampoTexto =
   | "condiciones_comerciales_texto"
   | "exclusiones_default_texto"
   | "consideraciones_default_texto"
-  | "por_que_geeks_default_texto"
+  | "por_que_nosotros_default_texto"
 
 type Form = Record<CampoEntero, string> &
   Record<CampoTexto, string> & {
@@ -85,7 +86,7 @@ function formDesde(row: ConfiguracionGeneral): Form {
     condiciones_comerciales_texto: row.condiciones_comerciales_texto ?? "",
     exclusiones_default_texto: row.exclusiones_default_texto ?? "",
     consideraciones_default_texto: row.consideraciones_default_texto ?? "",
-    por_que_geeks_default_texto: row.por_que_geeks_default_texto ?? "",
+    por_que_nosotros_default_texto: row.por_que_nosotros_default_texto ?? "",
     requiere_documento_alcance: row.requiere_documento_alcance === true,
     usa_pilares: usaPilares(row),
   }
@@ -104,6 +105,7 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 }
 
 export function ParametrosGeneralesPage() {
+  const conLinkedin = useModulo("linkedin")
   const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
   const [original, setOriginal] = useState<ConfiguracionGeneral | null>(null)
   const [form, setForm] = useState<Form | null>(null)
@@ -202,7 +204,7 @@ export function ParametrosGeneralesPage() {
       "condiciones_comerciales_texto",
       "exclusiones_default_texto",
       "consideraciones_default_texto",
-      "por_que_geeks_default_texto",
+      "por_que_nosotros_default_texto",
     ] as CampoTexto[]) {
       const valor = form[campo].trim() || null
       if (valor !== (original[campo] ?? null)) {
@@ -245,7 +247,7 @@ export function ParametrosGeneralesPage() {
     >
       <PageHeader
         title="Parámetros generales"
-        description="Reglas de toda la agencia que no son márgenes ni impuestos. Aplican desde que guardás."
+        description="Reglas de toda tu empresa que no son márgenes ni impuestos. Aplican desde que guardas."
         action={
           form ? (
             <Button type="submit" disabled={guardando}>
@@ -260,7 +262,7 @@ export function ParametrosGeneralesPage() {
         <EmptyState
           icon={SlidersHorizontal}
           title="Todavía no hay configuración"
-          body="Primero cargá la tasa de impuesto en Márgenes e impuestos; con eso se crea la configuración general."
+          body="Primero carga la tasa de impuesto en Márgenes e impuestos; con eso se crea la configuración general."
           action={
             <Button asChild variant="ghost" size="sm">
               <Link to="/configuracion/margenes">Ir a Márgenes e impuestos</Link>
@@ -320,24 +322,26 @@ export function ParametrosGeneralesPage() {
               "Sección «Consideraciones» de un documento nuevo.",
             )}
             {campoTexto(
-              "por_que_geeks_default_texto",
+              "por_que_nosotros_default_texto",
               `«Por qué ${nombreOrg ?? "nosotros"}» por defecto`,
-              "Sección de presentación de la agencia en un documento nuevo.",
+              "Sección de presentación de tu empresa en un documento nuevo.",
             )}
           </Seccion>
 
-          <Seccion titulo="Contratos de fee" descripcion="Cuándo un contrato pasa a «Por renovar».">
+          <Seccion titulo="Contratos de servicio recurrente" descripcion="Cuándo un contrato pasa a «Por renovar».">
             {campoEntero(
               "contrato_dias_aviso_renovacion",
               "Un contrato vigente pasa a «Por renovar» cuando le quedan estos días o menos. También es la ventana por defecto de Renovaciones.",
             )}
           </Seccion>
 
-          <Seccion titulo="Prospección en LinkedIn" descripcion="Límites de cada búsqueda en Apify (consumen créditos).">
-            {campoEntero("linkedin_cooldown_horas", "Tiempo mínimo entre una búsqueda y la siguiente. 0 = sin espera.")}
-            {campoEntero("linkedin_max_criterios_por_corrida", "Cuántos criterios activos se usan en cada búsqueda.")}
-            {campoEntero("linkedin_max_perfiles_por_corrida", "Tope de perfiles que trae cada búsqueda.")}
-          </Seccion>
+          {conLinkedin ? (
+            <Seccion titulo="Prospección en LinkedIn" descripcion="Límites de cada búsqueda en Apify (consumen créditos).">
+              {campoEntero("linkedin_cooldown_horas", "Tiempo mínimo entre una búsqueda y la siguiente. 0 = sin espera.")}
+              {campoEntero("linkedin_max_criterios_por_corrida", "Cuántos criterios activos se usan en cada búsqueda.")}
+              {campoEntero("linkedin_max_perfiles_por_corrida", "Tope de perfiles que trae cada búsqueda.")}
+            </Seccion>
+          ) : null}
 
           <Seccion titulo="Leads y agenda" descripcion="Cuándo avisar cumpleaños. El reparto de leads tiene su propia pantalla.">
             <p className="text-ui">

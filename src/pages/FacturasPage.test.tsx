@@ -2,9 +2,19 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { FacturasPage } from "@/pages/FacturasPage"
+import { useAuthStore } from "@/store/auth-store"
+import { apagarModulos, sinConfigurarModulos } from "@/test/modulos"
 import type { FacturaContifico } from "@/types/factura"
+import type { Perfil } from "@/types/perfil"
 
 const apiFetch = vi.hoisted(() => vi.fn())
+
+const listClientesMedios = vi.hoisted(() => vi.fn())
+
+vi.mock("@/lib/config-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/config-api")>()),
+  listClientesMedios,
+}))
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api-client")>()),
@@ -35,6 +45,8 @@ const offsetDe = (path: string) => new URLSearchParams(path.split("?")[1]).get("
 describe("FacturasPage: paginación y filtros", () => {
   beforeEach(() => {
     apiFetch.mockReset()
+    listClientesMedios.mockReset()
+    listClientesMedios.mockResolvedValue([])
     apiFetch.mockImplementation((path: string) => {
       if (path.startsWith("/facturas/resumen")) {
         return new Promise(() => {}) // el resumen no importa aquí: queda cargando
@@ -75,5 +87,61 @@ describe("FacturasPage: paginación y filtros", () => {
     expect(pedidosLista()).toHaveLength(3)
     expect(offsetDe(pedidosLista()[2])).toBe("0")
     expect(pedidosLista()[2]).toContain("orden_por=cliente")
+  })
+})
+
+describe("FacturasPage y la facturación de medios", () => {
+  const resumen = {
+    cuenta_verificada: true,
+    desde: "2026-12-01",
+    hasta: "2026-12-31",
+    total_facturado: 500,
+    facturacion_agencia: 400,
+    facturacion_medios: 100,
+    cantidad_facturas: 1,
+    clientes_medios_configurados: 0,
+    por_categoria: [],
+  }
+
+  beforeEach(() => {
+    apiFetch.mockReset()
+    listClientesMedios.mockReset()
+    listClientesMedios.mockResolvedValue([])
+    apiFetch.mockImplementation((path: string) => {
+      if (path.startsWith("/facturas/resumen")) {
+        return Promise.resolve(resumen)
+      }
+      if (path.startsWith("/facturas?")) {
+        return Promise.resolve({ cuenta_verificada: true, truncado: false, total: 1, resultados: [factura(1)] })
+      }
+      return Promise.resolve([])
+    })
+    useAuthStore.setState({ perfil: { id: "p", equipo: "administrativo" } as Perfil })
+  })
+
+  const pedidosMedios = () => listClientesMedios.mock.calls
+
+  it("con Facturación de medios encendida se ve como hoy", async () => {
+    sinConfigurarModulos()
+    render(<FacturasPage />)
+    expect(await screen.findByText("Facturación medios")).toBeTruthy()
+    expect(screen.getByText("Facturación propia")).toBeTruthy()
+    expect(screen.getByText("Sin clientes de medios configurados")).toBeTruthy()
+    expect(screen.getByRole("button", { name: /Clientes de medios/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Marcar medios" })).toBeTruthy()
+    expect(pedidosMedios().length).toBeGreaterThan(0)
+  })
+
+  it("con Facturación de medios apagada no hay nada de medios y no se pide su lista", async () => {
+    apagarModulos("medios")
+    render(<FacturasPage />)
+    expect(await screen.findByText("Total facturado")).toBeTruthy()
+    await screen.findByText("Cliente 1")
+    expect(screen.queryByText("Facturación medios")).toBeNull()
+    expect(screen.queryByText("Facturación propia")).toBeNull()
+    expect(screen.queryByText("Sin clientes de medios configurados")).toBeNull()
+    expect(screen.queryByRole("button", { name: /Clientes de medios/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Marcar medios" })).toBeNull()
+    expect(pedidosMedios()).toHaveLength(0)
   })
 })

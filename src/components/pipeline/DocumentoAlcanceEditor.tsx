@@ -19,7 +19,7 @@ export type DocumentoAlcanceDraft = {
   condiciones_pago_texto: string | null
   exclusiones_texto: string | null
   consideraciones_texto: string | null
-  por_que_geeks_texto: string | null
+  por_que_nosotros_texto: string | null
 }
 
 export function DocumentoAlcanceEditor({
@@ -107,9 +107,9 @@ export function DocumentoAlcanceEditor({
 
       <div className="space-y-4">
         <div>
-          <p className="text-ui-medium">Textos fijos de la agencia</p>
+          <p className="text-ui-medium">Textos fijos de tu empresa</p>
           <p className="mt-1 text-kicker">
-            Vacío = en el PDF se usa el default. Si escribís, este documento lo pisa.
+            Vacío = en el PDF se usa el default. Si escribes, este documento lo pisa.
           </p>
         </div>
         <CampoRich
@@ -133,11 +133,11 @@ export function DocumentoAlcanceEditor({
           onChange={(consideraciones_texto) => setCampo("consideraciones_texto", consideraciones_texto)}
         />
         <CampoRich
-          label={tituloSeccion("por_que_geeks_texto", nombreOrg)}
-          value={draft.por_que_geeks_texto}
+          label={tituloSeccion("por_que_nosotros_texto", nombreOrg)}
+          value={draft.por_que_nosotros_texto}
           disabled={disabled}
           placeholder={placeholderDefault(defaultsCapa2.porQue)}
-          onChange={(por_que_geeks_texto) => setCampo("por_que_geeks_texto", por_que_geeks_texto)}
+          onChange={(por_que_nosotros_texto) => setCampo("por_que_nosotros_texto", por_que_nosotros_texto)}
         />
       </div>
     </div>
@@ -146,9 +146,9 @@ export function DocumentoAlcanceEditor({
 
 function placeholderDefault(valor: string | null): string | undefined {
   if (!valor?.trim()) {
-    return "Sin default de agencia todavía. El PDF sale vacío en esta sección si no escribís nada."
+    return "Sin default de tu empresa todavía. El PDF sale vacío en esta sección si no escribes nada."
   }
-  return `Default de agencia (se usa si dejás este campo vacío):\n${valor}`
+  return `Default de tu empresa (se usa si dejas este campo vacío):\n${valor}`
 }
 
 function CampoRich({

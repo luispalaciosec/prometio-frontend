@@ -151,8 +151,8 @@ export function TimelinePage() {
           title={hayFiltro ? "Nada coincide" : "Sin eventos"}
           body={
             hayFiltro
-              ? "Ningún evento pasa esos filtros. Probá otro tipo o persona."
-              : "Cuando el equipo reporte una actividad, cierre una oportunidad, apruebe una cotización o convierta un lead, aparece acá."
+              ? "Ningún evento pasa esos filtros. Prueba otro tipo o persona."
+              : "Cuando el equipo reporte una actividad, cierre una oportunidad, apruebe una cotización o convierta un lead, aparece aquí."
           }
           action={
             hayFiltro ? (

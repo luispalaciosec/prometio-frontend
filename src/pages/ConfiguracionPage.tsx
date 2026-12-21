@@ -5,12 +5,13 @@ import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { getConfiguracionGeneral } from "@/lib/config-api"
 import { useUsaPilares } from "@/hooks/use-usa-pilares"
+import { useModulos } from "@/hooks/use-modulos"
 import { gruposConfigNav } from "@/lib/config-nav"
 
 const RESEND_FALLBACK = "https://resend.com/overview"
 
 export function ConfiguracionPage() {
-  const grupos = gruposConfigNav(useUsaPilares())
+  const grupos = gruposConfigNav(useUsaPilares(), useModulos())
   const [resendUrl, setResendUrl] = useState(RESEND_FALLBACK)
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export function ConfiguracionPage() {
             <p className="text-ui-medium">Resend</p>
             <p className="mt-1 text-kicker">
               Campañas de email se arman y envían ahí, no en prometIO. El link no inicia sesión
-              por vos.
+              por ti.
             </p>
             <Button variant="link" className="mt-2 h-auto px-0">
               Abrir dashboard

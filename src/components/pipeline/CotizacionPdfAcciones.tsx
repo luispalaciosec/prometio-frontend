@@ -18,7 +18,7 @@ export function CotizacionPdfAcciones({
 }) {
   const verInterno = puedeVerDesgloseCotizacion(perfil, ejecutivoId)
   const bloqueado = sinLineas
-  const motivo = "Agregá al menos una línea antes de generar el PDF."
+  const motivo = "Agrega al menos una línea antes de generar el PDF."
 
   async function abrir(variante: "cliente" | "interno") {
     try {

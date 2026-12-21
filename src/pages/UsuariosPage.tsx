@@ -6,6 +6,7 @@ import { Users } from "lucide-react"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
+import { useModulo } from "@/hooks/use-modulos"
 import { ApiError } from "@/lib/api-client"
 import {
   desactivarPerfil,
@@ -65,6 +66,8 @@ type EditarDraft = {
   email: string
   nombre_completo: string
   equipo: Equipo
+  /** Equipo con el que se cargó: si era Marketing, sigue ofreciéndose aunque el select cambie. */
+  equipo_original: Equipo
   rol_ventas: RolVentas | null
   activo: boolean
   created_at: string
@@ -83,6 +86,7 @@ function editarDe(row: PerfilDetalle): EditarDraft {
     email: row.email,
     nombre_completo: row.nombre_completo,
     equipo: row.equipo,
+    equipo_original: row.equipo,
     rol_ventas: row.rol_ventas,
     activo: row.activo,
     created_at: row.created_at,
@@ -92,6 +96,8 @@ function editarDe(row: PerfilDetalle): EditarDraft {
 export function UsuariosPage() {
   const navigate = useNavigate()
   const perfilActual = useAuthStore((state) => state.perfil)
+  // El equipo Marketing solo tiene sentido si queda algo de marketing encendido.
+  const ofreceMarketing = [useModulo("seo"), useModulo("atribucion"), useModulo("medicion_ads")].some(Boolean)
   const [rows, setRows] = useState<PerfilListado[] | null>(null)
   const [filtroEquipo, setFiltroEquipo] = useState<string>("all")
   const [invitarOpen, setInvitarOpen] = useState(false)
@@ -231,7 +237,7 @@ export function UsuariosPage() {
     <>
       <PageHeader
         title="Usuarios"
-        description="Invitá personas nuevas y administrá equipo, rol y acceso. La invitación manda un mail de Supabase para crear contraseña."
+        description="Invita personas nuevas y administra equipo, rol y acceso. La invitación manda un mail de Supabase para crear contraseña."
         action={
           <Button
             onClick={() => {
@@ -376,7 +382,7 @@ export function UsuariosPage() {
                 <SelectContent>
                   <SelectItem value="administrativo">Administrativo</SelectItem>
                   <SelectItem value="ventas">Ventas</SelectItem>
-                  <SelectItem value="marketing">Marketing</SelectItem>
+                  {ofreceMarketing ? <SelectItem value="marketing">Marketing</SelectItem> : null}
               <SelectItem value="proveedores">Analista de proveedores</SelectItem>
                 </SelectContent>
               </Select>
@@ -461,7 +467,9 @@ export function UsuariosPage() {
                   <SelectContent>
                     <SelectItem value="administrativo">Administrativo</SelectItem>
                     <SelectItem value="ventas">Ventas</SelectItem>
-                    <SelectItem value="marketing">Marketing</SelectItem>
+                    {ofreceMarketing || editar?.equipo_original === "marketing" ? (
+                      <SelectItem value="marketing">Marketing</SelectItem>
+                    ) : null}
               <SelectItem value="proveedores">Analista de proveedores</SelectItem>
                   </SelectContent>
                 </Select>

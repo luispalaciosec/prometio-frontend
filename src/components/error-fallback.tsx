@@ -11,7 +11,7 @@ export function ErrorFallback() {
       </span>
       <p className="mt-4 text-section">Algo se rompió en esta pantalla</p>
       <p className="mt-1 max-w-[320px] text-kicker">
-        El error quedó registrado. Recargá la página; si se repite, avisá al equipo.
+        El error quedó registrado. Recarga la página; si se repite, avisa al equipo.
       </p>
       <Button type="button" className="mt-4" onClick={() => window.location.reload()}>
         Recargar

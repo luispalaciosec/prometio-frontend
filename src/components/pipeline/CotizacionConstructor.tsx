@@ -147,7 +147,7 @@ export function CotizacionConstructor({
 
   async function agregar(input: LineaCotizacionFormInput) {
     if (input.servicio_id == null && !input.categoria_servicio_id) {
-      toast.error("Elegí una categoría para la línea a medida.")
+      toast.error("Elige una categoría para la línea a medida.")
       return
     }
     try {
@@ -310,7 +310,7 @@ export function CotizacionConstructor({
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-section">{cotizacion.numero}</p>
         <CotizacionEstadoBadge estado={cotizacion.estado} />
-        {cotizacion.contrato_recurrente_id ? <Badge variant="outline">Fee recurrente</Badge> : null}
+        {cotizacion.contrato_recurrente_id ? <Badge variant="outline">Servicio recurrente</Badge> : null}
         {cotizacion.numero_factura ? (
           <span className="text-kicker text-muted-foreground">Factura {cotizacion.numero_factura}</span>
         ) : null}
@@ -331,14 +331,14 @@ export function CotizacionConstructor({
           <p className="mt-1 text-kicker">
             {esBorrador
               ? cotizacion.requiere_documento_alcance
-                ? "Cuando las líneas y el Documento de Alcance aprobado estén listos, enviá la cotización."
-                : "Cuando las líneas estén listas, enviá la cotización. Si hay un descuento grande, pasa a preparación para que la apruebe un supervisor."
+                ? "Cuando las líneas y el Documento de Alcance aprobado estén listos, envía la cotización."
+                : "Cuando las líneas estén listas, envía la cotización. Si hay un descuento grande, pasa a preparación para que la apruebe un supervisor."
               : cotizacion.estado === "preparacion"
                 ? "Un supervisor o admin aprueba o rechaza el descuento. Recién después se puede enviar al cliente."
                 : cotizacion.estado === "enviada"
-                  ? "El cliente ya la tiene. Acá se marca el resultado: aprobada, rechazada o vencida."
+                  ? "El cliente ya la tiene. Aquí se marca el resultado: aprobada, rechazada o vencida."
                   : cotizacion.estado === "aprobada" || cotizacion.estado === "por_facturar"
-                    ? "Aceptada por el cliente. Marcala por facturar si falta la orden de compra o pasó el corte, o facturada con el número de factura."
+                    ? "Aceptada por el cliente. Márcala por facturar si falta la orden de compra o pasó el corte, o facturada con el número de factura."
                     : "Esta cotización ya no cambia de estado."}
           </p>
         </div>
@@ -370,7 +370,7 @@ export function CotizacionConstructor({
       ) : null}
       <p className="text-sm text-muted-foreground">
         {esBorrador
-          ? "Podés agregar líneas y editar sus montos. Para pasar una línea de catálogo a medida (o al revés), borrala y cargala de nuevo."
+          ? "Puedes agregar líneas y editar sus montos. Para pasar una línea de catálogo a medida (o al revés), bórrala y cárgala de nuevo."
           : "Solo lectura — la edición de líneas es para borrador."}
       </p>
       <ul className="space-y-3">

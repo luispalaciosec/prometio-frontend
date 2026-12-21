@@ -90,7 +90,7 @@ export function DashboardAtencionLeads({
         <EmptyState
           icon={AlarmClock}
           title="Sin datos de respuesta"
-          body="No se pudo cargar el cumplimiento. Probá recargar la página."
+          body="No se pudo cargar el cumplimiento. Prueba recargar la página."
         />
       ) : resumen == null ? (
         <TableSkeleton rows={3} />
@@ -98,7 +98,7 @@ export function DashboardAtencionLeads({
         <EmptyState
           icon={AlarmClock}
           title="Sin leads en el período"
-          body="Cuando entren leads por el formulario web, acá se mide cuánto tardan en recibir el primer contacto."
+          body="Cuando entren leads por el formulario web, aquí se mide cuánto tardan en recibir el primer contacto."
         />
       ) : (
         <>

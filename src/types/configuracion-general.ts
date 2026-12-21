@@ -11,7 +11,7 @@ export type ConfiguracionGeneral = {
   resend_dashboard_url: string
   exclusiones_default_texto?: string | null
   consideraciones_default_texto?: string | null
-  por_que_geeks_default_texto?: string | null
+  por_que_nosotros_default_texto?: string | null
   requiere_documento_alcance?: boolean
   condiciones_comerciales_texto?: string | null
   dias_validez_cotizacion?: number
@@ -25,6 +25,15 @@ export type ConfiguracionGeneral = {
   lead_horario_inicio?: number
   lead_horario_fin?: number
   usa_pilares?: boolean
+  /** Módulos por empresa. Ausente (backend sin migración 0109) = encendido. */
+  modulo_seo?: boolean
+  modulo_atribucion?: boolean
+  modulo_medicion_ads?: boolean
+  modulo_linkedin?: boolean
+  modulo_tv?: boolean
+  modulo_medios?: boolean
+  modulo_contifico?: boolean
+  modulo_salud?: boolean
 }
 
 /** Desde la migración 0102, "geografia" ya no es un método: las provincias son reglas de Asignación de leads. */
@@ -46,7 +55,7 @@ export type ParametrosGeneralesUpdate = Partial<
     | "requiere_documento_alcance"
     | "exclusiones_default_texto"
     | "consideraciones_default_texto"
-    | "por_que_geeks_default_texto"
+    | "por_que_nosotros_default_texto"
     | "contrato_dias_aviso_renovacion"
     | "linkedin_cooldown_horas"
     | "linkedin_max_criterios_por_corrida"
@@ -57,5 +66,13 @@ export type ParametrosGeneralesUpdate = Partial<
     | "lead_horario_inicio"
     | "lead_horario_fin"
     | "usa_pilares"
+    | "modulo_seo"
+    | "modulo_atribucion"
+    | "modulo_medicion_ads"
+    | "modulo_linkedin"
+    | "modulo_tv"
+    | "modulo_medios"
+    | "modulo_contifico"
+    | "modulo_salud"
   >
 >

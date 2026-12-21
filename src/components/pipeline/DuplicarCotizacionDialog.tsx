@@ -65,14 +65,14 @@ export function DuplicarCotizacionDialog({
         </DialogHeader>
         <p className="text-kicker">
           Copia todas las líneas a una cotización nueva en borrador, en la oportunidad que elijas. No es
-          una nueva versión de la misma negociación. Si el cliente es nuevo, creá primero su oportunidad
+          una nueva versión de la misma negociación. Si el cliente es nuevo, crea primero su oportunidad
           en Pipeline.
         </p>
         <div className="flex flex-col gap-2">
           <Label htmlFor="dup-opp">Oportunidad destino</Label>
           <Select value={destinoId || undefined} onValueChange={setDestinoId}>
             <SelectTrigger id="dup-opp">
-              <SelectValue placeholder="Elegí oportunidad" />
+              <SelectValue placeholder="Elige oportunidad" />
             </SelectTrigger>
             <SelectContent>
               {opciones.map((row) => (

@@ -123,7 +123,7 @@ function SaludResumen({ servicios }: { servicios: SaludSistema["servicios"] }) {
   const cuerpo =
     tono === "ok"
       ? "Los servicios chequeados responden. El detalle de cada uno está abajo."
-      : "Revisá las tarjetas de abajo. El resumen no reemplaza el detalle por servicio."
+      : "Revisa las tarjetas de abajo. El resumen no reemplaza el detalle por servicio."
 
   return (
     <div
