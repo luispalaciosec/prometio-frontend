@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -99,5 +99,61 @@ describe("rutas de los módulos", () => {
       modulo_salud: false,
     })
     expect(await screen.findByRole("heading", { name: "Módulos" })).toBeTruthy()
+  })
+})
+
+describe("/tv y la sesión (kiosco)", () => {
+  const configCalls = () => apiFetch.mock.calls.filter(([path]) => path === "/config/general")
+  const montarTv = () =>
+    render(
+      <ThemeProvider defaultTheme="light" storageKey="test-theme">
+        <MemoryRouter initialEntries={["/tv"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </ThemeProvider>,
+    )
+
+  beforeEach(() => {
+    apiFetch.mockReset()
+    apiFetch.mockImplementation((path: string) =>
+      Promise.resolve(path === "/config/general" ? { modulo_tv: false } : []),
+    )
+    reiniciarModulos()
+  })
+
+  it("al recargar, no lee los módulos mientras la sesión carga y luego redirige si tv está apagado", async () => {
+    useAuthStore.setState({ session: null, user: null, perfil: null, loading: true })
+    montarTv()
+    await esperarConfiguracion()
+    expect(configCalls()).toHaveLength(0)
+
+    await act(async () => {
+      useAuthStore.setState({
+        session: { user: { id: "p1" } } as never,
+        user: { id: "p1" } as never,
+        perfil: admin,
+        loading: false,
+      })
+    })
+    expect(await screen.findByText("pagina inicio")).toBeTruthy()
+    expect(screen.queryByText("pagina tv")).toBeNull()
+  })
+
+  it("sin sesión va al login sin leer los módulos; tras entrar los lee con sesión", async () => {
+    useAuthStore.setState({ session: null, user: null, perfil: null, loading: false })
+    montarTv()
+    await esperarConfiguracion()
+    expect(configCalls()).toHaveLength(0)
+
+    await act(async () => {
+      useAuthStore.setState({
+        session: { user: { id: "p1" } } as never,
+        user: { id: "p1" } as never,
+        perfil: admin,
+      })
+    })
+    await esperarConfiguracion()
+    expect(configCalls().length).toBeGreaterThan(0)
+    expect(screen.queryByText("pagina tv")).toBeNull()
   })
 })

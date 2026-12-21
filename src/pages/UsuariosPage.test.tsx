@@ -163,6 +163,23 @@ describe("UsuariosPage: equipo Marketing según los módulos", () => {
     expect(within(lista).getAllByRole("option").map((o) => o.textContent)).toContain("Marketing")
   })
 
+  it("al cambiar el equipo de alguien de Marketing, puede volver a Marketing sin reabrir", async () => {
+    apagarModulos("seo", "atribucion", "medicion_ads")
+    render(
+      <MemoryRouter>
+        <UsuariosPage />
+      </MemoryRouter>,
+    )
+    const fila = (await screen.findByText("Mario Marketing")).closest("tr")!
+    fireEvent.click(within(fila).getByRole("button", { name: "Editar" }))
+    await waitFor(() => expect(document.getElementById("editar-equipo")).not.toBeNull())
+    let lista = await abrirSelect("editar-equipo")
+    fireEvent.click(within(lista).getByRole("option", { name: "Ventas" }))
+    await waitFor(() => expect(document.getElementById("editar-equipo")!.textContent).toContain("Ventas"))
+    lista = await abrirSelect("editar-equipo")
+    expect(within(lista).getAllByRole("option").map((o) => o.textContent)).toContain("Marketing")
+  })
+
   it("editar a alguien de Ventas con Marketing apagado no ofrece Marketing", async () => {
     apagarModulos("seo", "atribucion", "medicion_ads")
     apiFetch.mockImplementation((path: string) =>

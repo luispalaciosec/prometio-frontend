@@ -66,6 +66,8 @@ type EditarDraft = {
   email: string
   nombre_completo: string
   equipo: Equipo
+  /** Equipo con el que se cargó: si era Marketing, sigue ofreciéndose aunque el select cambie. */
+  equipo_original: Equipo
   rol_ventas: RolVentas | null
   activo: boolean
   created_at: string
@@ -84,6 +86,7 @@ function editarDe(row: PerfilDetalle): EditarDraft {
     email: row.email,
     nombre_completo: row.nombre_completo,
     equipo: row.equipo,
+    equipo_original: row.equipo,
     rol_ventas: row.rol_ventas,
     activo: row.activo,
     created_at: row.created_at,
@@ -464,7 +467,7 @@ export function UsuariosPage() {
                   <SelectContent>
                     <SelectItem value="administrativo">Administrativo</SelectItem>
                     <SelectItem value="ventas">Ventas</SelectItem>
-                    {ofreceMarketing || editar?.equipo === "marketing" ? (
+                    {ofreceMarketing || editar?.equipo_original === "marketing" ? (
                       <SelectItem value="marketing">Marketing</SelectItem>
                     ) : null}
               <SelectItem value="proveedores">Analista de proveedores</SelectItem>

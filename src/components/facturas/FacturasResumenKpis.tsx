@@ -25,6 +25,14 @@ function envolver(
   )
 }
 
+/** Columnas según haya medios (Agencia/Medios) y tarjeta extra. */
+const GRILLA: Record<string, string> = {
+  "true-true": "grid gap-4 sm:grid-cols-2 2xl:grid-cols-4",
+  "true-false": "grid gap-4 sm:grid-cols-3",
+  "false-true": "grid gap-4 sm:grid-cols-2",
+  "false-false": "grid gap-4 sm:grid-cols-1",
+}
+
 export function FacturasResumenKpis({
   resumen,
   clickable = false,
@@ -44,17 +52,7 @@ export function FacturasResumenKpis({
   }
 
   return (
-    <div
-      className={
-        !conMedios
-          ? extra
-            ? "grid gap-4 sm:grid-cols-2"
-            : "grid gap-4 sm:grid-cols-1"
-          : extra
-            ? "grid gap-4 sm:grid-cols-2 2xl:grid-cols-4"
-            : "grid gap-4 sm:grid-cols-3"
-      }
-    >
+    <div className={GRILLA[`${conMedios}-${Boolean(extra)}`]}>
       {abrir(
         "total",
         "Ver facturación total en Facturas",

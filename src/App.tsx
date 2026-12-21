@@ -514,11 +514,11 @@ export function AppRoutes() {
       <Route
         path="/tv"
         element={
-          <ModuloRoute modulo="tv">
-            <KioskRoute>
+          <KioskRoute>
+            <ModuloRoute modulo="tv">
               <TvPanelPage />
-            </KioskRoute>
-          </ModuloRoute>
+            </ModuloRoute>
+          </KioskRoute>
         }
       />
       <Route path="*" element={<Navigate to="/" replace />} />
