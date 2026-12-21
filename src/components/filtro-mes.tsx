@@ -9,7 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { formatPeriodo, mesActualEcuador, sumarMeses } from "@/lib/contrato-recurrente"
+import { formatPeriodo, sumarMeses } from "@/lib/contrato-recurrente"
+import { mesActualEmpresa } from "@/lib/regional"
 
 const TODOS = "todos"
 const MESES_ATRAS = 24
@@ -32,7 +33,7 @@ export function FiltroMes({
   label?: string
   ayuda?: string
 }) {
-  const actual = mesActualEcuador()
+  const actual = mesActualEmpresa()
   const opciones: string[] = []
   for (let n = MESES_ADELANTE; n >= -MESES_ATRAS; n -= 1) {
     opciones.push(sumarMeses(actual, n))

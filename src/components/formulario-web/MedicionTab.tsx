@@ -43,6 +43,7 @@ import type {
 } from "@/types/ads-tracking"
 import { EstadoCard } from "@/components/formulario-web/EstadoCard"
 import type { FormularioMeta } from "@/types/formulario-meta"
+import { localeEmpresa } from "@/lib/regional"
 
 const PLATAFORMA_LABELS: Record<PlataformaAdsTracking, string> = {
   meta: "Meta",
@@ -54,7 +55,7 @@ function formatoFecha(iso: string): string {
   if (Number.isNaN(fecha.getTime())) {
     return iso
   }
-  return fecha.toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" })
+  return fecha.toLocaleString(localeEmpresa(), { dateStyle: "short", timeStyle: "short" })
 }
 
 function vacio(value: string): string | null {

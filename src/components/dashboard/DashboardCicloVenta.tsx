@@ -22,8 +22,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { etiquetaContacto, etiquetaEmpresa } from "@/lib/api/oportunidad"
-import { hoyEcuador, sumarMeses } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { sumarMeses } from "@/lib/contrato-recurrente"
+import { formatMoney, hoyEmpresa } from "@/lib/regional"
 import { cicloVenta, diasHasta, ganadasEnRango, valorEfectivo } from "@/lib/dashboard-comercial"
 import { formatDateOnly } from "@/lib/datetime-local"
 import type { Oportunidad } from "@/types/oportunidad"
@@ -38,7 +38,7 @@ function diasCiclo(oportunidad: Oportunidad): number | null {
 
 export function DashboardCicloVenta({ oportunidades }: { oportunidades: Oportunidad[] | null }) {
   const [abierto, setAbierto] = useState(false)
-  const hoy = hoyEcuador()
+  const hoy = hoyEmpresa()
   const desde = `${sumarMeses(hoy.slice(0, 7), -11)}-01`
   const ganadas = oportunidades
     ? ganadasEnRango(oportunidades, desde, hoy).sort((a, b) => valorEfectivo(b) - valorEfectivo(a))

@@ -16,16 +16,16 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { boundsMesCalendario, getFacturasResumen } from "@/lib/api/factura"
-import { formatPeriodo, mesActualEcuador, sumarMeses } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatPeriodo, sumarMeses } from "@/lib/contrato-recurrente"
+import { formatMoney, mesActualEmpresa } from "@/lib/regional"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 import type { PendientePorFacturar } from "@/types/dashboard"
 import type { FacturasResumen } from "@/types/factura"
 
-const MES_ACTUAL = mesActualEcuador()
-
 /** 12 meses atrás → 12 adelante, en orden cronológico (misma ventana que la proyección cargada). */
-const OPCIONES_MES = Array.from({ length: 25 }, (_, index) => sumarMeses(MES_ACTUAL, index - 12))
+function opcionesMes(actual: string): string[] {
+  return Array.from({ length: 25 }, (_, index) => sumarMeses(actual, index - 12))
+}
 
 function capitalizar(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
@@ -35,11 +35,11 @@ function nombreMes(mes: string): string {
   return capitalizar(formatPeriodo(`${mes}-01`, true).replace(" de ", " "))
 }
 
-function etiquetaOpcion(mes: string): string {
-  if (mes === MES_ACTUAL) {
+function etiquetaOpcion(mes: string, actual: string): string {
+  if (mes === actual) {
     return `${nombreMes(mes)} · en curso`
   }
-  return mes > MES_ACTUAL ? `${nombreMes(mes)} · proyección` : nombreMes(mes)
+  return mes > actual ? `${nombreMes(mes)} · proyección` : nombreMes(mes)
 }
 
 export function DashboardFacturacionResumen({
@@ -59,11 +59,12 @@ export function DashboardFacturacionResumen({
   facturacionDisponible?: boolean
 }) {
   const navigate = useNavigate()
+  const mesActual = mesActualEmpresa()
   const [resumen, setResumen] = useState<FacturasResumen | null>(null)
   const [error, setError] = useState(false)
 
   // Sin facturación, cualquier mes se ve como una proyección: contratos y pendiente por facturar.
-  const esFuturo = mes > MES_ACTUAL
+  const esFuturo = mes > mesActual
   const esProyeccion = esFuturo || !facturacionDisponible
   const fees = proyeccion?.find((row) => row.periodo.slice(0, 7) === mes) ?? null
 
@@ -127,7 +128,7 @@ export function DashboardFacturacionResumen({
         <p className="mt-1 max-w-3xl text-kicker text-muted-foreground">
           {esProyeccion
             ? "Proyección sin IVA. Lo único que tiene mes asignado son los contratos de servicio recurrente; las cotizaciones sueltas aceptadas van en «Pendiente por facturar» hasta que se facturen."
-            : `${mes === MES_ACTUAL ? "Mes en curso (Ecuador)" : "Mes completo"}, sin IVA — mismo criterio que Negocios → Facturas.`}
+            : `${mes === mesActual ? "Mes en curso (Ecuador)" : "Mes completo"}, sin IVA — mismo criterio que Negocios → Facturas.`}
         </p>
       </div>
       <div className="filter-field">
@@ -137,9 +138,9 @@ export function DashboardFacturacionResumen({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {OPCIONES_MES.map((opcion) => (
+            {opcionesMes(mesActual).map((opcion) => (
               <SelectItem key={opcion} value={opcion}>
-                {etiquetaOpcion(opcion)}
+                {etiquetaOpcion(opcion, mesActual)}
               </SelectItem>
             ))}
           </SelectContent>

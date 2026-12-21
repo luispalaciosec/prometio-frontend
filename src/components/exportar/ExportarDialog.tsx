@@ -46,6 +46,7 @@ import type {
   RecursoExportable,
   VistaPreviaExportacion,
 } from "@/types/exportar"
+import { formatNumero } from "@/lib/regional"
 
 const DEBOUNCE_MS = 400
 const SIN_VALOR = "__ninguno"
@@ -389,11 +390,11 @@ export function ExportarDialog({
           <DialogFooter className="sticky bottom-0 -mx-4 -mb-4 flex-col items-stretch gap-2 border-t border-border bg-popover px-4 py-3 sm:flex-row sm:items-center sm:justify-end">
             {excedeXlsx && limites ? (
               <p className="text-kicker text-warning sm:mr-auto">
-                Son más de {limites.xlsx.toLocaleString("es-EC")} filas: afina los filtros para descargar.
+                Son más de {formatNumero(limites.xlsx)} filas: afina los filtros para descargar.
               </p>
             ) : excedePdf && limites ? (
               <p className="text-kicker text-warning sm:mr-auto">
-                Máximo {limites.pdf.toLocaleString("es-EC")} filas en PDF: descarga en Excel o afina los filtros.
+                Máximo {formatNumero(limites.pdf)} filas en PDF: descarga en Excel o afina los filtros.
               </p>
             ) : null}
             <Button type="button" variant="outline" disabled={bloqueado || excedeXlsx || excedePdf} onClick={() => void descargar("pdf")}>

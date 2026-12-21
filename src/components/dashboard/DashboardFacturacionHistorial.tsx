@@ -14,8 +14,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { boundsMesCalendario, getFacturasResumen } from "@/lib/api/factura"
-import { formatPeriodo, mesActualEcuador, sumarMeses } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatPeriodo, sumarMeses } from "@/lib/contrato-recurrente"
+import { formatMoney, mesActualEmpresa } from "@/lib/regional"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 import type { FacturasResumen } from "@/types/factura"
 
@@ -96,7 +96,7 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
   const [progreso, setProgreso] = useState<number | null>(null)
 
   async function cargar() {
-    const actual = mesActualEcuador()
+    const actual = mesActualEmpresa()
     const meses = Array.from({ length: MESES }, (_, index) => sumarMeses(actual, index - (MESES - 1)))
     const resultados = new Map<string, FacturasResumen>()
     let hechos = 0

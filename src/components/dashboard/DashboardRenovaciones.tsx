@@ -7,7 +7,7 @@ import { ListSkeleton } from "@/components/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { listRenovaciones } from "@/lib/api/contrato-recurrente"
 import { textoDiasParaVencer } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import type { ContratoRenovacion } from "@/types/contrato-recurrente"
 
 const MAX_FILAS = 5

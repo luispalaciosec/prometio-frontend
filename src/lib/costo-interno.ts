@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/regional"
 import type { EstimacionInternaPorRol } from "@/types/servicio"
 import type { ModeloTarifa, TarifaInterna } from "@/types/tarifa-interna"
 
@@ -36,13 +37,6 @@ export function costoInterno(
     }
     return sum + cantidad * (tarifa.costo_evento ?? 0)
   }, 0)
-}
-
-export function formatMoney(value: number): string {
-  return new Intl.NumberFormat("es-EC", {
-    style: "currency",
-    currency: "USD",
-  }).format(value)
 }
 
 export function etiquetaCostoTarifa(tarifa: TarifaInterna): string {

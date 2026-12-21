@@ -30,7 +30,7 @@ import {
   listServicios,
 } from "@/lib/config-api"
 import { subtotalCotizacionSinIva } from "@/lib/cotizacion-montos-ui"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
 import { compareTextoLocale } from "@/lib/lista-filtros"
 import { useAuthStore } from "@/store/auth-store"

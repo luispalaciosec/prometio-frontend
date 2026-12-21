@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { CalendarioEventoMark } from "@/components/calendario/CalendarioEventoMark"
 import { Badge } from "@/components/ui/badge"
 import { destinoCalendario, tituloEvento } from "@/lib/calendario-rango"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import type { EventoCalendario } from "@/types/calendario"
 

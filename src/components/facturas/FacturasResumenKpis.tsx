@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { DashboardKpiTrigger } from "@/components/dashboard/DashboardKpiTrigger"
 import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { KpiCard } from "@/components/kpi-card"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import type { FacturasResumen } from "@/types/factura"
 
 export type FacturasResumenKpiTipo = "total" | "agencia" | "medios"

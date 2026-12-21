@@ -1,3 +1,5 @@
+import { localeEmpresa } from "@/lib/regional"
+
 /** ISO → valor de `<input type="datetime-local">` (hora local). */
 export function toDatetimeLocalValue(iso: string | null): string {
   if (!iso) {
@@ -33,7 +35,7 @@ export function formatDateOnly(isoDate: string | null | undefined): string {
   if (!year || !month || !day) {
     return "—"
   }
-  return new Date(year, month - 1, day).toLocaleDateString("es-EC", { dateStyle: "medium" })
+  return new Date(year, month - 1, day).toLocaleDateString(localeEmpresa(), { dateStyle: "medium" })
 }
 
 export function formatDateTime(iso: string | null): string {
@@ -44,7 +46,7 @@ export function formatDateTime(iso: string | null): string {
   if (Number.isNaN(date.getTime())) {
     return "—"
   }
-  return date.toLocaleString("es-EC", {
+  return date.toLocaleString(localeEmpresa(), {
     dateStyle: "short",
     timeStyle: "short",
   })
@@ -58,5 +60,5 @@ export function formatTimeOnly(iso: string | null): string {
   if (Number.isNaN(date.getTime())) {
     return "—"
   }
-  return date.toLocaleTimeString("es-EC", { timeStyle: "short" })
+  return date.toLocaleTimeString(localeEmpresa(), { timeStyle: "short" })
 }

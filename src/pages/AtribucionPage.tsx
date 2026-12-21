@@ -15,8 +15,8 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getReporteAtribucion, listGastoPauta } from "@/lib/api/atribucion"
-import { etiquetaFuente, fechaEcuador, formatRetorno, mensajeDeError } from "@/lib/atribucion-formato"
-import { formatMoney } from "@/lib/costo-interno"
+import { etiquetaFuente, formatRetorno, mensajeDeError } from "@/lib/atribucion-formato"
+import { fechaEmpresa, formatMoney } from "@/lib/regional"
 import type {
   AgruparAtribucion,
   GastoPauta,
@@ -105,8 +105,8 @@ function TablaReporte({ reporte }: { reporte: ReporteAtribucion }) {
 }
 
 export function AtribucionPage() {
-  const [desde, setDesde] = useState(() => fechaEcuador(89))
-  const [hasta, setHasta] = useState(() => fechaEcuador())
+  const [desde, setDesde] = useState(() => fechaEmpresa(89))
+  const [hasta, setHasta] = useState(() => fechaEmpresa())
   const [agrupar, setAgrupar] = useState<AgruparAtribucion>("fuente")
   const [modelo, setModelo] = useState<ModeloAtribucion>("primer")
   const [version, setVersion] = useState(0)

@@ -10,7 +10,7 @@ import { TvPipelineBarras } from "@/components/tv/TvPipelineBarras"
 import { getDashboardKpis, getTvFinanciero } from "@/lib/api/dashboard"
 import { listTimeline } from "@/lib/api/timeline"
 import { ApiError } from "@/lib/api-client"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, localeEmpresa } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import { useOrgStore } from "@/store/org-store"
 import type { DashboardKPIs } from "@/types/dashboard"
@@ -33,7 +33,7 @@ function formatRelativo(segundos: number): string {
 }
 
 function formatHora(date: Date): string {
-  return date.toLocaleTimeString("es-EC", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+  return date.toLocaleTimeString(localeEmpresa(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })
 }
 
 export function TvPanelPage() {

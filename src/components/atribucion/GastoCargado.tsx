@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { eliminarGastoPauta } from "@/lib/api/atribucion"
 import { etiquetaFuente, mensajeDeError } from "@/lib/atribucion-formato"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import type { GastoPauta } from "@/types/atribucion"
 
 export function GastoCargado({ filas, onCambio }: { filas: GastoPauta[]; onCambio: () => void }) {

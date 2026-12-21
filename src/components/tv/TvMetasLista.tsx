@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import type { MetaVendedor } from "@/types/dashboard"
 
 export function TvMetasLista({ filas }: { filas: MetaVendedor[] }) {

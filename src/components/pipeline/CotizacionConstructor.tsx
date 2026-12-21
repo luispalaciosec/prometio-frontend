@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ApiError, esConflicto } from "@/lib/api-client"
 import { montoLineaCotizacionSinIva } from "@/lib/cotizacion-montos-ui"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { getSugerenciaPrecio } from "@/lib/config-api"
 import {
   createLinea,

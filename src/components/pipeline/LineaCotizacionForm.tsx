@@ -18,7 +18,7 @@ import {
   parseOptionalNumber,
   precioDirectoServicio,
 } from "@/lib/calculo-cotizacion"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import { lineaTieneDesgloseCostos } from "@/lib/linea-cotizacion-costos"
 import type { LineaCotizacionCalculada } from "@/types/linea-cotizacion"

@@ -11,7 +11,7 @@ import {
 } from "recharts"
 
 import { formatPeriodo } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 
 const SERIES = [

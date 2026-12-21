@@ -11,8 +11,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { etiquetaEjecutivo } from "@/lib/api/oportunidad"
-import { formatPeriodo, hoyEcuador } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatPeriodo } from "@/lib/contrato-recurrente"
+import { formatMoney, hoyEmpresa } from "@/lib/regional"
 import { rankingVendedores } from "@/lib/dashboard-comercial"
 import { cn } from "@/lib/utils"
 import type { MetaVendedor } from "@/types/dashboard"
@@ -31,7 +31,7 @@ export function DashboardRankingVendedores({
   etapas: EtapaPipeline[] | null
   metasPorVendedor: MetaVendedor[]
 }) {
-  const hoy = hoyEcuador()
+  const hoy = hoyEmpresa()
   const desde = `${hoy.slice(0, 7)}-01`
   const mes = formatPeriodo(desde, true)
   const metas = new Map(metasPorVendedor.map((row) => [row.perfil_id, row]))

@@ -13,6 +13,7 @@ import {
   VentasRoute,
 } from "@/components/auth-routes"
 import { ModuloRoute } from "@/components/modulo-route"
+import { RegionalGate } from "@/components/regional-gate"
 import { ServicioWizardPage } from "@/components/servicio-wizard/ServicioWizardPage"
 import { ServiciosConfigLayout } from "@/components/servicios-config-layout"
 import { TemaPerfilSync } from "@/components/tema-perfil-sync"
@@ -101,7 +102,9 @@ export function AppRoutes() {
       <Route
         element={
           <ProtectedRoute>
-            <AppShell />
+            <RegionalGate>
+              <AppShell />
+            </RegionalGate>
           </ProtectedRoute>
         }
       >
@@ -515,9 +518,11 @@ export function AppRoutes() {
         path="/tv"
         element={
           <KioskRoute>
-            <ModuloRoute modulo="tv">
-              <TvPanelPage />
-            </ModuloRoute>
+            <RegionalGate>
+              <ModuloRoute modulo="tv">
+                <TvPanelPage />
+              </ModuloRoute>
+            </RegionalGate>
           </KioskRoute>
         }
       />

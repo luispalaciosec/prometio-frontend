@@ -7,8 +7,7 @@ import { DashboardKpiTrigger } from "@/components/dashboard/DashboardKpiTrigger"
 import { EmptyState } from "@/components/empty-state"
 import { KpiCard } from "@/components/kpi-card"
 import { TilesSkeleton } from "@/components/skeleton"
-import { mesActualEcuador } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, mesActualEmpresa } from "@/lib/regional"
 import { calcularForecast, detalleFeesPorGenerar, detallePipelinePonderado } from "@/lib/dashboard-comercial"
 import { formatDateOnly } from "@/lib/datetime-local"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
@@ -57,7 +56,7 @@ export function DashboardForecast({
   const cargando = oportunidades == null || etapas == null || proyeccion == null
   const filasPipeline = oportunidades && etapas ? detallePipelinePonderado(oportunidades, etapas) : []
   const filasFees = proyeccion
-    ? detalleFeesPorGenerar(proyeccion, mesActualEcuador(), metas.fecha_fin.slice(0, 7))
+    ? detalleFeesPorGenerar(proyeccion, mesActualEmpresa(), metas.fecha_fin.slice(0, 7))
     : []
   const montos: Record<TramoKey, number> = {
     cerrado: metas.valor_cerrado_total ?? 0,

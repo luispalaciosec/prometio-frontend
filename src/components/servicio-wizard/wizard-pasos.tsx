@@ -26,9 +26,9 @@ import {
   HORAS_LABORALES_MES_DEFAULT,
   costoInterno,
   etiquetaCostoTarifa,
-  formatMoney,
   modeloTarifa,
 } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 
 const SIN_CATEGORIA = "__none__"
 const SIN_PILAR = "__none__"

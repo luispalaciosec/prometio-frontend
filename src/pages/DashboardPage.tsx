@@ -31,10 +31,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { getDashboardKpis } from "@/lib/api/dashboard"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, mesActualEmpresa, rangoDatetimeEmpresa } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
-import { rangoDatetimeEcuador } from "@/lib/rango-datetime-ecuador"
-import { mesActualEcuador } from "@/lib/contrato-recurrente"
 import { esSoloLoPropio, puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 import type { DashboardKPIs } from "@/types/dashboard"
@@ -58,7 +56,7 @@ export function DashboardPage() {
   const [kpis, setKpis] = useState<DashboardKPIs | null>(null)
   const [desde, setDesde] = useState("")
   const [hasta, setHasta] = useState("")
-  const [mesFacturacion, setMesFacturacion] = useState(mesActualEcuador)
+  const [mesFacturacion, setMesFacturacion] = useState(mesActualEmpresa)
   const datos = useDashboardDatos()
   const conContifico = useModulo("contifico")
   // Sin Contífico (o si el servidor dice que no hay facturación) no se muestra nada facturado.
@@ -82,7 +80,7 @@ export function DashboardPage() {
     setCargando(true)
     try {
       const data = await getDashboardKpis(
-        rango?.desde && rango.hasta ? rangoDatetimeEcuador(rango.desde, rango.hasta) : {},
+        rango?.desde && rango.hasta ? rangoDatetimeEmpresa(rango.desde, rango.hasta) : {},
       )
       setKpis(data)
       setRangoActividades(rango?.desde && rango.hasta ? rango : null)

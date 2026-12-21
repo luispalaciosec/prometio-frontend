@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getDashboardDetalle } from "@/lib/api/dashboard"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { etiquetaPeriodo } from "@/lib/meta-comercial"
 import { cn } from "@/lib/utils"

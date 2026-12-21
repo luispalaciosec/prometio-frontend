@@ -18,11 +18,13 @@ import {
   endOfMonth,
   endOfWeekSunday,
   etiquetaPeriodo,
+  fromIsoDate,
   moverAncla,
   rangoDeVista,
   startOfMonth,
   startOfWeekMonday,
 } from "@/lib/calendario-rango"
+import { hoyEmpresa } from "@/lib/regional"
 import type { EventoCalendario, VistaCalendario } from "@/types/calendario"
 
 const VISTAS: { id: VistaCalendario; label: string }[] = [
@@ -38,10 +40,15 @@ function vistaInicial(): VistaCalendario {
   return "agenda"
 }
 
+/** Hoy en la hora de la empresa, como una fecha local a medianoche (el calendario navega por días de calendario). */
+function hoyComoFecha(): Date {
+  return fromIsoDate(hoyEmpresa())
+}
+
 export function CalendarioPage() {
   const perfil = useAuthStore((state) => state.perfil)
   const [vista, setVista] = useState<VistaCalendario>(vistaInicial)
-  const [ancla, setAncla] = useState(() => new Date())
+  const [ancla, setAncla] = useState(hoyComoFecha)
   const [eventos, setEventos] = useState<EventoCalendario[] | null>(null)
   const [contexto, setContexto] = useState<ContextoAgenda>({ actividades: new Map() })
 
@@ -136,7 +143,7 @@ export function CalendarioPage() {
           <Button type="button" size="sm" variant="outline" onClick={() => setAncla((prev) => moverAncla(vista, prev, 1))}>
             Siguiente
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setAncla(new Date())}>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setAncla(hoyComoFecha())}>
             Hoy
           </Button>
         </div>

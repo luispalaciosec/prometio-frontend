@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { tonoEtapa } from "@/lib/etapa-tono"
 import { cn } from "@/lib/utils"
 import type { EtapaPipelineCodigo } from "@/types/etapa-pipeline"

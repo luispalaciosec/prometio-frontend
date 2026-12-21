@@ -1,5 +1,6 @@
 import { TIPO_ACTIVIDAD_LABELS, TIPOS_ACTIVIDAD, type TipoActividad } from "@/types/actividad"
 import type { EventoCalendario, VistaCalendario } from "@/types/calendario"
+import { hoyEmpresa, localeEmpresa } from "@/lib/regional"
 
 function pad(n: number): string {
   return String(n).padStart(2, "0")
@@ -26,7 +27,7 @@ export function endOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth() + 1, 0)
 }
 
-/** Lunes de la semana (es-EC). */
+/** Lunes de la semana. */
 export function startOfWeekMonday(date: Date): Date {
   const day = date.getDay()
   const diff = day === 0 ? -6 : 1 - day
@@ -97,7 +98,7 @@ export type CeldaCalendario = {
 
 export function celdasRango(desde: Date, hasta: Date, anclaMes: Date, eventos: EventoCalendario[]): CeldaCalendario[] {
   const porDia = agruparPorDia(eventos)
-  const hoy = toIsoDate(new Date())
+  const hoy = hoyEmpresa()
   const celdas: CeldaCalendario[] = []
   for (let cursor = desde; cursor.getTime() <= hasta.getTime(); cursor = addDays(cursor, 1)) {
     const iso = toIsoDate(cursor)
@@ -116,10 +117,10 @@ export function etiquetaPeriodo(vista: VistaCalendario, ancla: Date): string {
   if (vista === "semana") {
     const desde = startOfWeekMonday(ancla)
     const hasta = endOfWeekSunday(ancla)
-    const fmt = (d: Date) => d.toLocaleDateString("es-EC", { day: "numeric", month: "short" })
+    const fmt = (d: Date) => d.toLocaleDateString(localeEmpresa(), { day: "numeric", month: "short" })
     return `${fmt(desde)} – ${fmt(hasta)} ${ancla.getFullYear()}`
   }
-  return ancla.toLocaleDateString("es-EC", { month: "long", year: "numeric" })
+  return ancla.toLocaleDateString(localeEmpresa(), { month: "long", year: "numeric" })
 }
 
 export function moverAncla(vista: VistaCalendario, ancla: Date, direccion: -1 | 1): Date {

@@ -15,7 +15,7 @@ import {
 import { getResumenSla } from "@/lib/api/atencion-lead"
 import { formatMinutos } from "@/lib/atencion-lead"
 import { formatDateOnly } from "@/lib/datetime-local"
-import { rangoDatetimeEcuador } from "@/lib/rango-datetime-ecuador"
+import { rangoDatetimeEmpresa } from "@/lib/regional"
 import type { ResumenSla, ResumenVendedorSla } from "@/types/atencion-lead"
 
 function vencidos(cantidad: number): string {
@@ -58,7 +58,7 @@ export function DashboardAtencionLeads({
     let cancelled = false
     setResumen(null)
     setError(false)
-    void getResumenSla(desde && hasta ? rangoDatetimeEcuador(desde, hasta) : undefined)
+    void getResumenSla(desde && hasta ? rangoDatetimeEmpresa(desde, hasta) : undefined)
       .then((data) => {
         if (!cancelled) {
           setResumen(data)

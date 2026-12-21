@@ -20,7 +20,7 @@ import {
 } from "@/lib/api/factura"
 import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { createClienteMedios, listClientesMedios } from "@/lib/config-api"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
 import { useOrgStore } from "@/store/org-store"

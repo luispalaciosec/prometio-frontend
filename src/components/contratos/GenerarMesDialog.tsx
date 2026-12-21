@@ -14,8 +14,9 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { generarMes } from "@/lib/api/contrato-recurrente"
-import { formatPeriodo, mesActualEcuador } from "@/lib/contrato-recurrente"
+import { formatPeriodo } from "@/lib/contrato-recurrente"
 import type { GenerarMesResultado } from "@/types/contrato-recurrente"
+import { mesActualEmpresa } from "@/lib/regional"
 
 export function GenerarMesDialog({
   open,
@@ -26,13 +27,13 @@ export function GenerarMesDialog({
   onGenerado: (resultado: GenerarMesResultado) => void
   onClose: () => void
 }) {
-  const [mes, setMes] = useState(mesActualEcuador)
+  const [mes, setMes] = useState(mesActualEmpresa)
   const [enviando, setEnviando] = useState(false)
   const [resultado, setResultado] = useState<GenerarMesResultado | null>(null)
 
   function cerrar() {
     setResultado(null)
-    setMes(mesActualEcuador())
+    setMes(mesActualEmpresa())
     onClose()
   }
 

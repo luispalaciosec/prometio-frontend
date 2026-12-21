@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { getSugerenciaPrecio, type SugerenciaPrecioResponse } from "@/lib/config-api"
 
 export function SugerenciaPrecioPanel({

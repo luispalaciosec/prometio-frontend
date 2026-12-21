@@ -27,8 +27,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { getProyeccion } from "@/lib/api/contrato-recurrente"
-import { formatPeriodo, mesActualEcuador } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatPeriodo } from "@/lib/contrato-recurrente"
+import { formatMoney, mesActualEmpresa } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 
@@ -70,7 +70,7 @@ export function ProyeccionContratosPage() {
     }
   }, [meses, mesesAtras, conContifico, contificoEncendido, version])
 
-  const mesActual = `${mesActualEcuador()}-01`
+  const mesActual = `${mesActualEmpresa()}-01`
   const actual = rows?.find((row) => row.periodo.slice(0, 10) === mesActual) ?? null
   const hayPiso = rows?.some((row) => row.piso_contratado > 0) ?? false
   const muestraContifico = rows?.some((row) => row.facturado_agencia_contifico != null) ?? false

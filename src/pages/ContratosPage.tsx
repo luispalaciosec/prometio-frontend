@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/table"
 import { listContratos } from "@/lib/api/contrato-recurrente"
 import { textoDiasParaVencer } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import type { ContratoRecurrente } from "@/types/contrato-recurrente"
 

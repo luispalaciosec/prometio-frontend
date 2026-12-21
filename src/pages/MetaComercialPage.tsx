@@ -38,14 +38,13 @@ import {
   updateMetaComercial,
 } from "@/lib/api/meta-comercial"
 import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { esMetaVigente, etiquetaPeriodo, periodoVigenteHoy, rangoMensual, rangoTrimestral } from "@/lib/meta-comercial"
 import type { MetaComercial, PeriodoTipo } from "@/types/meta-comercial"
 import type { Perfil } from "@/types/perfil"
 
 const AGENCIA = "agencia"
-const defaults = periodoVigenteHoy()
 
 type DraftAlta = {
   alcance: string
@@ -56,14 +55,17 @@ type DraftAlta = {
   monto: string
 }
 
-const emptyAlta = (): DraftAlta => ({
-  alcance: AGENCIA,
-  periodo_tipo: "mensual",
-  mes: defaults.mes,
-  anio: defaults.anio,
-  trimestre: defaults.trimestre,
-  monto: "",
-})
+const emptyAlta = (): DraftAlta => {
+  const defaults = periodoVigenteHoy()
+  return {
+    alcance: AGENCIA,
+    periodo_tipo: "mensual",
+    mes: defaults.mes,
+    anio: defaults.anio,
+    trimestre: defaults.trimestre,
+    monto: "",
+  }
+}
 
 export function MetaComercialPage() {
   const [rows, setRows] = useState<MetaComercial[] | null>(null)

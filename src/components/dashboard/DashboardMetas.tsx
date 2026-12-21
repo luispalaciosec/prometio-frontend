@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { etiquetaPeriodo } from "@/lib/meta-comercial"
 import type { MetasComerciales } from "@/types/dashboard"
