@@ -363,7 +363,7 @@ export function FacturasPage() {
         ) : null}
         {!periodoRangoIncompleto ? (
           <p className="text-kicker text-muted-foreground sm:basis-full">
-            Mostrando {bounds.desde} → {bounds.hasta} (hora Ecuador). Resumen y lista van al mismo período.
+            Mostrando {bounds.desde} → {bounds.hasta} (hora de la empresa). Resumen y lista van al mismo período.
           </p>
         ) : (
           <p className="text-kicker text-muted-foreground sm:basis-full">

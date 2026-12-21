@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,7 +11,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { lineaBorradorVacia, type ContratoLineaBorrador } from "@/lib/contrato-lineas-borrador"
+import {
+  idMontoLinea,
+  lineaBorradorVacia,
+  type ContratoLineaBorrador,
+  type ErrorMontoLinea,
+} from "@/lib/contrato-lineas-borrador"
+import { leerMonto } from "@/lib/monto-escrito"
 import { formatMoney } from "@/lib/regional"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Servicio } from "@/types/servicio"
@@ -23,17 +30,22 @@ export function ContratoLineasEditor({
   servicios,
   categorias,
   disabled,
+  errorMonto,
 }: {
   lineas: ContratoLineaBorrador[]
   onChange: (lineas: ContratoLineaBorrador[]) => void
   servicios: Servicio[]
   categorias: CategoriaServicio[]
   disabled?: boolean
+  /** El monto de una línea que no se pudo leer al enviar. */
+  errorMonto?: ErrorMontoLinea | null
 }) {
+  const { nombre_impuesto: impuesto, formato_numeros: formato } = useRegional()
+  const decimal = formato === "coma" ? "," : "."
   const serviciosActivos = servicios.filter((row) => row.estado === "activo")
   const total = lineas.reduce((sum, linea) => {
-    const monto = Number(linea.monto.replace(",", "."))
-    return Number.isFinite(monto) && monto > 0 ? sum + monto : sum
+    const { valor: monto } = leerMonto(linea.monto)
+    return monto !== null && monto > 0 ? sum + monto : sum
   }, 0)
 
   function actualizar(key: string, cambios: Partial<ContratoLineaBorrador>) {
@@ -44,6 +56,7 @@ export function ContratoLineasEditor({
     <div className="space-y-3">
       {lineas.map((linea, index) => {
         const id = `contrato-linea-${linea.key}`
+        const mensajeMonto = errorMonto?.key === linea.key ? errorMonto.mensaje : null
         return (
           <div key={linea.key} className="space-y-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border">
             <div className="flex items-center justify-between gap-2">
@@ -126,16 +139,24 @@ export function ContratoLineasEditor({
                 <div className="flex flex-col gap-2 sm:w-40">
                   <Label htmlFor={`${id}-monto`}>Subtotal mensual</Label>
                   <Input
-                    id={`${id}-monto`}
+                    id={idMontoLinea(linea.key)}
                     inputMode="decimal"
+                    autoComplete="off"
                     value={linea.monto}
                     disabled={disabled}
+                    aria-invalid={mensajeMonto ? true : undefined}
+                    aria-describedby={mensajeMonto ? `${id}-monto-error` : undefined}
                     onChange={(event) => actualizar(linea.key, { monto: event.target.value })}
-                    placeholder="0.00"
+                    placeholder={`0${decimal}00`}
                     className="text-right tabular-nums"
                   />
                 </div>
               </div>
+              {mensajeMonto ? (
+                <p id={`${id}-monto-error`} className="text-kicker text-destructive sm:col-span-2">
+                  {mensajeMonto}
+                </p>
+              ) : null}
             </div>
           </div>
         )
@@ -152,7 +173,7 @@ export function ContratoLineasEditor({
           Agregar línea
         </Button>
         <p className="text-kicker">
-          Subtotal mensual (sin IVA){" "}
+          Subtotal mensual (sin {impuesto}){" "}
           <span className="text-ui-medium tabular-nums text-foreground">{formatMoney(total)}</span>
         </p>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Banknote, Percent, Plus, Target, TriangleAlert, Trophy, Upload, Users } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { GastoCargado } from "@/components/atribucion/GastoCargado"
 import { GastoDialog } from "@/components/atribucion/GastoDialog"
 import { ImportarGastoDialog } from "@/components/atribucion/ImportarGastoDialog"
@@ -105,6 +106,7 @@ function TablaReporte({ reporte }: { reporte: ReporteAtribucion }) {
 }
 
 export function AtribucionPage() {
+  const { nombre_impuesto: impuesto, moneda } = useRegional()
   const [desde, setDesde] = useState(() => fechaEmpresa(89))
   const [hasta, setHasta] = useState(() => fechaEmpresa())
   const [agrupar, setAgrupar] = useState<AgruparAtribucion>("fuente")
@@ -132,7 +134,7 @@ export function AtribucionPage() {
     <>
       <PageHeader
         title="Atribución"
-        description="De dónde vienen los leads y cuánto cuesta cada venta. Montos en USD, sin IVA."
+        description={`De dónde vienen los leads y cuánto cuesta cada venta. Montos en ${moneda}, sin ${impuesto}.`}
         action={
           gasto.error ? null : (
             <div className="flex flex-wrap gap-2">

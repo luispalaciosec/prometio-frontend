@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { CategoriaInteresPicker } from "@/components/pipeline/CategoriaInteresPicker"
+import { CampoMontoTexto } from "@/components/campo-monto-texto"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -18,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
@@ -37,7 +39,7 @@ function draftDesde(oportunidad: OportunidadKanban): Draft {
     contacto_id: oportunidad.contacto_id,
     empresa_id: oportunidad.empresa_id,
     valor_referencial:
-      oportunidad.valor_referencial != null ? String(oportunidad.valor_referencial) : "",
+      oportunidad.valor_referencial != null ? textoEditableMonto(oportunidad.valor_referencial) : "",
     categoria_interes_id: oportunidad.categoria_interes_id,
   }
 }
@@ -68,6 +70,7 @@ export function OportunidadEditarDialog({
     valor_referencial: "",
     categoria_interes_id: null,
   })
+  const [errorValor, setErrorValor] = useState<string | null>(null)
   const contactosOpciones = useMemo(() => {
     if (!oportunidad || contactos.some((row) => row.id === oportunidad.contacto_id)) {
       return contactos
@@ -87,6 +90,7 @@ export function OportunidadEditarDialog({
   useEffect(() => {
     if (open && oportunidad) {
       setDraft(draftDesde(oportunidad))
+      setErrorValor(null)
     }
   }, [open, oportunidad])
 
@@ -99,21 +103,30 @@ export function OportunidadEditarDialog({
     }))
   }
 
-  const valorOk =
-    draft.valor_referencial.trim() === "" || Number.isFinite(Number(draft.valor_referencial))
   const puedeGuardar =
-    draft.contacto_id !== "" && draft.empresa_id !== "" && valorOk && !enviando
+    draft.contacto_id !== "" && draft.empresa_id !== "" && !enviando
 
   function confirmar() {
     if (!puedeGuardar) {
       return
     }
-    const valor = draft.valor_referencial.trim()
+    const texto = draft.valor_referencial.trim()
+    let valor: number | null = null
+    if (texto !== "") {
+      const leido = leerMonto(texto)
+      if (leido.valor === null) {
+        // Ambiguo o mal escrito: no se adivina; se dice cómo escribirlo y el foco vuelve al campo.
+        setErrorValor(mensajeMonto(texto))
+        document.getElementById("opp-edit-valor")?.focus()
+        return
+      }
+      valor = leido.valor
+    }
     onConfirm({
       nombre: draft.nombre.trim() ? draft.nombre.trim() : null,
       contacto_id: draft.contacto_id,
       empresa_id: draft.empresa_id,
-      valor_referencial: valor === "" ? null : Number(valor),
+      valor_referencial: valor,
       categoria_interes_id: draft.categoria_interes_id,
     })
   }
@@ -180,13 +193,14 @@ export function OportunidadEditarDialog({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="opp-edit-valor">Valor estimado</Label>
-            <Input
+            <CampoMontoTexto
               id="opp-edit-valor"
-              inputMode="decimal"
               value={draft.valor_referencial}
-              onChange={(event) =>
-                setDraft((prev) => ({ ...prev, valor_referencial: event.target.value }))
-              }
+              onChange={(valor_referencial) => {
+                setDraft((prev) => ({ ...prev, valor_referencial }))
+                setErrorValor(null)
+              }}
+              mensaje={errorValor}
               placeholder="Opcional"
             />
             {oportunidad?.valor_cotizado != null ? (

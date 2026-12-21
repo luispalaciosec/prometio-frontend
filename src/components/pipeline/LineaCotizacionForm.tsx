@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { useRegional } from "@/hooks/use-regional"
 import type { LineaFormPrefillAlta } from "@/lib/linea-cotizacion-prefill"
 import { CategoriaServicioPicker } from "@/components/pipeline/CategoriaServicioPicker"
 import { HistorialPreciosDialog } from "@/components/pipeline/HistorialPreciosDialog"
@@ -112,6 +113,7 @@ export function LineaCotizacionForm({
   onCancel?: () => void
   onProveedorCreated?: (proveedor: Proveedor) => void
 }) {
+  const { nombre_impuesto: impuesto } = useRegional()
   const esEdicionSinServicio = modo === "edicion" && linea?.servicio_id == null
   const [sinCatalogo, setSinCatalogo] = useState(
     esEdicionSinServicio || prefillAlta?.sinCatalogo === true,
@@ -696,7 +698,7 @@ export function LineaCotizacionForm({
               </p>
               {calculo ? (
                 <p className="text-ui-medium text-foreground">
-                  Subtotal línea (sin IVA):{" "}
+                  Subtotal línea (sin {impuesto}):{" "}
                   {formatMoney(calculo.subtotal_con_comision * (Number(cantidadRaw) || 1))}
                 </p>
               ) : null}

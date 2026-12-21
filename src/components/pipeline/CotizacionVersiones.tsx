@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 import { History } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { Skeleton } from "@/components/skeleton"
 import { CotizacionEstadoBadge } from "@/components/pipeline/CotizacionEstadoBadge"
 import { Button } from "@/components/ui/button"
@@ -28,6 +29,7 @@ export function CotizacionVersiones({
   estado: VersionesEstado
   onReintentar: () => void
 }) {
+  const { nombre_impuesto: impuesto } = useRegional()
   return (
     <section aria-labelledby="cotizacion-versiones-titulo" className="space-y-3 border-t border-border pt-4">
       <h2 id="cotizacion-versiones-titulo" className="text-section">
@@ -69,7 +71,7 @@ export function CotizacionVersiones({
                 </span>
                 <span className="flex items-center justify-between gap-2 text-micro text-muted-foreground">
                   <span>{formatDateTime(version.created_at)}</span>
-                  <span className="tabular-nums">{formatMoney(version.subtotal_cotizacion)} sin IVA</span>
+                  <span className="tabular-nums">{formatMoney(version.subtotal_cotizacion)} sin {impuesto}</span>
                 </span>
               </>
             )

@@ -1,5 +1,6 @@
 import { TriangleAlert } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { FacturasCategoriaBarras } from "@/components/facturas/FacturasCategoriaBarras"
 import {
   FacturasResumenKpis,
@@ -16,6 +17,7 @@ export function FacturasResumenPanel({
   avisoMediosSinConfig: boolean
   onKpiClick?: (tipo: FacturasResumenKpiTipo) => void
 }) {
+  const { nombre_id_fiscal: idFiscal } = useRegional()
   return (
     <div className="mb-6 space-y-4">
       {avisoMediosSinConfig ? (
@@ -27,8 +29,7 @@ export function FacturasResumenPanel({
           <div>
             <p className="text-ui-medium">Sin clientes de medios configurados</p>
             <p className="mt-1 text-kicker text-muted-foreground">
-              Todo el monto del período se contabiliza como de tu empresa. Configura al menos un RUC en clientes de
-              medios para separar facturación de medios.
+              Todo el monto del período se contabiliza como de tu empresa. Configura al menos un cliente de medios, con {idFiscal}, para separar facturación de medios.
             </p>
           </div>
         </div>

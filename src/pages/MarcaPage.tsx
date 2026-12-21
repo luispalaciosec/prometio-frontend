@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { BrandSurface } from "@/components/brand-surface"
+import { formatMoney } from "@/lib/regional"
 import { PrometioLogo } from "@/components/prometio-logo"
 import { PageHeader } from "@/components/page-header"
 import { DetailSkeleton } from "@/components/skeleton"
@@ -38,6 +40,7 @@ function vacio(value: string): string | null {
 }
 
 export function MarcaPage() {
+  const { nombre_id_fiscal: idFiscal, pais } = useRegional()
   const setOrganizacion = useOrgStore((state) => state.setOrganizacion)
   const [org, setOrg] = useState<Organizacion | null>(null)
   const [cargando, setCargando] = useState(true)
@@ -272,7 +275,7 @@ export function MarcaPage() {
             </div>
             <div>
               <p className="text-kicker text-muted-foreground">Total propuesta</p>
-              <p className="text-page tabular-nums">$12.450,00</p>
+              <p className="text-page tabular-nums">{formatMoney(12450)}</p>
             </div>
             <Button type="button">Aceptar cotización</Button>
           </BrandSurface>
@@ -333,10 +336,10 @@ export function MarcaPage() {
               ) : null}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="marca-ruc">RUC de la empresa</Label>
+              <Label htmlFor="marca-ruc">{idFiscal} de la empresa</Label>
               <Input
                 id="marca-ruc"
-                inputMode="numeric"
+                inputMode={pais === "EC" ? "numeric" : "text"}
                 value={ruc}
                 onChange={(event) => setRuc(event.target.value)}
               />

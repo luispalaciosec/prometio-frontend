@@ -13,9 +13,11 @@ import {
 } from "@/components/ui/dialog"
 import { reemplazarLineasContrato } from "@/lib/api/contrato-recurrente"
 import {
+  enfocarMontoLinea,
   lineasBorradorDesde,
   validarLineasBorrador,
   type ContratoLineaBorrador,
+  type ErrorMontoLinea,
 } from "@/lib/contrato-lineas-borrador"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { ContratoRecurrente, ContratoRecurrenteDetalle } from "@/types/contrato-recurrente"
@@ -36,10 +38,12 @@ export function ContratoLineasDialog({
 }) {
   const [lineas, setLineas] = useState<ContratoLineaBorrador[]>([])
   const [enviando, setEnviando] = useState(false)
+  const [errorMonto, setErrorMonto] = useState<ErrorMontoLinea | null>(null)
 
   useEffect(() => {
     if (contrato) {
       setLineas(lineasBorradorDesde(contrato.lineas))
+      setErrorMonto(null)
     }
   }, [contrato])
 
@@ -49,7 +53,12 @@ export function ContratoLineasDialog({
     }
     const validadas = validarLineasBorrador(lineas)
     if ("error" in validadas) {
-      toast.error(validadas.error)
+      if (validadas.key) {
+        setErrorMonto({ key: validadas.key, mensaje: validadas.error })
+        enfocarMontoLinea(validadas.key)
+      } else {
+        toast.error(validadas.error)
+      }
       return
     }
     setEnviando(true)
@@ -89,7 +98,11 @@ export function ContratoLineasDialog({
           </DialogHeader>
           <ContratoLineasEditor
             lineas={lineas}
-            onChange={setLineas}
+            onChange={(siguientes) => {
+              setLineas(siguientes)
+              setErrorMonto(null)
+            }}
+            errorMonto={errorMonto}
             servicios={servicios}
             categorias={categorias}
             disabled={enviando}

@@ -1,9 +1,11 @@
+import { useRegional } from "@/hooks/use-regional"
 import { EntityAvatar } from "@/components/entity-avatar"
 import { LinkedInLink } from "@/components/linkedin-link"
 import { Badge } from "@/components/ui/badge"
 import { puedeEnriquecer, type Empresa } from "@/types/empresa"
 
 export function EmpresaCard({ empresa, onOpen }: { empresa: Empresa; onOpen: () => void }) {
+  const { nombre_id_fiscal: idFiscal } = useRegional()
   return (
     <button
       type="button"
@@ -24,7 +26,7 @@ export function EmpresaCard({ empresa, onOpen }: { empresa: Empresa; onOpen: () 
             <LinkedInLink href={empresa.linkedin_url} compact />
           </div>
           <p className="mt-1 truncate text-kicker">{empresa.web ?? "Sin web"}</p>
-          <p className="truncate text-kicker">{empresa.ruc ?? "Sin RUC"}</p>
+          <p className="truncate text-kicker">{empresa.ruc ?? `Sin ${idFiscal}`}</p>
           <div className="mt-2">
             {puedeEnriquecer(empresa) ? (
               <Badge variant="outline">No enriquecida</Badge>

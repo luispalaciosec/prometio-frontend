@@ -84,6 +84,11 @@ function monedaDe(codigo: string): Moneda {
   return MONEDAS[codigo] ?? { simbolo: codigo, decimales: 2 }
 }
 
+/** El símbolo de la moneda de la empresa (`$`, `S/`, `€`; el código si no tiene uno propio). */
+export function simboloMoneda(reg: Regional = leerRegional()): string {
+  return monedaDe(reg.moneda).simbolo
+}
+
 // ---------------------------------------------------------------- números y montos
 
 /** Un monto que llega como texto numérico («1234.56») se lee como número, como siempre; otro texto da NaN. */
@@ -291,4 +296,39 @@ export function rangoDatetimeEmpresa(
 /** El español del país de la empresa (`es-EC`), para formatear fechas y textos; `es` si no es un país con código. */
 export function localeEmpresa(reg: Regional = leerRegional()): string {
   return /^[A-Z]{2}$/.test(reg.pais) ? `es-${reg.pais}` : "es"
+}
+
+// ---------------------------------------------------------------- nombres para textos
+
+// Cómo se llama la moneda en una frase («En dólares»). Otra moneda se nombra con su código.
+const NOMBRES_MONEDA: Record<string, string> = {
+  USD: "dólares",
+  COP: "pesos colombianos",
+  PEN: "soles",
+  MXN: "pesos mexicanos",
+  CLP: "pesos chilenos",
+  ARS: "pesos argentinos",
+  EUR: "euros",
+}
+
+/** `dólares`, `soles`…: para frases como «En dólares»; el código si la moneda no tiene nombre conocido. */
+export function nombreMoneda(reg: Regional = leerRegional()): string {
+  return NOMBRES_MONEDA[reg.moneda] ?? reg.moneda
+}
+
+// Dos ciudades del país para un campo de ejemplo. Sin ciudades conocidas, `null`.
+const CIUDADES_EJEMPLO: Record<string, string> = {
+  EC: "Quito, Guayaquil",
+  CO: "Bogotá, Medellín",
+  PE: "Lima, Arequipa",
+  MX: "Ciudad de México, Monterrey",
+  CL: "Santiago, Valparaíso",
+  AR: "Buenos Aires, Córdoba",
+  ES: "Madrid, Barcelona",
+}
+
+/** `Ej. Quito, Guayaquil…` con las ciudades del país de la empresa; sin ellas, una frase con el nombre del país. */
+export function ejemploCiudades(reg: Regional = leerRegional()): string {
+  const ciudades = CIUDADES_EJEMPLO[reg.pais]
+  return ciudades ? `Ej. ${ciudades}…` : `Ej. una ciudad de ${reg.pais_nombre}…`
 }

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { boundsMesCalendario, getFacturasResumen } from "@/lib/api/factura"
 import { formatPeriodo, sumarMeses } from "@/lib/contrato-recurrente"
-import { formatMoney, mesActualEmpresa } from "@/lib/regional"
+import { formatMoney, formatMoneyCorto, mesActualEmpresa } from "@/lib/regional"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 import type { FacturasResumen } from "@/types/factura"
 
@@ -84,10 +84,6 @@ function TooltipHistorial({ active, payload }: { active?: boolean; payload?: Arr
       ) : null}
     </MarcoTooltip>
   )
-}
-
-function formatEje(value: number): string {
-  return value >= 1000 ? `$${Math.round(value / 1000)}k` : `$${value}`
 }
 
 export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: ProyeccionMes[] | null }) {
@@ -163,7 +159,7 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
                     tickLine={false}
                   />
                   <YAxis
-                    tickFormatter={formatEje}
+                    tickFormatter={(valor: number) => formatMoneyCorto(valor)}
                     tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}

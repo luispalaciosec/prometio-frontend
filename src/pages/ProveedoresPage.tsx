@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { Truck } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { CalificacionEstrellas } from "@/components/proveedores/CalificacionEstrellas"
@@ -104,6 +105,7 @@ function draftDe(row: Proveedor): Draft {
 }
 
 export function ProveedoresPage() {
+  const { nombre_id_fiscal: idFiscal } = useRegional()
   const [rows, setRows] = useState<Proveedor[] | null>(null)
   const [busqueda, setBusqueda] = useState("")
   const [servicio, setServicio] = useState<string | null>(null)
@@ -248,7 +250,7 @@ export function ProveedoresPage() {
             id="proveedor-busqueda"
             value={busqueda}
             onChange={(event) => setBusqueda(event.target.value)}
-            placeholder="Nombre, contacto o RUC"
+            placeholder={`Nombre, contacto o ${idFiscal}`}
           />
         </div>
         {sugerencias.length > 0 ? (
@@ -332,7 +334,7 @@ export function ProveedoresPage() {
             <TableRow>
               <TableHead>Nombre</TableHead>
               <TableHead>Contacto</TableHead>
-              <TableHead>RUC</TableHead>
+              <TableHead>{idFiscal}</TableHead>
               <TableHead>Teléfono</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Calificación</TableHead>
@@ -424,7 +426,7 @@ export function ProveedoresPage() {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="proveedor-ruc">RUC</Label>
+              <Label htmlFor="proveedor-ruc">{idFiscal}</Label>
               <Input
                 id="proveedor-ruc"
                 value={draft.ruc}

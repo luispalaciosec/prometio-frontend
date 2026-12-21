@@ -1,3 +1,4 @@
+import { useRegional } from "@/hooks/use-regional"
 import { EntityAvatar } from "@/components/entity-avatar"
 import { mismoServicio } from "@/lib/proveedor-servicio"
 import { CalificacionEstrellas } from "@/components/proveedores/CalificacionEstrellas"
@@ -43,6 +44,7 @@ export function ProveedorCard({
   onEliminar: () => void
   onFiltrarServicio: (tag: string) => void
 }) {
+  const { nombre_id_fiscal: idFiscal } = useRegional()
   const tags = proveedor.servicios ?? []
 
   return (
@@ -53,7 +55,7 @@ export function ProveedorCard({
           <p className="truncate text-ui-medium">{proveedor.nombre}</p>
           {proveedor.activo === false ? <p className="text-kicker">Inactivo</p> : null}
           <p className="mt-1 truncate text-kicker">{proveedor.contacto_nombre ?? "Sin contacto"}</p>
-          <p className="truncate text-kicker">{proveedor.ruc ?? "Sin RUC"}</p>
+          <p className="truncate text-kicker">{proveedor.ruc ?? `Sin ${idFiscal}`}</p>
           <div className="mt-2">
             <CalificacionEstrellas
               value={proveedor.calificacion == null ? null : Math.round(proveedor.calificacion)}

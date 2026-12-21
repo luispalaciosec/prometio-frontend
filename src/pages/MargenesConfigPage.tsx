@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { PageHeader } from "@/components/page-header"
 import { DetailSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
@@ -78,6 +79,7 @@ function formFromRow(row: ConfiguracionGeneral): Form {
 }
 
 export function MargenesConfigPage() {
+  const { nombre_impuesto: impuesto } = useRegional()
   const perfil = useAuthStore((state) => state.perfil)
   const [exists, setExists] = useState(false)
   const [cargando, setCargando] = useState(true)
@@ -229,7 +231,7 @@ export function MargenesConfigPage() {
         </div>
       ))}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="tasa_impuesto_pct">Tasa de impuesto / IVA (%)</Label>
+        <Label htmlFor="tasa_impuesto_pct">Tasa de impuesto / {impuesto} (%)</Label>
         <Input
           id="tasa_impuesto_pct"
           name="tasa_impuesto_pct"

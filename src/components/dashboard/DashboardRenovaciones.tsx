@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { CalendarCheck } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { EmptyState } from "@/components/empty-state"
 import { ListSkeleton } from "@/components/skeleton"
 import { Badge } from "@/components/ui/badge"
@@ -13,6 +14,7 @@ import type { ContratoRenovacion } from "@/types/contrato-recurrente"
 const MAX_FILAS = 5
 
 export function DashboardRenovaciones() {
+  const { nombre_impuesto: impuesto } = useRegional()
   const [rows, setRows] = useState<ContratoRenovacion[] | null>(null)
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function DashboardRenovaciones() {
           <h2 className="text-section">Renovaciones próximas</h2>
           <p className="mt-1 text-kicker text-muted-foreground">
             {rows && rows.length > 0
-              ? `${formatMoney(enRiesgo)} al mes en juego, sin IVA.`
+              ? `${formatMoney(enRiesgo)} al mes en juego, sin ${impuesto}.`
               : "Contratos que vencen dentro del aviso configurado."}
           </p>
         </div>

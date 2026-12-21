@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { EmptyState } from "@/components/empty-state"
 import { DetailSkeleton } from "@/components/skeleton"
 import { EntityAvatar } from "@/components/entity-avatar"
@@ -15,6 +16,7 @@ import { puedeEnriquecer, type Empresa } from "@/types/empresa"
 import { Sparkles } from "lucide-react"
 
 export function EmpresaPage() {
+  const { nombre_id_fiscal: idFiscal } = useRegional()
   const { id } = useParams()
   const [empresa, setEmpresa] = useState<Empresa | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -181,7 +183,7 @@ export function EmpresaPage() {
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="det-ruc">RUC</Label>
+            <Label htmlFor="det-ruc">{idFiscal}</Label>
             <Input id="det-ruc" value={ruc} onChange={(event) => setRuc(event.target.value)} />
           </div>
         </div>

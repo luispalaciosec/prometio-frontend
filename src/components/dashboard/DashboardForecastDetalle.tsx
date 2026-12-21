@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { Columns3, Receipt, Repeat } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { EmptyState } from "@/components/empty-state"
 import { ListSkeleton } from "@/components/skeleton"
 import {
@@ -113,6 +114,7 @@ export function DashboardForecastDetalle({
   /** Activas e inactivas, para nombrar las cotizaciones por facturar. */
   oportunidades: Oportunidad[]
 }) {
+  const { nombre_impuesto: impuesto } = useRegional()
   const [pestana, setPestana] = useState<Pestana>("pipeline")
   const [porFacturar, setPorFacturar] = useState<CotizacionConLineas[] | null>(null)
 
@@ -162,7 +164,7 @@ export function DashboardForecastDetalle({
           <DialogHeader>
             <DialogTitle className="text-page">Cómo se calcula el forecast</DialogTitle>
             <DialogDescription>
-              Hasta el fin del período de la meta. Todos los montos sin IVA.
+              Hasta el fin del período de la meta. Todos los montos sin {impuesto}.
             </DialogDescription>
           </DialogHeader>
         </div>

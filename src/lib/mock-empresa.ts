@@ -47,7 +47,7 @@ function seed(): Empresa[] {
           {
             title: "Banco Andino — inicio",
             url: "https://bancoandino.ec",
-            description: "Banca personal y empresarial en Ecuador.",
+            description: "Banca personal y empresarial.",
           },
         ],
         linkedin: { employeeCount: 1200 },

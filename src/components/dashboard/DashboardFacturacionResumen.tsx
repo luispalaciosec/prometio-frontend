@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { CalendarX, Clock, Layers, Receipt, ReceiptText, Repeat } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { DashboardKpiTrigger } from "@/components/dashboard/DashboardKpiTrigger"
 import { FacturasResumenKpis } from "@/components/facturas/FacturasResumenKpis"
 import { EmptyState } from "@/components/empty-state"
@@ -58,6 +59,7 @@ export function DashboardFacturacionResumen({
   /** Sin facturación (Contífico apagado) no hay total facturado: solo contratos y lo pendiente. */
   facturacionDisponible?: boolean
 }) {
+  const { nombre_impuesto: impuesto, pais_nombre: paisNombre } = useRegional()
   const navigate = useNavigate()
   const mesActual = mesActualEmpresa()
   const [resumen, setResumen] = useState<FacturasResumen | null>(null)
@@ -127,8 +129,8 @@ export function DashboardFacturacionResumen({
         </h2>
         <p className="mt-1 max-w-3xl text-kicker text-muted-foreground">
           {esProyeccion
-            ? "Proyección sin IVA. Lo único que tiene mes asignado son los contratos de servicio recurrente; las cotizaciones sueltas aceptadas van en «Pendiente por facturar» hasta que se facturen."
-            : `${mes === mesActual ? "Mes en curso (Ecuador)" : "Mes completo"}, sin IVA — mismo criterio que Negocios → Facturas.`}
+            ? `Proyección sin ${impuesto}. Lo único que tiene mes asignado son los contratos de servicio recurrente; las cotizaciones sueltas aceptadas van en «Pendiente por facturar» hasta que se facturen.`
+            : `${mes === mesActual ? `Mes en curso (${paisNombre})` : "Mes completo"}, sin ${impuesto} — mismo criterio que Negocios → Facturas.`}
         </p>
       </div>
       <div className="filter-field">

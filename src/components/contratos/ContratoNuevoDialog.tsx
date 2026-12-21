@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { ContratoLineasEditor } from "@/components/contratos/ContratoLineasEditor"
 import { Button } from "@/components/ui/button"
 import {
@@ -28,7 +29,9 @@ import { listEmpresas } from "@/lib/api/empresa"
 import { listOportunidadesLookup } from "@/lib/api/oportunidad"
 import {
   lineaBorradorVacia,
+  enfocarMontoLinea,
   validarLineasBorrador,
+  type ErrorMontoLinea,
   type ContratoLineaBorrador,
 } from "@/lib/contrato-lineas-borrador"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
@@ -53,6 +56,7 @@ export function ContratoNuevoDialog({
   onCreated: (contrato: ContratoRecurrenteDetalle) => void
   onCancel: () => void
 }) {
+  const { nombre_impuesto: impuesto } = useRegional()
   const [empresas, setEmpresas] = useState<Empresa[]>([])
   const [oportunidades, setOportunidades] = useState<Oportunidad[]>([])
   const [contactos, setContactos] = useState<Contacto[]>([])
@@ -65,6 +69,7 @@ export function ContratoNuevoDialog({
   const [notas, setNotas] = useState("")
   const [lineas, setLineas] = useState<ContratoLineaBorrador[]>(() => [lineaBorradorVacia()])
   const [enviando, setEnviando] = useState(false)
+  const [errorMonto, setErrorMonto] = useState<ErrorMontoLinea | null>(null)
 
   useEffect(() => {
     if (!open) {
@@ -123,6 +128,7 @@ export function ContratoNuevoDialog({
     setFechaFin("")
     setNotas("")
     setLineas([lineaBorradorVacia()])
+    setErrorMonto(null)
   }
 
   function cerrar() {
@@ -149,7 +155,12 @@ export function ContratoNuevoDialog({
     }
     const validadas = validarLineasBorrador(lineas)
     if ("error" in validadas) {
-      toast.error(validadas.error)
+      if (validadas.key) {
+        setErrorMonto({ key: validadas.key, mensaje: validadas.error })
+        enfocarMontoLinea(validadas.key)
+      } else {
+        toast.error(validadas.error)
+      }
       return
     }
     setEnviando(true)
@@ -194,7 +205,7 @@ export function ContratoNuevoDialog({
             <DialogTitle>Nuevo contrato de servicio recurrente</DialogTitle>
             <DialogDescription>
               Cada mes de vigencia genera una cotización en «Por facturar» con estas líneas. Montos
-              sin IVA.
+              sin {impuesto}.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -302,7 +313,11 @@ export function ContratoNuevoDialog({
             <p className="text-ui-medium">Líneas</p>
             <ContratoLineasEditor
               lineas={lineas}
-              onChange={setLineas}
+              onChange={(siguientes) => {
+                setLineas(siguientes)
+                setErrorMonto(null)
+              }}
+              errorMonto={errorMonto}
               servicios={servicios}
               categorias={categorias}
               disabled={enviando}

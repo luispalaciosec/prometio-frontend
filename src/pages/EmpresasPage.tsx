@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { EmptyState } from "@/components/empty-state"
 import { TableSkeleton, TilesSkeleton } from "@/components/skeleton"
 import { EmpresaAltaDialog } from "@/components/empresas/EmpresaAltaDialog"
@@ -37,6 +38,7 @@ import { Building2 } from "lucide-react"
 const VISTA_KEY = "prometio-empresas-vista"
 
 export function EmpresasPage() {
+  const { nombre_id_fiscal: idFiscal } = useRegional()
   const navigate = useNavigate()
   const [rows, setRows] = useState<Empresa[] | null>(null)
   const [busqueda, setBusqueda] = useState("")
@@ -103,7 +105,7 @@ export function EmpresasPage() {
             id="empresa-busqueda"
             value={busqueda}
             onChange={(event) => setBusqueda(event.target.value)}
-            placeholder="Nombre, web o RUC"
+            placeholder={`Nombre, web o ${idFiscal}`}
           />
         </div>
         <label className="flex items-center gap-2 pb-2 text-ui">
@@ -163,7 +165,7 @@ export function EmpresasPage() {
             <TableRow>
               <TableHead>Nombre</TableHead>
               <TableHead>Web</TableHead>
-              <TableHead>RUC</TableHead>
+              <TableHead>{idFiscal}</TableHead>
               <TableHead>Enriquecida</TableHead>
             </TableRow>
           </TableHeader>

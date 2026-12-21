@@ -220,6 +220,8 @@ export function cargarRegional(
     publicar({ regional: ECUADOR, conocido: true })
     pasado(REINTENTO_MS, () => {
       if (mia === generacion && provisional) {
+        // La lectura compartida de la primera vez puede seguir colgada: el reintento pide una nueva.
+        descartarLecturaCompartida()
         pedir()
           .then((config) => {
             if (mia === generacion) {

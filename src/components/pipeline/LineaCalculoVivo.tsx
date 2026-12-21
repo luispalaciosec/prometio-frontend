@@ -1,3 +1,4 @@
+import { useRegional } from "@/hooks/use-regional"
 import { formatMoney } from "@/lib/regional"
 import type { CalculoLinea } from "@/types/linea-cotizacion"
 
@@ -8,6 +9,7 @@ export function LineaCalculoVivo({
   calculo: CalculoLinea | null
   conProveedor: boolean
 }) {
+  const { nombre_impuesto: impuesto } = useRegional()
   if (!calculo) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -35,7 +37,7 @@ export function LineaCalculoVivo({
         </dd>
       </div>
       <div className="flex justify-between gap-4">
-        <dt className="text-muted-foreground">Subtotal línea (sin IVA)</dt>
+        <dt className="text-muted-foreground">Subtotal línea (sin {impuesto})</dt>
         <dd className="tabular-nums font-medium text-foreground">
           {formatMoney(calculo.subtotal_con_comision)}
         </dd>

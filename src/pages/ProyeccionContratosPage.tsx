@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom"
 import { CalendarX, ChartColumn, Clock, Layers, ReceiptText } from "lucide-react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import type { ContratosOutletContext } from "@/components/contratos/ContratosLayout"
 import { ProyeccionChart } from "@/components/contratos/ProyeccionChart"
 import { EmptyState } from "@/components/empty-state"
@@ -33,6 +34,7 @@ import { cn } from "@/lib/utils"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 
 export function ProyeccionContratosPage() {
+  const { nombre_impuesto: impuesto } = useRegional()
   const { version } = useOutletContext<ContratosOutletContext>()
   const contificoEncendido = useModulo("contifico")
   const [meses, setMeses] = useState("12")
@@ -135,7 +137,7 @@ export function ProyeccionContratosPage() {
                 <KpiCard
                   title="Piso contratado"
                   value={formatMoney(actual.piso_contratado)}
-                  hint="Subtotal sin IVA"
+                  hint={`Subtotal sin ${impuesto}`}
                   icon={Layers}
                   tone="bg-primary/15 text-primary"
                 />

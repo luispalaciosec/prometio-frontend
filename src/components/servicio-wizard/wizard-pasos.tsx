@@ -1,3 +1,4 @@
+import { useRegional } from "@/hooks/use-regional"
 import { useModulo } from "@/hooks/use-modulos"
 import type { ModeloCobro, Pilar, Servicio, ServicioFase } from "@/types/servicio"
 import { MODELO_COBRO_LABELS, PILAR_LABELS } from "@/types/servicio"
@@ -294,6 +295,7 @@ export function PasoConfigFee({
   draft: Servicio
   setDraft: SetDraft
 }) {
+  const { moneda } = useRegional()
   const fee = draft.config_fee ?? {
     monto: 0,
     duracion_minima: 0,
@@ -310,7 +312,7 @@ export function PasoConfigFee({
   return (
     <div className="grid max-w-lg gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="monto">Monto del fee (USD)</Label>
+        <Label htmlFor="monto">Monto del fee ({moneda})</Label>
         <Input
           id="monto"
           type="number"
@@ -418,6 +420,7 @@ export function PasoMargenes({
   setDraft: SetDraft
   defaults: ConfiguracionGeneral | null
 }) {
+  const { nombre_impuesto: impuesto } = useRegional()
   const conContifico = useModulo("contifico")
   return (
     <div className="grid max-w-lg gap-4">
@@ -477,7 +480,7 @@ export function PasoMargenes({
         <CampoAyuda>Techo del mismo rango. No es un valor fijo: es un intervalo.</CampoAyuda>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="precio_base_cliente">Precio de catálogo, sin IVA (opcional)</Label>
+        <Label htmlFor="precio_base_cliente">Precio de catálogo, sin {impuesto} (opcional)</Label>
         <Input
           id="precio_base_cliente"
           type="number"

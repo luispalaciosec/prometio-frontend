@@ -38,6 +38,7 @@ import {
 import { listCategoriasServicio } from "@/lib/config-api"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import { formatDateTime } from "@/lib/datetime-local"
+import { ejemploCiudades } from "@/lib/regional"
 import { prospeccionEnCooldown } from "@/lib/prospeccion-linkedin-cooldown"
 import { useAuthStore } from "@/store/auth-store"
 import type { ProspeccionLinkedinLead } from "@/types/prospeccion-linkedin"
@@ -415,7 +416,7 @@ export function ProspeccionLinkedInPage() {
             id="prospeccion-filtro-ciudad"
             value={filtroCiudad}
             onChange={(event) => setFiltroCiudad(event.target.value)}
-            placeholder="Ej. Quito, Guayaquil…"
+            placeholder={ejemploCiudades()}
           />
         </div>
         <div className="filter-field sm:min-w-48">

@@ -279,6 +279,23 @@ describe("RegionalGate sin respuesta", () => {
     expect(getConfiguracionGeneral).toHaveBeenCalledTimes(2)
   })
 
+  it("tras una primera lectura que nunca responde, el reintento hace una petición nueva en vez de unirse a la colgada", async () => {
+    vi.useFakeTimers()
+    vi.mocked(getConfiguracionGeneral)
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce({ ...PRUEBA_PERU } as unknown as ConfiguracionGeneral)
+    render(
+      <RegionalGate>
+        <Monto />
+      </RegionalGate>,
+    )
+    await act(async () => void vi.advanceTimersByTime(8_100))
+    expect(screen.getByText("$1.234,50")).toBeTruthy()
+    await act(async () => void vi.advanceTimersByTime(15_100))
+    expect(getConfiguracionGeneral).toHaveBeenCalledTimes(2)
+    expect(screen.getByText("S/1,234.50")).toBeTruthy()
+  })
+
   it("cerrar sesión cancela el reintento", async () => {
     vi.useFakeTimers()
     vi.mocked(getConfiguracionGeneral).mockRejectedValue(new Error("x"))
