@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/empty-state"
 import { KindMark } from "@/components/kind-mark"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { useModulo } from "@/hooks/use-modulos"
 import { getSugerenciasInicio } from "@/lib/api/inicio"
 import { rutaEnlaceSugerenciaAsync } from "@/lib/inicio-sugerencias-rutas"
 import {
@@ -50,6 +51,7 @@ function ordenar(sugerencias: SugerenciaInicio[]): SugerenciaInicio[] {
 export function SugerenciasCard() {
   const navigate = useNavigate()
   const reduceMotion = usePrefersReducedMotion()
+  const conLinkedin = useModulo("linkedin")
   const [estado, setEstado] = useState<Estado>("idle")
   const [data, setData] = useState<SugerenciasInicioResponse | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -75,8 +77,16 @@ export function SugerenciasCard() {
 
   const listaSugerencias = data?.sugerencias
   const sugerencias = useMemo(
-    () => (listaSugerencias ? ordenar(listaSugerencias) : []),
-    [listaSugerencias],
+    () =>
+      listaSugerencias
+        ? ordenar(
+            // Un lead de LinkedIn no lleva a ninguna parte si ese módulo está apagado.
+            listaSugerencias.filter(
+              (s) => conLinkedin || (s.tipo !== "lead_linkedin_prioritario" && s.enlace.tipo !== "lead_linkedin"),
+            ),
+          )
+        : [],
+    [listaSugerencias, conLinkedin],
   )
 
   const pulse = !reduceMotion && estado === "cargando"

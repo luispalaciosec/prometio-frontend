@@ -44,6 +44,9 @@ export function DashboardForecast({
   soloLoPropio: boolean
 }) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
+  // Sin facturación (Contífico apagado) lo cerrado sale del CRM, igual que la meta de un vendedor.
+  const cerradoEnCrm = soloLoPropio || metas.medido_con === "ventas_ganadas"
+  const avisarContifico = metas.facturacion_disponible !== false
   const meta = metas.meta_total
   if (meta == null || !metas.fecha_fin) {
     return null
@@ -71,17 +74,17 @@ export function DashboardForecast({
       <div>
         <h2 className="text-section">Forecast contra la meta</h2>
         <p className="mt-1 text-kicker text-muted-foreground">
-          Hasta el {formatDateOnly(metas.fecha_fin)}. {soloLoPropio ? "Lo cerrado en el CRM" : "Lo facturado (Contífico)"}{" "}
-          + lo aceptado sin factura + los fees de contratos que faltan generar + el pipeline abierto
+          Hasta el {formatDateOnly(metas.fecha_fin)}. {cerradoEnCrm ? "Lo cerrado en el CRM" : "Lo facturado (Contífico)"}{" "}
+          + lo aceptado sin factura + los servicios recurrentes que faltan generar + el pipeline abierto
           por su probabilidad. El pipeline no tiene fecha estimada de cierre: cuenta entero en el
           período.
         </p>
       </div>
-      {metas.cerrado_no_disponible ? (
+      {avisarContifico && metas.cerrado_no_disponible ? (
         <p className="rounded-xl bg-warning/10 px-4 py-3 text-kicker text-foreground">
           Contífico no respondió: este forecast no incluye lo ya facturado, así que se ve más bajo de lo real.
         </p>
-      ) : metas.cerrado_truncado ? (
+      ) : avisarContifico && metas.cerrado_truncado ? (
         <p className="rounded-xl bg-warning/10 px-4 py-3 text-kicker text-foreground">
           Contífico devolvió más documentos de los que se leen: lo facturado puede estar incompleto.
         </p>
@@ -104,7 +107,7 @@ export function DashboardForecast({
             <KpiCard
               title="Comprometido"
               value={formatMoney(comprometido)}
-              hint="Cerrado + por facturar + fees, sin pipeline"
+              hint="Cerrado + por facturar + servicios recurrentes, sin pipeline"
               icon={ShieldCheck}
               tone="bg-success/15 text-success"
             />
@@ -168,7 +171,7 @@ export function DashboardForecast({
         open={detalleAbierto}
         onClose={() => setDetalleAbierto(false)}
         montos={{ ...montos, meta }}
-        soloLoPropio={soloLoPropio}
+        soloLoPropio={cerradoEnCrm}
         fechaFin={formatDateOnly(metas.fecha_fin)}
         pipeline={filasPipeline}
         etapas={etapas ?? []}

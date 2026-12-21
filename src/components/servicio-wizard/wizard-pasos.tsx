@@ -1,3 +1,4 @@
+import { useModulo } from "@/hooks/use-modulos"
 import type { ModeloCobro, Pilar, Servicio, ServicioFase } from "@/types/servicio"
 import { MODELO_COBRO_LABELS, PILAR_LABELS } from "@/types/servicio"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
@@ -417,10 +418,11 @@ export function PasoMargenes({
   setDraft: SetDraft
   defaults: ConfiguracionGeneral | null
 }) {
+  const conContifico = useModulo("contifico")
   return (
     <div className="grid max-w-lg gap-4">
       <p className="text-kicker">
-        Si lo dejás en blanco, hereda los valores globales de Márgenes e impuestos. El override es
+        Si lo dejas en blanco, hereda los valores globales de Márgenes e impuestos. El override es
         solo para este servicio.
       </p>
       <div className="flex flex-col gap-2">
@@ -489,11 +491,11 @@ export function PasoMargenes({
           }
         />
         <CampoAyuda>
-          Precio de venta base cuando la línea se cotiza sin proveedor. En fee fijo o recurrente, si lo dejás en
+          Precio de venta base cuando la línea se cotiza sin proveedor. En fee fijo o recurrente, si lo dejas en
           blanco se usa el monto del fee.
         </CampoAyuda>
       </div>
-      {draft.id ? (
+      {draft.id && conContifico ? (
         <div className="flex flex-col gap-2">
           <Label htmlFor="contifico_producto_id">Producto en Contífico (opcional)</Label>
           <Input

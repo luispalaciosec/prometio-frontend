@@ -12,6 +12,7 @@ import { DashboardFacturacionResumen } from "@/components/dashboard/DashboardFac
 import { DashboardForecast } from "@/components/dashboard/DashboardForecast"
 import { DashboardRankingVendedores } from "@/components/dashboard/DashboardRankingVendedores"
 import { DashboardRenovaciones } from "@/components/dashboard/DashboardRenovaciones"
+import { useModulo } from "@/hooks/use-modulos"
 import { useDashboardDatos } from "@/hooks/use-dashboard-datos"
 import { DashboardMetas } from "@/components/dashboard/DashboardMetas"
 import { EmptyState } from "@/components/empty-state"
@@ -59,6 +60,9 @@ export function DashboardPage() {
   const [hasta, setHasta] = useState("")
   const [mesFacturacion, setMesFacturacion] = useState(mesActualEcuador)
   const datos = useDashboardDatos()
+  const conContifico = useModulo("contifico")
+  // Sin Contífico (o si el servidor dice que no hay facturación) no se muestra nada facturado.
+  const facturacionDisponible = conContifico && kpis?.metas?.facturacion_disponible !== false
   const [rangoActividades, setRangoActividades] = useState<{ desde: string; hasta: string } | null>(
     null,
   )
@@ -110,6 +114,7 @@ export function DashboardPage() {
         request={detalleReq}
         onClose={() => setDetalleReq(null)}
         returnFocusRef={returnFocusRef}
+        soloLoPropio={perfil ? esSoloLoPropio(perfil) : true}
       />
       <PageHeader
         title="Dashboard"
@@ -232,6 +237,7 @@ export function DashboardPage() {
             <DashboardMetas
               metas={kpis.metas}
               puedeConfigurar={perfil ? puedeVerEquipo(perfil) : false}
+              soloLoPropio={perfil ? esSoloLoPropio(perfil) : true}
               onAbrirDetalleMeta={(source, previewValor, previewTitulo) =>
                 abrirDetalle({ tarjeta: "meta", previewValor, previewTitulo }, source)
               }
@@ -253,8 +259,9 @@ export function DashboardPage() {
             mes={mesFacturacion}
             onMesChange={setMesFacturacion}
             proyeccion={datos.proyeccion}
+            facturacionDisponible={facturacionDisponible}
           />
-          <DashboardFacturacionHistorial proyeccion={datos.proyeccion} />
+          {facturacionDisponible ? <DashboardFacturacionHistorial proyeccion={datos.proyeccion} /> : null}
           <div className="grid gap-8 lg:grid-cols-2">
             <DashboardRenovaciones />
             <DashboardCotizacionesSeguimiento oportunidades={datos.todasOportunidades} />

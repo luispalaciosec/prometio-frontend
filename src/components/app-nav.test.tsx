@@ -1,0 +1,90 @@
+import { fireEvent, render, screen } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { AppNav } from "@/components/app-nav"
+import { ThemeProvider } from "@/components/theme-provider"
+import type { ClaveModulo } from "@/lib/modulos"
+import { reiniciarModulos } from "@/lib/modulos-store"
+import { esperarConfiguracion } from "@/test/modulos"
+import { useAuthStore } from "@/store/auth-store"
+import type { Perfil } from "@/types/perfil"
+
+const apiFetch = vi.hoisted(() => vi.fn())
+
+vi.mock("@/lib/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api-client")>()),
+  apiFetch,
+}))
+
+const perfil = (equipo: Perfil["equipo"]) =>
+  ({ id: "p1", equipo, nombre_completo: "Ana", email: "a@x.com", rol_ventas: null }) as Perfil
+
+async function montar(config: Record<string, unknown>, equipo: Perfil["equipo"] = "administrativo") {
+  apiFetch.mockImplementation((path: string) => Promise.resolve(path === "/config/general" ? config : []))
+  useAuthStore.setState({ perfil: perfil(equipo) })
+  render(
+    <ThemeProvider defaultTheme="light" storageKey="test-theme">
+      <MemoryRouter>
+        <AppNav />
+      </MemoryRouter>
+    </ThemeProvider>,
+  )
+  await esperarConfiguracion()
+  // Las secciones arrancan cerradas: se abren todas para ver sus enlaces.
+  for (const boton of Array.from(document.querySelectorAll('button[aria-expanded="false"]'))) {
+    fireEvent.click(boton)
+  }
+}
+
+const enlace = (href: string) => document.querySelector(`a[href="${href}"]`)
+
+const OPCIONALES: [ClaveModulo, string][] = [
+  ["linkedin", "/prospeccion-linkedin"],
+  ["contifico", "/facturas"],
+  ["atribucion", "/atribucion"],
+  ["seo", "/seo"],
+  ["tv", "/tv"],
+  ["salud", "/salud"],
+]
+
+describe("AppNav y los módulos apagados", () => {
+  beforeEach(() => {
+    apiFetch.mockReset()
+    reiniciarModulos()
+  })
+
+  it("sin campos de módulo en la configuración el menú completo queda como hoy", async () => {
+    await montar({})
+    for (const [, nombre] of OPCIONALES) {
+      expect(enlace(nombre), nombre).not.toBeNull()
+    }
+    expect(screen.getByText("Salud del sistema")).toBeTruthy()
+    expect(enlace("/auditoria")).not.toBeNull()
+  })
+
+  it.each(OPCIONALES)("con %s apagado desaparece el enlace %s y el resto sigue", async (clave, nombre) => {
+    await montar({ [`modulo_${clave}`]: false })
+    expect(enlace(nombre)).toBeNull()
+    for (const [, otro] of OPCIONALES.filter(([c]) => c !== clave)) {
+      expect(enlace(otro), otro).not.toBeNull()
+    }
+  })
+
+  it("sin ningún módulo de herramientas no queda la sección vacía", async () => {
+    await montar({ modulo_seo: false, modulo_atribucion: false, modulo_tv: false })
+    expect(screen.queryByText("Herramientas")).toBeNull()
+  })
+
+  it("sin Salud del sistema, Auditoría sigue disponible para el administrativo", async () => {
+    await montar({ modulo_salud: false })
+    expect(enlace("/salud")).toBeNull()
+    expect(enlace("/auditoria")).not.toBeNull()
+  })
+
+  it("marketing ve solo lo que está encendido", async () => {
+    await montar({ modulo_seo: false }, "marketing")
+    expect(enlace("/seo")).toBeNull()
+    expect(enlace("/atribucion")).not.toBeNull()
+  })
+})

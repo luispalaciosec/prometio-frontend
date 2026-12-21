@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
 import { usaPilares } from "@/lib/instancia"
+import { useModulo } from "@/hooks/use-modulos"
 import { setUsaPilares } from "@/lib/usa-pilares-store"
 import { useOrgStore } from "@/store/org-store"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
@@ -104,6 +105,7 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 }
 
 export function ParametrosGeneralesPage() {
+  const conLinkedin = useModulo("linkedin")
   const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
   const [original, setOriginal] = useState<ConfiguracionGeneral | null>(null)
   const [form, setForm] = useState<Form | null>(null)
@@ -333,11 +335,13 @@ export function ParametrosGeneralesPage() {
             )}
           </Seccion>
 
-          <Seccion titulo="Prospección en LinkedIn" descripcion="Límites de cada búsqueda en Apify (consumen créditos).">
-            {campoEntero("linkedin_cooldown_horas", "Tiempo mínimo entre una búsqueda y la siguiente. 0 = sin espera.")}
-            {campoEntero("linkedin_max_criterios_por_corrida", "Cuántos criterios activos se usan en cada búsqueda.")}
-            {campoEntero("linkedin_max_perfiles_por_corrida", "Tope de perfiles que trae cada búsqueda.")}
-          </Seccion>
+          {conLinkedin ? (
+            <Seccion titulo="Prospección en LinkedIn" descripcion="Límites de cada búsqueda en Apify (consumen créditos).">
+              {campoEntero("linkedin_cooldown_horas", "Tiempo mínimo entre una búsqueda y la siguiente. 0 = sin espera.")}
+              {campoEntero("linkedin_max_criterios_por_corrida", "Cuántos criterios activos se usan en cada búsqueda.")}
+              {campoEntero("linkedin_max_perfiles_por_corrida", "Tope de perfiles que trae cada búsqueda.")}
+            </Seccion>
+          ) : null}
 
           <Seccion titulo="Leads y agenda" descripcion="Cuándo avisar cumpleaños. El reparto de leads tiene su propia pantalla.">
             <p className="text-ui">

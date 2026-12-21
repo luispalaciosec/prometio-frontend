@@ -35,10 +35,13 @@ export function DashboardDetalleModal({
   request,
   onClose,
   returnFocusRef,
+  soloLoPropio = false,
 }: {
   request: DashboardDetalleRequest | null
   onClose: () => void
   returnFocusRef: React.RefObject<HTMLElement | null>
+  /** Vendedor: su meta siempre se mide con sus ventas, sin etiqueta aparte. */
+  soloLoPropio?: boolean
 }) {
   const open = request != null
   const reduceMotion = usePrefersReducedMotion()
@@ -128,7 +131,7 @@ export function DashboardDetalleModal({
               </Button>
             </div>
           ) : detalle ? (
-            <ContenidoDetalle detalle={detalle} />
+            <ContenidoDetalle detalle={detalle} soloLoPropio={soloLoPropio} />
           ) : null}
         </div>
       </DialogContent>
@@ -136,7 +139,7 @@ export function DashboardDetalleModal({
   )
 }
 
-function ContenidoDetalle({ detalle }: { detalle: DashboardDetalle }) {
+function ContenidoDetalle({ detalle, soloLoPropio }: { detalle: DashboardDetalle; soloLoPropio: boolean }) {
   if (detalle.tarjeta === "meta" && detalle.meta == null) {
     return (
       <EmptyState
@@ -176,15 +179,24 @@ function ContenidoDetalle({ detalle }: { detalle: DashboardDetalle }) {
 
   return (
     <div className="space-y-6">
-      {detalle.meta ? <MetaBloque meta={detalle.meta} /> : null}
+      {detalle.meta ? <MetaBloque meta={detalle.meta} soloLoPropio={soloLoPropio} /> : null}
       <DashboardDetalleTabla filas={detalle.filas} />
       <Desglose detalle={detalle} />
     </div>
   )
 }
 
-function MetaBloque({ meta }: { meta: NonNullable<DashboardDetalle["meta"]> }) {
+function MetaBloque({
+  meta,
+  soloLoPropio,
+}: {
+  meta: NonNullable<DashboardDetalle["meta"]>
+  soloLoPropio: boolean
+}) {
   const pct = meta.avance_pct ?? 0
+  const medidoConVentas = !soloLoPropio && meta.medido_con === "ventas_ganadas"
+  // Sin facturación disponible (Contífico apagado) no hay nada que "no haya respondido".
+  const avisarContifico = meta.facturacion_disponible !== false
   const facturacion = meta.fuente_cerrado === "contifico"
   const monto = (valor: number | null) => (valor == null ? "No disponible" : formatMoney(valor))
   return (
@@ -193,6 +205,7 @@ function MetaBloque({ meta }: { meta: NonNullable<DashboardDetalle["meta"]> }) {
         {etiquetaPeriodo(meta.periodo_tipo)} · {formatDateOnly(meta.fecha_inicio)} –{" "}
         {formatDateOnly(meta.fecha_fin)}
       </p>
+      {medidoConVentas ? <p className="text-kicker text-muted-foreground">Medido con ventas ganadas</p> : null}
       <div className="h-2 overflow-hidden rounded-full bg-muted">
         <div
           className="h-full rounded-full bg-success transition-[width]"
@@ -219,9 +232,9 @@ function MetaBloque({ meta }: { meta: NonNullable<DashboardDetalle["meta"]> }) {
           CRM del período, que suman {formatMoney(meta.cerrado_crm ?? 0)}: pueden no coincidir con lo facturado.
         </p>
       ) : null}
-      {meta.cerrado_no_disponible ? (
+      {avisarContifico && meta.cerrado_no_disponible ? (
         <p className="text-kicker text-destructive">Contífico no respondió: lo facturado no está disponible.</p>
-      ) : meta.cerrado_truncado ? (
+      ) : avisarContifico && meta.cerrado_truncado ? (
         <p className="text-kicker text-warning">Puede faltar facturación: Contífico devolvió más documentos de los que se leen.</p>
       ) : null}
     </div>

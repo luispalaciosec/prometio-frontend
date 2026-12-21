@@ -183,7 +183,7 @@ export function TvPanelPage() {
               title="Meta del mes"
               value={metaPct}
               hint={
-                kpis?.metas.cerrado_no_disponible
+                kpis?.metas.cerrado_no_disponible && kpis.metas.facturacion_disponible !== false
                   ? "Facturación no disponible (Contífico)"
                   : kpis?.metas.meta_total != null
                     ? `${formatMoney(kpis.metas.valor_cerrado_total ?? 0)} de ${formatMoney(kpis.metas.meta_total)}`

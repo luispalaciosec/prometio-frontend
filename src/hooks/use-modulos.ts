@@ -49,3 +49,9 @@ export function useModulosCarga(): { conocido: boolean; fallo: boolean } {
   const { conocido, fallo } = useSnapshotModulos()
   return { conocido, fallo }
 }
+
+/** Separar la facturación de medios solo tiene sentido si además hay facturación (Contífico). */
+export function useFacturacionMedios(): boolean {
+  const modulos = useModulos()
+  return modulos.medios && modulos.contifico
+}

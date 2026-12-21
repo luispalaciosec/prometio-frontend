@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useEffect, useMemo, useState } from "react"
 
+import { useModulo } from "@/hooks/use-modulos"
 import { CopyBlock } from "@/components/conectores/CopyBlock"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,7 @@ import {
 } from "@/lib/formulario-web-urls"
 
 export function EmbedTab() {
+  const conMedicion = useModulo("medicion_ads")
   const urls = useMemo(
     () => ({
       widget: widgetScriptUrl(),
@@ -113,14 +115,20 @@ export function EmbedTab() {
       <section className="space-y-3 surface-card p-4">
         <h2 className="text-section">hCaptcha</h2>
         <p className="text-kicker">
-          Site key pública embebida en el widget. El secret key y el estado de Meta/GA4 están en{" "}
-          <Link
-            to="/configuracion/formulario-web?tab=medicion"
-            className="text-ui-medium underline-offset-4 hover:underline"
-          >
-            Medición
-          </Link>
-          .
+          {conMedicion ? (
+            <>
+              Site key pública embebida en el widget. El secret key y el estado de Meta/GA4 están en{" "}
+              <Link
+                to="/configuracion/formulario-web?tab=medicion"
+                className="text-ui-medium underline-offset-4 hover:underline"
+              >
+                Medición
+              </Link>
+              .
+            </>
+          ) : (
+            "Site key pública embebida en el widget."
+          )}
         </p>
         <p className="break-all font-mono text-ui">{siteKey}</p>
       </section>

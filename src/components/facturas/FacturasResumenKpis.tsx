@@ -2,6 +2,7 @@ import { Building2, Megaphone, Receipt } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { DashboardKpiTrigger } from "@/components/dashboard/DashboardKpiTrigger"
+import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { KpiCard } from "@/components/kpi-card"
 import { formatMoney } from "@/lib/costo-interno"
 import type { FacturasResumen } from "@/types/factura"
@@ -36,12 +37,24 @@ export function FacturasResumenKpis({
   /** Tarjeta adicional al final de la grilla (p. ej. pendiente por facturar en el dashboard). */
   extra?: ReactNode
 }) {
+  const conMedios = useFacturacionMedios()
+
   function abrir(tipo: FacturasResumenKpiTipo, ariaLabel: string, card: ReactNode) {
     return envolver(clickable, ariaLabel, () => onKpiClick?.(tipo), card)
   }
 
   return (
-    <div className={extra ? "grid gap-4 sm:grid-cols-2 2xl:grid-cols-4" : "grid gap-4 sm:grid-cols-3"}>
+    <div
+      className={
+        !conMedios
+          ? extra
+            ? "grid gap-4 sm:grid-cols-2"
+            : "grid gap-4 sm:grid-cols-1"
+          : extra
+            ? "grid gap-4 sm:grid-cols-2 2xl:grid-cols-4"
+            : "grid gap-4 sm:grid-cols-3"
+      }
+    >
       {abrir(
         "total",
         "Ver facturación total en Facturas",
@@ -53,7 +66,7 @@ export function FacturasResumenKpis({
           tone="bg-primary/10 text-primary"
         />,
       )}
-      {abrir(
+      {conMedios ? abrir(
         "agencia",
         "Ver facturación agencia en Facturas",
         <KpiCard
@@ -63,8 +76,8 @@ export function FacturasResumenKpis({
           icon={Building2}
           tone="bg-success/10 text-success"
         />,
-      )}
-      {abrir(
+      ) : null}
+      {conMedios ? abrir(
         "medios",
         "Ver facturación medios en Facturas",
         <KpiCard
@@ -78,7 +91,7 @@ export function FacturasResumenKpis({
           icon={Megaphone}
           tone="bg-highlight/15 text-highlight"
         />,
-      )}
+      ) : null}
       {extra}
     </div>
   )

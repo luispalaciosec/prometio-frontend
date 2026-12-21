@@ -42,4 +42,29 @@ describe("TvFinancieroFila", () => {
     render(<TvFinancieroFila datos={null} contificoDisponible />)
     expect(screen.getByText("Facturación por pilar")).toBeTruthy()
   })
+
+  describe("sin facturación (Contífico apagado)", () => {
+    const sinFacturacion = {
+      cuenta_verificada: null,
+      facturado_mes_actual: null,
+      pendiente_por_facturar_aproximado: 200,
+      cotizaciones_pendientes_aproximado: 300,
+      facturacion_por_pilar: null,
+      facturacion_disponible: false,
+    } as unknown as TvFinanciero
+
+    it("no muestra lo facturado ni habla de Contífico, y no falla con nulos", () => {
+      render(<TvFinancieroFila datos={sinFacturacion} contificoDisponible />)
+      expect(screen.queryByText("Facturado mes")).toBeNull()
+      expect(screen.queryByText(/Contífico/)).toBeNull()
+      expect(screen.getByText("Pendiente por facturar")).toBeTruthy()
+      expect(screen.getByText("Cotizaciones pendientes")).toBeTruthy()
+    })
+
+    it("sin el campo nuevo todo se ve como hoy", () => {
+      render(<TvFinancieroFila datos={base} contificoDisponible />)
+      expect(screen.getByText("Facturado mes")).toBeTruthy()
+      expect(screen.getByText("Sin IVA · Contífico")).toBeTruthy()
+    })
+  })
 })

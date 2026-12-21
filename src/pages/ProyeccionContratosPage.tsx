@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import type { ContratosOutletContext } from "@/components/contratos/ContratosLayout"
 import { ProyeccionChart } from "@/components/contratos/ProyeccionChart"
 import { EmptyState } from "@/components/empty-state"
+import { useModulo } from "@/hooks/use-modulos"
 import { KpiCard } from "@/components/kpi-card"
 import { DashboardSkeleton } from "@/components/skeleton"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -33,6 +34,7 @@ import type { ProyeccionMes } from "@/types/contrato-recurrente"
 
 export function ProyeccionContratosPage() {
   const { version } = useOutletContext<ContratosOutletContext>()
+  const contificoEncendido = useModulo("contifico")
   const [meses, setMeses] = useState("12")
   const [mesesAtras, setMesesAtras] = useState("3")
   const [conContifico, setConContifico] = useState(false)
@@ -45,7 +47,7 @@ export function ProyeccionContratosPage() {
     void getProyeccion({
       meses: Number(meses),
       meses_atras: Number(mesesAtras),
-      incluir_contifico: conContifico,
+      incluir_contifico: contificoEncendido && conContifico,
     })
       .then((data) => {
         if (!cancelled) {
@@ -66,7 +68,7 @@ export function ProyeccionContratosPage() {
     return () => {
       cancelled = true
     }
-  }, [meses, mesesAtras, conContifico, version])
+  }, [meses, mesesAtras, conContifico, contificoEncendido, version])
 
   const mesActual = `${mesActualEcuador()}-01`
   const actual = rows?.find((row) => row.periodo.slice(0, 10) === mesActual) ?? null
@@ -104,15 +106,17 @@ export function ProyeccionContratosPage() {
             </SelectContent>
           </Select>
         </div>
-        <label className="flex items-center gap-2 self-end pb-2 text-ui">
-          <Checkbox
-            checked={conContifico}
-            disabled={cargando}
-            onCheckedChange={(value) => setConContifico(value === true)}
-          />
-          Comparar con lo facturado en Contífico
-          <span className="text-kicker">(lento)</span>
-        </label>
+        {contificoEncendido ? (
+          <label className="flex items-center gap-2 self-end pb-2 text-ui">
+            <Checkbox
+              checked={conContifico}
+              disabled={cargando}
+              onCheckedChange={(value) => setConContifico(value === true)}
+            />
+            Comparar con lo facturado en Contífico
+            <span className="text-kicker">(lento)</span>
+          </label>
+        ) : null}
       </div>
       {rows == null || (cargando && rows.length === 0) ? (
         <DashboardSkeleton />

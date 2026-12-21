@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
+import { useModulo } from "@/hooks/use-modulos"
 import { ContactoRecorrido } from "@/components/contactos/ContactoRecorrido"
 import { EliminarDatosContacto } from "@/components/contactos/EliminarDatosContacto"
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
@@ -42,6 +43,7 @@ export function ContactoPage() {
   const [searchParams] = useSearchParams()
   const reportar = searchParams.get("reportar")
   const perfil = useAuthStore((state) => state.perfil)
+  const conLinkedin = useModulo("linkedin")
   const esAdmin = perfil?.equipo === "administrativo"
   const [contacto, setContacto] = useState<Contacto | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -246,7 +248,7 @@ export function ContactoPage() {
                 ))}
               </SelectContent>
             </Select>
-            {contacto.linkedin_url ? (
+            {contacto.linkedin_url && conLinkedin ? (
               <Button type="button" disabled={enriqueciendo} onClick={() => void enriquecer()}>
                 {enriqueciendo ? "Enriqueciendo…" : "Enriquecer"}
               </Button>

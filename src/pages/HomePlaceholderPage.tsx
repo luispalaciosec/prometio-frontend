@@ -2,10 +2,12 @@ import { Link } from "react-router-dom"
 
 import { PrometioLogo } from "@/components/prometio-logo"
 import { Button } from "@/components/ui/button"
+import { useModulo } from "@/hooks/use-modulos"
 import { useAuthStore } from "@/store/auth-store"
 
 export function HomePlaceholderPage() {
   const perfil = useAuthStore((state) => state.perfil)
+  const conSeo = useModulo("seo")
   const user = useAuthStore((state) => state.user)
   const isAdmin = perfil?.equipo === "administrativo"
   const isVentas = perfil?.equipo === "administrativo" || perfil?.equipo === "ventas"
@@ -30,7 +32,7 @@ export function HomePlaceholderPage() {
             <Link to="/configuracion">Ir a Configuración</Link>
           </Button>
         ) : null}
-        {isMarketing && !isAdmin ? (
+        {isMarketing && !isAdmin && conSeo ? (
           <Button asChild>
             <Link to="/seo">Ir a SEO</Link>
           </Button>

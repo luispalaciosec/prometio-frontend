@@ -50,6 +50,10 @@ export type MetasComerciales = {
   cerrado_no_disponible?: boolean
   /** Contífico devolvió más documentos que el tope de lectura: el cerrado puede estar incompleto. */
   cerrado_truncado?: boolean
+  /** Con qué se mide la meta de la empresa. Ausente = facturación (el servidor aún no lo informa). */
+  medido_con?: "facturacion" | "ventas_ganadas"
+  /** `false` cuando no hay facturación que consultar (Contífico apagado). Ausente = disponible. */
+  facturacion_disponible?: boolean
 }
 
 /** Cotizaciones en `por_facturar`: subtotal sin IVA. Estado actual, no depende del rango. */

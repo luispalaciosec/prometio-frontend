@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { useModulo } from "@/hooks/use-modulos"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import {
@@ -29,6 +30,7 @@ export function HistorialPreciosDialog({
   servicioNombre: string
   mapeado: boolean
 }) {
+  const conContifico = useModulo("contifico")
   const [open, setOpen] = useState(false)
   const [cargando, setCargando] = useState(false)
   const [data, setData] = useState<HistorialPreciosResponse | null>(null)
@@ -57,6 +59,11 @@ export function HistorialPreciosDialog({
     } finally {
       setCargando(false)
     }
+  }
+
+  // El histórico sale de las facturas de Contífico: apagado, no hay nada que ofrecer.
+  if (!conContifico) {
+    return null
   }
 
   return (

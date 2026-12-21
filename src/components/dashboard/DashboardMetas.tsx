@@ -32,14 +32,20 @@ function avanceLabel(pct: number | null | undefined): string {
 export function DashboardMetas({
   metas,
   puedeConfigurar,
+  soloLoPropio = false,
   onAbrirDetalleMeta,
 }: {
   metas: MetasComerciales
   puedeConfigurar: boolean
+  /** Vendedor: su meta siempre se mide con sus ventas, sin etiqueta aparte. */
+  soloLoPropio?: boolean
   onAbrirDetalleMeta: (source: HTMLButtonElement, previewValor: string, previewTitulo: string) => void
 }) {
   const hayTotal = metas.meta_total != null
   const hayVendedores = metas.por_vendedor.length > 0
+  const medidoConVentas = !soloLoPropio && metas.medido_con === "ventas_ganadas"
+  // Sin facturación disponible (Contífico apagado) no hay nada que "no haya respondido".
+  const avisarContifico = metas.facturacion_disponible !== false
   const periodo =
     metas.periodo_tipo && metas.fecha_inicio && metas.fecha_fin
       ? `${etiquetaPeriodo(metas.periodo_tipo)} · ${formatDateOnly(metas.fecha_inicio)} – ${formatDateOnly(metas.fecha_fin)}`
@@ -51,6 +57,7 @@ export function DashboardMetas({
         <div>
           <h2 className="text-section">Meta comercial</h2>
           {periodo ? <p className="mt-1 text-kicker">{periodo}. El rango del dashboard no cambia este período.</p> : null}
+          {medidoConVentas ? <p className="mt-1 text-kicker text-muted-foreground">Medido con ventas ganadas</p> : null}
         </div>
         {puedeConfigurar && (hayTotal || hayVendedores) ? (
           <Link to="/configuracion/meta-comercial" className="text-ui-medium underline-offset-4 hover:underline">
@@ -64,8 +71,8 @@ export function DashboardMetas({
           title="Sin meta vigente"
           body={
             puedeConfigurar
-              ? "No hay una meta que cubra hoy. Cargá la de la agencia o la de cada vendedor."
-              : "Cuando te asignen una meta para este período, el avance aparece acá."
+              ? "No hay una meta que cubra hoy. Carga la de la agencia o la de cada vendedor."
+              : "Cuando te asignen una meta para este período, el avance aparece aquí."
           }
           action={
             puedeConfigurar ? (
@@ -102,9 +109,9 @@ export function DashboardMetas({
                   title="Cerrado"
                   value={montoOAviso(metas.valor_cerrado_total)}
                   hint={
-                    metas.cerrado_no_disponible
-                      ? "Contífico no respondió. Probá de nuevo en un rato."
-                      : metas.cerrado_truncado
+                    avisarContifico && metas.cerrado_no_disponible
+                      ? "Contífico no respondió. Prueba de nuevo en un rato."
+                      : avisarContifico && metas.cerrado_truncado
                         ? "Puede faltar facturación: Contífico devolvió más documentos de los que se leen."
                         : undefined
                   }

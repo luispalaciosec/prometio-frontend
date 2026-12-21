@@ -47,6 +47,7 @@ export function DashboardFacturacionResumen({
   mes,
   onMesChange,
   proyeccion,
+  facturacionDisponible = true,
 }: {
   pendiente: PendientePorFacturar
   /** `YYYY-MM` */
@@ -54,16 +55,20 @@ export function DashboardFacturacionResumen({
   onMesChange: (mes: string) => void
   /** null = cargando. */
   proyeccion: ProyeccionMes[] | null
+  /** Sin facturación (Contífico apagado) no hay total facturado: solo contratos y lo pendiente. */
+  facturacionDisponible?: boolean
 }) {
   const navigate = useNavigate()
   const [resumen, setResumen] = useState<FacturasResumen | null>(null)
   const [error, setError] = useState(false)
 
+  // Sin facturación, cualquier mes se ve como una proyección: contratos y pendiente por facturar.
   const esFuturo = mes > MES_ACTUAL
+  const esProyeccion = esFuturo || !facturacionDisponible
   const fees = proyeccion?.find((row) => row.periodo.slice(0, 7) === mes) ?? null
 
   useEffect(() => {
-    if (esFuturo) {
+    if (esProyeccion) {
       return
     }
     let cancelled = false
@@ -83,7 +88,7 @@ export function DashboardFacturacionResumen({
     return () => {
       cancelled = true
     }
-  }, [mes, esFuturo])
+  }, [mes, esProyeccion])
 
   function irAFacturas() {
     navigate("/facturas#lista-facturas")
@@ -113,11 +118,15 @@ export function DashboardFacturacionResumen({
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-section">
-          {esFuturo ? `Por facturar en ${nombreMes(mes)}` : `Facturación · ${nombreMes(mes)}`}
+          {esFuturo
+            ? `Por facturar en ${nombreMes(mes)}`
+            : !facturacionDisponible
+              ? `Contratos y por facturar · ${nombreMes(mes)}`
+              : `Facturación · ${nombreMes(mes)}`}
         </h2>
         <p className="mt-1 max-w-3xl text-kicker text-muted-foreground">
-          {esFuturo
-            ? "Proyección sin IVA. Lo único que tiene mes asignado son los contratos de fee recurrente; las cotizaciones sueltas aceptadas van en «Pendiente por facturar» hasta que se facturen."
+          {esProyeccion
+            ? "Proyección sin IVA. Lo único que tiene mes asignado son los contratos de servicio recurrente; las cotizaciones sueltas aceptadas van en «Pendiente por facturar» hasta que se facturen."
             : `${mes === MES_ACTUAL ? "Mes en curso (Ecuador)" : "Mes completo"}, sin IVA — mismo criterio que Negocios → Facturas.`}
         </p>
       </div>
@@ -139,7 +148,7 @@ export function DashboardFacturacionResumen({
     </div>
   )
 
-  if (esFuturo) {
+  if (esProyeccion) {
     const sinContratos = proyeccion != null && (fees?.piso_contratado ?? 0) === 0
     return (
       <section className="space-y-3">
@@ -151,7 +160,7 @@ export function DashboardFacturacionResumen({
             <EmptyState
               icon={Repeat}
               title={`Nada contratado para ${nombreMes(mes)}`}
-              body="No hay contratos de fee recurrente vigentes ese mes. Cargalos en Contratos y aparecen acá."
+              body="No hay contratos de servicio recurrente vigentes ese mes. Cárgalos en Contratos y aparecen aquí."
               action={
                 <Link to="/contratos" className="text-ui-medium underline-offset-4 hover:underline">
                   Ir a Contratos
@@ -219,7 +228,7 @@ export function DashboardFacturacionResumen({
           <EmptyState
             icon={Receipt}
             title="Sin resumen de facturación"
-            body="No se pudo cargar el total del mes. Revisá Facturas o permisos de Contífico."
+            body="No se pudo cargar el total del mes. Revisa Facturas o los permisos de Contífico."
             className="sm:col-span-1 2xl:col-span-3"
           />
         </div>
@@ -233,7 +242,7 @@ export function DashboardFacturacionResumen({
       ) : null}
       {fees && fees.piso_contratado > 0 ? (
         <p className="text-kicker">
-          Fees recurrentes del mes:{" "}
+          Servicios recurrentes del mes:{" "}
           <span className="text-ui-medium tabular-nums text-foreground">
             {formatMoney(fees.piso_contratado)}
           </span>{" "}

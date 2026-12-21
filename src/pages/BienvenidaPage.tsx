@@ -71,7 +71,7 @@ function bloquesDe(data: Inicio): Bloque[] {
         : metas.valor_cerrado_total == null
           ? "—"
           : formatMoney(metas.valor_cerrado_total),
-      hint: metas.cerrado_no_disponible
+      hint: metas.cerrado_no_disponible && metas.facturacion_disponible !== false
         ? "Facturación no disponible (Contífico)"
         : hayMeta
           ? `${formatMoney(metas.valor_cerrado_total ?? 0)} de ${formatMoney(metas.meta_total ?? 0)}`

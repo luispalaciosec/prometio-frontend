@@ -18,6 +18,7 @@ import {
   resolveFacturasPeriodoBounds,
   type FacturasPeriodoModo,
 } from "@/lib/api/factura"
+import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { createClienteMedios, listClientesMedios } from "@/lib/config-api"
 import { formatMoney } from "@/lib/costo-interno"
 import { cn } from "@/lib/utils"
@@ -96,7 +97,9 @@ function SortableHead({
 export function FacturasPage() {
   const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
   const perfil = useAuthStore((state) => state.perfil)
+  const conMedios = useFacturacionMedios()
   const esAdmin = perfil?.equipo === "administrativo"
+  const puedeGestionarMedios = esAdmin && conMedios
 
   const [periodo, setPeriodo] = useState(periodoFacturasInicial)
   const [cliente, setCliente] = useState("")
@@ -151,10 +154,13 @@ export function FacturasPage() {
   }, [periodoSig])
 
   useEffect(() => {
+    if (!conMedios) {
+      return
+    }
     void listClientesMedios()
       .then((items) => setMediosRucs(new Set(items.map((row) => row.ruc))))
       .catch(() => setMediosRucs(new Set()))
-  }, [resumen?.clientes_medios_configurados, mediosDialogOpen])
+  }, [conMedios, resumen?.clientes_medios_configurados, mediosDialogOpen])
 
   useEffect(() => {
     if (window.location.hash !== "#lista-facturas") {
@@ -253,7 +259,7 @@ export function FacturasPage() {
     return `No hay facturas FAC en Contífico en ${cuando}.`
   }
 
-  const avisoMediosSinConfig = (resumen?.clientes_medios_configurados ?? 0) === 0
+  const avisoMediosSinConfig = conMedios && (resumen?.clientes_medios_configurados ?? 0) === 0
 
   return (
     <>
@@ -261,7 +267,7 @@ export function FacturasPage() {
         title="Facturas"
         description="Facturas electrónicas (FAC) emitidas en Contífico. Montos sin IVA. Solo lectura — la emisión desde prometIO sigue diferida."
         action={
-          esAdmin ? (
+          puedeGestionarMedios ? (
             <Button type="button" variant="outline" size="sm" onClick={() => setMediosDialogOpen(true)}>
               <Settings2 className="size-4" strokeWidth={1.75} />
               Clientes de medios
@@ -487,7 +493,7 @@ export function FacturasPage() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex flex-wrap items-center justify-end gap-1">
-                        {esAdmin && ruc && !yaMedios ? (
+                        {puedeGestionarMedios && ruc && !yaMedios ? (
                           <Button
                             type="button"
                             variant="ghost"
@@ -551,7 +557,7 @@ export function FacturasPage() {
         </div>
       )}
 
-      {esAdmin ? (
+      {puedeGestionarMedios ? (
         <ClientesMediosDialog
           open={mediosDialogOpen}
           onOpenChange={setMediosDialogOpen}

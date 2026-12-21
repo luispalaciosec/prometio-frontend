@@ -6,6 +6,7 @@ import { Users } from "lucide-react"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
+import { useModulo } from "@/hooks/use-modulos"
 import { ApiError } from "@/lib/api-client"
 import {
   desactivarPerfil,
@@ -92,6 +93,8 @@ function editarDe(row: PerfilDetalle): EditarDraft {
 export function UsuariosPage() {
   const navigate = useNavigate()
   const perfilActual = useAuthStore((state) => state.perfil)
+  // El equipo Marketing solo tiene sentido si queda algo de marketing encendido.
+  const ofreceMarketing = [useModulo("seo"), useModulo("atribucion"), useModulo("medicion_ads")].some(Boolean)
   const [rows, setRows] = useState<PerfilListado[] | null>(null)
   const [filtroEquipo, setFiltroEquipo] = useState<string>("all")
   const [invitarOpen, setInvitarOpen] = useState(false)
@@ -376,7 +379,7 @@ export function UsuariosPage() {
                 <SelectContent>
                   <SelectItem value="administrativo">Administrativo</SelectItem>
                   <SelectItem value="ventas">Ventas</SelectItem>
-                  <SelectItem value="marketing">Marketing</SelectItem>
+                  {ofreceMarketing ? <SelectItem value="marketing">Marketing</SelectItem> : null}
               <SelectItem value="proveedores">Analista de proveedores</SelectItem>
                 </SelectContent>
               </Select>
@@ -461,7 +464,9 @@ export function UsuariosPage() {
                   <SelectContent>
                     <SelectItem value="administrativo">Administrativo</SelectItem>
                     <SelectItem value="ventas">Ventas</SelectItem>
-                    <SelectItem value="marketing">Marketing</SelectItem>
+                    {ofreceMarketing || editar?.equipo === "marketing" ? (
+                      <SelectItem value="marketing">Marketing</SelectItem>
+                    ) : null}
               <SelectItem value="proveedores">Analista de proveedores</SelectItem>
                   </SelectContent>
                 </Select>

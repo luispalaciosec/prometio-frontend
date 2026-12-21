@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { HomePage } from "@/pages/HomePage"
 import { InicioMarketingPage } from "@/pages/InicioMarketingPage"
+import { apagarModulos, sinConfigurarModulos } from "@/test/modulos"
 import { useAuthStore } from "@/store/auth-store"
 import type { Perfil } from "@/types/perfil"
 
@@ -42,6 +43,7 @@ describe("InicioMarketingPage", () => {
   beforeEach(() => {
     apiFetch.mockReset()
     apiFetch.mockResolvedValue(datos)
+    sinConfigurarModulos()
   })
 
   it("muestra leads, orígenes con nombre legible y campañas", async () => {
@@ -84,10 +86,75 @@ describe("InicioMarketingPage", () => {
   })
 
   it("error de carga ofrece reintentar", async () => {
-    apiFetch.mockRejectedValueOnce(new Error("x"))
+    // Solo falla el primer pedido de este inicio; la lectura de módulos (otra ruta) no se toca.
+    let fallado = false
+    apiFetch.mockImplementation((path: string) => {
+      if (path === "/atribucion/inicio-marketing" && !fallado) {
+        fallado = true
+        return Promise.reject(new Error("x"))
+      }
+      return Promise.resolve(datos)
+    })
     montar()
     fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }))
     expect(await screen.findByText("12")).toBeTruthy()
+  })
+})
+
+describe("InicioMarketingPage con módulos apagados", () => {
+  beforeEach(() => {
+    apiFetch.mockReset()
+    apiFetch.mockResolvedValue(datos)
+  })
+
+  const llamadasA = (ruta: string) => apiFetch.mock.calls.filter(([path]) => path === ruta)
+
+  it("sin módulos apagados muestra los accesos de siempre y la medición", async () => {
+    sinConfigurarModulos()
+    montar("administrativo")
+    expect(await screen.findByText("Medición")).toBeTruthy()
+    expect(screen.getByRole("link", { name: /SEO/ })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /Atribución y públicos/ })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /Formulario web/ })).toBeTruthy()
+  })
+
+  it("sin Atribución no pide los leads y deja los accesos que siguen encendidos", async () => {
+    apagarModulos("atribucion")
+    montar("administrativo")
+    expect(await screen.findByRole("link", { name: /SEO/ })).toBeTruthy()
+    expect(screen.queryByRole("link", { name: /Atribución y públicos/ })).toBeNull()
+    expect(screen.getByRole("link", { name: /Formulario web/ })).toBeTruthy()
+    expect(llamadasA("/atribucion/inicio-marketing")).toHaveLength(0)
+    expect(screen.queryByText("Leads")).toBeNull()
+  })
+
+  it("sin SEO no ofrece el acceso a SEO", async () => {
+    apagarModulos("seo")
+    montar("marketing")
+    expect(await screen.findByText("12")).toBeTruthy()
+    expect(screen.queryByRole("link", { name: /SEO/ })).toBeNull()
+    expect(screen.getByRole("link", { name: /Atribución y públicos/ })).toBeTruthy()
+  })
+
+  it("sin Medición de anuncios no muestra el estado de Meta ni de Google Analytics", async () => {
+    apagarModulos("medicion_ads")
+    montar("administrativo")
+    expect(await screen.findByText("12")).toBeTruthy()
+    expect(screen.queryByText("Medición")).toBeNull()
+    expect(screen.queryByText("Google Analytics 4")).toBeNull()
+  })
+
+  it("con todo apagado el administrativo conserva el formulario web", async () => {
+    apagarModulos("seo", "atribucion", "medicion_ads")
+    montar("administrativo")
+    expect(await screen.findByRole("link", { name: /Formulario web/ })).toBeTruthy()
+    expect(llamadasA("/atribucion/inicio-marketing")).toHaveLength(0)
+  })
+
+  it("con todo apagado marketing ve un aviso y no una pantalla vacía", async () => {
+    apagarModulos("seo", "atribucion", "medicion_ads")
+    montar("marketing")
+    expect(await screen.findByText(/no tiene herramientas de marketing activas/i)).toBeTruthy()
   })
 })
 
