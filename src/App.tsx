@@ -56,6 +56,7 @@ import { HomePage } from "@/pages/HomePage"
 import { LoginPage } from "@/pages/LoginPage"
 import { MarcaPage } from "@/pages/MarcaPage"
 import { ModulosConfigPage } from "@/pages/ModulosConfigPage"
+import { PaisMonedaPage } from "@/pages/PaisMonedaPage"
 import { MargenesConfigPage } from "@/pages/MargenesConfigPage"
 import { ParametrosGeneralesPage } from "@/pages/ParametrosGeneralesPage"
 import { AsignacionLeadsPage } from "@/pages/AsignacionLeadsPage"
@@ -502,6 +503,14 @@ export function AppRoutes() {
           element={
             <AdminRoute>
               <ModulosConfigPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/configuracion/pais"
+          element={
+            <AdminRoute>
+              <PaisMonedaPage />
             </AdminRoute>
           }
         />

@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api-client"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
 import { reiniciarModulos } from "@/lib/modulos-store"
 import { reiniciarUsaPilares } from "@/lib/usa-pilares-store"
+import { PRUEBA_COLOMBIA, sinRegional, usarRegional } from "@/test/regional"
 import { ModulosConfigPage } from "@/pages/ModulosConfigPage"
 import { useAuthStore } from "@/store/auth-store"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
@@ -65,6 +66,27 @@ describe("ModulosConfigPage", () => {
     useAuthStore.setState({ perfil: { equipo: "administrativo" } as Perfil, loading: false })
     vi.mocked(getConfiguracionGeneral).mockResolvedValue(cfg())
     vi.mocked(updateParametrosGenerales).mockResolvedValue(cfg())
+  })
+
+  it("con otro país, Contífico sale bloqueado con «Solo para Ecuador»", async () => {
+    usarRegional(PRUEBA_COLOMBIA)
+    try {
+      montar()
+      await screen.findByRole("switch", { name: "SEO" })
+      const contifico = interruptor("Contífico")
+      expect(contifico.hasAttribute("disabled")).toBe(true)
+      expect(descripcion(contifico)).toContain("Solo para Ecuador")
+      expect(interruptor("SEO").hasAttribute("disabled")).toBe(false)
+    } finally {
+      sinRegional()
+    }
+  })
+
+  it("con Ecuador, Contífico se puede cambiar", async () => {
+    sinRegional()
+    montar()
+    await screen.findByRole("switch", { name: "SEO" })
+    expect(interruptor("Contífico").hasAttribute("disabled")).toBe(false)
   })
 
   it("un vendedor no ve la página", async () => {
