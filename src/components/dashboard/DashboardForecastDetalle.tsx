@@ -164,7 +164,7 @@ export function DashboardForecastDetalle({
           <div className="rounded-xl bg-muted/40 px-4 py-2">
             <FilaCuenta
               label={soloLoPropio ? "Cerrado en el CRM" : "Facturado (Contífico)"}
-              detalle={soloLoPropio ? "Oportunidades ganadas en el período" : "Facturación de la empresa en el período, sin medios"}
+              detalle={soloLoPropio ? "Oportunidades ganadas en el período" : "Facturación de tu empresa en el período, sin medios"}
               monto={montos.cerrado}
             />
             <FilaCuenta

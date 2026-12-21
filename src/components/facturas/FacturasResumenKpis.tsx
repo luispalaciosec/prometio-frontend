@@ -66,9 +66,9 @@ export function FacturasResumenKpis({
       )}
       {conMedios ? abrir(
         "agencia",
-        "Ver facturación de la empresa en Facturas",
+        "Ver facturación de tu empresa en Facturas",
         <KpiCard
-          title="Facturación empresa"
+          title="Facturación propia"
           value={formatMoney(resumen.facturacion_agencia)}
           hint="Clientes fuera de la lista de medios"
           icon={Building2}

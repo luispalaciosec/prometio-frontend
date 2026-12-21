@@ -27,7 +27,7 @@ export function FacturasResumenPanel({
           <div>
             <p className="text-ui-medium">Sin clientes de medios configurados</p>
             <p className="mt-1 text-kicker text-muted-foreground">
-              Todo el monto del período se contabiliza como de la empresa. Configura al menos un RUC en clientes de
+              Todo el monto del período se contabiliza como de tu empresa. Configura al menos un RUC en clientes de
               medios para separar facturación de medios.
             </p>
           </div>

@@ -227,6 +227,10 @@
   .text-kicker {
     @apply text-[13px] font-normal text-muted-foreground;
   }
+  /* .text-kicker fija su propio color y le ganaba a text-destructive: los errores salían en gris. */
+  .text-kicker.text-destructive {
+    @apply text-destructive;
+  }
   .text-micro {
     @apply text-[12px] font-medium tracking-wide text-muted-foreground;
   }

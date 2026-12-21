@@ -87,7 +87,7 @@ export function MetaComercialPage() {
 
   function nombreAlcance(perfilId: string | null): string {
     if (!perfilId) {
-      return "Empresa"
+      return "Toda la empresa"
     }
     return vendedores.find((row) => row.id === perfilId)?.nombre_completo ?? "Vendedor"
   }
@@ -267,10 +267,10 @@ export function MetaComercialPage() {
                   onValueChange={(value) => setAlta((prev) => (prev ? { ...prev, alcance: value } : prev))}
                 >
                   <SelectTrigger id="meta-alcance">
-                    <SelectValue placeholder="Empresa o vendedor" />
+                    <SelectValue placeholder="Toda la empresa o un vendedor" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={AGENCIA}>Empresa</SelectItem>
+                    <SelectItem value={AGENCIA}>Toda la empresa</SelectItem>
                     {vendedores.map((row) => (
                       <SelectItem key={row.id} value={row.id}>
                         {row.nombre_completo}

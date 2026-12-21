@@ -228,7 +228,7 @@ function MetaBloque({
       </dl>
       {facturacion ? (
         <p className="text-kicker">
-          La meta de la empresa se mide con lo facturado (sin clientes de medios). La tabla de abajo son los cierres del
+          La meta de tu empresa se mide con lo facturado (sin clientes de medios). La tabla de abajo son los cierres del
           CRM del período, que suman {formatMoney(meta.cerrado_crm ?? 0)}: pueden no coincidir con lo facturado.
         </p>
       ) : null}

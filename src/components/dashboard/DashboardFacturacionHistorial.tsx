@@ -77,7 +77,7 @@ function TooltipHistorial({ active, payload }: { active?: boolean; payload?: Arr
   return (
     <MarcoTooltip>
       <p className="text-ui-medium first-letter:uppercase">{formatPeriodo(`${row.mes}-01`, true)}</p>
-      <p className="text-kicker tabular-nums">{conMedios ? "Empresa" : "Facturado"} {formatMoney(row.agencia)}</p>
+      <p className="text-kicker tabular-nums">{conMedios ? "Propia" : "Facturado"} {formatMoney(row.agencia)}</p>
       {conMedios ? <p className="text-kicker tabular-nums">Medios {formatMoney(row.medios)}</p> : null}
       {row.fees != null ? (
         <p className="text-kicker tabular-nums">Contratos {formatMoney(row.fees)}</p>
@@ -196,7 +196,7 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             <li className="flex items-center gap-1.5 text-kicker">
               <span aria-hidden className="size-2 rounded-full" style={{ background: "var(--primary)" }} />
-              {conMedios ? "Empresa" : "Facturado"}
+              {conMedios ? "Propia" : "Facturado"}
             </li>
             {conMedios ? (
               <li className="flex items-center gap-1.5 text-kicker">

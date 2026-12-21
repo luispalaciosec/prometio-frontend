@@ -176,7 +176,7 @@ export function ProyeccionContratosPage() {
                   <TableHead className="text-right">Por facturar</TableHead>
                   <TableHead className="text-right">Vence en el mes</TableHead>
                   {muestraContifico ? (
-                    <TableHead className="text-right">Facturado por la empresa (Contífico)</TableHead>
+                    <TableHead className="text-right">Facturado por tu empresa (Contífico)</TableHead>
                   ) : null}
                 </TableRow>
               </TableHeader>
