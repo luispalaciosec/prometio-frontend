@@ -7,12 +7,15 @@ export function EstadoCard({
   activo,
   activoLabel,
   inactivoLabel,
+  fallo = false,
 }: {
   titulo: string
   descripcion: string
   activo: boolean | null
   activoLabel: string
   inactivoLabel: string
+  /** La consulta del estado falló: no se sabe si está activo. */
+  fallo?: boolean
 }) {
   return (
     <Card>
@@ -21,7 +24,9 @@ export function EstadoCard({
         <CardDescription className="text-kicker">{descripcion}</CardDescription>
       </CardHeader>
       <CardContent>
-        {activo == null ? (
+        {fallo ? (
+          <p className="text-kicker">No se pudo comprobar</p>
+        ) : activo == null ? (
           <span className="inline-block h-5 w-28 animate-pulse rounded-full bg-muted" aria-hidden />
         ) : activo ? (
           <Badge variant="success">{activoLabel}</Badge>

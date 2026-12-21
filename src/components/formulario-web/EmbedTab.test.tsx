@@ -48,6 +48,14 @@ describe("EmbedTab: estado del captcha sin la pestaña Medición", () => {
     await waitFor(() => expect(screen.getAllByText("Activa")).toHaveLength(1))
   })
 
+  it("si la consulta falla dice que no se pudo comprobar, no que falta el secret", async () => {
+    apagarModulos("medicion_ads")
+    getFormularioMeta.mockRejectedValue(new Error("sin red"))
+    montar()
+    expect(await screen.findByText("No se pudo comprobar")).toBeTruthy()
+    expect(screen.queryByText(/No configurada/)).toBeNull()
+  })
+
   it("con Medición encendida no lo repite: vive en la pestaña Medición", async () => {
     getFormularioMeta.mockResolvedValue(meta(false))
     montar()

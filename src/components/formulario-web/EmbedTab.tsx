@@ -161,7 +161,8 @@ export function EmbedTab() {
           <EstadoCard
             titulo="Verificación del servidor"
             descripcion="Sin la clave secreta, el formulario rechaza todos los envíos."
-            activo={captchaListo === undefined ? null : (captchaListo ?? false)}
+            activo={captchaListo ?? null}
+            fallo={captchaListo === null}
             activoLabel="Activa"
             inactivoLabel="No configurada — el formulario rechaza los envíos"
           />
