@@ -1,3 +1,5 @@
+import { descartarLecturaCompartida } from "@/lib/config-general-compartida"
+
 // Respuesta compartida a «¿la empresa usa pilares?». Vive aparte del hook para que el
 // cierre de sesión y la pantalla de parámetros la actualicen sin importar la capa de API.
 let valor: boolean | null = null
@@ -37,6 +39,7 @@ export function setUsaPilares(nuevo: boolean) {
 export function reiniciarUsaPilares() {
   generacion += 1
   pendiente = null
+  descartarLecturaCompartida()
   valor = null
   avisar()
 }

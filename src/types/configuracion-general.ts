@@ -25,6 +25,15 @@ export type ConfiguracionGeneral = {
   lead_horario_inicio?: number
   lead_horario_fin?: number
   usa_pilares?: boolean
+  /** Módulos por empresa. Ausente (backend sin migración 0109) = encendido. */
+  modulo_seo?: boolean
+  modulo_atribucion?: boolean
+  modulo_medicion_ads?: boolean
+  modulo_linkedin?: boolean
+  modulo_tv?: boolean
+  modulo_medios?: boolean
+  modulo_contifico?: boolean
+  modulo_salud?: boolean
 }
 
 /** Desde la migración 0102, "geografia" ya no es un método: las provincias son reglas de Asignación de leads. */
@@ -57,5 +66,13 @@ export type ParametrosGeneralesUpdate = Partial<
     | "lead_horario_inicio"
     | "lead_horario_fin"
     | "usa_pilares"
+    | "modulo_seo"
+    | "modulo_atribucion"
+    | "modulo_medicion_ads"
+    | "modulo_linkedin"
+    | "modulo_tv"
+    | "modulo_medios"
+    | "modulo_contifico"
+    | "modulo_salud"
   >
 >

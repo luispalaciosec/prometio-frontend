@@ -53,6 +53,7 @@ import { FacturasPage } from "@/pages/FacturasPage"
 import { HomePage } from "@/pages/HomePage"
 import { LoginPage } from "@/pages/LoginPage"
 import { MarcaPage } from "@/pages/MarcaPage"
+import { ModulosConfigPage } from "@/pages/ModulosConfigPage"
 import { MargenesConfigPage } from "@/pages/MargenesConfigPage"
 import { ParametrosGeneralesPage } from "@/pages/ParametrosGeneralesPage"
 import { AsignacionLeadsPage } from "@/pages/AsignacionLeadsPage"
@@ -483,6 +484,14 @@ export default function App() {
               <Route
                 path="/configuracion/linkedin-criterios"
                 element={<Navigate to="/prospeccion-linkedin/configuracion" replace />}
+              />
+              <Route
+                path="/configuracion/modulos"
+                element={
+                  <AdminRoute>
+                    <ModulosConfigPage />
+                  </AdminRoute>
+                }
               />
               <Route
                 path="/configuracion/marca"

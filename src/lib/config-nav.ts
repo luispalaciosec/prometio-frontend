@@ -13,6 +13,7 @@ import {
   ReceiptText,
   Shuffle,
   Target,
+  ToggleRight,
   Users,
   Webhook,
 } from "lucide-react"
@@ -138,6 +139,12 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
   {
     title: "Organización",
     items: [
+      {
+        to: "/configuracion/modulos",
+        label: "Módulos",
+        body: "Enciende solo lo que tu empresa usa; lo apagado desaparece del menú.",
+        icon: ToggleRight,
+      },
       {
         to: "/usuarios",
         label: "Usuarios",
