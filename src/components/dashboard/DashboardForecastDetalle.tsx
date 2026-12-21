@@ -25,7 +25,7 @@ import { etiquetaContacto, etiquetaEmpresa } from "@/lib/api/oportunidad"
 import { formatPeriodo } from "@/lib/contrato-recurrente"
 import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
 import { formatMoney } from "@/lib/costo-interno"
-import type { FilaPipelinePonderado } from "@/lib/dashboard-comercial"
+import { calcularForecast, type FilaPipelinePonderado } from "@/lib/dashboard-comercial"
 import { cn } from "@/lib/utils"
 import type { CotizacionConLineas } from "@/types/cotizacion"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
@@ -48,6 +48,7 @@ function FilaCuenta({
   monto,
   total,
   destacado,
+  informativo,
 }: {
   signo?: string
   label: string
@@ -55,12 +56,15 @@ function FilaCuenta({
   monto: number
   total?: boolean
   destacado?: "bien" | "mal"
+  /** Se muestra, pero no entra en la cuenta. */
+  informativo?: boolean
 }) {
   return (
     <div
       className={cn(
         "flex items-baseline justify-between gap-4 py-2",
         total && "border-t border-border",
+        informativo && "text-muted-foreground",
       )}
     >
       <div className="min-w-0">
@@ -89,6 +93,7 @@ export function DashboardForecastDetalle({
   onClose,
   montos,
   soloLoPropio,
+  incluidoEnCerrado = false,
   fechaFin,
   pipeline,
   etapas,
@@ -99,6 +104,8 @@ export function DashboardForecastDetalle({
   onClose: () => void
   montos: ForecastMontos
   soloLoPropio: boolean
+  /** Sin facturación: por facturar y servicios recurrentes ya están dentro de lo cerrado y no se suman. */
+  incluidoEnCerrado?: boolean
   fechaFin: string
   pipeline: FilaPipelinePonderado[]
   etapas: EtapaPipeline[]
@@ -131,8 +138,7 @@ export function DashboardForecastDetalle({
     }
   }, [open])
 
-  const comprometido = montos.cerrado + montos.porFacturar + montos.fees
-  const forecast = comprometido + montos.pipeline
+  const { comprometido, forecast } = calcularForecast(montos, incluidoEnCerrado)
   const brecha = montos.meta - forecast
   const oppPorId = new Map(oportunidades.map((row) => [row.id, row]))
   const nombreEtapa = (codigo: string) => etapas.find((row) => row.codigo === codigo)?.nombre ?? codigo
@@ -167,18 +173,37 @@ export function DashboardForecastDetalle({
               detalle={soloLoPropio ? "Oportunidades ganadas en el período" : "Facturación de tu empresa en el período, sin medios"}
               monto={montos.cerrado}
             />
-            <FilaCuenta
-              signo="+"
-              label="Por facturar"
-              detalle="Cotizaciones aceptadas que todavía no tienen factura"
-              monto={montos.porFacturar}
-            />
-            <FilaCuenta
-              signo="+"
-              label="Servicios recurrentes por generar"
-              detalle="Contratos de servicio recurrente sin cotización todavía, hasta fin del período"
-              monto={montos.fees}
-            />
+            {incluidoEnCerrado ? (
+              <>
+                <FilaCuenta
+                  label="Por facturar (informativo)"
+                  detalle="Ya incluido en lo cerrado: no se suma"
+                  monto={montos.porFacturar}
+                  informativo
+                />
+                <FilaCuenta
+                  label="Servicios recurrentes por generar (informativo)"
+                  detalle="Ya incluido en lo cerrado: no se suma"
+                  monto={montos.fees}
+                  informativo
+                />
+              </>
+            ) : (
+              <>
+                <FilaCuenta
+                  signo="+"
+                  label="Por facturar"
+                  detalle="Cotizaciones aceptadas que todavía no tienen factura"
+                  monto={montos.porFacturar}
+                />
+                <FilaCuenta
+                  signo="+"
+                  label="Servicios recurrentes por generar"
+                  detalle="Contratos de servicio recurrente sin cotización todavía, hasta fin del período"
+                  monto={montos.fees}
+                />
+              </>
+            )}
             <FilaCuenta label="Comprometido" monto={comprometido} total />
             <FilaCuenta
               signo="+"

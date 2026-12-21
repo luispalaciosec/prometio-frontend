@@ -29,6 +29,24 @@ function montar(m: MetasComerciales, soloLoPropio = false) {
   )
 }
 
+/** Con datos cargados (sin pipeline ni servicios recurrentes) para ver los montos. */
+function montarConDatos(m: MetasComerciales, porFacturar: number, soloLoPropio = false) {
+  render(
+    <DashboardForecast
+      metas={m}
+      pendiente={{ monto: porFacturar, cantidad: 1 }}
+      oportunidades={[]}
+      todasOportunidades={[]}
+      etapas={[]}
+      proyeccion={[]}
+      soloLoPropio={soloLoPropio}
+    />,
+  )
+}
+
+const montoEnKpi = (titulo: string) =>
+  screen.getByText(titulo).closest("button")?.textContent ?? ""
+
 describe("DashboardForecast", () => {
   it("sin campos nuevos habla de lo facturado en Contífico como hoy", () => {
     montar(metas())
@@ -49,5 +67,42 @@ describe("DashboardForecast", () => {
   it("un fallo real de Contífico sigue avisando", () => {
     montar(metas({ cerrado_no_disponible: true }))
     expect(screen.getByText(/Contífico no respondió/)).toBeTruthy()
+  })
+
+  describe("sin facturación (ventas ganadas)", () => {
+    const sinContifico = (extra: Partial<MetasComerciales> = {}) =>
+      metas({ medido_con: "ventas_ganadas", facturacion_disponible: false, valor_cerrado_total: 10_000, ...extra })
+
+    it("no suma lo por facturar: ya está dentro de lo ganado", () => {
+      montarConDatos(sinContifico(), 10_000)
+      expect(montoEnKpi("Comprometido")).toContain("10.000,00")
+      expect(montoEnKpi("Comprometido")).not.toContain("20.000,00")
+      expect(montoEnKpi("Forecast")).toContain("10.000,00")
+      expect(montoEnKpi("Forecast")).not.toContain("20.000,00")
+      expect(screen.getAllByText(/ya incluido en lo cerrado/i).length).toBeGreaterThan(0)
+    })
+
+    it("también para un vendedor", () => {
+      montarConDatos(sinContifico(), 10_000, true)
+      expect(montoEnKpi("Comprometido")).not.toContain("20.000,00")
+    })
+
+    it("la frase de la sección no promete sumar lo aceptado ni los servicios recurrentes", () => {
+      montarConDatos(sinContifico(), 10_000)
+      expect(screen.queryByText(/lo aceptado sin factura/)).toBeNull()
+    })
+  })
+
+  describe("con facturación", () => {
+    it.each([[undefined], [true]])("suma todo como hoy (facturacion_disponible=%s)", (valor) => {
+      montarConDatos(metas({ facturacion_disponible: valor, valor_cerrado_total: 10_000 }), 10_000)
+      expect(montoEnKpi("Comprometido")).toContain("20.000,00")
+      expect(montoEnKpi("Forecast")).toContain("20.000,00")
+    })
+
+    it("un vendedor en Geeks (sin el campo) suma como hoy", () => {
+      montarConDatos(metas({ valor_cerrado_total: 10_000 }), 10_000, true)
+      expect(montoEnKpi("Comprometido")).toContain("20.000,00")
+    })
   })
 })

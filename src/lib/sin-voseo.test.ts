@@ -48,7 +48,7 @@ const VERBOS_ENCLITICOS = [
   "reprogram", "contact", "edit", "escrib", "mir", "segu", "ten", "busc", "pas", "prend", "apag", "activ", "desactiv",
   "reintent", "intent", "ped", "resolv", "defin", "complet", "sub", "baj", "sum", "rest", "list", "filtr", "export", "import",
   "anot", "regist", "confirm", "cancel", "volv", "pedi", "pid", "llam", "respond", "avis", "recarg", "actualiz", "prepar",
-  "compar", "gener", "esper", "decid", "relacion", "vincul", "sac", "quit", "mov", "arrastr", "toc", "clic", "habilit",
+  "compar", "gener", "esper", "decid", "relacion", "vincul", "sac", "quit", "mov", "arrastr", "toc", "clic", "habilit", "lanz",
 ]
 const ENCLITICO = new RegExp(
   `\\b(?:${[...new Set(VERBOS_ENCLITICOS)].join("|")})(?:a|e|i)(?:lo|la|los|las|le|les|me|te|se|nos)\\b`,
@@ -173,7 +173,7 @@ describe("el detector de voseo", () => {
     "Cambiá la etapa", "podés elegir", "tenés que elegir", "querés seguir", "vos decidís", "acá no hay datos", "sabés qué hacer",
     "usás esto", "dejás vacío", "escribís aquí", "decidís vos", "corrés el riesgo", "cargás el archivo", "sumás horas",
     "elegís uno", "necesitás ayuda", "Revisalo", "Ajustalo", "Decile al equipo", "Dejalo así", "Elegilo", "revisala", "Hacelo ya",
-    "Mandale un correo", "Preparalo", "Prepará el envío", "Esperá un momento", "Generá el reporte", "Cerrá la ventana",
+    "Mandale un correo", "Preparalo", "Prepará el envío", "Esperá un momento", "Generá el reporte", "Cerrá la ventana", "Lanzalo cuando la web esté cargada",
   ])("detecta «%s»", (texto) => {
     expect(voseoEn(texto)).not.toEqual([])
   })
@@ -184,7 +184,7 @@ describe("el detector de voseo", () => {
     "Resuelve el conflicto", "Guarda los cambios", "Mira el detalle", "Usa el buscador", "Haz clic", "Pon un nombre", "Di algo",
     "puedes elegir", "tienes que elegir", "quieres seguir", "tú decides", "aquí no hay datos", "sabes qué hacer", "usas esto",
     "dejas vacío", "escribes aquí", "decides tú", "corres el riesgo", "cargas el archivo", "sumas horas", "eliges uno",
-    "Revísalo", "Ajústalo", "Dile al equipo", "Déjalo así", "Elígelo", "Hazlo ya", "Mándale un correo",
+    "Revísalo", "Ajústalo", "Dile al equipo", "Déjalo así", "Elígelo", "Hazlo ya", "Mándale un correo", "Lánzalo cuando la web esté cargada",
     "Se cargará solo", "Usarás el buscador", "Lo revisará el equipo", "Se enviará mañana", "Lo verás aquí", "Habrá cambios",
     "Podrás elegir", "Tendrás acceso", "más, además, detrás, atrás, quizás, jamás", "El país", "Está listo y estás dentro",
     "Así, sí, aquí, ahí, allá, después", "Qué hacer, cómo, dónde", "El interés y el inglés", "Se mostrará después",

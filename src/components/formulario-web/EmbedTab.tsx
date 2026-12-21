@@ -4,8 +4,10 @@ import { useEffect, useMemo, useState } from "react"
 
 import { useModulo } from "@/hooks/use-modulos"
 import { CopyBlock } from "@/components/conectores/CopyBlock"
+import { EstadoCard } from "@/components/formulario-web/EstadoCard"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { getFormularioMeta } from "@/lib/api/formulario-config"
 import {
   FORMULARIO_UTM_KEYS,
   HCAPTCHA_SITE_KEY_RESPALDO,
@@ -47,6 +49,30 @@ export function EmbedTab() {
       activo = false
     }
   }, [])
+
+  // Sin la pestaña Medición, este es el único sitio donde se ve si el captcha puede verificar envíos.
+  // `undefined` = cargando; `null` = no se pudo leer.
+  const [captchaListo, setCaptchaListo] = useState<boolean | null | undefined>(undefined)
+  useEffect(() => {
+    if (conMedicion) {
+      return
+    }
+    let activo = true
+    getFormularioMeta()
+      .then((meta) => {
+        if (activo) {
+          setCaptchaListo(meta.hcaptcha_secret_configurado)
+        }
+      })
+      .catch(() => {
+        if (activo) {
+          setCaptchaListo(null)
+        }
+      })
+    return () => {
+      activo = false
+    }
+  }, [conMedicion])
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -131,6 +157,15 @@ export function EmbedTab() {
           )}
         </p>
         <p className="break-all font-mono text-ui">{siteKey}</p>
+        {conMedicion ? null : (
+          <EstadoCard
+            titulo="Verificación del servidor"
+            descripcion="Sin la clave secreta, el formulario rechaza todos los envíos."
+            activo={captchaListo === undefined ? null : (captchaListo ?? false)}
+            activoLabel="Activa"
+            inactivoLabel="No configurada — el formulario rechaza los envíos"
+          />
+        )}
       </section>
     </div>
   )

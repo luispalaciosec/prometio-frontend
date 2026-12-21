@@ -198,7 +198,7 @@ export function EmpresaPage() {
           <EmptyState
             icon={Sparkles}
             title="Todavía no hay datos"
-            body="El enriquecimiento busca logo, sector y LinkedIn. Lanzalo cuando la web esté cargada."
+            body="El enriquecimiento busca logo, sector y LinkedIn. Lánzalo cuando la web esté cargada."
             action={
               <Button type="button" variant="ghost" size="sm" disabled={enriqueciendo} onClick={() => void enriquecer()}>
                 {enriqueciendo ? "Enriqueciendo…" : "Enriquecer"}
