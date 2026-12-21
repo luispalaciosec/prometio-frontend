@@ -12,7 +12,7 @@ export type ModeloCobro = "por_hora" | "fee_fijo" | "fee_recurrente"
 export const MODELO_COBRO_LABELS: Record<ModeloCobro, string> = {
   por_hora: "Por hora",
   fee_fijo: "Fee fijo",
-  fee_recurrente: "Fee recurrente",
+  fee_recurrente: "Servicio recurrente",
 }
 
 export type ServicioEstado = "borrador" | "activo" | "archivado"

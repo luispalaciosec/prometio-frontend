@@ -19,7 +19,7 @@ import type { Oportunidad } from "@/types/oportunidad"
 const TRAMOS = [
   { key: "cerrado", label: "Cerrado", color: "var(--success)" },
   { key: "porFacturar", label: "Por facturar", color: "var(--warning)" },
-  { key: "fees", label: "Fees por generar", color: "var(--primary)" },
+  { key: "fees", label: "Servicios recurrentes por generar", color: "var(--primary)" },
   { key: "pipeline", label: "Pipeline ponderado", color: "color-mix(in oklab, var(--primary) 35%, transparent)" },
 ] as const
 
@@ -126,7 +126,7 @@ export function DashboardForecast({
             <EmptyState
               icon={TrendingUp}
               title="Sin nada proyectado"
-              body="Todavía no hay facturado, fees ni pipeline abierto para este período."
+              body="Todavía no hay facturado, servicios recurrentes ni pipeline abierto para este período."
             />
           ) : (
             <div className="space-y-2 surface-card p-4 sm:p-5">

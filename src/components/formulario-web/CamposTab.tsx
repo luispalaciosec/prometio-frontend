@@ -153,7 +153,7 @@ export function CamposTab() {
 
     const opciones = draft.tipo === "select" ? parseOpciones(draft.opcionesTexto) : null
     if (draft.tipo === "select" && !opciones) {
-      toast.error("Agregá al menos una opción para el select.")
+      toast.error("Agrega al menos una opción para el select.")
       return
     }
 
@@ -237,7 +237,7 @@ export function CamposTab() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-prose text-kicker">
           <span className="text-ui-medium">Nombre completo</span> es fijo en el widget (siempre
-          requerido). El resto lo define acá y lo consume{" "}
+          requerido). El resto lo define aquí y lo consume{" "}
           <span className="font-mono text-micro">GET /formulario/campos</span>.
         </p>
         <Button type="button" onClick={abrirNuevo}>
@@ -338,7 +338,7 @@ export function CamposTab() {
         <EmptyState
           icon={FormInput}
           title="Sin campos configurables"
-          body="Solo el nombre completo fijo se mostrará en el widget hasta que agregues campos acá."
+          body="Solo el nombre completo fijo se mostrará en el widget hasta que agregues campos aquí."
           action={
             <Button type="button" variant="ghost" size="sm" onClick={abrirNuevo}>
               Agregar campo

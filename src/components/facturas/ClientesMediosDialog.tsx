@@ -82,7 +82,7 @@ export function ClientesMediosDialog({
         <DialogHeader>
           <DialogTitle>Clientes de medios</DialogTitle>
           <DialogDescription>
-            Facturas emitidas a estos RUC se suman en “Facturación medios”. Hoy solo Audela debería estar acá.
+            Facturas emitidas a estos RUC se suman en “Facturación medios”.
           </DialogDescription>
         </DialogHeader>
 

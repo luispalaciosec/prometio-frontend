@@ -28,7 +28,7 @@ export function CategoriaServicioPicker({
       <Label className="text-kicker">Categoría{obligatorio ? " (obligatoria)" : ""}</Label>
       <p className="text-kicker text-muted-foreground">
         {obligatorio
-          ? "Clasificá el ítem para reportes y mix comercial."
+          ? "Clasifica el ítem para reportes y mix comercial."
           : "Categoría comercial del ítem."}
       </p>
       <div role="group" aria-label="Categoría" className="flex flex-wrap gap-2">

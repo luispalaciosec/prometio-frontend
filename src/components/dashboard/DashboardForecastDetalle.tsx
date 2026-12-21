@@ -164,7 +164,7 @@ export function DashboardForecastDetalle({
           <div className="rounded-xl bg-muted/40 px-4 py-2">
             <FilaCuenta
               label={soloLoPropio ? "Cerrado en el CRM" : "Facturado (Contífico)"}
-              detalle={soloLoPropio ? "Oportunidades ganadas en el período" : "Facturación agencia del período, sin medios"}
+              detalle={soloLoPropio ? "Oportunidades ganadas en el período" : "Facturación de la empresa en el período, sin medios"}
               monto={montos.cerrado}
             />
             <FilaCuenta
@@ -175,8 +175,8 @@ export function DashboardForecastDetalle({
             />
             <FilaCuenta
               signo="+"
-              label="Fees por generar"
-              detalle="Contratos de fee recurrente sin cotización todavía, hasta fin del período"
+              label="Servicios recurrentes por generar"
+              detalle="Contratos de servicio recurrente sin cotización todavía, hasta fin del período"
               monto={montos.fees}
             />
             <FilaCuenta label="Comprometido" monto={comprometido} total />
@@ -207,7 +207,7 @@ export function DashboardForecastDetalle({
               <TabsTrigger value="por_facturar">
                 Por facturar{porFacturar ? ` (${porFacturar.length})` : ""}
               </TabsTrigger>
-              <TabsTrigger value="fees">Fees ({fees.length})</TabsTrigger>
+              <TabsTrigger value="fees">Servicios recurrentes ({fees.length})</TabsTrigger>
             </TabsList>
 
             <TabsContent value="pipeline" className="mt-4">
@@ -291,15 +291,15 @@ export function DashboardForecastDetalle({
               {fees.length === 0 ? (
                 <EmptyState
                   icon={Repeat}
-                  title="Sin fees por generar"
-                  body={`Ningún contrato de fee recurrente tiene meses sin cotización hasta el ${fechaFin}.`}
+                  title="Sin servicios recurrentes por generar"
+                  body={`Ningún contrato de servicio recurrente tiene meses sin cotización hasta el ${fechaFin}.`}
                 />
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Mes</TableHead>
-                      <TableHead className="text-right">Fees sin cotización</TableHead>
+                      <TableHead className="text-right">Servicios recurrentes sin cotización</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

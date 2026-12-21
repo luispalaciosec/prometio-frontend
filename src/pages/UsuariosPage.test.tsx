@@ -62,7 +62,7 @@ describe("UsuariosPage: avisos al desactivar", () => {
     expect(toast.success).toHaveBeenCalledWith("Usuario desactivado. Se reasignaron 3 leads y 2 oportunidades.")
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("1 lead quedó sin reasignar"), expect.anything())
     expect(toast.info).toHaveBeenCalledWith(
-      "Revisá sus otras oportunidades en Pipeline: no se reparten solas.",
+      "Revisa sus otras oportunidades en Pipeline: no se reparten solas.",
       expect.objectContaining({ action: expect.objectContaining({ label: "Ver en Pipeline" }) }),
     )
   })

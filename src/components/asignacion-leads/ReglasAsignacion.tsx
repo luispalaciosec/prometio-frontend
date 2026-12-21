@@ -96,7 +96,7 @@ export function ReglasAsignacion({
         <EmptyState
           icon={ListOrdered}
           title="Sin reglas"
-          body="Todos los leads se reparten con el método base. Creá una regla para mandar, por ejemplo, un producto o una provincia a alguien en particular."
+          body="Todos los leads se reparten con el método base. Crea una regla para mandar, por ejemplo, un producto o una provincia a alguien en particular."
         />
       ) : (
         <Table>

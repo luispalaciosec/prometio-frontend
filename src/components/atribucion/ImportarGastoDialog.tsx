@@ -29,7 +29,7 @@ export function ImportarGastoDialog({
   async function importar(event: FormEvent) {
     event.preventDefault()
     if (!archivo) {
-      setError("Elegí un archivo CSV.")
+      setError("Elige un archivo CSV.")
       return
     }
     setError(null)

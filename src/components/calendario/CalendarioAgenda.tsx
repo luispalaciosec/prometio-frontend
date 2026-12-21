@@ -18,7 +18,7 @@ export function CalendarioAgenda({
       <EmptyState
         icon={Calendar}
         title="Nada en este período"
-        body="Cuando haya actividades, cumpleaños o vencimientos de cotización, aparecen acá."
+        body="Cuando haya actividades, cumpleaños o vencimientos de cotización, aparecen aquí."
       />
     )
   }

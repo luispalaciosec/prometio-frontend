@@ -287,11 +287,11 @@ export function MedicionTab() {
   const hayFiltrosEventos = Boolean(filtrosAplicados.plataforma || filtrosAplicados.exito)
 
   const metaTokenPlaceholder = metaAccessTokenConfigurado
-    ? "Configurado — dejá vacío para no cambiar"
-    : "Pegá el access token de Meta"
+    ? "Configurado — deja vacío para no cambiar"
+    : "Pega el access token de Meta"
   const ga4SecretPlaceholder = ga4ApiSecretConfigurado
-    ? "Configurado — dejá vacío para no cambiar"
-    : "Pegá el api secret de GA4"
+    ? "Configurado — deja vacío para no cambiar"
+    : "Pega el api secret de GA4"
 
   return (
     <div className="space-y-10">

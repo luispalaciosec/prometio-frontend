@@ -37,7 +37,7 @@ export function GastoCargado({ filas, onCambio }: { filas: GastoPauta[]; onCambi
       <EmptyState
         icon={Wallet}
         title="Sin gasto cargado en este período"
-        body="Cargá lo que gastaste en pauta para ver el costo por lead y por venta."
+        body="Carga lo que gastaste en pauta para ver el costo por lead y por venta."
         className="surface-card"
       />
     )

@@ -63,7 +63,7 @@ export function ConectoresPage() {
           <ol className="mt-6 space-y-5">
             <Paso n={1}>
               <p className="text-ui">
-                Instalá{" "}
+                Instala{" "}
                 <a
                   href="https://claude.ai/download"
                   target="_blank"
@@ -77,13 +77,13 @@ export function ConectoresPage() {
             </Paso>
             <Paso n={2}>
               <p className="text-ui">
-                Abrí la configuración del MCP: Settings → Developer → Edit Config. Eso abre{" "}
+                Abre la configuración del MCP: Settings → Developer → Edit Config. Eso abre{" "}
                 <span className="font-mono text-micro">claude_desktop_config.json</span>.
               </p>
             </Paso>
             <Paso n={3}>
               <p className="text-ui">
-                Pegá la configuración de nuestro servidor. Reemplazá{" "}
+                Pega la configuración de nuestro servidor. Reemplaza{" "}
                 <span className="font-mono text-micro">cwd</span> por la ruta real de{" "}
                 <span className="font-mono text-micro">prometio-backend</span> en tu máquina y{" "}
                 <span className="font-mono text-micro">PROMETIO_ACCESS_TOKEN</span> por el JWT de tu

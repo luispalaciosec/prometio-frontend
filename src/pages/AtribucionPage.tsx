@@ -185,11 +185,11 @@ export function AtribucionPage() {
         <p className="text-kicker text-muted-foreground sm:basis-full">
           {rangoValido
             ? "Cuenta los leads creados en el período y lo que pasó con ellos hasta hoy."
-            : "Elegí un rango válido: «desde» no puede ser posterior a «hasta»."}
+            : "Elige un rango válido: «desde» no puede ser posterior a «hasta»."}
         </p>
         {reporte.datos?.truncado ? (
           <p className="text-kicker text-warning sm:basis-full">
-            Hay más leads de los que se pudieron leer: achicá el rango de fechas.
+            Hay más leads de los que se pudieron leer: achica el rango de fechas.
           </p>
         ) : null}
       </div>
@@ -236,7 +236,7 @@ export function AtribucionPage() {
                 <EmptyState
                   icon={Target}
                   title="Sin leads ni gasto en este período"
-                  body="Probá con un rango más amplio."
+                  body="Prueba con un rango más amplio."
                   className="surface-card"
                 />
               ) : (

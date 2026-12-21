@@ -108,7 +108,7 @@ export function CotizacionPage() {
     setCreandoVersion(true)
     try {
       const nueva = await crearNuevaVersionCotizacion(id)
-      toast.success(`Nueva versión creada: ${nueva.numero}. Ya podés editarla.`)
+      toast.success(`Nueva versión creada: ${nueva.numero}. Ya puedes editarla.`)
       navigate(rutaConstructorCotizacion(nueva.id))
     } catch (error) {
       // 403 (sin permiso sobre la oportunidad) y 409 (otra persona la dejó en borrador) traen el motivo en detail.

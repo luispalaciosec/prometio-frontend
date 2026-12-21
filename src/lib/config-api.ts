@@ -185,7 +185,7 @@ export function upsertCategoriaServicio(input: {
       body: JSON.stringify(body),
     })
   }
-  // Sin pilar se omite: lo exige el backend solo si la empresa usa pilares (422 «Elegí un pilar»).
+  // Sin pilar se omite: lo exige el backend solo si la empresa usa pilares (422 «Elige un pilar»).
   const body: { nombre: string; pilar?: CategoriaServicio["pilar"] } = { nombre: input.nombre.trim() }
   if (input.pilar != null) {
     body.pilar = input.pilar

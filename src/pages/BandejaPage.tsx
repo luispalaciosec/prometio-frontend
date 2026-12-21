@@ -278,8 +278,8 @@ export function BandejaPage() {
           ) : (
             <EmptyState
               icon={Inbox}
-              title="Elegí una conversación"
-              body="El hilo y las acciones viven acá. Una conversación no es un contacto hasta que la conviertas."
+              title="Elige una conversación"
+              body="El hilo y las acciones viven aquí. Una conversación no es un contacto hasta que la conviertas."
             />
           )}
         </section>

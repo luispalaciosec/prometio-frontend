@@ -118,7 +118,7 @@ export function DocumentoAlcanceWizard({
       setPaso("generando")
     } else if (paso === "generando") {
       setPaso("objetivo")
-      toast.success("Borrador listo. Seguí editando cuando quieras.")
+      toast.success("Borrador listo. Sigue editando cuando quieras.")
     }
   }, [generando, documento.objetivo, paso])
 
@@ -236,7 +236,7 @@ export function DocumentoAlcanceWizard({
       onDocumentoChange({ ...documento, auditoria_ia: result, auditoria_ia_en: result.auditado_en })
     } catch (error) {
       if (error instanceof ApiError && error.status === 502) {
-        setErrorAuditoria("El auditor no respondió. Reintentá en un rato.")
+        setErrorAuditoria("El auditor no respondió. Reintenta en un rato.")
       } else {
         setErrorAuditoria(error instanceof Error ? error.message : "No se pudo auditar.")
       }
@@ -268,7 +268,7 @@ export function DocumentoAlcanceWizard({
       ;(next as Record<string, unknown>)[seccion] = typeof valor === "string" ? valor : String(valor ?? "")
     }
     marcarDirty(next)
-    toast.success("Listo, aplicamos la propuesta. Revisala y ajustá si hace falta.")
+    toast.success("Listo, aplicamos la propuesta. Revísala y ajusta si hace falta.")
   }
 
   async function onSubirWord(file: File) {
@@ -350,7 +350,7 @@ export function DocumentoAlcanceWizard({
           }}
           onBlanco={() => {
             setPaso("objetivo")
-            toast.message("Seguí en blanco: escribí vos o pedile propuestas al copiloto en cada paso.")
+            toast.message("Sigue en blanco: escribe tú o pídele propuestas al copiloto en cada paso.")
           }}
         />
       ) : null}
@@ -381,19 +381,19 @@ export function DocumentoAlcanceWizard({
             {paso === "condiciones" ? (
               <PasoEncabezado
                 titulo="Condiciones y textos de tu empresa"
-                ayuda="Opcional. Si los dejás vacíos, en el PDF van los textos por defecto de la empresa."
+                ayuda="Opcional. Si los dejas vacíos, en el PDF van los textos por defecto de la empresa."
               />
             ) : null}
             {paso === "auditoria" ? (
               <PasoEncabezado
                 titulo="Revisión con el auditor de IA"
-                ayuda="Son avisos, no bloqueos. Vos decidís qué corregir."
+                ayuda="Son avisos, no bloqueos. Tú decides qué corregir."
               />
             ) : null}
             {paso === "word" ? (
               <PasoEncabezado
                 titulo="Word y envío a aprobación"
-                ayuda="Descargá, editá en Word sin borrar títulos de sección, y subí de nuevo si hace falta."
+                ayuda="Descarga, edita en Word sin borrar títulos de sección, y sube de nuevo si hace falta."
               />
             ) : null}
 
@@ -652,7 +652,7 @@ function PasoArranque({
       <div>
         <h4 className="text-page">Hola, armemos el alcance para {clienteNombre || "tu cliente"}</h4>
         <p className="mt-2 text-kicker">
-          Partimos de lo que ya cotizaste. La IA redacta un borrador; vos lo afinás con el copiloto.
+          Partimos de lo que ya cotizaste. La IA redacta un borrador; tú lo afinas con el copiloto.
         </p>
       </div>
       {lineas.length > 0 ? (
@@ -669,7 +669,7 @@ function PasoArranque({
       )}
       {errorGeneracion ? (
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-kicker text-destructive" role="alert">
-          La última generación falló: {errorGeneracion}. Podés reintentar o empezar en blanco.
+          La última generación falló: {errorGeneracion}. Puedes reintentar o empezar en blanco.
         </p>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -846,7 +846,7 @@ function PasoAuditoria({
           <CheckCircle2 className="size-5 shrink-0 text-success" strokeWidth={1.75} />
           <div>
             <p className="text-ui-medium">Lo demás está en orden</p>
-            <p className="text-kicker text-muted-foreground">No vimos alertas pendientes. Igual revisá vos antes de enviar.</p>
+            <p className="text-kicker text-muted-foreground">No vimos alertas pendientes. Igual revisa tú antes de enviar.</p>
           </div>
         </div>
       ) : (
@@ -1026,7 +1026,7 @@ function PasoWord({
           <PartyPopper className="size-6 text-success" strokeWidth={1.75} />
           <div>
             <p className="text-section">Listo, quedó en la bandeja de aprobación</p>
-            <p className="mt-1 text-kicker">Tu supervisor recibe el aviso. Mientras tanto podés seguir la cotización.</p>
+            <p className="mt-1 text-kicker">Tu supervisor recibe el aviso. Mientras tanto puedes seguir la cotización.</p>
           </div>
         </div>
       ) : null}

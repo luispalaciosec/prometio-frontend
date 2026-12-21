@@ -240,7 +240,7 @@ export function SeoPage() {
     <>
       <PageHeader
         title="SEO"
-        description="Crawl técnico y Core Web Vitals del sitio de la agencia. Campo y laboratorio no se mezclan."
+        description="Crawl técnico y Core Web Vitals del sitio de tu empresa. Campo y laboratorio no se mezclan."
         action={
           <Button
             type="button"
@@ -293,7 +293,7 @@ export function SeoPage() {
           <EmptyState
             icon={Search}
             title="Todavía no hay un crawl"
-            body="Corré uno sobre el sitio de la agencia. Corre en segundo plano; esta pantalla se actualiza sola."
+            body="Corre uno sobre el sitio de tu empresa. Corre en segundo plano; esta pantalla se actualiza sola."
           />
         ) : (
           <>
@@ -397,7 +397,7 @@ export function SeoPage() {
           <EmptyState
             icon={Gauge}
             title="Todavía no hay mediciones"
-            body="PageSpeed responde en el momento (puede tardar). Si falla, vas a ver el error acá — no se inventa un número."
+            body="PageSpeed responde en el momento (puede tardar). Si falla, vas a ver el error aquí — no se inventa un número."
           />
         ) : (
           <>

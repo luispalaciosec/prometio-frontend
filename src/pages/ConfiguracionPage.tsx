@@ -64,7 +64,7 @@ export function ConfiguracionPage() {
             <p className="text-ui-medium">Resend</p>
             <p className="mt-1 text-kicker">
               Campañas de email se arman y envían ahí, no en prometIO. El link no inicia sesión
-              por vos.
+              por ti.
             </p>
             <Button variant="link" className="mt-2 h-auto px-0">
               Abrir dashboard

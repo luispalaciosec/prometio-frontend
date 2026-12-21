@@ -86,11 +86,11 @@ export function ContificoProductosPage() {
 
   async function crear() {
     if (!nombre.trim()) {
-      toast.error("Escribí el nombre del producto como figura en Contífico.")
+      toast.error("Escribe el nombre del producto como figura en Contífico.")
       return
     }
     if (!pilarNuevo) {
-      toast.error("Elegí un pilar.")
+      toast.error("Elige un pilar.")
       return
     }
     setCreando(true)
@@ -164,7 +164,7 @@ export function ContificoProductosPage() {
         <EmptyState
           icon={ReceiptText}
           title="Sin productos asignados"
-          body="Agregá cada producto de Contífico con su pilar para que lo facturado se reparta entre pilares."
+          body="Agrega cada producto de Contífico con su pilar para que lo facturado se reparta entre pilares."
           action={
             <Button type="button" variant="ghost" size="sm" onClick={abrirAlta}>
               Agregar producto
@@ -224,7 +224,7 @@ export function ContificoProductosPage() {
           <DialogHeader>
             <DialogTitle>Agregar producto</DialogTitle>
             <DialogDescription>
-              Copiá el nombre tal como figura en Contífico. Mayúsculas y espacios de los bordes no importan; las tildes
+              Copia el nombre tal como figura en Contífico. Mayúsculas y espacios de los bordes no importan; las tildes
               y el resto del texto sí.
             </DialogDescription>
           </DialogHeader>

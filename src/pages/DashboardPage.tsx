@@ -129,7 +129,7 @@ export function DashboardPage() {
         onSubmit={(event) => {
           event.preventDefault()
           if ((desde && !hasta) || (!desde && hasta)) {
-            toast.error("Elegí fecha desde y hasta.")
+            toast.error("Elige fecha desde y hasta.")
             return
           }
           if (desde && hasta) {
@@ -341,7 +341,7 @@ export function DashboardPage() {
                 <EmptyState
                   icon={FileText}
                   title="Sin cotizaciones"
-                  body="Cuando existan cotizaciones, el desglose por estado aparece acá."
+                  body="Cuando existan cotizaciones, el desglose por estado aparece aquí."
                 />
               ) : (
                 <CotizacionesTorta
@@ -356,7 +356,7 @@ export function DashboardPage() {
                 <EmptyState
                   icon={CircleOff}
                   title="Sin pérdidas con causa"
-                  body="Los cierres perdidos con causa registrada se agrupan acá."
+                  body="Los cierres perdidos con causa registrada se agrupan aquí."
                 />
               ) : (
                 <Table>
@@ -399,7 +399,7 @@ export function DashboardPage() {
                 body={
                   rangoActividades
                     ? "Ninguna actividad tiene programada_para o reportada_en en esas fechas."
-                    : "Cuando haya actividades registradas, el conteo por vendedor aparece acá."
+                    : "Cuando haya actividades registradas, el conteo por vendedor aparece aquí."
                 }
               />
             ) : (

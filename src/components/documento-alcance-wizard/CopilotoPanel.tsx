@@ -41,7 +41,7 @@ export function CopilotoPanel({
       setPropuesta(resp)
     } catch (err) {
       if (err instanceof ApiError && err.status === 502) {
-        setError("No pude generar esto ahora, probá de nuevo o escribilo vos.")
+        setError("No pude generar esto ahora, prueba de nuevo o escríbelo tú.")
       } else {
         setError(err instanceof Error ? err.message : "No pude generar la propuesta.")
       }
@@ -65,7 +65,7 @@ export function CopilotoPanel({
         </span>
         <div>
           <p className="text-ui-medium">Copiloto de IA</p>
-          <p className="text-micro text-muted-foreground">Te propone texto; vos decidís si lo usás.</p>
+          <p className="text-micro text-muted-foreground">Te propone texto; tú decides si lo usas.</p>
         </div>
       </div>
 
@@ -95,7 +95,7 @@ export function CopilotoPanel({
         <Input
           value={instruccion}
           disabled={disabled || generando}
-          placeholder="Decile qué querés cambiar…"
+          placeholder="Dile qué quieres cambiar…"
           className="h-9 flex-1"
           onChange={(e) => setInstruccion(e.target.value)}
           onKeyDown={(e) => {

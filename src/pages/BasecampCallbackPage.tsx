@@ -44,13 +44,13 @@ export function BasecampCallbackPage() {
 
     if (!validarStateBasecamp(query.get("state"))) {
       limpiarStateBasecamp()
-      setError("La autorización de Basecamp no es válida. Volvé a conectar desde Mi cuenta.")
+      setError("La autorización de Basecamp no es válida. Vuelve a conectar desde Mi cuenta.")
       return
     }
 
     if (!session) {
       limpiarStateBasecamp()
-      setError("Iniciá sesión en prometIO antes de conectar Basecamp.")
+      setError("Inicia sesión en prometIO antes de conectar Basecamp.")
       return
     }
 
@@ -74,7 +74,7 @@ export function BasecampCallbackPage() {
             basecampError:
               exc instanceof Error
                 ? exc.message
-                : "Basecamp rechazó la conexión. Pedí de nuevo el consentimiento.",
+                : "Basecamp rechazó la conexión. Pide de nuevo el consentimiento.",
           },
         })
       })

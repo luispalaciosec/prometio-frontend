@@ -105,7 +105,7 @@ export function EtapasConfigPage() {
     <>
       <PageHeader
         title="Etapas y alertas"
-        description="Las 9 etapas son fijas: código, nombre y orden no se editan. Cada oportunidad en alerta muestra el motivo; los cierres no se vigilan."
+        description="Las 9 etapas son fijas: su nombre y su orden no se editan. Cada oportunidad en alerta muestra el motivo; los cierres no se vigilan."
         action={<Button onClick={() => void save()}>Guardar</Button>}
       />
       <div className="mb-6 max-w-lg space-y-2">
@@ -128,14 +128,13 @@ export function EtapasConfigPage() {
           {hayReglas ? "El máximo de días escala igual: máximo × este número. " : null}
           {general
             ? null
-            : "Creá la fila en Márgenes e impuestos para poder editarlo."}
+            : "Crea la fila en Márgenes e impuestos para poder editarlo."}
         </p>
       </div>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>Orden</TableHead>
-            <TableHead>Código</TableHead>
             <TableHead>Etapa</TableHead>
             <TableHead>Probabilidad de cierre (%)</TableHead>
             <TableHead>Umbral de alerta (horas)</TableHead>
@@ -150,7 +149,7 @@ export function EtapasConfigPage() {
         {etapas == null ? (
           <TableBody>
             <TableRow>
-              <TableCell colSpan={hayReglas ? 7 : 5} className="p-0">
+              <TableCell colSpan={hayReglas ? 6 : 4} className="p-0">
                 <TableSkeleton rows={9} />
               </TableCell>
             </TableRow>
@@ -160,7 +159,6 @@ export function EtapasConfigPage() {
           {etapas.map((row) => (
             <TableRow key={row.id}>
               <TableCell>{row.orden}</TableCell>
-              <TableCell className="font-mono text-xs">{row.codigo}</TableCell>
               <TableCell>{row.nombre}</TableCell>
               <TableCell>
                 <Input

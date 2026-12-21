@@ -76,7 +76,7 @@ export function ActividadForm({
           <Label htmlFor="actividad-tipo">Tipo</Label>
           <Select value={tipo} disabled={esAtenderLead} onValueChange={(value) => setTipo(value as TipoActividad)}>
             <SelectTrigger id="actividad-tipo" className="w-full">
-              <SelectValue placeholder="Elegí un tipo" />
+              <SelectValue placeholder="Elige un tipo" />
             </SelectTrigger>
             <SelectContent position="popper" align="start">
               {(esAtenderLead ? (["atender_lead"] as const) : TIPOS_ACTIVIDAD_MANUALES).map((codigo) => (

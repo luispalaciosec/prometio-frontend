@@ -87,7 +87,7 @@ export function MetaComercialPage() {
 
   function nombreAlcance(perfilId: string | null): string {
     if (!perfilId) {
-      return "Agencia"
+      return "Empresa"
     }
     return vendedores.find((row) => row.id === perfilId)?.nombre_completo ?? "Vendedor"
   }
@@ -172,7 +172,7 @@ export function MetaComercialPage() {
     <>
       <PageHeader
         title="Meta comercial"
-        description="Meta de la agencia y por vendedor. Después de creada solo se edita el monto; si el período está mal, se borra y se crea de nuevo."
+        description="Meta de tu empresa y por vendedor. Después de creada solo se edita el monto; si el período está mal, se borra y se crea de nuevo."
         action={
           <Button
             type="button"
@@ -191,7 +191,7 @@ export function MetaComercialPage() {
         <EmptyState
           icon={Target}
           title="Sin metas"
-          body="Cargá la meta total de la agencia y, si hace falta, una individual por vendedor. El dashboard muestra el avance del período vigente."
+          body="Carga la meta total de tu empresa y, si hace falta, una individual por vendedor. El dashboard muestra el avance del período vigente."
           action={
             <Button
               type="button"
@@ -267,10 +267,10 @@ export function MetaComercialPage() {
                   onValueChange={(value) => setAlta((prev) => (prev ? { ...prev, alcance: value } : prev))}
                 >
                   <SelectTrigger id="meta-alcance">
-                    <SelectValue placeholder="Agencia o vendedor" />
+                    <SelectValue placeholder="Empresa o vendedor" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={AGENCIA}>Agencia</SelectItem>
+                    <SelectItem value={AGENCIA}>Empresa</SelectItem>
                     {vendedores.map((row) => (
                       <SelectItem key={row.id} value={row.id}>
                         {row.nombre_completo}
@@ -384,7 +384,7 @@ export function MetaComercialPage() {
                 value={editando.monto}
                 onChange={(event) => setEditando((prev) => (prev ? { ...prev, monto: event.target.value } : prev))}
               />
-              <p className="text-kicker">El período no se edita. Si está mal, eliminá esta meta y creá otra.</p>
+              <p className="text-kicker">El período no se edita. Si está mal, elimina esta meta y crea otra.</p>
             </div>
           ) : null}
           <DialogFooter>

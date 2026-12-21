@@ -106,7 +106,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
       {
         to: "/configuracion/meta-comercial",
         label: "Meta comercial",
-        body: "Meta de la agencia y por vendedor, mensual o trimestral.",
+        body: "Meta de la empresa y por vendedor, mensual o trimestral.",
         icon: Target,
       },
       {

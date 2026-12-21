@@ -105,7 +105,7 @@ export function BandejaHilo({
           <EmptyState
             icon={MessageSquare}
             title="Sin mensajes"
-            body="Esta conversación todavía no tiene un hilo. Escribí el primero abajo."
+            body="Esta conversación todavía no tiene un hilo. Escribe el primero abajo."
           />
         ) : (
           mensajes.map((mensaje) => {
@@ -145,7 +145,7 @@ export function BandejaHilo({
         <Textarea
           value={borrador}
           onChange={(event) => setBorrador(event.target.value)}
-          placeholder={abierta ? "Escribí un mensaje…" : "Reabrí la conversación para enviar."}
+          placeholder={abierta ? "Escribe un mensaje…" : "Reabre la conversación para enviar."}
           disabled={!abierta || enviando}
           rows={3}
         />

@@ -11,7 +11,7 @@ export function LineaCalculoVivo({
   if (!calculo) {
     return (
       <p className="text-xs text-muted-foreground">
-        Completá los datos de la línea para ver el cálculo en vivo.
+        Completa los datos de la línea para ver el cálculo en vivo.
       </p>
     )
   }

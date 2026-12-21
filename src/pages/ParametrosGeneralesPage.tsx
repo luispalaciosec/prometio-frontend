@@ -262,7 +262,7 @@ export function ParametrosGeneralesPage() {
         <EmptyState
           icon={SlidersHorizontal}
           title="Todavía no hay configuración"
-          body="Primero cargá la tasa de impuesto en Márgenes e impuestos; con eso se crea la configuración general."
+          body="Primero carga la tasa de impuesto en Márgenes e impuestos; con eso se crea la configuración general."
           action={
             <Button asChild variant="ghost" size="sm">
               <Link to="/configuracion/margenes">Ir a Márgenes e impuestos</Link>
@@ -328,7 +328,7 @@ export function ParametrosGeneralesPage() {
             )}
           </Seccion>
 
-          <Seccion titulo="Contratos de fee" descripcion="Cuándo un contrato pasa a «Por renovar».">
+          <Seccion titulo="Contratos de servicio recurrente" descripcion="Cuándo un contrato pasa a «Por renovar».">
             {campoEntero(
               "contrato_dias_aviso_renovacion",
               "Un contrato vigente pasa a «Por renovar» cuando le quedan estos días o menos. También es la ventana por defecto de Renovaciones.",

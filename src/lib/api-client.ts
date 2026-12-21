@@ -70,8 +70,8 @@ async function errorDeRespuesta(response: Response): Promise<ApiError> {
       detail,
       espera,
       espera
-        ? `Hiciste muchas solicitudes seguidas. Probá de nuevo en ${espera} s.`
-        : "Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.",
+        ? `Hiciste muchas solicitudes seguidas. Prueba de nuevo en ${espera} s.`
+        : "Hiciste muchas solicitudes seguidas. Espera un momento y prueba de nuevo.",
     )
   }
   if (response.status === 403 && /cuenta est[aá] desactivada/i.test(detail)) {

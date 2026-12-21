@@ -167,7 +167,7 @@ export function DocumentoAlcanceSection({
       const creado = await crearDocumentoAlcance(cotizacionId, opts)
       await reloadLista(creado.id)
       if (opts?.generarIa === false) {
-        toast.success("Documento en blanco listo. Escribí vos o usá el copiloto en cada paso.")
+        toast.success("Documento en blanco listo. Escribe tú o usa el copiloto en cada paso.")
       } else {
         toast.success("Generando el borrador. Suele tardar entre 10 y 20 segundos.")
       }
@@ -280,7 +280,7 @@ export function DocumentoAlcanceSection({
             </p>
           ) : (
             <p className="mt-1 text-kicker">
-              Borrador para el cliente. La IA lo arma; vos lo editás y un supervisor lo aprueba.
+              Borrador para el cliente. La IA lo arma; tú lo editas y un supervisor lo aprueba.
             </p>
           )}
         </div>
@@ -309,7 +309,7 @@ export function DocumentoAlcanceSection({
         <EmptyState
           icon={ScrollText}
           title="Sin documento de alcance"
-          body="Se arma con las líneas de esta cotización. La IA escribe un borrador; después lo editás."
+          body="Se arma con las líneas de esta cotización. La IA escribe un borrador; después lo editas."
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button type="button" variant="ghost" size="sm" disabled={creando} onClick={() => void generar()}>

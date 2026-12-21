@@ -95,8 +95,8 @@ export function PasoDatosBasicos({
         </Select>
         <CampoAyuda>
           {categorias.length === 0
-            ? "Todavía no hay categorías. Creá el catálogo en Configuración → Servicios → Categorías."
-            : "Elegí una categoría del catálogo. Para agregar una nueva, usá la pestaña Categorías."}
+            ? "Todavía no hay categorías. Crea el catálogo en Configuración → Servicios → Categorías."
+            : "Elige una categoría del catálogo. Para agregar una nueva, usa la pestaña Categorías."}
         </CampoAyuda>
       </div>
       {usaPilares ? (
@@ -112,7 +112,7 @@ export function PasoDatosBasicos({
             }
           >
             <SelectTrigger id="pilar">
-              <SelectValue placeholder={esNuevo ? "Elegí un pilar" : "Sin pilar"} />
+              <SelectValue placeholder={esNuevo ? "Elige un pilar" : "Sin pilar"} />
             </SelectTrigger>
             <SelectContent>
               {!esNuevo ? <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem> : null}
@@ -555,7 +555,7 @@ export function PasoDocumentos({
         <span>
           Requiere Documento de Alcance
           <span className="mt-1 block text-kicker">
-            Marcá los servicios donde una cotización debe tener alcance aprobado antes de
+            Marca los servicios donde una cotización debe tener alcance aprobado antes de
             enviarse, cuando el gate esté activo en la organización.
           </span>
         </span>

@@ -175,7 +175,7 @@ export function SugerenciasCard() {
           <EmptyState
             icon={CheckCircle2}
             title="Nada urgente hoy"
-            body="Tu cartera está al día. Volvé más tarde o pedí una actualización."
+            body="Tu cartera está al día. Vuelve más tarde o pide una actualización."
           />
         ) : null}
 
@@ -280,7 +280,7 @@ function SugerenciaFila({
       {mostrarMensaje && expandido ? (
         <div className="mt-3 border-t border-border pt-3">
           <label className="text-kicker text-muted-foreground" htmlFor={`msg-${row.id}`}>
-            Borrador para el cliente (podés editarlo antes de copiar)
+            Borrador para el cliente (puedes editarlo antes de copiar)
           </label>
           <textarea
             id={`msg-${row.id}`}

@@ -178,7 +178,7 @@ export function ContactoPage() {
     try {
       aplicar(await getContacto(id))
     } catch {
-      toast.error("Los datos se eliminaron, pero no se pudo actualizar la ficha. Recargá la página.")
+      toast.error("Los datos se eliminaron, pero no se pudo actualizar la ficha. Recarga la página.")
     }
   }
 

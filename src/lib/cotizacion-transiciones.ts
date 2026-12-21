@@ -68,7 +68,7 @@ export function mensajeSinTransicion(
   }
   switch (estado) {
     case "borrador":
-      return "Para enviarla tenés que ser el dueño de la oportunidad, o un supervisor/admin."
+      return "Para enviarla tienes que ser el dueño de la oportunidad, o un supervisor/admin."
     case "preparacion":
       return "Hay un descuento que pide aprobación. Solo un supervisor o admin puede aprobar o rechazar."
     case "enviada":

@@ -24,7 +24,7 @@ const mensaje = (e: unknown) => (e instanceof Error ? e.message : "No se pudo co
 function copiar(texto: string) {
   navigator.clipboard.writeText(texto).then(
     () => toast.success("Copiado."),
-    () => toast.error("No se pudo copiar. Seleccioná el texto y copialo a mano."),
+    () => toast.error("No se pudo copiar. Selecciona el texto y cópialo a mano."),
   )
 }
 
@@ -50,7 +50,7 @@ const CAMPOS_CONEXION = [
     etiqueta: "Token del usuario del sistema",
     tipo: "password",
     minimo: 20,
-    ayuda: "Con los permisos leads_retrieval, pages_show_list, pages_read_engagement, pages_manage_metadata y pages_manage_ads. Sumá ads_read para ver el nombre de la campaña.",
+    ayuda: "Con los permisos leads_retrieval, pages_show_list, pages_read_engagement, pages_manage_metadata y pages_manage_ads. Suma ads_read para ver el nombre de la campaña.",
   },
 ] as const
 
@@ -171,7 +171,7 @@ function FormulariosMeta() {
             {estado.ultimo_error ? <p className="text-kicker text-destructive">{estado.ultimo_error}</p> : null}
 
             <div className="space-y-3">
-              <p className="text-kicker">En tu app de Meta, producto Webhooks → Page → campo leadgen, pegá:</p>
+              <p className="text-kicker">En tu app de Meta, producto Webhooks → Page → campo leadgen, pega:</p>
               <Copiable id="meta-url" etiqueta="URL de devolución de llamada" valor={new URL(`${apiBase()}/webhooks/meta`, window.location.origin).href} />
               <Copiable id="meta-verificacion" etiqueta="Token de verificación" valor={estado.token_verificacion} />
             </div>
@@ -269,7 +269,7 @@ function VentasAMeta() {
               ventas desde que lo actives.
             </p>
             {!estado.meta_configurado && !estado.activo ? (
-              <p className="text-kicker text-warning">Primero cargá el Pixel y el token de Meta.</p>
+              <p className="text-kicker text-warning">Primero carga el Pixel y el token de Meta.</p>
             ) : null}
             <Button
               type="button"
@@ -289,7 +289,7 @@ function VentasAMeta() {
             <DialogTitle>Enviar ventas a Meta</DialogTitle>
           </DialogHeader>
           <p className="text-kicker">
-            Desde ahora, cada venta ganada de una persona que vino de Meta o dio su consentimiento se envía a tu Pixel. Revisá
+            Desde ahora, cada venta ganada de una persona que vino de Meta o dio su consentimiento se envía a tu Pixel. Revisa
             que tu política de privacidad lo mencione.
           </p>
           <DialogFooter>

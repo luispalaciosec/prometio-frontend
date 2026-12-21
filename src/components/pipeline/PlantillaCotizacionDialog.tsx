@@ -100,7 +100,7 @@ export function PlantillaCotizacionDialog({
               body={
                 qDebounced.trim()
                   ? "Ninguna cotización ganada coincide con esa búsqueda."
-                  : "Cuando se apruebe la primera cotización, aparece acá como plantilla."
+                  : "Cuando se apruebe la primera cotización, aparece aquí como plantilla."
               }
             />
           ) : (

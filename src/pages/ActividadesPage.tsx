@@ -197,7 +197,7 @@ export function ActividadesPage() {
       <PageHeader title="Actividades" description={tituloRango} />
       {calendarConectado === false ? (
         <p className="mb-4 text-kicker">
-          Las visitas y videollamadas no llegan a Google Calendar hasta que lo conectés en{" "}
+          Las visitas y videollamadas no llegan a Google Calendar hasta que lo conectes en{" "}
           <Link to="/cuenta" className="text-primary underline-offset-4 hover:underline">
             Mi cuenta
           </Link>
@@ -209,7 +209,7 @@ export function ActividadesPage() {
         onSubmit={(event) => {
           event.preventDefault()
           if ((desde && !hasta) || (!desde && hasta)) {
-            toast.error("Elegí desde y hasta.")
+            toast.error("Elige desde y hasta.")
             return
           }
           void reload()
@@ -333,10 +333,10 @@ export function ActividadesPage() {
           title={mes ? `No hay actividades en ${formatPeriodo(mes, true)}` : hayFiltro ? "Nada coincide" : "Sin actividades"}
           body={
             hayFiltro
-              ? "Ninguna actividad pasa esos filtros. Probá otro mes, rango, tipo, contacto o estado."
+              ? "Ninguna actividad pasa esos filtros. Prueba otro mes, rango, tipo, contacto o estado."
               : mes
-                ? "Probá otro mes con las flechas o mirá todos los meses."
-                : "Cuando el equipo programe o reporte, aparecen acá. No están anidadas a una sola oportunidad."
+                ? "Prueba otro mes con las flechas o mira todos los meses."
+                : "Cuando el equipo programe o reporte, aparecen aquí. No están anidadas a una sola oportunidad."
           }
           action={
             !hayFiltro && mes ? (

@@ -71,7 +71,7 @@ export function DashboardMetas({
           title="Sin meta vigente"
           body={
             puedeConfigurar
-              ? "No hay una meta que cubra hoy. Carga la de la agencia o la de cada vendedor."
+              ? "No hay una meta que cubra hoy. Carga la de tu empresa o la de cada vendedor."
               : "Cuando te asignen una meta para este período, el avance aparece aquí."
           }
           action={

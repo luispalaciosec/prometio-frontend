@@ -56,7 +56,7 @@ export function ExportarVistaPrevia({
             <EmptyState
               icon={FileSpreadsheet}
               title="No hay registros con estos filtros"
-              body="Cambiá o quitá algún filtro para tener algo que descargar."
+              body="Cambia o quita algún filtro para tener algo que descargar."
             />
           ) : (
             <>

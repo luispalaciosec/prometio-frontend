@@ -226,7 +226,7 @@ export function AparienciaTab() {
             <Link to="/configuracion/marca" className="text-ui-medium underline-offset-4 hover:underline">
               Marca
             </Link>
-            . Acá definís tema, tipografía, textos y medidas del widget embebido (
+            . Aquí defines tema, tipografía, textos y medidas del widget embebido (
             <span className="font-mono text-micro">GET /formulario/marca</span>).
           </p>
         </section>
@@ -248,7 +248,7 @@ export function AparienciaTab() {
               </SelectContent>
             </Select>
             <p className="text-kicker text-muted-foreground">
-              Usá tema oscuro en landings como Conversemos o Postula: fondo dark, inputs negros y acentos en
+              Usa tema oscuro en landings como Conversemos o Postula: fondo dark, inputs negros y acentos en
               cyan de marca. El snippet puede forzar con{" "}
               <span className="font-mono text-micro">tema="oscuro"</span>.
             </p>

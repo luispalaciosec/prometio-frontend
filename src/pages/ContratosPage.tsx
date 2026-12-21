@@ -132,7 +132,7 @@ export function ContratosPage() {
           body={
             hayFiltro
               ? "Ningún contrato pasa esos filtros."
-              : "Cuando cargues un fee recurrente con «Nuevo contrato», aparece acá."
+              : "Cuando cargues un servicio recurrente con «Nuevo contrato», aparece aquí."
           }
         />
       ) : (

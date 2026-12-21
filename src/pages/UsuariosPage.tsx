@@ -237,7 +237,7 @@ export function UsuariosPage() {
     <>
       <PageHeader
         title="Usuarios"
-        description="Invitá personas nuevas y administrá equipo, rol y acceso. La invitación manda un mail de Supabase para crear contraseña."
+        description="Invita personas nuevas y administra equipo, rol y acceso. La invitación manda un mail de Supabase para crear contraseña."
         action={
           <Button
             onClick={() => {

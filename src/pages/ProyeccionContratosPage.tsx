@@ -124,7 +124,7 @@ export function ProyeccionContratosPage() {
         <EmptyState
           icon={ChartColumn}
           title="Sin piso contratado"
-          body="Cuando haya contratos de fee recurrente vigentes, la proyección mes a mes aparece acá."
+          body="Cuando haya contratos de servicio recurrente vigentes, la proyección mes a mes aparece aquí."
         />
       ) : (
         <div className={cn("space-y-6", cargando && "opacity-60 transition-opacity")}>
@@ -176,7 +176,7 @@ export function ProyeccionContratosPage() {
                   <TableHead className="text-right">Por facturar</TableHead>
                   <TableHead className="text-right">Vence en el mes</TableHead>
                   {muestraContifico ? (
-                    <TableHead className="text-right">Facturado agencia (Contífico)</TableHead>
+                    <TableHead className="text-right">Facturado por la empresa (Contífico)</TableHead>
                   ) : null}
                 </TableRow>
               </TableHeader>

@@ -73,14 +73,14 @@ export function ContactoRecorrido({ contactoId }: { contactoId: string }) {
     <section className="surface-card p-4">
       <h2 className="mb-4 text-section">Recorrido</h2>
       {error ? (
-        <EmptyState icon={RouteIcon} title="Sin recorrido" body="No se pudo cargar. Probá recargar la página." />
+        <EmptyState icon={RouteIcon} title="Sin recorrido" body="No se pudo cargar. Prueba recargar la página." />
       ) : ordenados == null ? (
         <TableSkeleton rows={2} />
       ) : ordenados.length === 0 ? (
         <EmptyState
           icon={RouteIcon}
           title="Sin recorrido"
-          body="Acá aparece cada vez que este contacto entra por el formulario web."
+          body="Aquí aparece cada vez que este contacto entra por el formulario web."
         />
       ) : (
         <ol className="space-y-4">

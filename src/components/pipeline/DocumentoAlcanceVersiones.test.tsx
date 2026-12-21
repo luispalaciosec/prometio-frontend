@@ -50,10 +50,10 @@ describe("DocumentoAlcanceVersiones", () => {
 
   it("si el servidor niega el acceso muestra su motivo y permite reintentar", async () => {
     vi.mocked(listVersionesDocumentoAlcance)
-      .mockRejectedValueOnce(new ApiError(403, "No tenés acceso a esta cotización"))
+      .mockRejectedValueOnce(new ApiError(403, "No tienes acceso a esta cotización"))
       .mockResolvedValueOnce([version("d1", 1, "borrador")])
     render(<DocumentoAlcanceVersiones documentoId="d1" recarga="" onAbrir={vi.fn()} />)
-    expect(await screen.findByText("No tenés acceso a esta cotización")).toBeTruthy()
+    expect(await screen.findByText("No tienes acceso a esta cotización")).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }))
     expect(await screen.findByText(/Versión única/)).toBeTruthy()
   })

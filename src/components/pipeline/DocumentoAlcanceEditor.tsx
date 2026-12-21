@@ -109,7 +109,7 @@ export function DocumentoAlcanceEditor({
         <div>
           <p className="text-ui-medium">Textos fijos de tu empresa</p>
           <p className="mt-1 text-kicker">
-            Vacío = en el PDF se usa el default. Si escribís, este documento lo pisa.
+            Vacío = en el PDF se usa el default. Si escribes, este documento lo pisa.
           </p>
         </div>
         <CampoRich

@@ -132,15 +132,15 @@ export function ContratoNuevoDialog({
 
   async function guardar() {
     if (!empresaId || !contactoId) {
-      toast.error("Elegí la empresa y el contacto.")
+      toast.error("Elige la empresa y el contacto.")
       return
     }
     if (!nombre.trim()) {
-      toast.error("Poné un nombre al contrato.")
+      toast.error("Pon un nombre al contrato.")
       return
     }
     if (!fechaInicio || !fechaFin) {
-      toast.error("Elegí fecha de inicio y de fin.")
+      toast.error("Elige fecha de inicio y de fin.")
       return
     }
     if (fechaFin < fechaInicio) {
@@ -191,7 +191,7 @@ export function ContratoNuevoDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Nuevo contrato de fee recurrente</DialogTitle>
+            <DialogTitle>Nuevo contrato de servicio recurrente</DialogTitle>
             <DialogDescription>
               Cada mes de vigencia genera una cotización en «Por facturar» con estas líneas. Montos
               sin IVA.
@@ -220,10 +220,10 @@ export function ContratoNuevoDialog({
                   <SelectValue
                     placeholder={
                       !empresaId
-                        ? "Primero elegí la empresa"
+                        ? "Primero elige la empresa"
                         : contactos.length === 0
                           ? "La empresa no tiene contactos"
-                          : "Elegí un contacto"
+                          : "Elige un contacto"
                     }
                   />
                 </SelectTrigger>
@@ -262,7 +262,7 @@ export function ContratoNuevoDialog({
                 id="contrato-nombre"
                 value={nombre}
                 onChange={(event) => setNombre(event.target.value)}
-                placeholder="Fee de marketing digital 2027"
+                placeholder="Soporte mensual 2027"
                 disabled={enviando}
               />
             </div>

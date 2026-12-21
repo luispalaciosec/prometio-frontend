@@ -367,7 +367,7 @@ export function FacturasPage() {
           </p>
         ) : (
           <p className="text-kicker text-muted-foreground sm:basis-full">
-            Elegí fecha desde y hasta para ver el rango.
+            Elige fecha desde y hasta para ver el rango.
           </p>
         )}
         {!cuentaVerificada ? (
@@ -378,7 +378,7 @@ export function FacturasPage() {
         {truncado ? (
           <p className="text-kicker text-warning sm:basis-full">
             Contífico devolvió más de unos 3.000 documentos para este rango y solo se leyeron los primeros: los totales
-            y la lista pueden estar incompletos. Achicá el rango de fechas.
+            y la lista pueden estar incompletos. Achica el rango de fechas.
           </p>
         ) : null}
       </div>

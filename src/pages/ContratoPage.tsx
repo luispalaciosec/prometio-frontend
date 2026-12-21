@@ -292,7 +292,7 @@ export function ContratoPage() {
             <EmptyState
               icon={FileText}
               title="Todavía sin meses generados"
-              body="Cuando se genere el primer mes de vigencia, su cotización aparece acá."
+              body="Cuando se genere el primer mes de vigencia, su cotización aparece aquí."
             />
           ) : (
             <Table>

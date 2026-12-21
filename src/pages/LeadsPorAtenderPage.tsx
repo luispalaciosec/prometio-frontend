@@ -60,7 +60,7 @@ export function LeadsPorAtenderPage() {
         <EmptyState
           icon={AlarmClock}
           title="No se pudieron cargar los leads"
-          body="Revisá tu conexión. La lista se vuelve a pedir sola cada minuto."
+          body="Revisa tu conexión. La lista se vuelve a pedir sola cada minuto."
         />
       ) : leads == null ? (
         <TableSkeleton rows={4} />
@@ -93,7 +93,7 @@ export function LeadsPorAtenderPage() {
             <EmptyState
               icon={AlarmClock}
               title="Nadie esperando"
-              body="Cuando entre un lead por el formulario web, aparece acá con su reloj."
+              body="Cuando entre un lead por el formulario web, aparece aquí con su reloj."
             />
           ) : (
             <Table>

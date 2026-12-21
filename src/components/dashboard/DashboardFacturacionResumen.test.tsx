@@ -72,7 +72,7 @@ describe("DashboardFacturacionResumen", () => {
 
   it("sin facturación no pide el resumen y muestra los contratos y lo pendiente", async () => {
     montar(false)
-    expect(await screen.findByText("Fees contratados")).toBeTruthy()
+    expect(await screen.findByText("Servicios recurrentes contratados")).toBeTruthy()
     expect(screen.getByText("Pendiente por facturar")).toBeTruthy()
     expect(screen.queryByText("Total facturado")).toBeNull()
     expect(screen.queryByText(/Facturación ·/)).toBeNull()

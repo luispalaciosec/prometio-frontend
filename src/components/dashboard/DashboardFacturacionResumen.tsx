@@ -176,7 +176,7 @@ export function DashboardFacturacionResumen({
               "Ver la proyección de contratos",
               "/contratos/proyeccion",
               <KpiCard
-                title="Fees contratados"
+                title="Servicios recurrentes contratados"
                 value={formatMoney(fees?.piso_contratado ?? 0)}
                 hint="Piso de facturación del mes"
                 icon={Layers}

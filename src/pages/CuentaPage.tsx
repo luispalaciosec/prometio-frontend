@@ -275,7 +275,7 @@ export function CuentaPage() {
                     {estadoCalendar.google_email ? (
                       <p className="text-kicker">{estadoCalendar.google_email}</p>
                     ) : (
-                      <p className="text-kicker">Sin email todavía. Reconectá para actualizarlo.</p>
+                      <p className="text-kicker">Sin email todavía. Reconecta para actualizarlo.</p>
                     )}
                   </div>
                 ) : (
@@ -328,15 +328,15 @@ export function CuentaPage() {
                       ) : (
                         <p className="text-kicker">
                           {estadoBasecamp.basecamp_nombre || estadoBasecamp.basecamp_avatar_url
-                            ? "Sin email todavía. Reconectá para actualizarlo."
-                            : "Sin datos de perfil. Reconectá para actualizarlos."}
+                            ? "Sin email todavía. Reconecta para actualizarlo."
+                            : "Sin datos de perfil. Reconecta para actualizarlos."}
                         </p>
                       )}
                     </div>
                   </>
                 ) : (
                   <p className="max-w-prose text-kicker">
-                    Conectá tu usuario de Basecamp para mostrar tu nombre y foto en prometIO. El permiso es tuyo, no de
+                    Conecta tu usuario de Basecamp para mostrar tu nombre y foto en prometIO. El permiso es tuyo, no de
                     la organización.
                   </p>
                 )}
