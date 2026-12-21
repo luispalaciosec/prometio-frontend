@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { useEffect, useRef } from "react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { RegionalGate } from "@/components/regional-gate"
 import { getConfiguracionGeneral } from "@/lib/config-api"
 import { formatMoney } from "@/lib/regional"
 import { leerRegional, setRegional } from "@/lib/regional-store"
-import { PRUEBA_COLOMBIA, PRUEBA_PERU, sinRegional } from "@/test/regional"
+import { PRUEBA_COLOMBIA, PRUEBA_ESPANA, PRUEBA_PERU, sinRegional } from "@/test/regional"
 import { useAuthStore } from "@/store/auth-store"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type { Perfil } from "@/types/perfil"
@@ -166,10 +166,130 @@ describe("RegionalGate", () => {
     expect(montajes).toHaveBeenCalledTimes(1)
   })
 
+  it("otra empresa en la misma sesión: nunca ve lo de la anterior, ni su respuesta tardía", async () => {
+    guardar("org-1", PRUEBA_COLOMBIA)
+    const lecturaA = respuesta<ConfiguracionGeneral>()
+    const lecturaB = respuesta<ConfiguracionGeneral>()
+    vi.mocked(getConfiguracionGeneral).mockReturnValueOnce(lecturaA.promesa).mockReturnValueOnce(lecturaB.promesa)
+    render(
+      <RegionalGate>
+        <Monto />
+      </RegionalGate>,
+    )
+    expect(screen.getByText("$1.235")).toBeTruthy()
+    act(() => useAuthStore.setState({ perfil: { id: "u2", organizacion_id: "org-2" } as Perfil }))
+    expect(screen.queryByText(/\$/)).toBeNull()
+    expect(screen.getByRole("status", { name: "Cargando" })).toBeTruthy()
+    await act(async () => lecturaA.resolver({ ...PRUEBA_PERU } as unknown as ConfiguracionGeneral))
+    expect(screen.queryByText(/S\//)).toBeNull()
+    expect(screen.queryByText(/\$/)).toBeNull()
+    expect(JSON.parse(localStorage.getItem(CLAVE) ?? "{}").regional).not.toEqual(PRUEBA_PERU)
+    await act(async () => lecturaB.resolver({ ...PRUEBA_ESPANA } as unknown as ConfiguracionGeneral))
+    expect(await screen.findByText("€1.234,50")).toBeTruthy()
+    expect(JSON.parse(localStorage.getItem(CLAVE) ?? "{}")).toEqual({ organizacion_id: "org-2", regional: PRUEBA_ESPANA })
+  })
+
+  it("si la lectura de la otra empresa falla, es Ecuador, nunca la anterior", async () => {
+    guardar("org-1", PRUEBA_COLOMBIA)
+    vi.mocked(getConfiguracionGeneral).mockReturnValueOnce(new Promise(() => {})).mockRejectedValueOnce(new Error("x"))
+    render(
+      <RegionalGate>
+        <Monto />
+      </RegionalGate>,
+    )
+    expect(screen.getByText("$1.235")).toBeTruthy()
+    act(() => useAuthStore.setState({ perfil: { id: "u2", organizacion_id: "org-2" } as Perfil }))
+    expect(await screen.findByText("$1.234,50")).toBeTruthy()
+  })
+
+  it("sin empresa conocida y luego una: también se reinicia", async () => {
+    act(() => useAuthStore.setState({ perfil: null }))
+    vi.mocked(getConfiguracionGeneral).mockRejectedValueOnce(new Error("x")).mockReturnValueOnce(new Promise(() => {}))
+    render(
+      <RegionalGate>
+        <Monto />
+      </RegionalGate>,
+    )
+    expect(await screen.findByText("$1.234,50")).toBeTruthy()
+    act(() => useAuthStore.setState({ perfil: { id: "u2", organizacion_id: "org-2" } as Perfil }))
+    expect(screen.queryByText(/\$/)).toBeNull()
+  })
+
   it("cerrar sesión borra lo guardado y vuelve a no saber", () => {
     guardar("org-1", PRUEBA_COLOMBIA)
     sinRegional()
     expect(localStorage.getItem(CLAVE)).toBeNull()
     expect(leerRegional().pais).toBe("EC")
+  })
+})
+
+describe("RegionalGate sin respuesta", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("tras 8 s sin respuesta y sin nada guardado sigue con Ecuador, y aplica la respuesta tardía", async () => {
+    vi.useFakeTimers()
+    const lectura = respuesta<ConfiguracionGeneral>()
+    vi.mocked(getConfiguracionGeneral).mockReturnValue(lectura.promesa)
+    render(
+      <RegionalGate>
+        <Monto />
+      </RegionalGate>,
+    )
+    await act(async () => void vi.advanceTimersByTime(7_900))
+    expect(screen.queryByText(/\$/)).toBeNull()
+    await act(async () => void vi.advanceTimersByTime(200))
+    expect(screen.getByText("$1.234,50")).toBeTruthy()
+    await act(async () => lectura.resolver({ ...PRUEBA_PERU } as unknown as ConfiguracionGeneral))
+    expect(screen.getByText("S/1,234.50")).toBeTruthy()
+  })
+
+  it("la respuesta tardía no pisa algo más nuevo", async () => {
+    vi.useFakeTimers()
+    const lectura = respuesta<ConfiguracionGeneral>()
+    vi.mocked(getConfiguracionGeneral).mockReturnValue(lectura.promesa)
+    render(
+      <RegionalGate>
+        <Monto />
+      </RegionalGate>,
+    )
+    await act(async () => void vi.advanceTimersByTime(8_100))
+    act(() => setRegional(PRUEBA_COLOMBIA))
+    await act(async () => lectura.resolver({ ...PRUEBA_PERU } as unknown as ConfiguracionGeneral))
+    expect(screen.getByText("$1.235")).toBeTruthy()
+  })
+
+  it("tras una primera lectura fallida y nada guardado, reintenta una vez a los 15 s", async () => {
+    vi.useFakeTimers()
+    vi.mocked(getConfiguracionGeneral)
+      .mockRejectedValueOnce(new Error("x"))
+      .mockResolvedValueOnce({ ...PRUEBA_PERU } as unknown as ConfiguracionGeneral)
+    render(
+      <RegionalGate>
+        <Monto />
+      </RegionalGate>,
+    )
+    await act(async () => {})
+    expect(screen.getByText("$1.234,50")).toBeTruthy()
+    await act(async () => void vi.advanceTimersByTime(15_100))
+    expect(screen.getByText("S/1,234.50")).toBeTruthy()
+    expect(getConfiguracionGeneral).toHaveBeenCalledTimes(2)
+    await act(async () => void vi.advanceTimersByTime(60_000))
+    expect(getConfiguracionGeneral).toHaveBeenCalledTimes(2)
+  })
+
+  it("cerrar sesión cancela el reintento", async () => {
+    vi.useFakeTimers()
+    vi.mocked(getConfiguracionGeneral).mockRejectedValue(new Error("x"))
+    render(
+      <RegionalGate>
+        <Monto />
+      </RegionalGate>,
+    )
+    await act(async () => {})
+    act(() => sinRegional())
+    await act(async () => void vi.advanceTimersByTime(60_000))
+    expect(getConfiguracionGeneral).toHaveBeenCalledTimes(1)
   })
 })

@@ -110,7 +110,22 @@ describe("formatMoney", () => {
   })
 })
 
+describe("valores que llegan como texto numérico", () => {
+  it("se leen como números, como siempre; el texto que no es número da NaN", () => {
+    expect(formatMoney("1234.56" as unknown as number)).toBe("$1.234,56")
+    expect(formatMoney("-20" as unknown as number)).toBe("-$20,00")
+    expect(formatNumero("1500" as unknown as number)).toBe("1.500")
+    expect(formatMoneyCorto("12000" as unknown as number)).toBe("$12k")
+    expect(formatMoney("abc" as unknown as number)).toBe("$NaN")
+  })
+})
+
 describe("formatMoneyCorto", () => {
+  it("los miles redondeados que llegan a mil se agrupan, no dan «1000k»", () => {
+    expect(formatMoneyCorto(999600)).toBe("$1.000k")
+    expect(formatMoneyCorto(1200000)).toBe("$1.200k")
+  })
+
   it("miles abreviados con el símbolo de la empresa", () => {
     expect(formatMoneyCorto(12000)).toBe("$12k")
     expect(formatMoneyCorto(1499)).toBe("$1k")

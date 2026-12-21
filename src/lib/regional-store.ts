@@ -33,7 +33,13 @@ type Convertir = (config: ConfiguracionGeneral | null | undefined) => Regional
 
 let snapshot: SnapshotRegional = INICIAL
 let generacion = 0
-let organizacion: string | null = null
+/** `undefined` = todavía ninguna empresa; `null` = sesión sin perfil. Un cambio entre dos valores distintos reinicia todo. */
+let organizacion: string | null | undefined
+/** Ecuador puesto porque la lectura falló o no respondió: no está guardado y se reintenta. */
+let provisional = false
+const temporizadores = new Set<ReturnType<typeof setTimeout>>()
+const ESPERA_MAXIMA_MS = 8_000
+const REINTENTO_MS = 15_000
 const oyentes = new Set<() => void>()
 
 function publicar(siguiente: SnapshotRegional) {
@@ -85,6 +91,31 @@ export function leerRegional(): Regional {
   return snapshot.regional
 }
 
+function pasado(ms: number, accion: () => void) {
+  const t = setTimeout(() => {
+    temporizadores.delete(t)
+    accion()
+  }, ms)
+  temporizadores.add(t)
+  return t
+}
+
+function cancelar(t: ReturnType<typeof setTimeout> | null) {
+  if (t !== null) {
+    clearTimeout(t)
+    temporizadores.delete(t)
+  }
+}
+
+function olvidarMemoria() {
+  generacion += 1
+  provisional = false
+  temporizadores.forEach((t) => clearTimeout(t))
+  temporizadores.clear()
+  descartarLecturaCompartida()
+  snapshot = INICIAL
+}
+
 function guardar(r: Regional) {
   if (!organizacion) {
     return
@@ -121,6 +152,7 @@ function leerGuardado(organizacionId: string, desde: Convertir): Regional | null
 }
 
 function aplicar(r: Regional) {
+  provisional = false
   // Mismo valor: se conserva la referencia y no se publica nada, para que nadie vuelva a montar sus pantallas.
   const regional = mismoRegional(snapshot.regional, r) ? snapshot.regional : r
   if (regional !== snapshot.regional || !snapshot.conocido) {
@@ -137,10 +169,9 @@ export function setRegional(r: Regional) {
 
 /** Olvida todo (cierre de sesión, pruebas), también lo guardado en este navegador. */
 export function reiniciarRegional() {
-  generacion += 1
-  organizacion = null
+  organizacion = undefined
   borrarGuardado()
-  descartarLecturaCompartida()
+  olvidarMemoria()
   publicar(INICIAL)
 }
 
@@ -149,6 +180,11 @@ export function reiniciarRegional() {
  * se llama al pintar la puerta, antes de que haya pantallas que hayan visto «no se sabe».
  */
 export function hidratarRegional(organizacionId: string | null, desde: Convertir): boolean {
+  if (organizacion !== undefined && organizacion !== organizacionId) {
+    // Otra empresa (otro usuario, otra pestaña, sesión vencida): nada de lo anterior vale, ni su lectura en vuelo.
+    // Sin avisar a nadie: la puerta lee el estado justo después y desmonta lo de la empresa anterior.
+    olvidarMemoria()
+  }
   organizacion = organizacionId
   if (snapshot.conocido || !organizacionId) {
     return false
@@ -162,32 +198,49 @@ export function hidratarRegional(organizacionId: string | null, desde: Convertir
 }
 
 /**
- * Pide los datos al servidor (en segundo plano si ya hay un valor) y los aplica. Si la lectura falla y no hay
- * ningún valor, queda Ecuador. Una respuesta vieja (de antes de un cambio o de un reinicio) se descarta.
+ * Pide los datos al servidor (en segundo plano si ya hay un valor) y los aplica. Sin ningún valor, si la lectura falla
+ * o tarda más de 8 s queda Ecuador (provisional): la respuesta tardía se aplica si nada más nuevo se aplicó, y se
+ * reintenta una vez a los 15 s. Una respuesta de antes de un cambio, de otra empresa o de un reinicio se descarta.
  */
 export function cargarRegional(
   organizacionId: string | null,
   pedir: () => Promise<ConfiguracionGeneral | null>,
   desde: Convertir,
 ): Promise<void> {
-  if (organizacion !== null && organizacion !== organizacionId && snapshot.conocido) {
-    // Otra empresa en el mismo navegador: nada de lo anterior vale.
-    generacion += 1
-    publicar(INICIAL)
-  }
   if (hidratarRegional(organizacionId, desde)) {
     oyentes.forEach((oyente) => oyente()) // alguien ya había visto «no se sabe»
   }
   const mia = generacion
+
+  function ecuadorProvisional() {
+    if (mia !== generacion || snapshot.conocido) {
+      return
+    }
+    provisional = true
+    publicar({ regional: ECUADOR, conocido: true })
+    pasado(REINTENTO_MS, () => {
+      if (mia === generacion && provisional) {
+        pedir()
+          .then((config) => {
+            if (mia === generacion) {
+              aplicar(desde(config))
+            }
+          })
+          .catch(() => {})
+      }
+    })
+  }
+
+  const espera = snapshot.conocido ? null : pasado(ESPERA_MAXIMA_MS, ecuadorProvisional)
   return pedir()
     .then((config) => {
+      cancelar(espera)
       if (mia === generacion) {
         aplicar(desde(config))
       }
     })
     .catch(() => {
-      if (mia === generacion && !snapshot.conocido) {
-        publicar({ regional: ECUADOR, conocido: true })
-      }
+      cancelar(espera)
+      ecuadorProvisional()
     })
 }

@@ -86,6 +86,11 @@ function monedaDe(codigo: string): Moneda {
 
 // ---------------------------------------------------------------- números y montos
 
+/** Un monto que llega como texto numérico («1234.56») se lee como número, como siempre; otro texto da NaN. */
+function comoNumero(valor: number): number {
+  return typeof valor === "string" ? Number(valor) : valor
+}
+
 /** Las cifras de un número no negativo tal como las escribe JavaScript, sin notación científica. */
 function cifrasDe(abs: number): { entero: string; fraccion: string } {
   const coincidencia = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(abs))
@@ -130,7 +135,8 @@ function numeroTexto(valor: number, decimales: number | undefined, reg: Regional
 }
 
 /** `1.234,50` / `1,234.50`. Sin `decimales`, los que tenga el número. Solo para mostrar. */
-export function formatNumero(value: number, decimales?: number, reg: Regional = leerRegional()): string {
+export function formatNumero(valor: number, decimales?: number, reg: Regional = leerRegional()): string {
+  const value = comoNumero(valor)
   return Number.isFinite(value) ? numeroTexto(value, decimales, reg) : String(value)
 }
 
@@ -140,7 +146,7 @@ export function formatNumero(value: number, decimales?: number, reg: Regional = 
  */
 export function formatMoney(value: number | null | undefined, reg: Regional = leerRegional()): string {
   const { simbolo, decimales } = monedaDe(reg.moneda)
-  const monto = value === null ? 0 : value
+  const monto = value === null ? 0 : value === undefined ? value : comoNumero(value)
   if (monto === undefined || Number.isNaN(monto)) {
     return `${simbolo}NaN`
   }
@@ -151,8 +157,9 @@ export function formatMoney(value: number | null | undefined, reg: Regional = le
   return texto.startsWith("-") ? `-${simbolo}${texto.slice(1)}` : `${simbolo}${texto}`
 }
 
-/** `$12k`: miles abreviados para ejes de gráficos. Menos de mil, el monto entero. */
-export function formatMoneyCorto(value: number, reg: Regional = leerRegional()): string {
+/** `$12k`, `$1.200k`: miles abreviados para ejes de gráficos (siempre en miles, con los separadores de la empresa). Menos de mil, el monto entero. */
+export function formatMoneyCorto(valor: number, reg: Regional = leerRegional()): string {
+  const value = comoNumero(valor)
   const { simbolo } = monedaDe(reg.moneda)
   if (!Number.isFinite(value)) {
     return formatMoney(value, reg)
@@ -160,7 +167,7 @@ export function formatMoneyCorto(value: number, reg: Regional = leerRegional()):
   const signo = value < 0 ? "-" : ""
   const abs = Math.abs(value)
   if (abs >= 1000) {
-    return `${signo}${simbolo}${Math.round(abs / 1000)}k`
+    return `${signo}${simbolo}${numeroTexto(Math.round(abs / 1000), 0, reg)}k`
   }
   return `${signo}${simbolo}${numeroTexto(Math.round(abs), 0, reg)}`
 }
