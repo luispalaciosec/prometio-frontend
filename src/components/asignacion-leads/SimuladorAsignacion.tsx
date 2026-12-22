@@ -4,7 +4,9 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useRegional } from "@/hooks/use-regional"
 import { simularAsignacion } from "@/lib/api/asignacion-leads"
+import { etiquetaTipoRegla } from "@/lib/asignacion-leads"
 import type { SimulacionAsignacion, ValoresAsignacion, ViaAsignacion } from "@/types/asignacion-leads"
 
 const VIA: Record<ViaAsignacion, string> = {
@@ -23,6 +25,7 @@ const CAMPOS = [
 
 /** Pregunta al backend a quién iría un lead con estos datos. No mueve los turnos ni crea nada. */
 export function SimuladorAsignacion({ valores }: { valores: ValoresAsignacion | null }) {
+  const regional = useRegional()
   const [datos, setDatos] = useState<Record<string, string>>({})
   const [resultado, setResultado] = useState<SimulacionAsignacion | null>(null)
   const [probando, setProbando] = useState(false)
@@ -44,7 +47,9 @@ export function SimuladorAsignacion({ valores }: { valores: ValoresAsignacion | 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {CAMPOS.map((campo) => (
           <div key={campo.clave} className="flex flex-col gap-2">
-            <Label htmlFor={`simular-${campo.clave}`}>{campo.label}</Label>
+            <Label htmlFor={`simular-${campo.clave}`}>
+              {campo.clave === "provincia" ? etiquetaTipoRegla("provincia", regional) : campo.label}
+            </Label>
             <Input
               id={`simular-${campo.clave}`}
               list={`simular-${campo.clave}-opciones`}

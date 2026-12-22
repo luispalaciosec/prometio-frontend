@@ -316,6 +316,10 @@ export function rangoDatetimeEmpresa(
 
 /** El español del país de la empresa (`es-EC`), para formatear fechas y textos; `es` si no es un país con código. */
 export function localeEmpresa(reg: Regional = leerRegional()): string {
+  // `es-PA` pone el mes primero en las fechas cortas; el PDF y el resto de países ponen primero el día.
+  if (reg.pais === "PA") {
+    return "es-CO"
+  }
   return /^[A-Z]{2}$/.test(reg.pais) ? `es-${reg.pais}` : "es"
 }
 

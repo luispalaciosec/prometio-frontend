@@ -243,6 +243,14 @@ describe("localeEmpresa", () => {
     expect(localeEmpresa(PRUEBA_ESPANA)).toBe("es-ES")
     expect(localeEmpresa(PRUEBA_JAPON)).toBe("es")
   })
+
+  // Los países del catálogo del backend (app/core/paises.py), igual que el PDF: día y luego mes.
+  it.each(["EC", "CO", "PE", "MX", "CL", "AR", "PA", "ES", "US"])("%s escribe el día antes que el mes", (pais) => {
+    const fecha = new Date(2026, 11, 25).toLocaleDateString(localeEmpresa({ ...ECUADOR, pais }), {
+      dateStyle: "short",
+    })
+    expect(fecha).toMatch(/^25\D12\D/)
+  })
 })
 
 describe("formatPorcentaje", () => {

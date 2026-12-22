@@ -3,7 +3,8 @@ import { simboloMoneda, type Regional } from "@/lib/regional"
 
 // Lee un monto que una persona escribió en un campo de texto. Las mismas reglas que `leer_monto_csv` del backend
 // (app/routers/atribucion.py), para que un monto se lea igual al escribirlo y al importarlo:
-// - Se ignoran los espacios, el `$` y el símbolo de la moneda de la empresa.
+// - Se ignoran los espacios, el `$` y el símbolo de la moneda de la empresa. En soles, el punto de un `S/.` inicial
+//   es parte del símbolo (`S/. 1500` es 1500).
 // - Sin separadores (`1500`), o con uno solo que es decimal (`1500.50`, `1500,50`, `0.500`, `1500.500`): como se lee.
 // - Con los dos (`1.500,50`, `1,500.50`): el último es el decimal y el otro separa miles, en grupos de 3 dígitos.
 // - Uno solo repetido (`1.500.000`): separa miles.
@@ -31,8 +32,13 @@ const DECIMAL_SIMPLE = /^(?:\d+(?:\.\d*)?|\.\d+)$/
 const NO_ES_MONTO: MontoLeido = { valor: null, ambiguo: false }
 
 export function leerMonto(texto: string, reg: Regional = leerRegional()): MontoLeido {
-  let limpio = texto.trim().replace(/\s+/g, "").replaceAll("$", "")
   const simbolo = simboloMoneda(reg)
+  let limpio = texto.trim()
+  if (simbolo === "S/") {
+    // «S/.» se quita antes que nada: si no, «S/. 1500» quedaría como «.1500».
+    limpio = limpio.replace(/^([+-]?)\s*S\/\./, (_, signo: string) => signo)
+  }
+  limpio = limpio.replace(/\s+/g, "").replaceAll("$", "")
   if (simbolo) {
     limpio = limpio.replaceAll(simbolo, "")
   }

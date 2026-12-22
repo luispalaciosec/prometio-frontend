@@ -15,9 +15,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useRegional } from "@/hooks/use-regional"
 import { createRegla, deleteRegla, reordenarReglas, updateRegla } from "@/lib/api/asignacion-leads"
+import { etiquetaTipoRegla } from "@/lib/asignacion-leads"
 import {
-  TIPO_REGLA_LABELS,
   type PersonaAsignacion,
   type ReglaAsignacion,
   type ReglaAsignacionInput,
@@ -39,6 +40,7 @@ export function ReglasAsignacion({
   valores: ValoresAsignacion | null
   onCambio: () => Promise<void>
 }) {
+  const regional = useRegional()
   const [dialogo, setDialogo] = useState<{ regla: ReglaAsignacion | null; apertura: number } | null>(null)
   const [guardando, setGuardando] = useState(false)
   const nombre = new Map(personas.map((p) => [p.perfil_id, p.nombre]))
@@ -122,7 +124,7 @@ export function ReglasAsignacion({
                   <TableCell className="tabular-nums text-muted-foreground">{index + 1}</TableCell>
                   <TableCell className="whitespace-normal">
                     <p className="text-ui-medium">{regla.valor}</p>
-                    <p className="text-kicker text-muted-foreground">{TIPO_REGLA_LABELS[regla.tipo]}</p>
+                    <p className="text-kicker text-muted-foreground">{etiquetaTipoRegla(regla.tipo, regional)}</p>
                   </TableCell>
                   <TableCell className="whitespace-normal text-ui">
                     {regla.destinos.map((id) => nombre.get(id) ?? "Usuario fuera del equipo").join(", ")}

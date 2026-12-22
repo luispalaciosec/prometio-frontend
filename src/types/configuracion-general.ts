@@ -34,7 +34,10 @@ export type ConfiguracionGeneral = {
   nombre_impuesto?: string
   nombre_id_fiscal?: string
   prefijo_telefono?: string
-  /** `false` cuando ya hay precios cargados y no se puede cambiar la moneda. */
+  /**
+   * `false` cuando la moneda no se puede cambiar: hay cotizaciones enviadas, contratos o ventas ganadas (también
+   * desactivados). También es `false` para quien no es administrativo y si la comprobación falla.
+   */
   moneda_editable?: boolean
   /** Módulos por empresa. Ausente (backend sin migración 0109) = encendido. */
   modulo_seo?: boolean

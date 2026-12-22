@@ -87,3 +87,19 @@ describe("textoEditableMonto", () => {
     }
   })
 })
+
+describe("leerMonto con «S/.»", () => {
+  it("el punto de «S/.» es parte del símbolo, no un decimal", () => {
+    usarRegional(PRUEBA_PERU)
+    expect(leerMonto("S/. 1500")).toEqual({ valor: 1500, ambiguo: false })
+    expect(leerMonto("S/.1500")).toEqual({ valor: 1500, ambiguo: false })
+    expect(leerMonto("S/. 1,500.50")).toEqual({ valor: 1500.5, ambiguo: false })
+    expect(leerMonto("-S/. 150")).toEqual({ valor: -150, ambiguo: false })
+    expect(leerMonto("S/. 1,500")).toEqual({ valor: null, ambiguo: true })
+    expect(leerMonto("S/ .50")).toEqual({ valor: 0.5, ambiguo: false })
+  })
+
+  it("con otro símbolo el punto no se quita", () => {
+    expect(leerMonto("$.50")).toEqual({ valor: 0.5, ambiguo: false })
+  })
+})
