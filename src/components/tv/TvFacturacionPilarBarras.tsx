@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import {
   PILAR_FINANCIERO_LABELS,

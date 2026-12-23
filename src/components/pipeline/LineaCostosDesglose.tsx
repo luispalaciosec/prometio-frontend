@@ -14,7 +14,7 @@ import {
   updateLineaCosto,
 } from "@/lib/api/cotizacion"
 import { ApiError } from "@/lib/api-client"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { parseOptionalNumber } from "@/lib/calculo-cotizacion"
 import {
   etiquetaCostoLinea,

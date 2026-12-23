@@ -11,7 +11,7 @@ export type ListActividadesQuery = {
   oportunidad_id?: string
   desde?: string
   hasta?: string
-  /** `AAAA-MM`, mes completo en hora de Ecuador. No se combina con desde/hasta (422). */
+  /** `AAAA-MM`, mes completo en hora de la empresa. No se combina con desde/hasta (422). */
   mes?: string
   responsable_id?: string
 }

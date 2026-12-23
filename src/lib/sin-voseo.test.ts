@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
 
+import { sinComentarios } from "@/test/sin-comentarios"
+
 /**
  * Texto visible en tú, nunca voseo; y «servicio recurrente», nunca «fee recurrente».
  *
@@ -29,7 +31,7 @@ const NO_VOSEO = new Set([
   "habrá", "podrá", "tendrá", "sabrá", "cabrá", "pondrá", "saldrá", "vendrá", "valdrá", "querrá", "hará", "dirá",
   "habrás", "podrás", "tendrás", "sabrás", "cabrás", "pondrás", "saldrás", "vendrás", "valdrás", "querrás", "harás", "dirás",
   // pretéritos en primera persona, nombres propios y días abreviados
-  "leí", "mié", "josé", "cumbayá", "andrés", "tomás", "nicolás",
+  "leí", "mié", "josé", "cumbayá", "bogotá", "andrés", "tomás", "nicolás",
   "será", "serás", "irá", "irás", "verá", "verás", "dará", "darás", "estará", "estarás",
 ])
 
@@ -78,56 +80,6 @@ export function voseoEn(texto: string): string[] {
 /** «Fee recurrente» / «Contratos de fee» ya no se muestran: se dice «servicio recurrente». `fee_recurrente` (valor guardado) no tiene espacio. */
 export function feeRecurrenteEn(texto: string): string[] {
   return [...texto.matchAll(/fee\s+recurrente|contratos?\s+de\s+fee\b/gi)].map((m) => m[0])
-}
-
-/** Quita comentarios conservando los saltos de línea (los números de línea de los hallazgos siguen siendo los reales). */
-export function sinComentarios(codigo: string): string {
-  let salida = ""
-  let i = 0
-  const n = codigo.length
-  let comilla: string | null = null
-  while (i < n) {
-    const c = codigo[i]
-    const siguiente = codigo[i + 1]
-    if (comilla) {
-      salida += c
-      if (c === "\\") {
-        salida += siguiente ?? ""
-        i += 2
-        continue
-      }
-      if (c === comilla) comilla = null
-      i++
-      continue
-    }
-    if (c === "/" && siguiente === "*") {
-      const fin = codigo.indexOf("*/", i + 2)
-      const bloque = codigo.slice(i, fin === -1 ? n : fin + 2)
-      salida += bloque.replace(/[^\n]/g, "")
-      i += bloque.length
-      continue
-    }
-    if (c === "/" && siguiente === "/" && codigo[i - 1] !== ":") {
-      while (i < n && codigo[i] !== "\n") i++
-      continue
-    }
-    if (c === "<" && codigo.startsWith("<!--", i)) {
-      const fin = codigo.indexOf("-->", i + 4)
-      const bloque = codigo.slice(i, fin === -1 ? n : fin + 3)
-      salida += bloque.replace(/[^\n]/g, "")
-      i += bloque.length
-      continue
-    }
-    // Comillas de cadenas; el apóstrofo suelto en texto JSX («L'») no abre cadena porque exigimos que cierre en la misma línea.
-    if (c === '"' || c === "`" || c === "'") {
-      const finLinea = c === "`" ? n : codigo.indexOf("\n", i)
-      const cierre = codigo.indexOf(c, i + 1)
-      if (cierre !== -1 && (c === "`" || cierre < (finLinea === -1 ? n : finLinea))) comilla = c
-    }
-    salida += c
-    i++
-  }
-  return salida
 }
 
 // ---- recorrido -------------------------------------------------------------------------------------------------

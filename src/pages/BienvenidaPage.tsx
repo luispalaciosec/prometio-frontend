@@ -17,7 +17,7 @@ import { TilesSkeleton } from "@/components/skeleton"
 import { useLeadsPendientes } from "@/hooks/use-leads-pendientes"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
 import { getInicio } from "@/lib/api/inicio"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, formatPorcentaje } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import type { LeadPendiente } from "@/types/atencion-lead"
 import type { Inicio } from "@/types/inicio"
@@ -36,7 +36,7 @@ function bloquesDe(data: Inicio): Bloque[] {
   const metas = data.metas
   const hayMeta = metas.meta_total != null
   const avance =
-    metas.avance_total_pct == null ? "—" : `${metas.avance_total_pct.toFixed(1)}%`
+    metas.avance_total_pct == null ? "—" : formatPorcentaje(metas.avance_total_pct, 1)
 
   return [
     {

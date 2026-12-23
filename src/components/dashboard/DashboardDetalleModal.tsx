@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getDashboardDetalle } from "@/lib/api/dashboard"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, formatPorcentaje } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { etiquetaPeriodo } from "@/lib/meta-comercial"
 import { cn } from "@/lib/utils"
@@ -157,7 +157,7 @@ function ContenidoDetalle({ detalle, soloLoPropio }: { detalle: DashboardDetalle
       <div className="space-y-6">
         <p className="text-kicker">
           Tasa:{" "}
-          {detalle.tasa_conversion_pct == null ? "—" : `${detalle.tasa_conversion_pct.toFixed(1)}%`} (
+          {detalle.tasa_conversion_pct == null ? "—" : `${formatPorcentaje(detalle.tasa_conversion_pct, 1)}`} (
           {detalle.ganadas ?? 0} ganadas · {detalle.perdidas ?? 0} perdidas)
         </p>
         <Tabs defaultValue="ganadas">

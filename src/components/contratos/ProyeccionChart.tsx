@@ -11,7 +11,7 @@ import {
 } from "recharts"
 
 import { formatPeriodo } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { anchoEjeMonto, formatMoney, formatMoneyCorto } from "@/lib/regional"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 
 const SERIES = [
@@ -63,13 +63,6 @@ function TooltipProyeccion({
   )
 }
 
-function formatEje(value: number): string {
-  if (value >= 1000) {
-    return `$${Math.round(value / 1000)}k`
-  }
-  return `$${value}`
-}
-
 export function ProyeccionChart({ meses }: { meses: ProyeccionMes[] }) {
   const data: Punto[] = meses.map((mes) => ({
     periodo: mes.periodo,
@@ -95,11 +88,11 @@ export function ProyeccionChart({ meses }: { meses: ProyeccionMes[] }) {
                 tickLine={false}
               />
               <YAxis
-                tickFormatter={formatEje}
+                tickFormatter={(valor: number) => formatMoneyCorto(valor)}
                 tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
-                width={52}
+                width={anchoEjeMonto(data.flatMap((d) => [d.piso, d.facturado + d.por_facturar + d.resto]))}
               />
               <Tooltip cursor={{ fill: "var(--muted)" }} content={<TooltipProyeccion />} />
               {SERIES.map((serie, index) => (

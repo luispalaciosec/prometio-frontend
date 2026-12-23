@@ -79,6 +79,9 @@ export function SearchCombobox({
   createNewLabel,
   showClearSelection = true,
   clearSelectionValue = "",
+  fieldLabel,
+  describedBy,
+  keepFocusAfterChoose = false,
 }: {
   id: string
   label?: ReactNode
@@ -95,10 +98,18 @@ export function SearchCombobox({
   /** Si false, no se muestra chip con X (p. ej. valor por defecto equivalente a vacío). */
   showClearSelection?: boolean
   clearSelectionValue?: string
+  /** Texto plano del campo: el botón del valor elegido lo anuncia («Moneda: Dólar»). */
+  fieldLabel?: string
+  /** `id` del texto que describe el campo (p. ej. por qué está bloqueado). */
+  describedBy?: string
+  /** Tras elegir, el foco vuelve al botón del valor elegido en vez de perderse. */
+  keepFocusAfterChoose?: boolean
 }) {
   const listId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const chipRef = useRef<HTMLButtonElement>(null)
+  const refocusChip = useRef(false)
 
   const sortedOptions = useMemo(
     () => [...options].sort((a, b) => compareTextoLocale(a.label, b.label)),
@@ -152,13 +163,21 @@ export function SearchCombobox({
     return () => document.removeEventListener("mousedown", onPointerDown)
   }, [open])
 
+  useEffect(() => {
+    if (refocusChip.current && !open) {
+      refocusChip.current = false
+      chipRef.current?.focus()
+    }
+  })
+
   const choose = useCallback(
     (next: string) => {
+      refocusChip.current = keepFocusAfterChoose
       onChange(next)
       setOpen(false)
       setQuery("")
     },
-    [onChange],
+    [onChange, keepFocusAfterChoose],
   )
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -216,8 +235,11 @@ export function SearchCombobox({
           )}
         >
           <button
+            ref={chipRef}
             type="button"
             disabled={disabled}
+            aria-label={fieldLabel ? `${fieldLabel}: ${selected?.label}` : undefined}
+            aria-describedby={describedBy}
             className="min-w-0 flex-1 truncate text-left text-ui text-foreground"
             onClick={abrir}
             aria-haspopup="listbox"
@@ -257,6 +279,7 @@ export function SearchCombobox({
             aria-expanded={open}
             aria-controls={listId}
             aria-autocomplete="list"
+            aria-describedby={describedBy}
             aria-activedescendant={
               open && flatList[activeIndex]
                 ? `${listId}-opt-${flatList[activeIndex]?.value}`

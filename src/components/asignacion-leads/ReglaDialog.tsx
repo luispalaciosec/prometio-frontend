@@ -19,9 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { etiquetaEquipo, motivoNoDisponible } from "@/lib/asignacion-leads"
+import { useRegional } from "@/hooks/use-regional"
+import { etiquetaEquipo, etiquetaTipoRegla, motivoNoDisponible } from "@/lib/asignacion-leads"
 import {
-  TIPO_REGLA_LABELS,
   TIPOS_REGLA,
   type PersonaAsignacion,
   type ReglaAsignacion,
@@ -62,6 +62,7 @@ export function ReglaDialog({
   onGuardar: (input: ReglaAsignacionInput) => void
   onCerrar: () => void
 }) {
+  const regional = useRegional()
   const [tipo, setTipo] = useState<TipoRegla>(regla?.tipo ?? "producto")
   const [valor, setValor] = useState(regla?.valor ?? "")
   const [destinos, setDestinos] = useState<string[]>(regla?.destinos ?? [])
@@ -112,7 +113,7 @@ export function ReglaDialog({
               <SelectContent>
                 {TIPOS_REGLA.map((t) => (
                   <SelectItem key={t} value={t}>
-                    {TIPO_REGLA_LABELS[t]}
+                    {etiquetaTipoRegla(t, regional)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -129,7 +130,9 @@ export function ReglaDialog({
               onCreateNew={(query) => setValor(query.trim())}
               createNewLabel={(query) => `Usar «${query.trim()}»`}
             />
-            <p className="text-kicker text-muted-foreground">{AYUDA[tipo]}</p>
+            <p className="text-kicker text-muted-foreground">{tipo === "provincia" && regional.pais !== "EC"
+                ? AYUDA.provincia.replace("La provincia", "La provincia o región")
+                : AYUDA[tipo]}</p>
           </div>
           <fieldset className="space-y-2">
             <legend className="text-kicker">Asignar a</legend>

@@ -1,5 +1,5 @@
 import { TimelineEventoMark } from "@/components/timeline/TimelineEventoMark"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { formatTimeOnly } from "@/lib/datetime-local"
 import { CANAL_LABELS, type CanalConversacion } from "@/types/conversacion"
 import { labelEventoTimeline, type TimelineEvento } from "@/types/timeline"

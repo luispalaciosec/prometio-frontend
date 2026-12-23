@@ -1,5 +1,6 @@
 import { formatDateOnly } from "@/lib/datetime-local"
-import type { PersonaAsignacion } from "@/types/asignacion-leads"
+import type { Regional } from "@/lib/regional"
+import { TIPO_REGLA_LABELS, type PersonaAsignacion, type TipoRegla } from "@/types/asignacion-leads"
 
 /** Por qué una persona no recibe leads ahora, o null si está disponible. Solo para mostrar: decide el backend. */
 export function motivoNoDisponible(persona: PersonaAsignacion): string | null {
@@ -26,4 +27,9 @@ export function etiquetaEquipo(persona: Pick<PersonaAsignacion, "equipo" | "rol_
     return "Administrativo"
   }
   return persona.rol_ventas === "supervisor" ? "Ventas · supervisor" : "Ventas · vendedor"
+}
+
+/** El nombre de un tipo de regla. Fuera de Ecuador la provincia se llama «Provincia o región». */
+export function etiquetaTipoRegla(tipo: TipoRegla, reg: Pick<Regional, "pais">): string {
+  return tipo === "provincia" && reg.pais !== "EC" ? "Provincia o región" : TIPO_REGLA_LABELS[tipo]
 }

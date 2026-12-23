@@ -31,10 +31,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { getDashboardKpis } from "@/lib/api/dashboard"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, formatPorcentaje, mesActualEmpresa, rangoDatetimeEmpresa } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
-import { rangoDatetimeEcuador } from "@/lib/rango-datetime-ecuador"
-import { mesActualEcuador } from "@/lib/contrato-recurrente"
 import { esSoloLoPropio, puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 import type { DashboardKPIs } from "@/types/dashboard"
@@ -58,7 +56,7 @@ export function DashboardPage() {
   const [kpis, setKpis] = useState<DashboardKPIs | null>(null)
   const [desde, setDesde] = useState("")
   const [hasta, setHasta] = useState("")
-  const [mesFacturacion, setMesFacturacion] = useState(mesActualEcuador)
+  const [mesFacturacion, setMesFacturacion] = useState(mesActualEmpresa)
   const datos = useDashboardDatos()
   const conContifico = useModulo("contifico")
   // Sin Contífico (o si el servidor dice que no hay facturación) no se muestra nada facturado.
@@ -82,7 +80,7 @@ export function DashboardPage() {
     setCargando(true)
     try {
       const data = await getDashboardKpis(
-        rango?.desde && rango.hasta ? rangoDatetimeEcuador(rango.desde, rango.hasta) : {},
+        rango?.desde && rango.hasta ? rangoDatetimeEmpresa(rango.desde, rango.hasta) : {},
       )
       setKpis(data)
       setRangoActividades(rango?.desde && rango.hasta ? rango : null)
@@ -102,7 +100,7 @@ export function DashboardPage() {
   const tasa =
     conversion?.tasa_conversion_pct == null
       ? "—"
-      : `${conversion.tasa_conversion_pct.toFixed(1)}%`
+      : formatPorcentaje(conversion.tasa_conversion_pct, 1)
   const pipelineAbierto =
     kpis?.pipeline_por_etapa
       .filter((row) => row.etapa !== "cierre_ganado" && row.etapa !== "cierre_perdido")
@@ -156,7 +154,7 @@ export function DashboardPage() {
         </Button>
         <p className="text-kicker max-w-xl">
           El rango aplica solo a <span className="text-ui-medium">Actividades por vendedor</span>{" "}
-          (programada o reportada en esas fechas, hora Ecuador). KPIs, pipeline, cotizaciones y
+          (programada o reportada en esas fechas, hora de la empresa). KPIs, pipeline, cotizaciones y
           metas siguen siendo el estado actual del CRM. Facturación tiene su propio selector de mes.
         </p>
       </form>

@@ -2,12 +2,14 @@ import { useState, type FormEvent } from "react"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { crearGastoPauta } from "@/lib/api/atribucion"
+import { nombreMoneda } from "@/lib/regional"
 import { PLATAFORMAS_PAUTA, mensajeDeError } from "@/lib/atribucion-formato"
 import type { PlataformaPauta } from "@/types/atribucion"
 
@@ -20,6 +22,9 @@ export function GastoDialog({
   onOpenChange: (open: boolean) => void
   onGuardado: () => void
 }) {
+  const regional = useRegional()
+  const { moneda } = regional
+  const dinero = nombreMoneda(regional)
   const [plataforma, setPlataforma] = useState<PlataformaPauta>("meta")
   const [campana, setCampana] = useState("")
   const [desde, setDesde] = useState("")
@@ -62,7 +67,7 @@ export function GastoDialog({
       <DialogContent className="max-h-[90svh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Cargar gasto de pauta</DialogTitle>
-          <DialogDescription>En dólares. Se reparte por días entre las fechas que elijas.</DialogDescription>
+          <DialogDescription>En {dinero}. Se reparte por días entre las fechas que elijas.</DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void guardar(event)} className="space-y-4">
           <div className="space-y-2">
@@ -105,7 +110,7 @@ export function GastoDialog({
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="gasto-monto">Monto (USD)</Label>
+            <Label htmlFor="gasto-monto">Monto ({moneda})</Label>
             <Input
               id="gasto-monto"
               type="number"

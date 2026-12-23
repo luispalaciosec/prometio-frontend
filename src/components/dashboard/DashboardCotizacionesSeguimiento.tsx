@@ -7,9 +7,8 @@ import { ListSkeleton } from "@/components/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { listCotizaciones } from "@/lib/api/cotizacion"
 import { etiquetaContacto, etiquetaEmpresa } from "@/lib/api/oportunidad"
-import { hoyEcuador } from "@/lib/contrato-recurrente"
 import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, hoyEmpresa } from "@/lib/regional"
 import { diasHasta } from "@/lib/dashboard-comercial"
 import type { CotizacionConLineas } from "@/types/cotizacion"
 import type { Oportunidad } from "@/types/oportunidad"
@@ -56,7 +55,7 @@ export function DashboardCotizacionesSeguimiento({
         if (cancelled) {
           return
         }
-        const hoy = hoyEcuador()
+        const hoy = hoyEmpresa()
         const filas = cotizaciones
           .map((cotizacion) => ({
             cotizacion,

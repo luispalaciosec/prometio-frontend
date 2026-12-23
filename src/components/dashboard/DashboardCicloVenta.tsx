@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { CalendarRange, Gem, Ticket, Trophy } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { DashboardKpiTrigger } from "@/components/dashboard/DashboardKpiTrigger"
 import { EmptyState } from "@/components/empty-state"
 import { KpiCard } from "@/components/kpi-card"
@@ -22,8 +23,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { etiquetaContacto, etiquetaEmpresa } from "@/lib/api/oportunidad"
-import { hoyEcuador, sumarMeses } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { sumarMeses } from "@/lib/contrato-recurrente"
+import { formatMoney, hoyEmpresa } from "@/lib/regional"
 import { cicloVenta, diasHasta, ganadasEnRango, valorEfectivo } from "@/lib/dashboard-comercial"
 import { formatDateOnly } from "@/lib/datetime-local"
 import type { Oportunidad } from "@/types/oportunidad"
@@ -37,8 +38,9 @@ function diasCiclo(oportunidad: Oportunidad): number | null {
 }
 
 export function DashboardCicloVenta({ oportunidades }: { oportunidades: Oportunidad[] | null }) {
+  const { nombre_impuesto: impuesto } = useRegional()
   const [abierto, setAbierto] = useState(false)
-  const hoy = hoyEcuador()
+  const hoy = hoyEmpresa()
   const desde = `${sumarMeses(hoy.slice(0, 7), -11)}-01`
   const ganadas = oportunidades
     ? ganadasEnRango(oportunidades, desde, hoy).sort((a, b) => valorEfectivo(b) - valorEfectivo(a))
@@ -59,7 +61,7 @@ export function DashboardCicloVenta({ oportunidades }: { oportunidades: Oportuni
         <h2 className="text-section">Ciclo de venta</h2>
         <p className="mt-1 text-kicker text-muted-foreground">
           Oportunidades ganadas en los últimos 12 meses
-          {datos ? ` (${datos.ganadas})` : ""}. El ciclo va de la creación al cierre. Sin IVA.
+          {datos ? ` (${datos.ganadas})` : ""}. El ciclo va de la creación al cierre. Sin {impuesto}.
         </p>
       </div>
       {datos == null ? (
@@ -101,7 +103,7 @@ export function DashboardCicloVenta({ oportunidades }: { oportunidades: Oportuni
           <DialogHeader>
             <DialogTitle className="text-page">Ventas ganadas · últimos 12 meses</DialogTitle>
             <DialogDescription>
-              {datos ? `${datos.ganadas} oportunidades, de mayor a menor valor. Sin IVA.` : null}
+              {datos ? `${datos.ganadas} oportunidades, de mayor a menor valor. Sin ${impuesto}.` : null}
             </DialogDescription>
           </DialogHeader>
           {ganadas == null || ganadas.length === 0 ? (

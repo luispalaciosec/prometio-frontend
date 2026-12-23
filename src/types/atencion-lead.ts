@@ -11,7 +11,7 @@ export type LeadPendiente = {
   responsable_id: string
   responsable_nombre: string | null
   ingreso_en: string
-  /** Minutos hábiles (lun-vie, horario laboral de Ecuador) desde que entró. */
+  /** Minutos hábiles (lun-vie, horario laboral de la empresa) desde que entró. */
   minutos_habiles: number
   sla_minutos: number
   /** Negativo = ya se pasó de la meta. */

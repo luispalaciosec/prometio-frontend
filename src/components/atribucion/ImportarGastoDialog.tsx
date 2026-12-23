@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { importarGastoPauta } from "@/lib/api/atribucion"
 import { mensajeDeError } from "@/lib/atribucion-formato"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 
 const PLANTILLA =
   "plataforma,campana,desde,hasta,monto\nmeta,nombre-de-la-campana,2026-12-01,2026-12-31,100\ngoogle,,2026-12-01,2026-12-31,50\n"

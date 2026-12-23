@@ -1,5 +1,5 @@
 /** Lectura defensiva de `detalle`: el backend no garantiza llaves ni orden. */
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { TIPOS_ACTIVIDAD, type TipoActividad } from "@/types/actividad"
 import { CANAL_LABELS, type CanalConversacion } from "@/types/conversacion"
 import type { TimelineEvento } from "@/types/timeline"

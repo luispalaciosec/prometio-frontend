@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -25,6 +26,7 @@ export function EmpresaAltaDialog({
   onConfirm: (input: EmpresaCreate) => void
   onCancel: () => void
 }) {
+  const { nombre_id_fiscal: idFiscal } = useRegional()
   const [draft, setDraft] = useState<EmpresaCreate>(VACIO)
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function EmpresaAltaDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="emp-ruc">RUC</Label>
+            <Label htmlFor="emp-ruc">{idFiscal}</Label>
             <Input
               id="emp-ruc"
               value={draft.ruc ?? ""}

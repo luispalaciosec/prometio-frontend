@@ -1,5 +1,6 @@
 import { Trophy } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { EmptyState } from "@/components/empty-state"
 import { TableSkeleton } from "@/components/skeleton"
 import {
@@ -11,8 +12,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { etiquetaEjecutivo } from "@/lib/api/oportunidad"
-import { formatPeriodo, hoyEcuador } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatPeriodo } from "@/lib/contrato-recurrente"
+import { formatMoney, formatPorcentaje, hoyEmpresa } from "@/lib/regional"
 import { rankingVendedores } from "@/lib/dashboard-comercial"
 import { cn } from "@/lib/utils"
 import type { MetaVendedor } from "@/types/dashboard"
@@ -31,7 +32,8 @@ export function DashboardRankingVendedores({
   etapas: EtapaPipeline[] | null
   metasPorVendedor: MetaVendedor[]
 }) {
-  const hoy = hoyEcuador()
+  const { nombre_impuesto: impuesto } = useRegional()
+  const hoy = hoyEmpresa()
   const desde = `${hoy.slice(0, 7)}-01`
   const mes = formatPeriodo(desde, true)
   const metas = new Map(metasPorVendedor.map((row) => [row.perfil_id, row]))
@@ -42,7 +44,7 @@ export function DashboardRankingVendedores({
       <div>
         <h2 className="text-section">Ranking de vendedores</h2>
         <p className="mt-1 text-kicker text-muted-foreground">
-          Ganado en {mes} según el CRM (fecha de cierre), sin IVA. El avance usa el período de la
+          Ganado en {mes} según el CRM (fecha de cierre), sin {impuesto}. El avance usa el período de la
           meta de cada vendedor.
         </p>
       </div>
@@ -81,7 +83,7 @@ export function DashboardRankingVendedores({
                     {formatMoney(fila.ponderado)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {meta ? `${meta.avance_pct.toFixed(0)}% de ${formatMoney(meta.monto_meta)}` : "Sin meta"}
+                    {meta ? `${formatPorcentaje(meta.avance_pct, 0)} de ${formatMoney(meta.monto_meta)}` : "Sin meta"}
                   </TableCell>
                 </TableRow>
               )

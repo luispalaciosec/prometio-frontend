@@ -2,7 +2,7 @@ import { FileCheck, Receipt, TriangleAlert, Wallet } from "lucide-react";
 
 import { KpiCard } from "@/components/kpi-card";
 import { TvFacturacionPilarBarras } from "@/components/tv/TvFacturacionPilarBarras";
-import { formatMoney } from "@/lib/costo-interno";
+import { formatMoney } from "@/lib/regional";
 import { cn } from "@/lib/utils";
 import type { TvFinanciero } from "@/types/tv-financiero";
 

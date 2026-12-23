@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { useModulos, useModulosCarga } from "@/hooks/use-modulos"
+import { useRegional } from "@/hooks/use-regional"
 import { ApiError } from "@/lib/api-client"
 import { updateParametrosGenerales } from "@/lib/config-api"
 import { campoModulo, MODULOS, type ClaveModulo } from "@/lib/modulos"
@@ -27,6 +28,7 @@ function textoDeError(error: unknown): string {
 
 export function ModulosConfigPage() {
   const modulos = useModulos()
+  const { pais } = useRegional()
   const { conocido, fallo } = useModulosCarga()
   const [filas, setFilas] = useState<Partial<Record<ClaveModulo, FilaEstado>>>({})
   // Por módulo: contador de cambios (solo el último puede dejar el valor final), último valor que el
@@ -96,16 +98,17 @@ export function ModulosConfigPage() {
             const fila = filas[clave] ?? SIN_ESTADO
             const encendido = modulos[clave]
             const necesitaContifico = clave === "medios" && !modulos.contifico
+            const soloEcuador = clave === "contifico" && pais !== "EC"
             const id = `modulo-${clave}`
             const ids = [`${id}-desc`]
-            if (necesitaContifico) ids.push(`${id}-aviso`)
+            if (necesitaContifico || soloEcuador) ids.push(`${id}-aviso`)
             if (fila.error) ids.push(`${id}-error`)
             return (
               <div key={clave} className="flex items-start gap-3 p-4 sm:p-5">
                 <Switch
                   id={id}
                   checked={encendido}
-                  disabled={necesitaContifico}
+                  disabled={necesitaContifico || soloEcuador}
                   aria-describedby={ids.join(" ")}
                   aria-busy={fila.guardando > 0}
                   onCheckedChange={(valor) => cambiar(clave, valor, encendido)}
@@ -121,6 +124,11 @@ export function ModulosConfigPage() {
                   {necesitaContifico ? (
                     <p id={`${id}-aviso`} className="text-kicker text-muted-foreground">
                       Necesita Contífico encendido.
+                    </p>
+                  ) : null}
+                  {soloEcuador ? (
+                    <p id={`${id}-aviso`} className="text-kicker text-muted-foreground">
+                      Solo para Ecuador.
                     </p>
                   ) : null}
                   {fila.guardando > 0 ? (

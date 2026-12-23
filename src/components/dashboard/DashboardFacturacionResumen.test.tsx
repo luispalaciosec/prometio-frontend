@@ -3,9 +3,9 @@ import { MemoryRouter } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { DashboardFacturacionResumen } from "@/components/dashboard/DashboardFacturacionResumen"
-import { mesActualEcuador } from "@/lib/contrato-recurrente"
 import { sinConfigurarModulos } from "@/test/modulos"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
+import { mesActualEmpresa } from "@/lib/regional"
 
 const getFacturasResumen = vi.hoisted(() => vi.fn())
 
@@ -22,7 +22,7 @@ beforeAll(() => {
   })) as never
 })
 
-const mes = mesActualEcuador()
+const mes = mesActualEmpresa()
 const proyeccion = [
   {
     periodo: `${mes}-01`,

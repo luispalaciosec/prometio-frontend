@@ -3,7 +3,6 @@
  * previa (formato=vista) o el archivo (xlsx | pdf). La descarga va por fetch con el JWT: un <a href> no manda el header.
  */
 import { apiFetch, apiFetchBlob } from "@/lib/api-client"
-import { hoyEcuador } from "@/lib/contrato-recurrente"
 import { useAuthStore } from "@/store/auth-store"
 import type {
   FormatoArchivo,
@@ -12,6 +11,7 @@ import type {
   SeleccionExportacion,
   VistaPreviaExportacion,
 } from "@/types/exportar"
+import { hoyEmpresa } from "@/lib/regional"
 
 let opcionesCache: { perfilId: string; promesa: Promise<OpcionesExportacion> } | null = null
 
@@ -71,7 +71,7 @@ export async function descargarExportacion(
   const url = URL.createObjectURL(blob)
   const link = document.createElement("a")
   link.href = url
-  link.download = filename ?? `prometio-${recurso}-${hoyEcuador()}.${formato}`
+  link.download = filename ?? `prometio-${recurso}-${hoyEmpresa()}.${formato}`
   document.body.appendChild(link)
   link.click()
   link.remove()

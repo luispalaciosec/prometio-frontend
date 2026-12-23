@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom"
 import { CalendarX, ChartColumn, Clock, Layers, ReceiptText } from "lucide-react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import type { ContratosOutletContext } from "@/components/contratos/ContratosLayout"
 import { ProyeccionChart } from "@/components/contratos/ProyeccionChart"
 import { EmptyState } from "@/components/empty-state"
@@ -27,12 +28,13 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { getProyeccion } from "@/lib/api/contrato-recurrente"
-import { formatPeriodo, mesActualEcuador } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatPeriodo } from "@/lib/contrato-recurrente"
+import { formatMoney, mesActualEmpresa } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 
 export function ProyeccionContratosPage() {
+  const { nombre_impuesto: impuesto } = useRegional()
   const { version } = useOutletContext<ContratosOutletContext>()
   const contificoEncendido = useModulo("contifico")
   const [meses, setMeses] = useState("12")
@@ -70,7 +72,7 @@ export function ProyeccionContratosPage() {
     }
   }, [meses, mesesAtras, conContifico, contificoEncendido, version])
 
-  const mesActual = `${mesActualEcuador()}-01`
+  const mesActual = `${mesActualEmpresa()}-01`
   const actual = rows?.find((row) => row.periodo.slice(0, 10) === mesActual) ?? null
   const hayPiso = rows?.some((row) => row.piso_contratado > 0) ?? false
   const muestraContifico = rows?.some((row) => row.facturado_agencia_contifico != null) ?? false
@@ -135,7 +137,7 @@ export function ProyeccionContratosPage() {
                 <KpiCard
                   title="Piso contratado"
                   value={formatMoney(actual.piso_contratado)}
-                  hint="Subtotal sin IVA"
+                  hint={`Subtotal sin ${impuesto}`}
                   icon={Layers}
                   tone="bg-primary/15 text-primary"
                 />

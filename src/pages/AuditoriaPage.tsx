@@ -29,6 +29,7 @@ import { listAuditoria } from "@/lib/api/auditoria"
 import { listPerfiles } from "@/lib/api/perfiles"
 import type { Auditoria } from "@/types/auditoria"
 import type { Perfil } from "@/types/perfil"
+import { localeEmpresa } from "@/lib/regional"
 
 function aIso(value: string, finDelDia: boolean): string | undefined {
   if (!value) {
@@ -42,7 +43,7 @@ function formatoFecha(iso: string): string {
   if (Number.isNaN(fecha.getTime())) {
     return iso
   }
-  return fecha.toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" })
+  return fecha.toLocaleString(localeEmpresa(), { dateStyle: "short", timeStyle: "short" })
 }
 
 export function AuditoriaPage() {

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 import { CalendarClock, CalendarRange, FileText, Repeat } from "lucide-react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { ContratoEditarDialog } from "@/components/contratos/ContratoEditarDialog"
 import { ContratoLineasDialog } from "@/components/contratos/ContratoLineasDialog"
 import { ContratoRenovarDialog } from "@/components/contratos/ContratoRenovarDialog"
@@ -33,7 +34,7 @@ import { marcarFacturada } from "@/lib/api/cotizacion"
 import { listCategoriasServicio, listServicios } from "@/lib/config-api"
 import { formatPeriodo, textoDiasParaVencer } from "@/lib/contrato-recurrente"
 import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
@@ -42,6 +43,7 @@ import type { ContratoPeriodo, ContratoRecurrenteDetalle } from "@/types/contrat
 import type { Servicio } from "@/types/servicio"
 
 export function ContratoPage() {
+  const { nombre_impuesto: impuesto } = useRegional()
   const { id } = useParams()
   const navigate = useNavigate()
   const perfil = useAuthStore((state) => state.perfil)
@@ -216,7 +218,7 @@ export function ContratoPage() {
           <KpiCard
             title="Subtotal mensual"
             value={formatMoney(contrato.monto_mensual_total)}
-            hint="Sin IVA"
+            hint={`Sin ${impuesto}`}
             icon={Repeat}
             tone="bg-primary/15 text-primary"
           />

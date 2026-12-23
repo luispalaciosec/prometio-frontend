@@ -1,3 +1,4 @@
+import { hoyEmpresa } from "@/lib/regional"
 import type { PeriodoTipo } from "@/types/meta-comercial"
 
 function pad(n: number): string {
@@ -13,11 +14,11 @@ export function periodoVigenteHoy(): {
   anio: string
   trimestre: "1" | "2" | "3" | "4"
 } {
-  const now = new Date()
-  const trimestre = (Math.floor(now.getMonth() / 3) + 1) as 1 | 2 | 3 | 4
+  const [anio, mes] = hoyEmpresa().split("-").map(Number)
+  const trimestre = (Math.floor((mes - 1) / 3) + 1) as 1 | 2 | 3 | 4
   return {
-    mes: `${now.getFullYear()}-${pad(now.getMonth() + 1)}`,
-    anio: String(now.getFullYear()),
+    mes: `${anio}-${pad(mes)}`,
+    anio: String(anio),
     trimestre: String(trimestre) as "1" | "2" | "3" | "4",
   }
 }
@@ -44,7 +45,7 @@ export function rangoTrimestral(
   return { fecha_inicio: toIsoDate(inicio), fecha_fin: toIsoDate(fin) }
 }
 
-export function esMetaVigente(row: { fecha_inicio: string; fecha_fin: string }, hoy = toIsoDate(new Date())): boolean {
+export function esMetaVigente(row: { fecha_inicio: string; fecha_fin: string }, hoy = hoyEmpresa()): boolean {
   return row.fecha_inicio <= hoy && row.fecha_fin >= hoy
 }
 

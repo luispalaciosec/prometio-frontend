@@ -5,6 +5,7 @@ import {
   Clock,
   Code2,
   FileText,
+  Globe,
   ListOrdered,
   Package,
   Palette,
@@ -120,6 +121,12 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
   {
     title: "Marca e integraciones",
     items: [
+      {
+        to: "/configuracion/pais",
+        label: "País y moneda",
+        body: "País de la empresa: moneda, hora y nombres del impuesto y la identificación fiscal.",
+        icon: Globe,
+      },
       {
         to: "/configuracion/marca",
         label: "Marca",

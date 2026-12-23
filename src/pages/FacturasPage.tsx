@@ -20,7 +20,7 @@ import {
 } from "@/lib/api/factura"
 import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { createClienteMedios, listClientesMedios } from "@/lib/config-api"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
 import { useOrgStore } from "@/store/org-store"
@@ -363,7 +363,7 @@ export function FacturasPage() {
         ) : null}
         {!periodoRangoIncompleto ? (
           <p className="text-kicker text-muted-foreground sm:basis-full">
-            Mostrando {bounds.desde} → {bounds.hasta} (hora Ecuador). Resumen y lista van al mismo período.
+            Mostrando {bounds.desde} → {bounds.hasta} (hora de la empresa). Resumen y lista van al mismo período.
           </p>
         ) : (
           <p className="text-kicker text-muted-foreground sm:basis-full">

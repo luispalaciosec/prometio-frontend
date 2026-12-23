@@ -1,3 +1,4 @@
+import { localeEmpresa } from "@/lib/regional"
 import type { ContratoVigencia } from "@/types/contrato-recurrente"
 
 export const CONTRATO_VIGENCIA_LABELS: Record<ContratoVigencia, string> = {
@@ -23,7 +24,7 @@ export function formatPeriodo(periodo: string, largo = false): string {
   if (!year || !month) {
     return periodo
   }
-  return new Date(year, month - 1, 1).toLocaleDateString("es-EC", {
+  return new Date(year, month - 1, 1).toLocaleDateString(localeEmpresa(), {
     month: largo ? "long" : "short",
     year: "numeric",
   })
@@ -39,16 +40,6 @@ export function textoDiasParaVencer(dias: number): string {
   }
   const atras = Math.abs(dias)
   return atras === 1 ? "Venció ayer" : `Venció hace ${atras} días`
-}
-
-/** Mes en curso en Ecuador como `YYYY-MM` (para `<input type="month">`). */
-export function mesActualEcuador(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" }).slice(0, 7)
-}
-
-/** Hoy en Ecuador como `YYYY-MM-DD`. */
-export function hoyEcuador(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" })
 }
 
 /** `YYYY-MM` + n meses (n puede ser negativo). */

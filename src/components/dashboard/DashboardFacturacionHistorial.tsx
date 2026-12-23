@@ -14,8 +14,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useFacturacionMedios } from "@/hooks/use-modulos"
 import { boundsMesCalendario, getFacturasResumen } from "@/lib/api/factura"
-import { formatPeriodo, mesActualEcuador, sumarMeses } from "@/lib/contrato-recurrente"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatPeriodo, sumarMeses } from "@/lib/contrato-recurrente"
+import { anchoEjeMonto, formatMoney, formatMoneyCorto, mesActualEmpresa } from "@/lib/regional"
 import type { ProyeccionMes } from "@/types/contrato-recurrente"
 import type { FacturasResumen } from "@/types/factura"
 
@@ -86,17 +86,13 @@ function TooltipHistorial({ active, payload }: { active?: boolean; payload?: Arr
   )
 }
 
-function formatEje(value: number): string {
-  return value >= 1000 ? `$${Math.round(value / 1000)}k` : `$${value}`
-}
-
 export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: ProyeccionMes[] | null }) {
   const conMedios = useFacturacionMedios()
   const [puntos, setPuntos] = useState<Punto[] | null>(null)
   const [progreso, setProgreso] = useState<number | null>(null)
 
   async function cargar() {
-    const actual = mesActualEcuador()
+    const actual = mesActualEmpresa()
     const meses = Array.from({ length: MESES }, (_, index) => sumarMeses(actual, index - (MESES - 1)))
     const resultados = new Map<string, FacturasResumen>()
     let hechos = 0
@@ -163,11 +159,11 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
                     tickLine={false}
                   />
                   <YAxis
-                    tickFormatter={formatEje}
+                    tickFormatter={(valor: number) => formatMoneyCorto(valor)}
                     tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
-                    width={52}
+                    width={anchoEjeMonto(puntos.map((p) => p.agencia + p.medios))}
                   />
                   <Tooltip cursor={{ fill: "var(--muted)" }} content={<TooltipHistorial />} />
                   <Bar

@@ -215,6 +215,23 @@
   .text-page {
     @apply font-heading text-[28px] font-semibold tracking-tight text-foreground;
   }
+  /*
+   * Valor de un KpiCard: se ajusta al ancho de su tarjeta (container query) según cuántos caracteres tiene, sin
+   * cortar ni esconder cifras. Un valor corto queda en su tamaño de siempre (28px; en TV, el clamp); uno largo
+   * ($1.234.567.890) baja lo justo para caber. 0.55em es el ancho (medido: 0.47–0.50 en la fuente real, con margen) de un carácter en cifras tabulares; piso de 12px.
+   */
+  .kpi-columna {
+    container-type: inline-size;
+  }
+  .kpi-valor {
+    font-size: max(12px, min(28px, calc(100cqw / (max(var(--kpi-largo, 1), 1) * 0.55))));
+  }
+  .kpi-valor-tv {
+    font-size: max(
+      12px,
+      min(clamp(1rem, 1.65vw, 1.375rem), calc(100cqw / (max(var(--kpi-largo, 1), 1) * 0.55)))
+    );
+  }
   .text-section {
     @apply font-heading text-[16px] font-semibold tracking-tight text-foreground;
   }

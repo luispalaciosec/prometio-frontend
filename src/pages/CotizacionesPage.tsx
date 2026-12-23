@@ -39,7 +39,7 @@ import {
   etiquetaEmpresa,
   listOportunidadesLookup,
 } from "@/lib/api/oportunidad"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { formatDateTime } from "@/lib/datetime-local"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"

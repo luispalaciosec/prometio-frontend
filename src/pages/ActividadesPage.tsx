@@ -32,12 +32,13 @@ import { listActividades } from "@/lib/api/actividad"
 import { getEstadoCalendar } from "@/lib/api/google-calendar"
 import { listContactos } from "@/lib/api/contacto"
 import { listPerfiles, listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
-import { formatPeriodo, mesActualEcuador } from "@/lib/contrato-recurrente"
+import { formatPeriodo } from "@/lib/contrato-recurrente"
 import { formatDateTime } from "@/lib/datetime-local"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 import { TIPO_ACTIVIDAD_LABELS, TIPOS_ACTIVIDAD, type Actividad, type TipoActividad } from "@/types/actividad"
 import type { Perfil } from "@/types/perfil"
+import { mesActualEmpresa } from "@/lib/regional"
 
 export function ActividadesPage() {
   const navigate = useNavigate()
@@ -50,7 +51,7 @@ export function ActividadesPage() {
   })
   const [ejecutivos, setEjecutivos] = useState<Perfil[]>([])
   // Mes y rango se excluyen: el backend responde 422 si llegan los dos.
-  const [mes, setMes] = useState(mesActualEcuador)
+  const [mes, setMes] = useState(mesActualEmpresa)
   const [desde, setDesde] = useState("")
   const [hasta, setHasta] = useState("")
   const [responsableId, setResponsableId] = useState<string | null>(null)
@@ -107,7 +108,7 @@ export function ActividadesPage() {
     void (async () => {
       try {
         // Arranca en el mes actual.
-        const query: Parameters<typeof listActividades>[0] = { perfil, mes: mesActualEcuador() }
+        const query: Parameters<typeof listActividades>[0] = { perfil, mes: mesActualEmpresa() }
         if (!mostrarAlcance) {
           query.responsable_id = perfil.id
         }

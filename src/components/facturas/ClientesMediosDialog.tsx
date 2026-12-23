@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Loader2, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -25,6 +26,7 @@ export function ClientesMediosDialog({
   onOpenChange: (open: boolean) => void
   onChange?: () => void
 }) {
+  const { nombre_id_fiscal: idFiscal, pais } = useRegional()
   const [rows, setRows] = useState<ClienteMedios[] | null>(null)
   const [ruc, setRuc] = useState("")
   const [nombre, setNombre] = useState("")
@@ -82,19 +84,19 @@ export function ClientesMediosDialog({
         <DialogHeader>
           <DialogTitle>Clientes de medios</DialogTitle>
           <DialogDescription>
-            Facturas emitidas a estos RUC se suman en “Facturación medios”.
+            Facturas emitidas a los clientes de esta lista (por {idFiscal}) se suman en “Facturación medios”.
           </DialogDescription>
         </DialogHeader>
 
         <form className="space-y-3 border-b border-border pb-4" onSubmit={(event) => void agregar(event)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="medios-ruc">RUC</Label>
+              <Label htmlFor="medios-ruc">{idFiscal}</Label>
               <Input
                 id="medios-ruc"
                 value={ruc}
                 onChange={(event) => setRuc(event.target.value)}
-                placeholder="099…"
+                placeholder={pais === "EC" ? "099…" : undefined}
                 className="h-9"
                 required
               />

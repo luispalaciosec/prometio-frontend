@@ -356,7 +356,7 @@ export function ParametrosGeneralesPage() {
 
           <Seccion
             titulo="Reloj de respuesta a leads"
-            descripcion="Cuánto puede esperar un lead nuevo su primer contacto. El reloj corre de lunes a viernes, hora de Ecuador."
+            descripcion="Cuánto puede esperar un lead nuevo su primer contacto. El reloj corre de lunes a viernes, hora de la empresa."
           >
             {campoEntero(
               "lead_sla_minutos",

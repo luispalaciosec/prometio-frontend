@@ -16,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { listPlantillasCotizacion } from "@/lib/api/cotizacion"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { cn } from "@/lib/utils"
 import type { PlantillaCotizacion } from "@/types/cotizacion"

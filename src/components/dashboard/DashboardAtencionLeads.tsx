@@ -15,7 +15,7 @@ import {
 import { getResumenSla } from "@/lib/api/atencion-lead"
 import { formatMinutos } from "@/lib/atencion-lead"
 import { formatDateOnly } from "@/lib/datetime-local"
-import { rangoDatetimeEcuador } from "@/lib/rango-datetime-ecuador"
+import { formatPorcentaje, rangoDatetimeEmpresa } from "@/lib/regional"
 import type { ResumenSla, ResumenVendedorSla } from "@/types/atencion-lead"
 
 function vencidos(cantidad: number): string {
@@ -23,7 +23,7 @@ function vencidos(cantidad: number): string {
 }
 
 function porcentaje(fila: ResumenVendedorSla): string {
-  return fila.pct_a_tiempo == null ? "—" : `${fila.pct_a_tiempo.toFixed(0)}%`
+  return fila.pct_a_tiempo == null ? "—" : formatPorcentaje(fila.pct_a_tiempo, 0)
 }
 
 function mediana(fila: ResumenVendedorSla): string {
@@ -58,7 +58,7 @@ export function DashboardAtencionLeads({
     let cancelled = false
     setResumen(null)
     setError(false)
-    void getResumenSla(desde && hasta ? rangoDatetimeEcuador(desde, hasta) : undefined)
+    void getResumenSla(desde && hasta ? rangoDatetimeEmpresa(desde, hasta) : undefined)
       .then((data) => {
         if (!cancelled) {
           setResumen(data)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { CategoriaInteresPicker } from "@/components/pipeline/CategoriaInteresPicker"
+import { CampoMontoTexto } from "@/components/campo-monto-texto"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -18,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
@@ -57,10 +59,12 @@ export function OportunidadAltaDialog({
   onCancel: () => void
 }) {
   const [draft, setDraft] = useState<Draft>(VACIO)
+  const [errorValor, setErrorValor] = useState<string | null>(null)
 
   useEffect(() => {
     if (open) {
       setDraft(VACIO)
+      setErrorValor(null)
     }
   }, [open])
 
@@ -73,21 +77,30 @@ export function OportunidadAltaDialog({
     }))
   }
 
-  const valorOk =
-    draft.valor_referencial.trim() === "" || Number.isFinite(Number(draft.valor_referencial))
   const puedeCrear =
-    draft.contacto_id !== "" && draft.empresa_id !== "" && valorOk && !enviando
+    draft.contacto_id !== "" && draft.empresa_id !== "" && !enviando
 
   function confirmar() {
     if (!puedeCrear) {
       return
     }
-    const valor = draft.valor_referencial.trim()
+    const texto = draft.valor_referencial.trim()
+    let valor: number | null = null
+    if (texto !== "") {
+      const leido = leerMonto(texto)
+      if (leido.valor === null) {
+        // Ambiguo o mal escrito: no se adivina; se dice cómo escribirlo y el foco vuelve al campo.
+        setErrorValor(mensajeMonto(texto))
+        document.getElementById("opp-valor")?.focus()
+        return
+      }
+      valor = leido.valor
+    }
     onConfirm({
       nombre: draft.nombre.trim() ? draft.nombre.trim() : null,
       contacto_id: draft.contacto_id,
       empresa_id: draft.empresa_id,
-      valor_referencial: valor === "" ? null : Number(valor),
+      valor_referencial: valor,
       categoria_interes_id: draft.categoria_interes_id,
     })
   }
@@ -167,13 +180,14 @@ export function OportunidadAltaDialog({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="opp-valor">Valor estimado</Label>
-            <Input
+            <CampoMontoTexto
               id="opp-valor"
-              inputMode="decimal"
               value={draft.valor_referencial}
-              onChange={(event) =>
-                setDraft((prev) => ({ ...prev, valor_referencial: event.target.value }))
-              }
+              onChange={(valor_referencial) => {
+                setDraft((prev) => ({ ...prev, valor_referencial }))
+                setErrorValor(null)
+              }}
+              mensaje={errorValor}
               placeholder="Opcional"
             />
           </div>

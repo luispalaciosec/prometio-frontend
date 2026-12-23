@@ -149,7 +149,7 @@ export function rankingVendedores(
   return [...filas.values()].sort((a, b) => b.cerrado - a.cerrado || b.ponderado - a.ponderado)
 }
 
-/** Días enteros desde hoy (Ecuador) hasta `YYYY-MM-DD`. Negativo si ya pasó. */
+/** Días enteros desde hoy (la fecha de hoy ya viene en la hora de la empresa) hasta `YYYY-MM-DD`. Negativo si ya pasó. */
 export function diasHasta(fecha: string, hoy: string): number {
   return Math.round((Date.parse(`${fecha}T00:00:00`) - Date.parse(`${hoy}T00:00:00`)) / DIA_MS)
 }

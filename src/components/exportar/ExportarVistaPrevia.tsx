@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, formatNumero } from "@/lib/regional"
 import type { VistaPreviaExportacion } from "@/types/exportar"
 
 function sumas(valores: Record<string, number>, titulos: Map<string, string>): string {
@@ -48,7 +48,7 @@ export function ExportarVistaPrevia({
         <div className={cargando ? "space-y-4 opacity-60 transition-opacity" : "space-y-4 transition-opacity"}>
           <div>
             <p className="text-page tabular-nums">
-              {vista.total_filas.toLocaleString("es-EC")} {vista.total_filas === 1 ? "registro" : "registros"}
+              {formatNumero(vista.total_filas)} {vista.total_filas === 1 ? "registro" : "registros"}
             </p>
             {vista.filtros_aplicados ? <p className="mt-1 text-kicker text-muted-foreground">{vista.filtros_aplicados}</p> : null}
           </div>
@@ -129,7 +129,7 @@ export function ExportarVistaPrevia({
                 </TableBody>
               </Table>
               {vista.hay_mas_filas && restantes > 0 ? (
-                <p className="text-kicker text-muted-foreground">…y {restantes.toLocaleString("es-EC")} más</p>
+                <p className="text-kicker text-muted-foreground">…y {formatNumero(restantes)} más</p>
               ) : null}
             </>
           )}

@@ -16,8 +16,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { renovarContrato } from "@/lib/api/contrato-recurrente"
 import {
+  enfocarMontoLinea,
   lineasBorradorDesde,
   validarLineasBorrador,
+  type ErrorMontoLinea,
   type ContratoLineaBorrador,
 } from "@/lib/contrato-lineas-borrador"
 import { formatDateOnly } from "@/lib/datetime-local"
@@ -49,6 +51,7 @@ export function ContratoRenovarDialog({
   const [cambiarMontos, setCambiarMontos] = useState(false)
   const [lineas, setLineas] = useState<ContratoLineaBorrador[]>([])
   const [enviando, setEnviando] = useState(false)
+  const [errorMonto, setErrorMonto] = useState<ErrorMontoLinea | null>(null)
 
   useEffect(() => {
     if (!contrato) {
@@ -57,6 +60,7 @@ export function ContratoRenovarDialog({
     setFechaFinNueva(sugerirFechaFin(contrato.fecha_fin))
     setCambiarMontos(false)
     setLineas(lineasBorradorDesde(contrato.lineas))
+    setErrorMonto(null)
   }, [contrato])
 
   async function guardar() {
@@ -71,7 +75,12 @@ export function ContratoRenovarDialog({
     if (cambiarMontos) {
       const validadas = validarLineasBorrador(lineas)
       if ("error" in validadas) {
-        toast.error(validadas.error)
+        if (validadas.key) {
+          setErrorMonto({ key: validadas.key, mensaje: validadas.error })
+          enfocarMontoLinea(validadas.key)
+        } else {
+          toast.error(validadas.error)
+        }
         return
       }
       lineasNuevas = validadas.lineas
@@ -138,7 +147,11 @@ export function ContratoRenovarDialog({
           {cambiarMontos ? (
             <ContratoLineasEditor
               lineas={lineas}
-              onChange={setLineas}
+              onChange={(siguientes) => {
+                setLineas(siguientes)
+                setErrorMonto(null)
+              }}
+              errorMonto={errorMonto}
               servicios={servicios}
               categorias={categorias}
               disabled={enviando}

@@ -1,9 +1,8 @@
 import { apiFetch } from "@/lib/api-client"
+import { hoyEmpresa, mesActualEmpresa } from "@/lib/regional"
 import type { FacturasResumen, FacturasResponse, ListFacturasQuery } from "@/types/factura"
 
 export const FACTURAS_PAGE_SIZE = 25
-
-const TZ_ECUADOR = "America/Guayaquil"
 
 export type FacturasPeriodoModo = "mes_actual" | "mes" | "ultimos" | "rango"
 
@@ -18,28 +17,20 @@ export type FacturasPeriodoState = {
   rangoHasta: string
 }
 
-/** Fecha calendario YYYY-MM-DD en hora de Ecuador (alineado al resumen del backend). */
-export function fechaHoyEcuador(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ_ECUADOR }).format(new Date())
-}
-
-export function mesActualYyyyMmEcuador(): string {
-  return fechaHoyEcuador().slice(0, 7)
-}
-
-export function mesEnCursoEcuadorBounds(): { desde: string; hasta: string } {
-  const hasta = fechaHoyEcuador()
+/** Del primer día del mes en curso (hora de la empresa, alineado al resumen del backend) a hoy. */
+export function mesEnCursoEmpresaBounds(): { desde: string; hasta: string } {
+  const hasta = hoyEmpresa()
   const [y, m] = hasta.split("-")
   return { desde: `${y}-${m}-01`, hasta }
 }
 
-/** Mes calendario completo; si es el mes en curso, `hasta` = hoy (Ecuador). */
+/** Mes calendario completo; si es el mes en curso, `hasta` = hoy (hora de la empresa). */
 export function boundsMesCalendario(yyyyMm: string): { desde: string; hasta: string } {
   const [yStr, mStr] = yyyyMm.split("-")
   const y = Number(yStr)
   const m = Number(mStr)
   const desde = `${yyyyMm}-01`
-  const hoy = fechaHoyEcuador()
+  const hoy = hoyEmpresa()
   if (hoy.startsWith(yyyyMm)) {
     return { desde, hasta: hoy }
   }
@@ -48,7 +39,7 @@ export function boundsMesCalendario(yyyyMm: string): { desde: string; hasta: str
 }
 
 export function boundsUltimosMeses(meses: number): { desde: string; hasta: string } {
-  const hasta = fechaHoyEcuador()
+  const hasta = hoyEmpresa()
   const [y, mo, d] = hasta.split("-").map(Number)
   const fin = new Date(y, mo - 1, d)
   const inicio = new Date(fin)
@@ -61,7 +52,7 @@ export function boundsUltimosMeses(meses: number): { desde: string; hasta: strin
 export function periodoFacturasInicial(): FacturasPeriodoState {
   return {
     modo: "mes_actual",
-    mesCalendario: mesActualYyyyMmEcuador(),
+    mesCalendario: mesActualEmpresa(),
     mesesRolling: 6,
     rangoDesde: "",
     rangoHasta: "",
@@ -71,7 +62,7 @@ export function periodoFacturasInicial(): FacturasPeriodoState {
 export function resolveFacturasPeriodoBounds(periodo: FacturasPeriodoState): { desde: string; hasta: string } {
   switch (periodo.modo) {
     case "mes_actual":
-      return mesEnCursoEcuadorBounds()
+      return mesEnCursoEmpresaBounds()
     case "mes":
       return boundsMesCalendario(periodo.mesCalendario)
     case "ultimos":
@@ -80,7 +71,7 @@ export function resolveFacturasPeriodoBounds(periodo: FacturasPeriodoState): { d
       if (periodo.rangoDesde && periodo.rangoHasta) {
         return { desde: periodo.rangoDesde, hasta: periodo.rangoHasta }
       }
-      return mesEnCursoEcuadorBounds()
+      return mesEnCursoEmpresaBounds()
   }
 }
 

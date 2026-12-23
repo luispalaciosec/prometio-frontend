@@ -13,6 +13,7 @@ import {
   VentasRoute,
 } from "@/components/auth-routes"
 import { ModuloRoute } from "@/components/modulo-route"
+import { RegionalGate } from "@/components/regional-gate"
 import { ServicioWizardPage } from "@/components/servicio-wizard/ServicioWizardPage"
 import { ServiciosConfigLayout } from "@/components/servicios-config-layout"
 import { TemaPerfilSync } from "@/components/tema-perfil-sync"
@@ -55,6 +56,7 @@ import { HomePage } from "@/pages/HomePage"
 import { LoginPage } from "@/pages/LoginPage"
 import { MarcaPage } from "@/pages/MarcaPage"
 import { ModulosConfigPage } from "@/pages/ModulosConfigPage"
+import { PaisMonedaPage } from "@/pages/PaisMonedaPage"
 import { MargenesConfigPage } from "@/pages/MargenesConfigPage"
 import { ParametrosGeneralesPage } from "@/pages/ParametrosGeneralesPage"
 import { AsignacionLeadsPage } from "@/pages/AsignacionLeadsPage"
@@ -101,7 +103,9 @@ export function AppRoutes() {
       <Route
         element={
           <ProtectedRoute>
-            <AppShell />
+            <RegionalGate>
+              <AppShell />
+            </RegionalGate>
           </ProtectedRoute>
         }
       >
@@ -503,6 +507,14 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="/configuracion/pais"
+          element={
+            <AdminRoute>
+              <PaisMonedaPage />
+            </AdminRoute>
+          }
+        />
+        <Route
           path="/configuracion/marca"
           element={
             <AdminRoute>
@@ -515,9 +527,11 @@ export function AppRoutes() {
         path="/tv"
         element={
           <KioskRoute>
-            <ModuloRoute modulo="tv">
-              <TvPanelPage />
-            </ModuloRoute>
+            <RegionalGate>
+              <ModuloRoute modulo="tv">
+                <TvPanelPage />
+              </ModuloRoute>
+            </RegionalGate>
           </KioskRoute>
         }
       />

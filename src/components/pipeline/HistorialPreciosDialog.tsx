@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { listHistorialPrecios, type HistorialPreciosResponse } from "@/lib/config-api"
 import { ApiError } from "@/lib/api-client"
 

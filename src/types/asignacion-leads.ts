@@ -42,7 +42,7 @@ export type PersonaAsignacion = {
   rol_ventas: string | null
   activo: boolean
   recibe_leads: boolean
-  /** AAAA-MM-DD, inclusive, hora de Ecuador. */
+  /** AAAA-MM-DD, inclusive, hora de la empresa. */
   leads_pausado_hasta: string | null
   peso_reparto: number
   tope_pendientes: number | null

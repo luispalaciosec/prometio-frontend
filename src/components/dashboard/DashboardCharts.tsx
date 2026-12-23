@@ -12,7 +12,7 @@ import {
   YAxis,
 } from "recharts"
 
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { tonoEtapa } from "@/lib/etapa-tono"
 import { ETAPA_PIPELINE_CODIGOS, type EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { CotizacionesPorEstado, PipelinePorEtapa } from "@/types/dashboard"

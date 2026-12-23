@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Banknote, Percent, Plus, Target, TriangleAlert, Trophy, Upload, Users } from "lucide-react"
 
+import { useRegional } from "@/hooks/use-regional"
 import { GastoCargado } from "@/components/atribucion/GastoCargado"
 import { GastoDialog } from "@/components/atribucion/GastoDialog"
 import { ImportarGastoDialog } from "@/components/atribucion/ImportarGastoDialog"
@@ -15,8 +16,8 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getReporteAtribucion, listGastoPauta } from "@/lib/api/atribucion"
-import { etiquetaFuente, fechaEcuador, formatRetorno, mensajeDeError } from "@/lib/atribucion-formato"
-import { formatMoney } from "@/lib/costo-interno"
+import { etiquetaFuente, formatRetorno, mensajeDeError } from "@/lib/atribucion-formato"
+import { fechaEmpresa, formatMoney } from "@/lib/regional"
 import type {
   AgruparAtribucion,
   GastoPauta,
@@ -105,8 +106,9 @@ function TablaReporte({ reporte }: { reporte: ReporteAtribucion }) {
 }
 
 export function AtribucionPage() {
-  const [desde, setDesde] = useState(() => fechaEcuador(89))
-  const [hasta, setHasta] = useState(() => fechaEcuador())
+  const { nombre_impuesto: impuesto, moneda } = useRegional()
+  const [desde, setDesde] = useState(() => fechaEmpresa(89))
+  const [hasta, setHasta] = useState(() => fechaEmpresa())
   const [agrupar, setAgrupar] = useState<AgruparAtribucion>("fuente")
   const [modelo, setModelo] = useState<ModeloAtribucion>("primer")
   const [version, setVersion] = useState(0)
@@ -132,7 +134,7 @@ export function AtribucionPage() {
     <>
       <PageHeader
         title="Atribución"
-        description="De dónde vienen los leads y cuánto cuesta cada venta. Montos en USD, sin IVA."
+        description={`De dónde vienen los leads y cuánto cuesta cada venta. Montos en ${moneda}, sin ${impuesto}.`}
         action={
           gasto.error ? null : (
             <div className="flex flex-wrap gap-2">

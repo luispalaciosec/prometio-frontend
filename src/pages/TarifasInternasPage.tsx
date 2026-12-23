@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
+import { useRegional } from "@/hooks/use-regional"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
@@ -57,10 +58,12 @@ const MODELO_AYUDA: Record<ModeloTarifa, string> = {
   por_evento: "La cantidad en el wizard es cuántas veces se ejecuta.",
 }
 
-const COSTO_AYUDA: Record<ModeloTarifa, string> = {
-  por_hora: "Costo interno por hora en USD. No es el precio al cliente.",
-  por_sueldo: "Sueldo interno mensual del rol en USD. El wizard lo prorratea con las horas laborales del mes.",
-  por_evento: "Costo interno cada vez que el rol entra en el servicio. No es el precio al cliente.",
+function costoAyuda(moneda: string): Record<ModeloTarifa, string> {
+  return {
+    por_hora: `Costo interno por hora en ${moneda}. No es el precio al cliente.`,
+    por_sueldo: `Sueldo interno mensual del rol en ${moneda}. El wizard lo prorratea con las horas laborales del mes.`,
+    por_evento: "Costo interno cada vez que el rol entra en el servicio. No es el precio al cliente.",
+  }
 }
 
 function costoDeFila(row: TarifaInterna): string {
@@ -70,6 +73,7 @@ function costoDeFila(row: TarifaInterna): string {
 }
 
 export function TarifasInternasPage() {
+  const { moneda } = useRegional()
   const perfil = useAuthStore((state) => state.perfil)
   const [rows, setRows] = useState<TarifaInterna[] | null>(null)
   const [open, setOpen] = useState(false)
@@ -226,7 +230,7 @@ export function TarifasInternasPage() {
                   setDraft((prev) => ({ ...prev, costo: event.target.value }))
                 }
               />
-              <p className="text-kicker">{COSTO_AYUDA[draft.modelo]}</p>
+              <p className="text-kicker">{costoAyuda(moneda)[draft.modelo]}</p>
             </div>
           </div>
           <DialogFooter>

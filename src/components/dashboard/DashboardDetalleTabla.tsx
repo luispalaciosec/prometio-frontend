@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { oportunidadNombreLibre, subtituloContactoEmpresa } from "@/lib/oportunidad-presentacion"
 import { cn } from "@/lib/utils"
 import type { DashboardDetalleFila } from "@/types/dashboard-detalle"

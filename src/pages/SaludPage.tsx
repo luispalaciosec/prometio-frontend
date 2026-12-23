@@ -15,13 +15,14 @@ import {
   SALUD_ESTADO_LABELS,
   type SaludSistema,
 } from "@/types/salud"
+import { localeEmpresa } from "@/lib/regional"
 
 function formatoHora(iso: string): string {
   const fecha = new Date(iso)
   if (Number.isNaN(fecha.getTime())) {
     return iso
   }
-  return fecha.toLocaleString("es-EC", { dateStyle: "short", timeStyle: "medium" })
+  return fecha.toLocaleString(localeEmpresa(), { dateStyle: "short", timeStyle: "medium" })
 }
 
 export function SaludPage() {

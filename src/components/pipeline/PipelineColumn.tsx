@@ -1,7 +1,7 @@
 import { useDroppable } from "@dnd-kit/core"
 
 import { OportunidadCard } from "@/components/pipeline/OportunidadCard"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney } from "@/lib/regional"
 import { claseCuerpoEtapa, claseTituloEtapa } from "@/lib/etapa-tono"
 import { valorEfectivoOportunidad } from "@/lib/oportunidad-presentacion"
 import { cn } from "@/lib/utils"

@@ -25,6 +25,20 @@ export type ConfiguracionGeneral = {
   lead_horario_inicio?: number
   lead_horario_fin?: number
   usa_pilares?: boolean
+  /** País, moneda, hora y nombres de la empresa (migración 0110). Ausentes (backend sin ella) = Ecuador. */
+  pais?: string
+  pais_nombre?: string
+  moneda?: string
+  zona_horaria?: string
+  formato_numeros?: "coma" | "punto"
+  nombre_impuesto?: string
+  nombre_id_fiscal?: string
+  prefijo_telefono?: string
+  /**
+   * `false` cuando la moneda no se puede cambiar: hay cotizaciones enviadas, contratos o ventas ganadas (también
+   * desactivados). También es `false` para quien no es administrativo y si la comprobación falla.
+   */
+  moneda_editable?: boolean
   /** Módulos por empresa. Ausente (backend sin migración 0109) = encendido. */
   modulo_seo?: boolean
   modulo_atribucion?: boolean

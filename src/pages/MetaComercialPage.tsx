@@ -38,14 +38,13 @@ import {
   updateMetaComercial,
 } from "@/lib/api/meta-comercial"
 import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
-import { formatMoney } from "@/lib/costo-interno"
+import { formatMoney, hoyEmpresa } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { esMetaVigente, etiquetaPeriodo, periodoVigenteHoy, rangoMensual, rangoTrimestral } from "@/lib/meta-comercial"
 import type { MetaComercial, PeriodoTipo } from "@/types/meta-comercial"
 import type { Perfil } from "@/types/perfil"
 
 const AGENCIA = "agencia"
-const defaults = periodoVigenteHoy()
 
 type DraftAlta = {
   alcance: string
@@ -56,16 +55,20 @@ type DraftAlta = {
   monto: string
 }
 
-const emptyAlta = (): DraftAlta => ({
-  alcance: AGENCIA,
-  periodo_tipo: "mensual",
-  mes: defaults.mes,
-  anio: defaults.anio,
-  trimestre: defaults.trimestre,
-  monto: "",
-})
+const emptyAlta = (): DraftAlta => {
+  const defaults = periodoVigenteHoy()
+  return {
+    alcance: AGENCIA,
+    periodo_tipo: "mensual",
+    mes: defaults.mes,
+    anio: defaults.anio,
+    trimestre: defaults.trimestre,
+    monto: "",
+  }
+}
 
 export function MetaComercialPage() {
+  const hoy = hoyEmpresa()
   const [rows, setRows] = useState<MetaComercial[] | null>(null)
   const [vendedores, setVendedores] = useState<Perfil[]>([])
   const [alta, setAlta] = useState<DraftAlta | null>(null)
@@ -225,7 +228,7 @@ export function MetaComercialPage() {
                 <TableCell>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-ui">{etiquetaPeriodo(row.periodo_tipo)}</span>
-                    {esMetaVigente(row) ? <Badge variant="success">Vigente</Badge> : null}
+                    {esMetaVigente(row, hoy) ? <Badge variant="success">Vigente</Badge> : null}
                   </div>
                 </TableCell>
                 <TableCell className="text-ui">{formatDateOnly(row.fecha_inicio)}</TableCell>

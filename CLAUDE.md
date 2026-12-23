@@ -27,7 +27,7 @@ npm run lint     # oxlint
 - Todo el dominio: HTTP vía `apiFetch` / `apiFetchBlob` en `src/lib/api-client.ts`, con el JWT de la sesión. Un archivo por dominio en `src/lib/api/*.ts`; config admin en `src/lib/config-api.ts`. Tipos en `src/types/*.ts`.
 - Errores: `ApiError` trae `status` y `detail` — mostrar `detail` en `toast.error`.
 - `src/lib/mock-*.ts` son leftover de cuando el dominio vivía en `localStorage`. No los uses para pantallas nuevas.
-- Fechas/horas: Ecuador, offset fijo `-05:00` (sin horario de verano). Rangos de día calendario → `src/lib/rango-datetime-ecuador.ts`.
+- Moneda, formato de números, hora y nombres (impuesto, identificación fiscal) son de la empresa, no de Ecuador: `src/lib/regional.ts` (`formatMoney`, `hoyEmpresa`, `mesActualEmpresa`, `rangoDatetimeEmpresa`…) lee los datos de `regional-store.ts`, que `RegionalGate` carga al entrar. Nunca escribas `$`, `USD`, `es-EC` ni `America/Guayaquil` a mano, ni calcules «hoy» o el mes al importar un módulo. Días y meses de informes y filtros usan la zona de la empresa; la hora de una reunión o evento sigue en la del navegador.
 
 ## Dirección visual
 
