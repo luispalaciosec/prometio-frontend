@@ -1,5 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { ApiError } from "@/lib/api-client"
 
 import { getConfiguracionGeneral, updateConfiguracionGeneral } from "@/lib/config-api"
 import { MargenesConfigPage } from "@/pages/MargenesConfigPage"
@@ -81,5 +84,33 @@ describe("MargenesConfigPage", () => {
     await montar()
     expect(screen.queryByRole("switch")).toBeNull()
     expect(await guardar()).not.toHaveProperty("aprobar_descuento_directo")
+  })
+
+  it("al guardar otro campo sin tocar el interruptor, no manda su clave", async () => {
+    await montar({ aprobar_descuento_directo: false })
+    fireEvent.change(screen.getByLabelText("Umbral de descuento que pide aprobación (%)"), { target: { value: "12" } })
+    const cuerpo = await guardar()
+    expect(cuerpo.umbral_descuento_aprobacion_pct).toBe(12)
+    expect(cuerpo).not.toHaveProperty("aprobar_descuento_directo")
+  })
+
+  it("si se cambia y se devuelve a como estaba, tampoco la manda", async () => {
+    await montar({ aprobar_descuento_directo: true })
+    const interruptor = screen.getByRole("switch", { name: INTERRUPTOR })
+    fireEvent.click(interruptor)
+    fireEvent.click(interruptor)
+    expect(await guardar()).not.toHaveProperty("aprobar_descuento_directo")
+  })
+
+  it("si el servidor rechaza el guardado, muestra su mensaje y conserva lo escrito", async () => {
+    await montar({ aprobar_descuento_directo: false })
+    vi.mocked(updateConfiguracionGeneral).mockRejectedValue(new ApiError(409, "Falta aplicar la migración 0111."))
+    fireEvent.click(screen.getByRole("switch", { name: INTERRUPTOR }))
+    fireEvent.change(screen.getByLabelText("Umbral de descuento que pide aprobación (%)"), { target: { value: "12" } })
+    await guardar()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Falta aplicar la migración 0111."))
+    expect(toast.success).not.toHaveBeenCalled()
+    expect((screen.getByLabelText("Umbral de descuento que pide aprobación (%)") as HTMLInputElement).value).toBe("12")
+    expect(screen.getByRole("switch", { name: INTERRUPTOR }).getAttribute("aria-checked")).toBe("true")
   })
 })

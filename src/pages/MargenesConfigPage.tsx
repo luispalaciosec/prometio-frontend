@@ -96,8 +96,11 @@ export function MargenesConfigPage() {
   const [tasaRaw, setTasaRaw] = useState("")
   const [horasRaw, setHorasRaw] = useState("")
   const [conProveedores, setConProveedores] = useState(true)
-  // `null`: el backend no tiene el control (sin la migración 0111) y no se ofrece.
+  // `null`: la respuesta no trae el campo y no se ofrece. El backend nuevo lo trae siempre
+  // (`false` aun sin la migración 0111) y responde 409 a cualquier cuerpo que lo incluya,
+  // así que solo se manda cuando la persona lo cambia respecto de lo cargado.
   const [descuentoDirecto, setDescuentoDirecto] = useState<boolean | null>(null)
+  const [descuentoGuardado, setDescuentoGuardado] = useState<boolean | null>(null)
   const camposVisibles = DEFAULT_FIELDS.filter((campo) => conProveedores || !CAMPOS_DE_PROVEEDORES.includes(campo))
 
   useEffect(() => {
@@ -113,6 +116,7 @@ export function MargenesConfigPage() {
         setExists(true)
         setConProveedores(moduloActivo(row, "proveedores"))
         setDescuentoDirecto(row.aprobar_descuento_directo ?? null)
+        setDescuentoGuardado(row.aprobar_descuento_directo ?? null)
         setForm(formFromRow(row))
         setTasaRaw(String(row.tasa_impuesto_pct))
         setHorasRaw(String(row.horas_laborales_mes ?? HORAS_LABORALES_MES_DEFAULT))
@@ -157,27 +161,34 @@ export function MargenesConfigPage() {
     }
 
     const payload = { ...defaults, tasa_impuesto_pct, horas_laborales_mes }
-    if (exists) {
-      const updated = await updateConfiguracionGeneral({
+    try {
+      if (exists) {
+        const cambioDescuento = descuentoDirecto !== null && descuentoDirecto !== descuentoGuardado
+        const updated = await updateConfiguracionGeneral({
+          ...payload,
+          ...(cambioDescuento ? { aprobar_descuento_directo: descuentoDirecto } : {}),
+        })
+        setDescuentoDirecto(updated.aprobar_descuento_directo ?? null)
+        setDescuentoGuardado(updated.aprobar_descuento_directo ?? null)
+        setForm(formFromRow(updated))
+        setTasaRaw(String(updated.tasa_impuesto_pct))
+        setHorasRaw(String(updated.horas_laborales_mes ?? HORAS_LABORALES_MES_DEFAULT))
+        toast.success("Configuración actualizada.")
+        return
+      }
+      const created = await createConfiguracionGeneral({
+        organizacion_id: perfil?.organizacion_id ?? MOCK_ORGANIZACION_ID,
         ...payload,
-        ...(descuentoDirecto === null ? {} : { aprobar_descuento_directo: descuentoDirecto }),
       })
-      setDescuentoDirecto(updated.aprobar_descuento_directo ?? null)
-      setForm(formFromRow(updated))
-      setTasaRaw(String(updated.tasa_impuesto_pct))
-      setHorasRaw(String(updated.horas_laborales_mes ?? HORAS_LABORALES_MES_DEFAULT))
-      toast.success("Configuración actualizada.")
-      return
+      setExists(true)
+      setForm(formFromRow(created))
+      setTasaRaw(String(created.tasa_impuesto_pct))
+      setHorasRaw(String(created.horas_laborales_mes ?? HORAS_LABORALES_MES_DEFAULT))
+      toast.success("Configuración creada.")
+    } catch (error) {
+      // El formulario conserva lo escrito para que se pueda reintentar.
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar la configuración.")
     }
-    const created = await createConfiguracionGeneral({
-      organizacion_id: perfil?.organizacion_id ?? MOCK_ORGANIZACION_ID,
-      ...payload,
-    })
-    setExists(true)
-    setForm(formFromRow(created))
-    setTasaRaw(String(created.tasa_impuesto_pct))
-    setHorasRaw(String(created.horas_laborales_mes ?? HORAS_LABORALES_MES_DEFAULT))
-    toast.success("Configuración creada.")
   }
 
   const fields: { key: DefaultField; label: string; hint: string }[] = [
