@@ -44,7 +44,7 @@ import { esMetaVigente, etiquetaPeriodo, periodoVigenteHoy, rangoMensual, rangoT
 import type { MetaComercial, PeriodoTipo } from "@/types/meta-comercial"
 import type { Perfil } from "@/types/perfil"
 
-const AGENCIA = "agencia"
+const EMPRESA = "empresa"
 
 type DraftAlta = {
   alcance: string
@@ -58,7 +58,7 @@ type DraftAlta = {
 const emptyAlta = (): DraftAlta => {
   const defaults = periodoVigenteHoy()
   return {
-    alcance: AGENCIA,
+    alcance: EMPRESA,
     periodo_tipo: "mensual",
     mes: defaults.mes,
     anio: defaults.anio,
@@ -123,7 +123,7 @@ export function MetaComercialPage() {
     setGuardando(true)
     try {
       await createMetaComercial({
-        perfil_id: alta.alcance === AGENCIA ? null : alta.alcance,
+        perfil_id: alta.alcance === EMPRESA ? null : alta.alcance,
         periodo_tipo: alta.periodo_tipo,
         fecha_inicio: rango.fecha_inicio,
         fecha_fin: rango.fecha_fin,
@@ -273,7 +273,7 @@ export function MetaComercialPage() {
                     <SelectValue placeholder="Toda la empresa o un vendedor" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={AGENCIA}>Toda la empresa</SelectItem>
+                    <SelectItem value={EMPRESA}>Toda la empresa</SelectItem>
                     {vendedores.map((row) => (
                       <SelectItem key={row.id} value={row.id}>
                         {row.nombre_completo}

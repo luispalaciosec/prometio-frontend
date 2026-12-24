@@ -7,7 +7,7 @@ import { KpiCard } from "@/components/kpi-card"
 import { formatMoney } from "@/lib/regional"
 import type { FacturasResumen } from "@/types/factura"
 
-export type FacturasResumenKpiTipo = "total" | "agencia" | "medios"
+export type FacturasResumenKpiTipo = "total" | "propia" | "medios"
 
 function envolver(
   clickable: boolean,
@@ -25,7 +25,7 @@ function envolver(
   )
 }
 
-/** Columnas según haya medios (Agencia/Medios) y tarjeta extra. */
+/** Columnas según haya medios (Propia/Medios) y tarjeta extra. */
 const GRILLA: Record<string, string> = {
   "true-true": "grid gap-4 sm:grid-cols-2 2xl:grid-cols-4",
   "true-false": "grid gap-4 sm:grid-cols-3",
@@ -65,7 +65,7 @@ export function FacturasResumenKpis({
         />,
       )}
       {conMedios ? abrir(
-        "agencia",
+        "propia",
         "Ver facturación de tu empresa en Facturas",
         <KpiCard
           title="Facturación propia"

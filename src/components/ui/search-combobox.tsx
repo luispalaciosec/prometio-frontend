@@ -81,6 +81,8 @@ export function SearchCombobox({
   clearSelectionValue = "",
   fieldLabel,
   describedBy,
+  invalid,
+  required,
   keepFocusAfterChoose = false,
 }: {
   id: string
@@ -102,6 +104,9 @@ export function SearchCombobox({
   fieldLabel?: string
   /** `id` del texto que describe el campo (p. ej. por qué está bloqueado). */
   describedBy?: string
+  /** El valor elegido (o su ausencia) no pasó la validación. */
+  invalid?: boolean
+  required?: boolean
   /** Tras elegir, el foco vuelve al botón del valor elegido en vez de perderse. */
   keepFocusAfterChoose?: boolean
 }) {
@@ -231,6 +236,8 @@ export function SearchCombobox({
         <div
           className={cn(
             "flex h-9 min-h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 shadow-raised",
+            // El foco del valor elegido se marca en el recuadro, no en un anillo dentro de él.
+            "has-[[aria-haspopup]:focus-visible]:border-ring has-[[aria-haspopup]:focus-visible]:ring-3 has-[[aria-haspopup]:focus-visible]:ring-ring/30",
             disabled && "opacity-50",
           )}
         >
@@ -240,7 +247,7 @@ export function SearchCombobox({
             disabled={disabled}
             aria-label={fieldLabel ? `${fieldLabel}: ${selected?.label}` : undefined}
             aria-describedby={describedBy}
-            className="min-w-0 flex-1 truncate text-left text-ui text-foreground"
+            className="min-w-0 flex-1 truncate text-left text-ui text-foreground outline-hidden"
             onClick={abrir}
             aria-haspopup="listbox"
             aria-expanded={open}
@@ -279,6 +286,8 @@ export function SearchCombobox({
             aria-expanded={open}
             aria-controls={listId}
             aria-autocomplete="list"
+            aria-invalid={invalid || undefined}
+            aria-required={required || undefined}
             aria-describedby={describedBy}
             aria-activedescendant={
               open && flatList[activeIndex]
@@ -286,7 +295,7 @@ export function SearchCombobox({
                 : undefined
             }
             className={cn(
-              "h-9 w-full rounded-lg border border-input bg-background py-1 pr-3 pl-9 text-ui shadow-raised outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-50",
+              "h-9 w-full rounded-lg border border-input bg-background py-1 pr-3 pl-9 text-ui shadow-raised outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
             )}
             onFocus={() => setOpen(true)}
             onChange={(event) => {

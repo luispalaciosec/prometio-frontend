@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
+import { AvisoPilares } from "@/components/pilares/AvisoPilares"
 import { TableSkeleton } from "@/components/skeleton"
 import { Package } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -15,13 +16,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { usePilares } from "@/hooks/use-pilares"
 import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { listServicios } from "@/lib/config-api"
-import { MODELO_COBRO_LABELS, PILAR_LABELS, SERVICIO_ESTADO_LABELS, type Servicio } from "@/types/servicio"
+import { MODELO_COBRO_LABELS, SERVICIO_ESTADO_LABELS, type Servicio } from "@/types/servicio"
 
 export function ServiciosPage() {
   const [rows, setRows] = useState<Servicio[] | null>(null)
   const usaPilares = useUsaPilares()
+  const { nombre: nombrePilar, fallo, reintentar } = usePilares()
 
   useEffect(() => {
     void listServicios().then(setRows)
@@ -38,6 +41,7 @@ export function ServiciosPage() {
           </Button>
         }
       />
+      {usaPilares && fallo ? <AvisoPilares onReintentar={reintentar} /> : null}
       {rows == null ? (
         <TableSkeleton />
       ) : rows.length === 0 ? (
@@ -70,7 +74,7 @@ export function ServiciosPage() {
                 <TableCell>{row.categoria_nombre ?? "—"}</TableCell>
                 {usaPilares ? (
                   <TableCell className="text-muted-foreground">
-                    {row.pilar ? PILAR_LABELS[row.pilar] : "—"}
+                    {row.pilar ? nombrePilar(row.pilar) : "—"}
                   </TableCell>
                 ) : null}
                 <TableCell>{MODELO_COBRO_LABELS[row.modelo_cobro]}</TableCell>

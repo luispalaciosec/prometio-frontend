@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
+import { AvisoPilares } from "@/components/pilares/AvisoPilares"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import {
@@ -31,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { usePilares } from "@/hooks/use-pilares"
 import { ApiError } from "@/lib/api-client"
 import {
   cambiarPilarContificoProducto,
@@ -38,10 +40,8 @@ import {
   eliminarContificoProductoPilar,
   listContificoProductoPilar,
 } from "@/lib/config-api"
+import { opcionesPilar } from "@/lib/pilares-store"
 import type { ContificoProductoPilar } from "@/types/contifico-producto-pilar"
-import { PILAR_LABELS, type Pilar } from "@/types/servicio"
-
-const PILARES: Pilar[] = ["marca", "crecimiento", "transformacion", "transversal"]
 
 type ListaEstado =
   | { status: "loading" }
@@ -57,10 +57,11 @@ function mensajeDeError(error: unknown, fallback: string): string {
 }
 
 export function ContificoProductosPage() {
+  const { pilares, activos, cargando, nombre: nombrePilar, fallo, reintentar } = usePilares()
   const [lista, setLista] = useState<ListaEstado>({ status: "loading" })
   const [altaAbierta, setAltaAbierta] = useState(false)
   const [nombre, setNombre] = useState("")
-  const [pilarNuevo, setPilarNuevo] = useState<Pilar | null>(null)
+  const [pilarNuevo, setPilarNuevo] = useState<string | null>(null)
   const [creando, setCreando] = useState(false)
   const [cambiandoId, setCambiandoId] = useState<string | null>(null)
   const [aEliminar, setAEliminar] = useState<ContificoProductoPilar | null>(null)
@@ -106,7 +107,7 @@ export function ContificoProductosPage() {
     }
   }
 
-  async function cambiarPilar(row: ContificoProductoPilar, pilar: Pilar) {
+  async function cambiarPilar(row: ContificoProductoPilar, pilar: string) {
     if (pilar === row.pilar) {
       return
     }
@@ -118,7 +119,7 @@ export function ContificoProductosPage() {
           ? { status: "ok", rows: prev.rows.map((item) => (item.id === row.id ? actualizado : item)) }
           : prev,
       )
-      toast.success(`«${row.nombre_producto}» ahora es ${PILAR_LABELS[actualizado.pilar]}.`)
+      toast.success(`«${row.nombre_producto}» ahora es ${nombrePilar(actualizado.pilar)}.`)
     } catch (error) {
       // La fila no cambió: el Select vuelve a mostrar el pilar guardado.
       toast.error(mensajeDeError(error, "No se pudo cambiar el pilar."))
@@ -151,6 +152,7 @@ export function ContificoProductosPage() {
         description="El pilar de cada producto que se factura en Contífico. Lo facturado con un producto que no está en esta lista queda sin clasificar."
         action={<Button onClick={abrirAlta}>Agregar producto</Button>}
       />
+      {fallo ? <AvisoPilares onReintentar={reintentar} /> : null}
       {lista.status === "loading" ? (
         <TableSkeleton />
       ) : lista.status === "error" ? (
@@ -189,15 +191,15 @@ export function ContificoProductosPage() {
                   <Select
                     value={row.pilar}
                     disabled={cambiandoId === row.id}
-                    onValueChange={(value) => void cambiarPilar(row, value as Pilar)}
+                    onValueChange={(value) => void cambiarPilar(row, value)}
                   >
                     <SelectTrigger className="h-9 w-48" aria-label={`Pilar de ${row.nombre_producto}`}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {PILARES.map((pilar) => (
-                        <SelectItem key={pilar} value={pilar}>
-                          {PILAR_LABELS[pilar]}
+                      {opcionesPilar(pilares, row.pilar, nombrePilar).map((pilar) => (
+                        <SelectItem key={pilar.clave} value={pilar.clave}>
+                          {pilar.nombre}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -253,18 +255,25 @@ export function ContificoProductosPage() {
               <Label htmlFor="pilar_nuevo" className="text-kicker">
                 Pilar
               </Label>
-              <Select value={pilarNuevo ?? undefined} onValueChange={(value) => setPilarNuevo(value as Pilar)}>
+              <Select value={pilarNuevo ?? undefined} onValueChange={setPilarNuevo}>
                 <SelectTrigger id="pilar_nuevo" className="h-9">
                   <SelectValue placeholder="Elegir pilar" />
                 </SelectTrigger>
                 <SelectContent>
-                  {PILARES.map((pilar) => (
-                    <SelectItem key={pilar} value={pilar}>
-                      {PILAR_LABELS[pilar]}
+                  {activos.map((pilar) => (
+                    <SelectItem key={pilar.clave} value={pilar.clave}>
+                      {pilar.nombre}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {fallo ? (
+                <AvisoPilares onReintentar={reintentar} />
+              ) : !cargando && activos.length === 0 ? (
+                <p className="text-kicker text-muted-foreground">
+                  No hay pilares activos. Créalos o actívalos en Configuración → Servicios → Categorías.
+                </p>
+              ) : null}
             </div>
           </form>
           <DialogFooter>

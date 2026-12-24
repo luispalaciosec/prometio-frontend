@@ -5,30 +5,36 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { useModulo } from "@/hooks/use-modulos"
 import { ApiError } from "@/lib/api-client"
 import { createLinea, sugerirLineasCotizacion } from "@/lib/api/cotizacion"
+import { cantidadConUnidad } from "@/lib/cantidad-unidad"
 import type { SugerenciaLineaAsistente } from "@/types/cotizacion"
 import type { Perfil } from "@/types/perfil"
-
-function requiereFormulario(row: SugerenciaLineaAsistente): boolean {
-  return row.servicio_id == null || row.requiere_proveedor
-}
+import type { Servicio } from "@/types/servicio"
 
 export function CotizacionAsistenteLineas({
   cotizacionId,
   perfil,
+  servicios,
   onLineaAgregada,
   onPrecargarLinea,
 }: {
   cotizacionId: string
   perfil: Perfil
+  servicios: Servicio[]
   onLineaAgregada: () => Promise<void>
   onPrecargarLinea: (sugerencia: SugerenciaLineaAsistente) => void
 }) {
+  const conProveedores = useModulo("proveedores")
   const [pedido, setPedido] = useState("")
   const [cargando, setCargando] = useState(false)
   const [sugerencias, setSugerencias] = useState<SugerenciaLineaAsistente[] | null>(null)
   const [confirmando, setConfirmando] = useState<string | null>(null)
+
+  function requiereFormulario(row: SugerenciaLineaAsistente): boolean {
+    return row.servicio_id == null || (conProveedores && row.requiere_proveedor)
+  }
 
   async function generar() {
     const texto = pedido.trim()
@@ -114,6 +120,7 @@ export function CotizacionAsistenteLineas({
         <ul className="space-y-3">
           {sugerencias.map((row, index) => {
             const key = `${row.servicio_id ?? "custom"}-${index}`
+            const servicio = servicios.find((item) => item.id === row.servicio_id)
             const viaFormulario = requiereFormulario(row)
             return (
               <li key={key} className="surface-muted space-y-2 p-3">
@@ -123,8 +130,11 @@ export function CotizacionAsistenteLineas({
                 </p>
                 <p className="text-kicker">{row.descripcion}</p>
                 <p className="text-micro text-muted-foreground">
-                  Cantidad {row.cantidad} ·{" "}
-                  {row.requiere_proveedor ? "con proveedor" : "precio directo"} · {row.motivo}
+                  Cantidad {cantidadConUnidad(row.cantidad, servicio?.unidad, servicio?.unidad_plural)} ·{" "}
+                  {conProveedores
+                    ? `${row.requiere_proveedor ? "con proveedor" : "precio directo"} · `
+                    : null}
+                  {row.motivo}
                 </p>
                 <Button
                   type="button"

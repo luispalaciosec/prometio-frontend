@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { useModulo } from "@/hooks/use-modulos"
 import { ProveedorQuickCreateDialog } from "@/components/proveedores/ProveedorQuickCreateDialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -107,6 +108,8 @@ export function LineaCostosDesglose({
   onLineaActualizada: (linea: LineaCotizacionCalculada) => void
   onProveedorCreated?: (proveedor: Proveedor) => void
 }) {
+  // Con Proveedores apagado los costos que ya estaban solo se pueden quitar.
+  const conProveedores = useModulo("proveedores")
   const costos = linea.costos ?? []
   const [guardando, setGuardando] = useState(false)
   const [crearProveedorQuery, setCrearProveedorQuery] = useState<string | null>(null)
@@ -296,7 +299,7 @@ export function LineaCostosDesglose({
       </div>
       <ul className="divide-y divide-border rounded-lg border border-border bg-background">
         {costos.map((costo) =>
-          editandoId === costo.id ? (
+          conProveedores && editandoId === costo.id ? (
             <li key={costo.id} className="p-3">
               {formularioCosto({
                 onGuardar: () => void guardarEdicion(costo.id),
@@ -319,21 +322,23 @@ export function LineaCostosDesglose({
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-ui tabular-nums">{formatMoney(costo.monto)}</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label="Editar costo"
-                  disabled={guardando}
-                  onClick={() => {
-                    setEditandoId(costo.id)
-                    setAgregando(false)
-                    setBorrador(borradorDe(costo))
-                  }}
-                >
-                  <Pencil className="size-4" strokeWidth={1.75} />
-                </Button>
+                {conProveedores ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label="Editar costo"
+                    disabled={guardando}
+                    onClick={() => {
+                      setEditandoId(costo.id)
+                      setAgregando(false)
+                      setBorrador(borradorDe(costo))
+                    }}
+                  >
+                    <Pencil className="size-4" strokeWidth={1.75} />
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   variant="ghost"
@@ -350,7 +355,7 @@ export function LineaCostosDesglose({
           ),
         )}
       </ul>
-      {agregando ? (
+      {!conProveedores ? null : agregando ? (
         formularioCosto({
           onGuardar: () => void guardarNuevo(),
           onCancelar: () => {

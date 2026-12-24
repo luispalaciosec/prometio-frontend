@@ -96,13 +96,13 @@ describe("ModulosConfigPage", () => {
     expect(screen.queryByRole("switch")).toBeNull()
   })
 
-  it("muestra la ayuda y los ocho módulos en orden, cada uno con su descripción asociada", async () => {
+  it("muestra la ayuda y los nueve módulos en orden, cada uno con su descripción asociada", async () => {
     montar()
     await screen.findByRole("switch", { name: "SEO" })
     expect(
       screen.getByText("Enciende solo lo que tu empresa usa. Lo apagado desaparece del menú y deja de funcionar."),
     ).toBeTruthy()
-    expect(screen.getAllByRole("switch")).toHaveLength(8)
+    expect(screen.getAllByRole("switch")).toHaveLength(9)
     const esperados: [string, string][] = [
       ["SEO", "Auditoría de sitios web e informe SEO"],
       ["Atribución", "Gasto en anuncios, costo por lead y públicos"],
@@ -112,6 +112,7 @@ describe("ModulosConfigPage", () => {
       ["Facturación de medios", "Separar la facturación de compra de medios"],
       ["Contífico", "Facturas, productos y metas medidas con lo facturado"],
       ["Salud del sistema", "Estado de los servicios técnicos de prometIO"],
+      ["Proveedores", "Costos de proveedor, margen y comisión en las cotizaciones"],
     ]
     const todos = screen.getAllByRole("switch")
     esperados.forEach(([nombre, texto], i) => {
@@ -250,6 +251,6 @@ describe("ModulosConfigPage", () => {
     const reintentar = await screen.findByRole("button", { name: "Reintentar" })
     fireEvent.click(reintentar)
     await screen.findByRole("switch", { name: "SEO" })
-    expect(within(document.body).getAllByRole("switch")).toHaveLength(8)
+    expect(within(document.body).getAllByRole("switch")).toHaveLength(9)
   })
 })

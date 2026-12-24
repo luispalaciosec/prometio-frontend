@@ -98,6 +98,7 @@ export function UsuariosPage() {
   const perfilActual = useAuthStore((state) => state.perfil)
   // El equipo Marketing solo tiene sentido si queda algo de marketing encendido.
   const ofreceMarketing = [useModulo("seo"), useModulo("atribucion"), useModulo("medicion_ads")].some(Boolean)
+  const ofreceProveedores = useModulo("proveedores")
   const [rows, setRows] = useState<PerfilListado[] | null>(null)
   const [filtroEquipo, setFiltroEquipo] = useState<string>("all")
   const [invitarOpen, setInvitarOpen] = useState(false)
@@ -383,7 +384,7 @@ export function UsuariosPage() {
                   <SelectItem value="administrativo">Administrativo</SelectItem>
                   <SelectItem value="ventas">Ventas</SelectItem>
                   {ofreceMarketing ? <SelectItem value="marketing">Marketing</SelectItem> : null}
-              <SelectItem value="proveedores">Analista de proveedores</SelectItem>
+                  {ofreceProveedores ? <SelectItem value="proveedores">Analista de proveedores</SelectItem> : null}
                 </SelectContent>
               </Select>
             </div>
@@ -470,7 +471,9 @@ export function UsuariosPage() {
                     {ofreceMarketing || editar?.equipo_original === "marketing" ? (
                       <SelectItem value="marketing">Marketing</SelectItem>
                     ) : null}
-              <SelectItem value="proveedores">Analista de proveedores</SelectItem>
+                    {ofreceProveedores || editar.equipo_original === "proveedores" ? (
+                      <SelectItem value="proveedores">Analista de proveedores</SelectItem>
+                    ) : null}
                   </SelectContent>
                 </Select>
               </div>

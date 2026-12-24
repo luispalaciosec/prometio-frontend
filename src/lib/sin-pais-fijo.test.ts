@@ -72,6 +72,10 @@ export const PERMITIDOS: Record<string, Permitido> = {
       'EC: "Quito, Guayaquil"',
     ],
   },
+  "src/pages/ParametrosGeneralesPage.tsx": {
+    motivo: "El puntaje de leads tiene montos de fábrica solo en dólares (regla del backend): la ayuda depende de eso.",
+    lineas: ['{moneda === "USD"'],
+  },
   "src/lib/monto-escrito.ts": {
     motivo: "Al leer un monto que alguien escribió se ignora el signo de pesos; no se escribe ninguno.",
     lineas: ['replaceAll("$", "")'],

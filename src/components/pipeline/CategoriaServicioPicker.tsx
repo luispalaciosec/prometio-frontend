@@ -8,18 +8,47 @@ export function CategoriaServicioPicker({
   onChange,
   disabled,
   obligatorio = true,
+  id,
+  mensaje,
 }: {
   categorias: CategoriaServicio[]
   value: string | null
   onChange: (id: string | null) => void
   disabled?: boolean
   obligatorio?: boolean
+  /** Con `id`, el grupo puede recibir el foco al enviar con error. */
+  id?: string
+  mensaje?: string
 }) {
+  const grupo = {
+    id,
+    tabIndex: id ? -1 : undefined,
+    role: "group",
+    "aria-label": "Categoría",
+    "aria-describedby": id && mensaje ? `${id}-error` : undefined,
+  }
+  const error =
+    id && mensaje ? (
+      <p id={`${id}-error`} className="text-kicker text-destructive">
+        {mensaje}
+      </p>
+    ) : null
+
   if (categorias.length === 0) {
-    return (
+    const aviso = (
       <p className="text-kicker text-destructive">
         No hay categorías de servicio. Un admin las define en Configuración → Categorías.
       </p>
+    )
+    return id ? (
+      <div className="space-y-2">
+        <div {...grupo} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+          {aviso}
+        </div>
+        {error}
+      </div>
+    ) : (
+      aviso
     )
   }
 
@@ -31,7 +60,10 @@ export function CategoriaServicioPicker({
           ? "Clasifica el ítem para reportes y mix comercial."
           : "Categoría comercial del ítem."}
       </p>
-      <div role="group" aria-label="Categoría" className="flex flex-wrap gap-2">
+      <div
+        {...grupo}
+        className="flex flex-wrap gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+      >
         {categorias.map((row) => {
           const activo = value === row.id
           return (
@@ -53,6 +85,7 @@ export function CategoriaServicioPicker({
           )
         })}
       </div>
+      {error}
     </div>
   )
 }

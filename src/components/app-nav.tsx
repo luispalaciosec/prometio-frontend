@@ -65,7 +65,7 @@ const negociosNav: NavItem[] = [
   { to: "/facturas", label: "Facturas", icon: Receipt, modulo: "contifico" },
   { to: "/alertas", label: "Alertas", icon: Bell },
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/proveedores", label: "Proveedores", icon: Truck },
+  { to: "/proveedores", label: "Proveedores", icon: Truck, modulo: "proveedores" },
 ]
 
 const herramientasNav: NavItem[] = [
@@ -184,7 +184,7 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
             </SidebarSection>
           </>
         ) : null}
-        {isProveedores ? (
+        {isProveedores && modulos.proveedores ? (
           <NavLink
             to="/proveedores"
             onClick={onNavigate}

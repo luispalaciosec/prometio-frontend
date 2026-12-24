@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -13,8 +13,13 @@ import {
   PasoMargenes,
   PasoModeloCobro,
   PasoRevision,
+  type CampoConProblema,
 } from "@/components/servicio-wizard/wizard-pasos"
-import { PASO_TITULO, pasosVisibles, type WizardPaso } from "@/lib/servicio-wizard-pasos"
+import { pasosVisibles, tituloPaso, type WizardPaso } from "@/lib/servicio-wizard-pasos"
+import { useModulo } from "@/hooks/use-modulos"
+import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
+import { moduloActivo } from "@/lib/modulos"
+import { LARGO_MAX_UNIDAD, errorUnidad, unidadParaGuardar } from "@/lib/unidad-servicio"
 import { Button } from "@/components/ui/button"
 import {
   MOCK_ORGANIZACION_ID,
@@ -32,6 +37,7 @@ import { HORAS_LABORALES_MES_DEFAULT } from "@/lib/costo-interno"
 import { useAuthStore } from "@/store/auth-store"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
+import { usePilares } from "@/hooks/use-pilares"
 import { usaPilares as empresaUsaPilares } from "@/lib/instancia"
 import type { Servicio } from "@/types/servicio"
 import type { TarifaInterna } from "@/types/tarifa-interna"
@@ -42,6 +48,8 @@ function blankServicio(
   created_by: string,
   defaults: ConfiguracionGeneral | null,
 ): Servicio {
+  // Sin Proveedores no se piden márgenes: el servicio nuevo hereda los globales.
+  const margenes = moduloActivo(defaults, "proveedores") ? defaults : null
   return {
     id: "",
     organizacion_id,
@@ -56,9 +64,9 @@ function blankServicio(
     estimacion_interna_por_rol: {},
     fases: null,
     config_fee: null,
-    margen_default_pct: defaults?.margen_agencia_default_pct ?? null,
-    comision_sugerida_min_pct: defaults?.comision_agencia_default_min_pct ?? null,
-    comision_sugerida_max_pct: defaults?.comision_agencia_default_max_pct ?? null,
+    margen_default_pct: margenes?.margen_agencia_default_pct ?? null,
+    comision_sugerida_min_pct: margenes?.comision_agencia_default_min_pct ?? null,
+    comision_sugerida_max_pct: margenes?.comision_agencia_default_max_pct ?? null,
     tipos_documento_requeridos: [],
     requiere_documento_alcance: false,
     estado: "borrador",
@@ -81,6 +89,17 @@ export function ServicioWizardPage() {
   const [defaults, setDefaults] = useState<ConfiguracionGeneral | null>(null)
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
   const [saving, setSaving] = useState(false)
+  // Solo se exige un pilar si hay alguno activo para elegir.
+  const hayPilares = usePilares().activos.length > 0
+  const [precioTexto, setPrecioTexto] = useState<string | null>(null)
+  // Lo escrito antes de pasar a «Por unidad», para devolverlo al salir.
+  const precioAntesDeUnidadRef = useRef<string | null>(null)
+  const [campoAvisado, setCampoAvisado] = useState<CampoConProblema | null>(null)
+  // La unidad tal como está guardada: si la tenía y se borra, hay que mandar `null`.
+  const [teniaUnidad, setTeniaUnidad] = useState(false)
+  const conContifico = useModulo("contifico")
+  // El pilar tal como está guardado: se sigue ofreciendo aunque esté desactivado y se elija otro.
+  const [pilarGuardado, setPilarGuardado] = useState<string | null>(null)
 
   useEffect(() => {
     const organizacion_id = perfil?.organizacion_id ?? MOCK_ORGANIZACION_ID
@@ -97,6 +116,10 @@ export function ServicioWizardPage() {
       setTipos(tiposRows)
       setDefaults(general)
       setCategorias(categoriasRows)
+      setPrecioTexto(null)
+      precioAntesDeUnidadRef.current = null
+      setTeniaUnidad(Boolean(existing?.unidad))
+      setPilarGuardado(existing?.pilar ?? null)
       setDraft(
         existing
           ? {
@@ -108,10 +131,15 @@ export function ServicioWizardPage() {
     })
   }, [id, perfil])
 
-  const visibles = useMemo(
-    () => (draft ? pasosVisibles(draft) : []),
-    [draft],
-  )
+  const conProveedores = moduloActivo(defaults, "proveedores")
+  const visibles = useMemo(() => {
+    if (!draft) {
+      return []
+    }
+    // Sin Proveedores y por unidad, el precio ya se pidió: el paso 6 solo queda para Contífico.
+    const conPasoPrecio = conProveedores || draft.modelo_cobro !== "por_unidad" || Boolean(draft.id && conContifico)
+    return pasosVisibles(draft, conPasoPrecio)
+  }, [draft, conProveedores, conContifico])
 
   useEffect(() => {
     if (draft && !visibles.includes(paso)) {
@@ -134,7 +162,21 @@ export function ServicioWizardPage() {
     setDraft((prev) => (prev ? updater(prev) : prev))
   }
 
-  function payload(): Omit<Servicio, "id" | "created_at"> & { id?: string; created_at?: string } {
+  /** Lo escrito en el precio; sin tocar, lo guardado. `undefined` si no se puede leer. */
+  function precioBase(): number | null | undefined {
+    if (precioTexto === null) {
+      return current.precio_base_cliente
+    }
+    if (precioTexto.trim() === "") {
+      return null
+    }
+    const { valor } = leerMonto(precioTexto)
+    return valor === null || valor < 0 ? undefined : valor
+  }
+
+  function payload(
+    precio: number | null,
+  ): Omit<Servicio, "id" | "created_at"> & { id?: string; created_at?: string } {
     const feeApplies =
       current.modelo_cobro === "fee_fijo" || current.modelo_cobro === "fee_recurrente"
     return {
@@ -146,7 +188,8 @@ export function ServicioWizardPage() {
       pilar: current.pilar,
       modelo_cobro: current.modelo_cobro,
       tiene_fases: current.tiene_fases,
-      precio_base_cliente: current.precio_base_cliente,
+      precio_base_cliente: precio,
+      ...unidadParaGuardar(current, teniaUnidad),
       estimacion_interna_por_rol: current.estimacion_interna_por_rol,
       fases: current.tiene_fases ? current.fases : null,
       config_fee: feeApplies ? current.config_fee : null,
@@ -162,6 +205,21 @@ export function ServicioWizardPage() {
     }
   }
 
+  /** El precio escrito, si permite guardar; `undefined` si no, ya avisado. */
+  function precioValidado(): number | null | undefined {
+    const precio = precioBase()
+    if (precio === undefined) {
+      toast.error(mensajeMonto(precioTexto ?? "") ?? "El precio no puede ser negativo.")
+      return undefined
+    }
+    const problema = errorUnidad(current, precio)
+    if (problema) {
+      toast.error(problema)
+      return undefined
+    }
+    return precio
+  }
+
   async function saveDraft() {
     if (archivado) {
       toast.error("No se puede editar un servicio archivado.")
@@ -171,19 +229,30 @@ export function ServicioWizardPage() {
       toast.error("El nombre es obligatorio para guardar el borrador.")
       return null
     }
-    if (conPilares && !current.id && !current.pilar) {
+    if (conPilares && hayPilares && !current.id && !current.pilar) {
       toast.error("El pilar es obligatorio en servicios nuevos.")
+      return null
+    }
+    const precio = precioValidado()
+    if (precio === undefined) {
       return null
     }
     setSaving(true)
     try {
-      const saved = await upsertServicio(payload())
+      const saved = await upsertServicio(payload(precio))
       setDraft(saved)
+      setPrecioTexto(null)
+      precioAntesDeUnidadRef.current = null
+      setTeniaUnidad(Boolean(saved.unidad))
+      setPilarGuardado(saved.pilar)
       if (!id) {
         navigate(`/configuracion/servicios/${saved.id}`, { replace: true })
       }
       toast.success("Borrador guardado.")
       return saved
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar el servicio.")
+      return null
     } finally {
       setSaving(false)
     }
@@ -194,10 +263,14 @@ export function ServicioWizardPage() {
     if (!saved) {
       return
     }
-    const activo = await activarServicio(saved.id)
-    setDraft(activo)
-    toast.success("Servicio activado.")
-    navigate("/configuracion/servicios")
+    try {
+      const activo = await activarServicio(saved.id)
+      setDraft(activo)
+      toast.success("Servicio activado.")
+      navigate("/configuracion/servicios")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo activar el servicio.")
+    }
   }
 
   async function archivar() {
@@ -230,7 +303,29 @@ export function ServicioWizardPage() {
     toast.success("Tipo de documento creado.")
   }
 
+  function tieneProblema(campo: CampoConProblema): boolean {
+    if (campo === "precio_base_cliente") {
+      return precioBase() == null
+    }
+    const texto = current[campo]?.trim() ?? ""
+    return !texto || texto.length > LARGO_MAX_UNIDAD
+  }
+
   function siguiente() {
+    // Por unidad, lo que falte se avisa en el paso donde se escribe y no al guardar.
+    if (paso === 2 && current.modelo_cobro === "por_unidad") {
+      if (precioValidado() === undefined) {
+        // Un precio ilegible se avisa antes que la unidad, igual que en `precioValidado`.
+        const campo =
+          precioBase() === undefined
+            ? "precio_base_cliente"
+            : (["unidad", "unidad_plural"] as const).find(tieneProblema) ?? "precio_base_cliente"
+        setCampoAvisado(campo)
+        document.getElementById(campo)?.focus()
+        return
+      }
+      setCampoAvisado(null)
+    }
     const next = visibles[indice + 1]
     if (next) {
       setPaso(next)
@@ -252,7 +347,7 @@ export function ServicioWizardPage() {
           <>
             {archivado ? <span>Archivado</span> : null}
             <span>
-              {PASO_TITULO[paso]} · paso {indice + 1} de {visibles.length}
+              {tituloPaso(paso, conProveedores, current.modelo_cobro)} · paso {indice + 1} de {visibles.length}
             </span>
           </>
         }
@@ -276,7 +371,7 @@ export function ServicioWizardPage() {
       />
 
       <ol className="mb-8 flex flex-wrap gap-2 text-kicker">
-        {visibles.map((item) => (
+        {visibles.map((item, posicion) => (
           <li key={item}>
             <button
               type="button"
@@ -287,7 +382,7 @@ export function ServicioWizardPage() {
                   : "rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
               }
             >
-              {item}. {PASO_TITULO[item]}
+              {posicion + 1}. {tituloPaso(item, conProveedores, current.modelo_cobro)}
             </button>
           </li>
         ))}
@@ -300,9 +395,19 @@ export function ServicioWizardPage() {
           categorias={categorias}
           esNuevo={!draft.id}
           usaPilares={conPilares}
+          pilarGuardado={pilarGuardado}
         />
       ) : null}
-      {paso === 2 ? <PasoModeloCobro draft={draft} setDraft={update} /> : null}
+      {paso === 2 ? (
+        <PasoModeloCobro
+          draft={draft}
+          setDraft={update}
+          precioTexto={precioTexto}
+          setPrecioTexto={setPrecioTexto}
+          precioAntesDeUnidadRef={precioAntesDeUnidadRef}
+          invalido={campoAvisado && tieneProblema(campoAvisado) ? campoAvisado : null}
+        />
+      ) : null}
       {paso === 3 ? (
         <PasoEquipoCosteo
           draft={draft}
@@ -314,7 +419,14 @@ export function ServicioWizardPage() {
       {paso === 4 ? <PasoConfigFee draft={draft} setDraft={update} /> : null}
       {paso === 5 ? <PasoFases draft={draft} setDraft={update} /> : null}
       {paso === 6 ? (
-        <PasoMargenes draft={draft} setDraft={update} defaults={defaults} />
+        <PasoMargenes
+          draft={draft}
+          setDraft={update}
+          defaults={defaults}
+          conProveedores={conProveedores}
+          precioTexto={precioTexto}
+          setPrecioTexto={setPrecioTexto}
+        />
       ) : null}
       {paso === 7 ? (
         <PasoDocumentos
@@ -330,6 +442,8 @@ export function ServicioWizardPage() {
           tarifas={tarifas}
           horasLaboralesMes={horasLaboralesMes}
           usaPilares={conPilares}
+          conProveedores={conProveedores}
+          precio={precioBase()}
         />
       ) : null}
 

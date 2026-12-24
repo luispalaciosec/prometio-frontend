@@ -8,7 +8,7 @@ import type { ContificoProductoPilar } from "@/types/contifico-producto-pilar"
 import type { ClienteMedios, ClienteMediosCreate } from "@/types/cliente-medios"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
-import type { Pilar, Servicio } from "@/types/servicio"
+import type { Servicio } from "@/types/servicio"
 import type { TarifaInterna } from "@/types/tarifa-interna"
 import type { TipoDocumento } from "@/types/tipo-documento"
 
@@ -77,6 +77,11 @@ function cuerpoServicio(
     comision_sugerida_max_pct: input.comision_sugerida_max_pct ?? null,
     tipos_documento_requeridos: input.tipos_documento_requeridos ?? null,
     requiere_documento_alcance: input.requiere_documento_alcance === true,
+  }
+  // Solo viajan cuando hay algo que decir: un backend sin la migración 0111 no conoce estas columnas.
+  if (input.unidad !== undefined) {
+    body.unidad = input.unidad
+    body.unidad_plural = input.unidad_plural ?? null
   }
   if (mode === "create") {
     // Sin pilar se omite: la empresa que no los usa no lo manda, y si sí los usa el backend responde 422.
@@ -286,10 +291,11 @@ type ConfiguracionGeneralWrite = {
   umbral_descuento_aprobacion_pct?: number
   multiplicador_escalamiento_supervisor?: number
   horas_laborales_mes?: number
+  aprobar_descuento_directo?: boolean
 }
 
 function cuerpoConfig(input: ConfiguracionGeneralWrite) {
-  const body: Record<string, number> = {}
+  const body: Record<string, number | boolean> = {}
   if (input.tasa_impuesto_pct !== undefined) {
     body.tasa_impuesto_pct = input.tasa_impuesto_pct
   }
@@ -310,6 +316,9 @@ function cuerpoConfig(input: ConfiguracionGeneralWrite) {
   }
   if (input.horas_laborales_mes !== undefined) {
     body.horas_laborales_mes = input.horas_laborales_mes
+  }
+  if (input.aprobar_descuento_directo !== undefined) {
+    body.aprobar_descuento_directo = input.aprobar_descuento_directo
   }
   return body
 }
@@ -362,7 +371,7 @@ export function listContificoProductoPilar(): Promise<ContificoProductoPilar[]> 
 /** Solo administrativo. */
 export function crearContificoProductoPilar(input: {
   nombre_producto: string
-  pilar: Pilar
+  pilar: string
 }): Promise<ContificoProductoPilar> {
   return apiFetch("/config/contifico-producto-pilar", {
     method: "POST",
@@ -371,7 +380,7 @@ export function crearContificoProductoPilar(input: {
 }
 
 /** Solo administrativo. El nombre no se edita: para corregirlo se borra y se crea de nuevo. */
-export function cambiarPilarContificoProducto(id: string, pilar: Pilar): Promise<ContificoProductoPilar> {
+export function cambiarPilarContificoProducto(id: string, pilar: string): Promise<ContificoProductoPilar> {
   return apiFetch(`/config/contifico-producto-pilar/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ pilar }),

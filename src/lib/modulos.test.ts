@@ -30,7 +30,7 @@ describe("moduloActivo", () => {
 })
 
 describe("MODULOS", () => {
-  it("lista las ocho claves en el orden del backend", () => {
+  it("lista las nueve claves en el orden del backend", () => {
     expect(MODULOS.map((m) => m.clave)).toEqual([
       "seo",
       "atribucion",
@@ -40,6 +40,7 @@ describe("MODULOS", () => {
       "medios",
       "contifico",
       "salud",
+      "proveedores",
     ])
   })
 })

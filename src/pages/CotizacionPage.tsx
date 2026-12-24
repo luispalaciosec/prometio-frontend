@@ -9,6 +9,7 @@ import { DuplicarCotizacionDialog } from "@/components/pipeline/DuplicarCotizaci
 import { OportunidadValor } from "@/components/pipeline/OportunidadValor"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
+import { moduloActivo } from "@/lib/modulos"
 import { ApiError } from "@/lib/api-client"
 import {
   crearNuevaVersionCotizacion,
@@ -160,14 +161,26 @@ export function CotizacionPage() {
     void (async () => {
       try {
         const cotizacion = await getCotizacion(id, perfil)
+        const configPedida = getConfiguracionGeneral()
+        // Con Proveedores apagado no se piden; un 404 (apagado justo ahora) deja la lista vacía.
+        const proveedoresPedidos = configPedida.then((general) =>
+          moduloActivo(general, "proveedores")
+            ? listProveedores().catch((error: unknown) => {
+                if (error instanceof ApiError && error.status === 404) {
+                  return []
+                }
+                throw error
+              })
+            : [],
+        )
         const [oportunidad, etapas, servicios, proveedores, categorias, config, documentos] =
           await Promise.all([
             getOportunidad(cotizacion.oportunidad_id, perfil),
             listEtapasPipeline(),
             listServicios(),
-            listProveedores(),
+            proveedoresPedidos,
             listCategoriasServicio(),
-            getConfiguracionGeneral(),
+            configPedida,
             listDocumentosAlcance(id),
           ])
         if (cancelled) {

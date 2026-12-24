@@ -3,6 +3,8 @@ import { Link, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { useModulo } from "@/hooks/use-modulos"
+import { useRegional } from "@/hooks/use-regional"
+import { etiquetaProvincia } from "@/lib/asignacion-leads"
 import { ContactoRecorrido } from "@/components/contactos/ContactoRecorrido"
 import { EliminarDatosContacto } from "@/components/contactos/EliminarDatosContacto"
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
@@ -44,6 +46,7 @@ export function ContactoPage() {
   const reportar = searchParams.get("reportar")
   const perfil = useAuthStore((state) => state.perfil)
   const conLinkedin = useModulo("linkedin")
+  const regional = useRegional()
   const esAdmin = perfil?.equipo === "administrativo"
   const [contacto, setContacto] = useState<Contacto | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -344,7 +347,7 @@ export function ContactoPage() {
             <Input id="det-ciudad" value={ciudad} onChange={(event) => setCiudad(event.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="det-prov">Provincia</Label>
+            <Label htmlFor="det-prov">{etiquetaProvincia(regional)}</Label>
             <Input
               id="det-prov"
               value={provincia}

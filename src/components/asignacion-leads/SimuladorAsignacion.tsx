@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useRegional } from "@/hooks/use-regional"
 import { simularAsignacion } from "@/lib/api/asignacion-leads"
-import { etiquetaTipoRegla } from "@/lib/asignacion-leads"
+import { etiquetaProvincia } from "@/lib/asignacion-leads"
 import type { SimulacionAsignacion, ValoresAsignacion, ViaAsignacion } from "@/types/asignacion-leads"
 
 const VIA: Record<ViaAsignacion, string> = {
@@ -48,7 +48,7 @@ export function SimuladorAsignacion({ valores }: { valores: ValoresAsignacion | 
         {CAMPOS.map((campo) => (
           <div key={campo.clave} className="flex flex-col gap-2">
             <Label htmlFor={`simular-${campo.clave}`}>
-              {campo.clave === "provincia" ? etiquetaTipoRegla("provincia", regional) : campo.label}
+              {campo.clave === "provincia" ? etiquetaProvincia(regional) : campo.label}
             </Label>
             <Input
               id={`simular-${campo.clave}`}

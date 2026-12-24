@@ -18,6 +18,9 @@ export type FacturaContifico = {
 
 export type CategoriaFacturada = {
   categoria: string
+  /** Clave del pilar de esta categoría y su nombre en la empresa. */
+  pilar?: string | null
+  pilar_nombre?: string | null
   monto: number
   lineas: number
 }

@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { useModulo } from "@/hooks/use-modulos"
 import { useRegional } from "@/hooks/use-regional"
+import { AYUDA_DESCRIPCION_MEDIDA } from "@/lib/linea-cotizacion-ayuda"
 import type { LineaFormPrefillAlta } from "@/lib/linea-cotizacion-prefill"
+import { AvisoDescuentoCatalogo } from "@/components/pipeline/AvisoDescuentoCatalogo"
 import { CategoriaServicioPicker } from "@/components/pipeline/CategoriaServicioPicker"
 import { HistorialPreciosDialog } from "@/components/pipeline/HistorialPreciosDialog"
 import { LineaCalculoVivo } from "@/components/pipeline/LineaCalculoVivo"
+import { LineaDirectaForm } from "@/components/pipeline/LineaDirectaForm"
 import { LineaCostosDesglose } from "@/components/pipeline/LineaCostosDesglose"
 import { SugerenciaPrecioPanel } from "@/components/pipeline/SugerenciaPrecioPanel"
 import { ProveedorQuickCreateDialog } from "@/components/proveedores/ProveedorQuickCreateDialog"
@@ -19,6 +23,7 @@ import {
   parseOptionalNumber,
   precioDirectoServicio,
 } from "@/lib/calculo-cotizacion"
+import { cantidadConUnidad, palabraUnidad } from "@/lib/cantidad-unidad"
 import { formatMoney } from "@/lib/regional"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import { lineaTieneDesgloseCostos } from "@/lib/linea-cotizacion-costos"
@@ -29,14 +34,11 @@ import type { Servicio } from "@/types/servicio"
 
 const SIN_PROVEEDOR = "none"
 
-const AYUDA_DESCRIPCION_MEDIDA =
-  "La primera línea es el nombre del servicio. Escribe cada punto en su propia línea con «- » y los subtítulos terminados en «:». El PDF respeta ese orden."
-
 type ModoCobro = "directo" | "proveedor"
 
 export type LineaCotizacionFormInput = {
   servicio_id: string | null
-  /** Omitir en PATCH cuando la línea ya tiene desglose en .../costos. */
+  /** Omitir en PATCH cuando la línea ya tiene desglose en .../costos o Proveedores está apagado. */
   proveedor_id?: string | null
   costo_proveedor?: number | null
   margen_pct: number | null
@@ -47,8 +49,6 @@ export type LineaCotizacionFormInput = {
   justificacion_precio: string | null
   categoria_servicio_id: string | null
 }
-
-/** Precarga del formulario de alta desde POST .../sugerir-lineas */
 
 function PasoEncabezado({ paso, titulo }: { paso: number; titulo: string }) {
   return (
@@ -81,22 +81,7 @@ function numeroOpcional(raw: string): number | null {
   return parsed
 }
 
-export function LineaCotizacionForm({
-  modo,
-  linea,
-  prefillAlta,
-  notaContexto,
-  servicios,
-  proveedores,
-  categorias,
-  categoriaInteresId,
-  config,
-  onSubmit,
-  onCancel,
-  onProveedorCreated,
-  cotizacionId,
-  onLineaCostosActualizada,
-}: {
+type LineaCotizacionFormProps = {
   modo: "alta" | "edicion"
   linea?: LineaCotizacionCalculada
   cotizacionId?: string
@@ -112,7 +97,51 @@ export function LineaCotizacionForm({
   onSubmit: (input: LineaCotizacionFormInput) => void
   onCancel?: () => void
   onProveedorCreated?: (proveedor: Proveedor) => void
-}) {
+}
+
+/**
+ * Agregar o editar una línea. Con Proveedores apagado se usa la pantalla única, salvo al editar una línea que ya
+ * tenía costo: esa conserva el formulario completo, sin poder agregar ni cambiar montos.
+ */
+export function LineaCotizacionForm(props: LineaCotizacionFormProps) {
+  const conProveedores = useModulo("proveedores")
+  if (!conProveedores && props.linea?.costo_proveedor == null) {
+    const { modo, linea, prefillAlta, notaContexto, servicios, categorias } = props
+    return (
+      <LineaDirectaForm
+        modo={modo}
+        linea={linea}
+        prefillAlta={prefillAlta}
+        notaContexto={notaContexto}
+        servicios={servicios}
+        categorias={categorias}
+        categoriaInteresId={props.categoriaInteresId}
+        config={props.config}
+        onSubmit={props.onSubmit}
+        onCancel={props.onCancel}
+      />
+    )
+  }
+  return <LineaConCostosForm {...props} conProveedores={conProveedores} />
+}
+
+function LineaConCostosForm({
+  modo,
+  linea,
+  prefillAlta,
+  notaContexto,
+  servicios,
+  proveedores,
+  categorias,
+  categoriaInteresId,
+  config,
+  onSubmit,
+  onCancel,
+  onProveedorCreated,
+  cotizacionId,
+  onLineaCostosActualizada,
+  conProveedores,
+}: LineaCotizacionFormProps & { conProveedores: boolean }) {
   const { nombre_impuesto: impuesto } = useRegional()
   const esEdicionSinServicio = modo === "edicion" && linea?.servicio_id == null
   const [sinCatalogo, setSinCatalogo] = useState(
@@ -128,6 +157,8 @@ export function LineaCotizacionForm({
     Boolean(cotizacionId) &&
     linea != null &&
     lineaTieneDesgloseCostos(linea)
+  // Los montos no se editan aquí: van por el desglose, o quedan como están con Proveedores apagado.
+  const costoFijo = usaDesgloseCostosApi || !conProveedores
   const [servicioId, setServicioId] = useState(
     linea?.servicio_id ?? prefillAlta?.servicio_id ?? "",
   )
@@ -207,6 +238,13 @@ export function LineaCotizacionForm({
     null
   const precioDirecto = precioDirectoServicio(servicio)
   const costoParsed = parseOptionalNumber(costoRaw)
+  // La unidad de una línea ya creada es su copia congelada, no la del catálogo de hoy.
+  const origenUnidad = modo === "edicion" ? linea : servicio
+  const unidadCantidad = palabraUnidad(
+    numeroOpcional(cantidadRaw),
+    origenUnidad?.unidad,
+    origenUnidad?.unidad_plural,
+  )
   const conProveedor =
     modo === "alta"
       ? modoCobro === "proveedor"
@@ -250,7 +288,7 @@ export function LineaCotizacionForm({
       return null
     }
     if (conProveedor) {
-      const costo = usaDesgloseCostosApi
+      const costo = costoFijo
         ? linea?.costo_proveedor ?? null
         : parseOptionalNumber(costoRaw)
       const margen = parseOptionalNumber(margenRaw)
@@ -278,7 +316,7 @@ export function LineaCotizacionForm({
     margenRaw,
     comisionRaw,
     precioSinProveedor,
-    usaDesgloseCostosApi,
+    costoFijo,
     linea?.costo_proveedor,
   ])
 
@@ -299,7 +337,7 @@ export function LineaCotizacionForm({
     const categoriaPayload = sinCatalogo ? categoriaId : null
 
     if (conProveedor) {
-      const costo = usaDesgloseCostosApi
+      const costo = costoFijo
         ? linea?.costo_proveedor ?? null
         : parseOptionalNumber(costoRaw)
       if (costo == null || costo === "invalid") {
@@ -307,12 +345,12 @@ export function LineaCotizacionForm({
       }
       onSubmit({
         servicio_id: sinCatalogo ? null : servicioId || null,
-        proveedor_id: usaDesgloseCostosApi
+        proveedor_id: costoFijo
           ? undefined
           : proveedorId === SIN_PROVEEDOR
             ? null
             : proveedorId,
-        costo_proveedor: usaDesgloseCostosApi ? undefined : costo,
+        costo_proveedor: costoFijo ? undefined : costo,
         margen_pct: numeroOpcional(margenRaw),
         comision_agencia_pct: numeroOpcional(comisionRaw),
         cantidad,
@@ -356,7 +394,7 @@ export function LineaCotizacionForm({
     parseOptionalNumber(cantidadRaw) !== "invalid" &&
     parseOptionalNumber(cantidadRaw) != null &&
     (conProveedor
-      ? usaDesgloseCostosApi
+      ? costoFijo
         ? linea?.costo_proveedor != null
         : parseOptionalNumber(costoRaw) != null && parseOptionalNumber(costoRaw) !== "invalid"
       : precioSinProveedor != null) &&
@@ -373,7 +411,7 @@ export function LineaCotizacionForm({
 
   const camposMontos = (
     <>
-      {caminoFijoConProveedor === false || usaDesgloseCostosApi ? null : (
+      {caminoFijoConProveedor === false || costoFijo ? null : (
         <div className="flex flex-col gap-2">
           <Label htmlFor="linea-costo">Costo del proveedor</Label>
           <Input
@@ -408,6 +446,10 @@ export function LineaCotizacionForm({
               onLineaActualizada={onLineaCostosActualizada}
               onProveedorCreated={onProveedorCreated}
             />
+          ) : costoFijo ? (
+            <p className="text-ui text-muted-foreground">
+              Costo interno: {formatMoney(linea?.costo_proveedor)}
+            </p>
           ) : (
             <SearchCombobox
               id="linea-proveedor"
@@ -425,7 +467,7 @@ export function LineaCotizacionForm({
             />
           )}
           <div className="flex flex-col gap-2">
-            <Label htmlFor="linea-margen">Margen de agencia (%)</Label>
+            <Label htmlFor="linea-margen">Margen (%)</Label>
             <Input
               id="linea-margen"
               type="number"
@@ -435,7 +477,7 @@ export function LineaCotizacionForm({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="linea-comision">Comisión de agencia (%)</Label>
+            <Label htmlFor="linea-comision">Comisión (%)</Label>
             <Input
               id="linea-comision"
               type="number"
@@ -474,6 +516,11 @@ export function LineaCotizacionForm({
                   value={precioManualRaw}
                   onChange={(event) => setPrecioManualRaw(event.target.value)}
                 />
+                <AvisoDescuentoCatalogo
+                  precio={precioSinProveedor}
+                  precioCatalogo={precioDirecto}
+                  config={config}
+                />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="linea-justificacion">Motivo del precio</Label>
@@ -498,11 +545,17 @@ export function LineaCotizacionForm({
         <Input
           id="linea-cantidad"
           type="number"
-          step="1"
+          step="any"
           min="0"
           value={cantidadRaw}
           onChange={(event) => setCantidadRaw(event.target.value)}
+          aria-describedby={unidadCantidad ? "linea-cantidad-unidad" : undefined}
         />
+        {unidadCantidad ? (
+          <p id="linea-cantidad-unidad" className="text-kicker text-muted-foreground">
+            {unidadCantidad}
+          </p>
+        ) : null}
       </div>
       <LineaCalculoVivo calculo={calculo} conProveedor={conProveedor} />
       {!config ? (
@@ -631,7 +684,7 @@ export function LineaCotizacionForm({
                   setCaminoProveedorForzado(false)
                 }}
               >
-                Precio directo (empresa)
+                Precio directo
               </Button>
               <Button
                 type="button"
@@ -694,7 +747,10 @@ export function LineaCotizacionForm({
                 {modoCobro === "proveedor" ? "Con proveedor" : "Precio directo"}
               </p>
               <p>
-                <span className="text-muted-foreground">Cantidad:</span> {cantidadRaw}
+                <span className="text-muted-foreground">Cantidad:</span>{" "}
+                {unidadCantidad
+                  ? cantidadConUnidad(Number(cantidadRaw), servicio?.unidad, servicio?.unidad_plural)
+                  : cantidadRaw}
               </p>
               {calculo ? (
                 <p className="text-ui-medium text-foreground">

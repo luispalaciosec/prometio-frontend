@@ -32,6 +32,8 @@ export type ConfigNavItem = {
   bodySinPilares?: string
   /** Solo aparece si este módulo está encendido. */
   modulo?: ClaveModulo
+  /** Texto cuando Proveedores está apagado. */
+  bodySinProveedores?: string
   /** Texto cuando LinkedIn está apagado. */
   bodySinLinkedin?: string
   /** Texto cuando Medición de anuncios está apagada. */
@@ -88,7 +90,8 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
       {
         to: "/configuracion/margenes",
         label: "Márgenes e impuestos",
-        body: "Margen de agencia, rango de comisión y tasa de impuesto.",
+        body: "Margen, rango de comisión y tasa de impuesto.",
+        bodySinProveedores: "Tasa de impuesto y aprobación de descuentos.",
         icon: Percent,
       },
       {
@@ -189,6 +192,9 @@ export function gruposConfigNav(
         let body = item.body
         if (!usaPilares && item.bodySinPilares) {
           body = item.bodySinPilares
+        }
+        if (!modulos.proveedores && item.bodySinProveedores) {
+          body = item.bodySinProveedores
         }
         if (!modulos.linkedin && item.bodySinLinkedin) {
           body = item.bodySinLinkedin

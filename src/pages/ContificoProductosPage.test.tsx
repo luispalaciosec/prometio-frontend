@@ -3,6 +3,8 @@ import { toast } from "sonner"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/lib/api-client"
+import { listPilares } from "@/lib/api/pilar"
+import { reiniciarPilares } from "@/lib/pilares-store"
 import {
   cambiarPilarContificoProducto,
   crearContificoProductoPilar,
@@ -13,6 +15,10 @@ import { ContificoProductosPage } from "@/pages/ContificoProductosPage"
 import type { ContificoProductoPilar } from "@/types/contifico-producto-pilar"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("@/lib/api/pilar", async (original) => {
+  const real = await original<typeof import("@/lib/api/pilar")>()
+  return { ...real, listPilares: vi.fn(async () => real.PILARES_DE_HOY) }
+})
 vi.mock("@/lib/config-api", () => ({
   listContificoProductoPilar: vi.fn(),
   crearContificoProductoPilar: vi.fn(),
@@ -115,5 +121,27 @@ describe("ContificoProductosPage", () => {
     fireEvent.click(within(dialogo).getByRole("button", { name: "Quitar" }))
     await waitFor(() => expect(eliminarContificoProductoPilar).toHaveBeenCalledWith("p1"))
     expect(await screen.findByText("Sin productos asignados")).toBeTruthy()
+  })
+
+  async function abrirAlta() {
+    vi.mocked(listContificoProductoPilar).mockResolvedValue([])
+    render(<ContificoProductosPage />)
+    fireEvent.click((await screen.findAllByRole("button", { name: "Agregar producto" }))[0])
+    return screen.findByRole("dialog")
+  }
+
+  it("si no se pudieron leer los pilares, el diálogo lo dice y ofrece reintentar", async () => {
+    reiniciarPilares()
+    vi.mocked(listPilares).mockRejectedValue(new ApiError(500, "Error"))
+    const dialogo = await abrirAlta()
+    expect(await within(dialogo).findByText("No se pudieron cargar los pilares.")).toBeTruthy()
+    expect(within(dialogo).getByRole("button", { name: "Reintentar" })).toBeTruthy()
+  })
+
+  it("sin pilares activos, el diálogo lo explica", async () => {
+    reiniciarPilares()
+    vi.mocked(listPilares).mockResolvedValue([])
+    const dialogo = await abrirAlta()
+    expect(await within(dialogo).findByText(/No hay pilares activos/)).toBeTruthy()
   })
 })

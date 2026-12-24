@@ -48,6 +48,12 @@ export type ConfiguracionGeneral = {
   modulo_medios?: boolean
   modulo_contifico?: boolean
   modulo_salud?: boolean
+  modulo_proveedores?: boolean
+  /** Migración 0111. Ausentes (backend sin ella) = la pantalla no los ofrece. */
+  aprobar_descuento_directo?: boolean
+  /** Montos «mediano» y «grande» del puntaje de leads; los dos `null` = los de fábrica. */
+  score_monto_medio?: number | null
+  score_monto_alto?: number | null
 }
 
 /** Desde la migración 0102, "geografia" ya no es un método: las provincias son reglas de Asignación de leads. */
@@ -88,5 +94,8 @@ export type ParametrosGeneralesUpdate = Partial<
     | "modulo_medios"
     | "modulo_contifico"
     | "modulo_salud"
+    | "modulo_proveedores"
+    | "score_monto_medio"
+    | "score_monto_alto"
   >
 >

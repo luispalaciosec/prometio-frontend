@@ -27,7 +27,7 @@ const CACHE_PREFIX = "prometio-dashboard-facturacion-"
 type Punto = {
   mes: string
   etiqueta: string
-  agencia: number
+  propia: number
   medios: number
   fees: number | null
 }
@@ -77,7 +77,7 @@ function TooltipHistorial({ active, payload }: { active?: boolean; payload?: Arr
   return (
     <MarcoTooltip>
       <p className="text-ui-medium first-letter:uppercase">{formatPeriodo(`${row.mes}-01`, true)}</p>
-      <p className="text-kicker tabular-nums">{conMedios ? "Propia" : "Facturado"} {formatMoney(row.agencia)}</p>
+      <p className="text-kicker tabular-nums">{conMedios ? "Propia" : "Facturado"} {formatMoney(row.propia)}</p>
       {conMedios ? <p className="text-kicker tabular-nums">Medios {formatMoney(row.medios)}</p> : null}
       {row.fees != null ? (
         <p className="text-kicker tabular-nums">Contratos {formatMoney(row.fees)}</p>
@@ -121,7 +121,7 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
         return {
           mes,
           etiqueta: formatPeriodo(`${mes}-01`),
-          agencia: resumen?.facturacion_agencia ?? 0,
+          propia: resumen?.facturacion_agencia ?? 0,
           medios: resumen?.facturacion_medios ?? 0,
           fees: fees != null && fees > 0 ? fees : null,
         }
@@ -163,11 +163,11 @@ export function DashboardFacturacionHistorial({ proyeccion }: { proyeccion: Proy
                     tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
-                    width={anchoEjeMonto(puntos.map((p) => p.agencia + p.medios))}
+                    width={anchoEjeMonto(puntos.map((p) => p.propia + p.medios))}
                   />
                   <Tooltip cursor={{ fill: "var(--muted)" }} content={<TooltipHistorial />} />
                   <Bar
-                    dataKey="agencia"
+                    dataKey="propia"
                     stackId="facturado"
                     fill="var(--primary)"
                     barSize={22}
