@@ -111,7 +111,12 @@ export function CotizacionConstructor({
   const [prefillNuevaLinea, setPrefillNuevaLinea] = useState<LineaFormPrefillAlta | null>(null)
   const [notaPrefill, setNotaPrefill] = useState<string | null>(null)
   const [prefillKey, setPrefillKey] = useState(0)
+  /** Cuenta las altas correctas: tras cada una el foco vuelve al buscador del formulario nuevo. */
+  const [altas, setAltas] = useState(0)
+  const enPreparacion = cotizacion.estado === "preparacion"
 
+  const esperaAprobacion = enPreparacion && cotizacion.requiere_aprobacion
+  const pediraAprobacion = esBorrador && previewAprobacion === true
   const explicacionAprobacion = explicarMotivosAprobacion(motivosAprobacion)
   const firmaLineas = cotizacion.lineas.map((linea) => linea.id).join("|")
 
@@ -135,8 +140,15 @@ export function CotizacionConstructor({
   }
 
   useEffect(() => {
-    if (!esBorrador) {
-      setPreviewAprobacion(cotizacion.requiere_aprobacion)
+    // El formulario se vuelve a montar al agregar y el foco caería en <body>.
+    if (altas > 0) {
+      document.querySelector<HTMLInputElement>('#nueva-linea-cotizacion input[role="combobox"]')?.focus()
+    }
+  }, [altas])
+
+  useEffect(() => {
+    if (!esBorrador && !enPreparacion) {
+      setPreviewAprobacion(null)
       setMotivosAprobacion([])
       return
     }
@@ -158,7 +170,7 @@ export function CotizacionConstructor({
       cancelled = true
     }
     // `lineas` es otra lista tras cada recarga: editar un precio también cambia la respuesta.
-  }, [cotizacion.id, esBorrador, cotizacion.lineas, cotizacion.requiere_aprobacion])
+  }, [cotizacion.id, esBorrador, enPreparacion, cotizacion.lineas])
 
   async function agregar(input: LineaCotizacionFormInput) {
     if (input.servicio_id == null && !input.categoria_servicio_id) {
@@ -173,6 +185,7 @@ export function CotizacionConstructor({
       })
       limpiarPrefill()
       await onChange()
+      setAltas((value) => value + 1)
     } catch (error) {
       toast.error(mensajeError(error, "No se pudo agregar la línea."))
     }
@@ -328,14 +341,16 @@ export function CotizacionConstructor({
         {cotizacion.numero_factura ? (
           <span className="text-kicker text-muted-foreground">Factura {cotizacion.numero_factura}</span>
         ) : null}
-        {previewAprobacion ? (
+        {esperaAprobacion ? (
+          <Badge variant="warning">Espera aprobación</Badge>
+        ) : pediraAprobacion ? (
           <Badge variant="warning">Pedirá aprobación al enviar</Badge>
-        ) : previewAprobacion === false && esBorrador ? (
+        ) : esBorrador && previewAprobacion === false ? (
           <Badge variant="outline">Sin aprobación por descuento</Badge>
         ) : null}
         <DocumentoAlcanceIndicador docs={documentos} />
       </div>
-      {previewAprobacion && explicacionAprobacion ? (
+      {(esperaAprobacion || pediraAprobacion) && explicacionAprobacion ? (
         <p className="text-kicker text-muted-foreground">
           Motivo de la aprobación: {explicacionAprobacion}.
         </p>

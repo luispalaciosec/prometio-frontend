@@ -80,11 +80,11 @@ const COSTOS = [
   { id: "c1", linea_cotizacion_id: "l1", proveedor_id: "prov1", proveedor_nombre: "Imprenta", descripcion: null, monto: 200 },
 ]
 
-function montar(linea: object, estado = "borrador") {
+function montar(linea: object, estado = "borrador", requiereAprobacion = false) {
   const onChange = vi.fn().mockResolvedValue(undefined)
   const props = (l: object) =>
     ({
-      cotizacion: { id: "cot1", numero: "COT-1", estado, requiere_aprobacion: false, lineas: [l] },
+      cotizacion: { id: "cot1", numero: "COT-1", estado, requiere_aprobacion: requiereAprobacion, lineas: [l] },
       perfil: { id: "p1", equipo: "ventas", rol_ventas: "vendedor" },
       ejecutivoId: "p1",
       servicios: SERVICIOS,
@@ -272,5 +272,84 @@ describe("CotizacionConstructor: cancelar una sugerencia de la IA", () => {
     expect(campo("Cantidad").value).toBe("1")
     pulsar("No está en el catálogo")
     expect(campo("Nombre del ítem").value).toBe("")
+  })
+})
+
+describe("CotizacionConstructor: aprobación después de enviar", () => {
+  const conMotivos = () =>
+    vi.mocked(getPreviewAprobacion).mockResolvedValue({
+      requiere_aprobacion: true,
+      motivos: ["comision_reducida"],
+    })
+
+  it("en preparación dice «Espera aprobación» y muestra el motivo", async () => {
+    conMotivos()
+    montar(LINEA, "preparacion", true)
+    expect(screen.getByText("Espera aprobación")).toBeTruthy()
+    expect(screen.queryByText("Pedirá aprobación al enviar")).toBeNull()
+    expect((await screen.findByText(/^Motivo de la aprobación:/)).textContent).toMatch(/comisión/)
+  })
+
+  it("en preparación, si el preview falla la etiqueta sigue y no hay motivo", async () => {
+    vi.mocked(getPreviewAprobacion).mockRejectedValue(new Error("caído"))
+    montar(LINEA, "preparacion", true)
+    await waitFor(() => expect(getPreviewAprobacion).toHaveBeenCalled())
+    expect(screen.getByText("Espera aprobación")).toBeTruthy()
+    expect(screen.queryByText(/^Motivo de la aprobación/)).toBeNull()
+  })
+
+  it.each(["enviada", "aprobada", "rechazada"])("en %s no anuncia nada ni pide el preview", (estado) => {
+    conMotivos()
+    montar(LINEA, estado, true)
+    expect(screen.queryByText(/aprobación al enviar|Espera aprobación|^Motivo de la aprobación/)).toBeNull()
+    expect(getPreviewAprobacion).not.toHaveBeenCalled()
+  })
+})
+
+describe("CotizacionConstructor: foco tras agregar una línea", () => {
+  const buscador = () => screen.getByRole("combobox", { name: "Servicio" })
+
+  function elegirServicio() {
+    fireEvent.focus(buscador())
+    fireEvent.click(screen.getByRole("option", { name: "Licencia CRM" }))
+  }
+
+  it("al cargar no roba el foco", () => {
+    montar(LINEA)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it("pantalla única: va al buscador de servicio del formulario nuevo", async () => {
+    apagarModulos("proveedores")
+    vi.mocked(createLinea).mockResolvedValue({} as never)
+    montar(LINEA)
+    elegirServicio()
+    pulsar("Agregar línea")
+    await waitFor(() => expect(createLinea).toHaveBeenCalled())
+    await waitFor(() => expect(document.activeElement).toBe(buscador()))
+  })
+
+  it("pantalla única: si el alta falla no mueve el foco", async () => {
+    apagarModulos("proveedores")
+    vi.mocked(createLinea).mockRejectedValue(new Error("no"))
+    montar(LINEA)
+    elegirServicio()
+    pulsar("Agregar línea")
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(document.activeElement?.getAttribute("role")).not.toBe("combobox")
+  })
+
+  it("por pasos: va al buscador de servicio del formulario nuevo", async () => {
+    vi.mocked(createLinea).mockResolvedValue({} as never)
+    montar(LINEA)
+    elegirServicio()
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar("Agregar línea")
+    await waitFor(() => expect(createLinea).toHaveBeenCalled())
+    await waitFor(() => expect(document.activeElement).toBe(buscador()))
   })
 })

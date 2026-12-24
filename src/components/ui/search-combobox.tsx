@@ -236,6 +236,8 @@ export function SearchCombobox({
         <div
           className={cn(
             "flex h-9 min-h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 shadow-raised",
+            // El foco del valor elegido se marca en el recuadro, no en un anillo dentro de él.
+            "has-[[aria-haspopup]:focus-visible]:border-ring has-[[aria-haspopup]:focus-visible]:ring-3 has-[[aria-haspopup]:focus-visible]:ring-ring/30",
             disabled && "opacity-50",
           )}
         >
@@ -245,7 +247,7 @@ export function SearchCombobox({
             disabled={disabled}
             aria-label={fieldLabel ? `${fieldLabel}: ${selected?.label}` : undefined}
             aria-describedby={describedBy}
-            className="min-w-0 flex-1 truncate text-left text-ui text-foreground"
+            className="min-w-0 flex-1 truncate text-left text-ui text-foreground outline-hidden"
             onClick={abrir}
             aria-haspopup="listbox"
             aria-expanded={open}
