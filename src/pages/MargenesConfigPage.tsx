@@ -96,9 +96,9 @@ export function MargenesConfigPage() {
   const [tasaRaw, setTasaRaw] = useState("")
   const [horasRaw, setHorasRaw] = useState("")
   const [conProveedores, setConProveedores] = useState(true)
-  // `null`: la respuesta no trae el campo y no se ofrece. El backend nuevo lo trae siempre
-  // (`false` aun sin la migración 0111) y responde 409 a cualquier cuerpo que lo incluya,
-  // así que solo se manda cuando la persona lo cambia respecto de lo cargado.
+  // `null`: la respuesta no trae el campo y no se ofrece. El backend nuevo lo trae siempre, incluso
+  // sin la migración 0111 (`false`). Solo en ese caso, sin la migración, responde 409 a cualquier
+  // cuerpo que lo incluya (con ella lo guarda), así que solo se manda cuando la persona lo cambia.
   const [descuentoDirecto, setDescuentoDirecto] = useState<boolean | null>(null)
   const [descuentoGuardado, setDescuentoGuardado] = useState<boolean | null>(null)
   const camposVisibles = DEFAULT_FIELDS.filter((campo) => conProveedores || !CAMPOS_DE_PROVEEDORES.includes(campo))

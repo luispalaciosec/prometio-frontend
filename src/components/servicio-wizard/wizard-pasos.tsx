@@ -34,7 +34,7 @@ import {
 } from "@/lib/costo-interno"
 import { formatMoney } from "@/lib/regional"
 import { textoEditableMonto } from "@/lib/monto-escrito"
-import { LARGO_MAX_UNIDAD, cambiarUnidad } from "@/lib/unidad-servicio"
+import { LARGO_MAX_UNIDAD, admiteUnidad, cambiarUnidad } from "@/lib/unidad-servicio"
 
 const SIN_CATEGORIA = "__none__"
 const SIN_PILAR = "__none__"
@@ -48,7 +48,7 @@ type SetDraft = (updater: (prev: Servicio) => Servicio) => void
 /** El precio se guarda como texto hasta grabar (`null` = sin tocar): así se avisa de un monto ambiguo. */
 type PrecioEscrito = {
   precioTexto: string | null
-  setPrecioTexto: (texto: string) => void
+  setPrecioTexto: (texto: string | null) => void
 }
 
 function CampoPrecio({
@@ -116,12 +116,14 @@ export function PasoDatosBasicos({
   categorias,
   esNuevo,
   usaPilares = true,
+  pilarGuardado = null,
 }: {
   draft: Servicio
   setDraft: SetDraft
   categorias: CategoriaServicio[]
   esNuevo: boolean
   usaPilares?: boolean
+  pilarGuardado?: string | null
 }) {
   const { activos, nombre: nombrePilar, fallo, reintentar } = usePilares()
   const nombres = activos.map((p) => p.nombre)
@@ -189,7 +191,7 @@ export function PasoDatosBasicos({
             </SelectTrigger>
             <SelectContent>
               {!esNuevo ? <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem> : null}
-              {opcionesPilar(activos, draft.pilar, nombrePilar).map((item) => (
+              {opcionesPilar(activos, pilarGuardado ?? draft.pilar, nombrePilar).map((item) => (
                 <SelectItem key={item.clave} value={item.clave}>
                   {item.nombre}
                 </SelectItem>
@@ -252,9 +254,13 @@ export function PasoModeloCobro({
     <div className="max-w-lg space-y-6">
       <RadioGroup
         value={draft.modelo_cobro}
-        onValueChange={(value) =>
+        onValueChange={(value) => {
+          // Un precio por unidad sin guardar no es el precio de catálogo de otro modelo de cobro.
+          if (draft.modelo_cobro === "por_unidad" && value !== "por_unidad") {
+            setPrecioTexto(null)
+          }
           setDraft((prev) => ({ ...prev, modelo_cobro: value as ModeloCobro }))
-        }
+        }}
         className="gap-3"
       >
         {(
@@ -698,14 +704,18 @@ export function PasoRevision({
   horasLaboralesMes = HORAS_LABORALES_MES_DEFAULT,
   usaPilares = true,
   conProveedores = true,
+  precio,
 }: {
   conProveedores?: boolean
+  /** El precio que se guardaría (lo escrito o lo guardado). */
+  precio?: number | null
   draft: Servicio
   tarifas: TarifaInterna[]
   horasLaboralesMes?: number
   usaPilares?: boolean
 }) {
   const { nombre: nombrePilar } = usePilares()
+  const { nombre_impuesto: impuesto } = useRegional()
   const total = costoInterno(draft.estimacion_interna_por_rol, tarifas, horasLaboralesMes)
   return (
     <dl className="grid max-w-xl gap-3 text-sm">
@@ -731,7 +741,7 @@ export function PasoRevision({
         <dt className="text-muted-foreground">Modelo de cobro</dt>
         <dd>{MODELO_COBRO_LABELS[draft.modelo_cobro]}</dd>
       </div>
-      {draft.unidad ? (
+      {admiteUnidad(draft.modelo_cobro) && draft.unidad ? (
         <div>
           <dt className="text-muted-foreground">Unidad</dt>
           <dd>
@@ -739,6 +749,12 @@ export function PasoRevision({
           </dd>
         </div>
       ) : null}
+      <div>
+        <dt className="text-muted-foreground">
+          {draft.modelo_cobro === "por_unidad" ? "Precio por unidad" : "Precio de catálogo"}, sin {impuesto}
+        </dt>
+        <dd>{precio != null ? formatMoney(precio) : "—"}</dd>
+      </div>
       <div>
         <dt className="text-muted-foreground">Se entrega en fases</dt>
         <dd>{draft.tiene_fases ? "Sí" : "No"}</dd>

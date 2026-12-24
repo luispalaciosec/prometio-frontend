@@ -22,8 +22,12 @@ export function pasosVisibles(
 }
 
 /** El paso 6 cambia de nombre cuando no hay márgenes que poner. */
-export function tituloPaso(paso: WizardPaso, conProveedores: boolean): string {
-  return paso === 6 && !conProveedores ? "Precio de catálogo" : PASO_TITULO[paso]
+export function tituloPaso(paso: WizardPaso, conProveedores: boolean, modelo?: Servicio["modelo_cobro"]): string {
+  if (paso !== 6 || conProveedores) {
+    return PASO_TITULO[paso]
+  }
+  // Por unidad, el precio ya se pidió en el modelo de cobro: aquí solo queda Contífico.
+  return modelo === "por_unidad" ? "Producto en Contífico" : "Precio de catálogo"
 }
 
 export const PASO_TITULO: Record<WizardPaso, string> = {

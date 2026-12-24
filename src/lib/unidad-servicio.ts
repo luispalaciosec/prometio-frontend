@@ -5,7 +5,7 @@ export const LARGO_MAX_UNIDAD = 40
 
 type ConUnidad = Pick<Servicio, "modelo_cobro" | "unidad" | "unidad_plural">
 
-const admiteUnidad = (modelo: ModeloCobro) => modelo === "por_unidad" || modelo === "fee_recurrente"
+export const admiteUnidad = (modelo: ModeloCobro) => modelo === "por_unidad" || modelo === "fee_recurrente"
 
 const VOCALES = "aeiouáéíóú"
 const SIN_TILDE: Record<string, string> = { á: "a", é: "e", í: "i", ó: "o", ú: "u" }

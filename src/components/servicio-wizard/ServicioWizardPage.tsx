@@ -94,6 +94,8 @@ export function ServicioWizardPage() {
   // La unidad tal como está guardada: si la tenía y se borra, hay que mandar `null`.
   const [teniaUnidad, setTeniaUnidad] = useState(false)
   const conContifico = useModulo("contifico")
+  // El pilar tal como está guardado: se sigue ofreciendo aunque esté desactivado y se elija otro.
+  const [pilarGuardado, setPilarGuardado] = useState<string | null>(null)
 
   useEffect(() => {
     const organizacion_id = perfil?.organizacion_id ?? MOCK_ORGANIZACION_ID
@@ -112,6 +114,7 @@ export function ServicioWizardPage() {
       setCategorias(categoriasRows)
       setPrecioTexto(null)
       setTeniaUnidad(Boolean(existing?.unidad))
+      setPilarGuardado(existing?.pilar ?? null)
       setDraft(
         existing
           ? {
@@ -226,6 +229,7 @@ export function ServicioWizardPage() {
       setDraft(saved)
       setPrecioTexto(null)
       setTeniaUnidad(Boolean(saved.unidad))
+      setPilarGuardado(saved.pilar)
       if (!id) {
         navigate(`/configuracion/servicios/${saved.id}`, { replace: true })
       }
@@ -306,7 +310,7 @@ export function ServicioWizardPage() {
           <>
             {archivado ? <span>Archivado</span> : null}
             <span>
-              {tituloPaso(paso, conProveedores)} · paso {indice + 1} de {visibles.length}
+              {tituloPaso(paso, conProveedores, current.modelo_cobro)} · paso {indice + 1} de {visibles.length}
             </span>
           </>
         }
@@ -341,7 +345,7 @@ export function ServicioWizardPage() {
                   : "rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
               }
             >
-              {item}. {tituloPaso(item, conProveedores)}
+              {item}. {tituloPaso(item, conProveedores, current.modelo_cobro)}
             </button>
           </li>
         ))}
@@ -354,6 +358,7 @@ export function ServicioWizardPage() {
           categorias={categorias}
           esNuevo={!draft.id}
           usaPilares={conPilares}
+          pilarGuardado={pilarGuardado}
         />
       ) : null}
       {paso === 2 ? (
@@ -394,6 +399,7 @@ export function ServicioWizardPage() {
           horasLaboralesMes={horasLaboralesMes}
           usaPilares={conPilares}
           conProveedores={conProveedores}
+          precio={precioBase()}
         />
       ) : null}
 

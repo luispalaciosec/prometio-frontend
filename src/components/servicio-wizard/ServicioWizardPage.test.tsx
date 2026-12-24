@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ServicioWizardPage } from "@/components/servicio-wizard/ServicioWizardPage"
 import { getConfiguracionGeneral, getServicio, upsertServicio } from "@/lib/config-api"
 import { useAuthStore } from "@/store/auth-store"
+import { reiniciarPilares } from "@/lib/pilares-store"
 import { apagarModulos } from "@/test/modulos"
 import type { Perfil } from "@/types/perfil"
 import type { Servicio } from "@/types/servicio"
@@ -23,6 +24,19 @@ vi.mock("@/lib/config-api", () => ({
   activarServicio: vi.fn(),
   archivarServicio: vi.fn(),
 }))
+
+vi.mock("@/lib/api/pilar", async (original) => ({
+  ...(await original<typeof import("@/lib/api/pilar")>()),
+  listPilares: vi.fn(async () => [
+    { id: "1", clave: "datos", nombre: "Datos", orden: 1, activo: true },
+    { id: "2", clave: "viejo", nombre: "Viejo", orden: 2, activo: false },
+  ]),
+}))
+
+// jsdom no trae lo que el Select de Radix usa al abrirse.
+Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.releasePointerCapture ??= () => {}
+Element.prototype.scrollIntoView ??= () => {}
 
 // jsdom no lo trae y los controles de Radix dentro de un formulario lo usan.
 vi.stubGlobal(
@@ -72,6 +86,7 @@ describe("ServicioWizardPage: por unidad y módulo Proveedores", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     apagarModulos()
+    reiniciarPilares()
     useAuthStore.setState({ perfil: { id: "p", organizacion_id: "o", equipo: "administrativo" } as Perfil })
     vi.mocked(getConfiguracionGeneral).mockResolvedValue(config() as never)
     vi.mocked(upsertServicio).mockImplementation(async (s) => ({ ...s, id: "" }) as Servicio)
@@ -178,5 +193,89 @@ describe("ServicioWizardPage: por unidad y módulo Proveedores", () => {
     escribir("Nombre", "X")
     guardar()
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Falta aplicar la migración 0111."))
+  })
+
+  const porUnidad = (extra: object = {}) => ({
+    id: "s1",
+    nombre: "Licencia",
+    modelo_cobro: "por_unidad",
+    tiene_fases: false,
+    estado: "borrador",
+    unidad: "licencia",
+    unidad_plural: "licencias",
+    precio_base_cliente: 40,
+    estimacion_interna_por_rol: {},
+    ...extra,
+  })
+
+  it("la revisión muestra el precio y la unidad del servicio por unidad", async () => {
+    await montar()
+    nombrar()
+    fireEvent.click(screen.getByRole("radio", { name: /Por unidad/ }))
+    escribir("Unidad", "licencia")
+    escribir(/^Precio por unidad/, "40,50")
+    paso(/Revisión/)
+    expect(screen.getByText("Precio por unidad, sin IVA").nextElementSibling?.textContent).toBe("$40,50")
+    expect(screen.getByText("licencia / licencias")).toBeTruthy()
+  })
+
+  it("la revisión no muestra una unidad que el modelo de cobro no admite", async () => {
+    await montar()
+    nombrar()
+    fireEvent.click(screen.getByRole("radio", { name: /Por unidad/ }))
+    escribir("Unidad", "licencia")
+    fireEvent.click(screen.getByRole("radio", { name: /Por hora/ }))
+    paso(/Revisión/)
+    expect(screen.queryByText("licencia / licencias")).toBeNull()
+    expect(screen.getByText("Precio de catálogo, sin IVA").nextElementSibling?.textContent).toBe("—")
+  })
+
+  it.each([/Fee fijo/, /Servicio recurrente/])(
+    "el precio por unidad sin guardar no pasa como precio de catálogo a %s",
+    async (modelo) => {
+      await montar()
+      nombrar()
+      fireEvent.click(screen.getByRole("radio", { name: /Por unidad/ }))
+      escribir(/^Precio por unidad/, "40")
+      fireEvent.click(screen.getByRole("radio", { name: modelo }))
+      guardar()
+      await waitFor(() => expect(upsertServicio).toHaveBeenCalled())
+      expect(guardado().precio_base_cliente).toBeNull()
+    },
+  )
+
+  it("tampoco pasa al fee fijo cambiando antes a «Por hora»", async () => {
+    await montar()
+    nombrar()
+    fireEvent.click(screen.getByRole("radio", { name: /Por unidad/ }))
+    escribir(/^Precio por unidad/, "40")
+    fireEvent.click(screen.getByRole("radio", { name: /Por hora/ }))
+    fireEvent.click(screen.getByRole("radio", { name: /Fee fijo/ }))
+    guardar()
+    await waitFor(() => expect(upsertServicio).toHaveBeenCalled())
+    expect(guardado().precio_base_cliente).toBeNull()
+  })
+
+  it("con Proveedores apagado, el paso que solo tiene Contífico no se llama «Precio de catálogo»", async () => {
+    apagarModulos("proveedores")
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue(config({ modulo_proveedores: false }) as never)
+    vi.mocked(getServicio).mockResolvedValue(porUnidad() as never)
+    await montar("/s/s1")
+    expect(screen.queryByRole("button", { name: /Precio de catálogo/ })).toBeNull()
+    paso(/Producto en Contífico/)
+    expect(screen.getByLabelText("Producto en Contífico (opcional)")).toBeTruthy()
+  })
+
+  it("el pilar guardado desactivado se sigue ofreciendo después de elegir otro", async () => {
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue(config({ usa_pilares: true }) as never)
+    vi.mocked(getServicio).mockResolvedValue(porUnidad({ pilar: "viejo" }) as never)
+    await montar("/s/s1")
+    const abrir = () =>
+      fireEvent.pointerDown(screen.getByRole("combobox", { name: "Pilar" }), { button: 0, pointerType: "mouse" })
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Pilar" }).textContent).toContain("desactivado"))
+    abrir()
+    fireEvent.click(await screen.findByRole("option", { name: "Datos" }))
+    abrir()
+    expect(await screen.findByRole("option", { name: "Viejo (desactivado)" })).toBeTruthy()
   })
 })

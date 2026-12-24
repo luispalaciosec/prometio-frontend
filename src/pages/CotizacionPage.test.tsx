@@ -191,4 +191,11 @@ describe("CotizacionPage: módulo Proveedores", () => {
     montar("1")
     expect(await screen.findByText(/Es la única versión/)).toBeTruthy()
   })
+
+  it("si la lista de proveedores falla con otro error, muestra el error", async () => {
+    vi.mocked(listProveedores).mockRejectedValue(new ApiError(500, "Error interno del servidor"))
+    montar("1")
+    expect(await screen.findByText("Error interno del servidor")).toBeTruthy()
+    expect(screen.queryByText(/Es la única versión/)).toBeNull()
+  })
 })
