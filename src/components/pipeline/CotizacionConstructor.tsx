@@ -130,6 +130,8 @@ export function CotizacionConstructor({
   function limpiarPrefill() {
     setPrefillNuevaLinea(null)
     setNotaPrefill(null)
+    // Vuelve a montar el formulario: sin esto conservaría lo precargado.
+    setPrefillKey((value) => value + 1)
   }
 
   useEffect(() => {

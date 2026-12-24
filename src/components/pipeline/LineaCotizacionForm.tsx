@@ -545,7 +545,7 @@ function LineaConCostosForm({
         <Input
           id="linea-cantidad"
           type="number"
-          step="1"
+          step="any"
           min="0"
           value={cantidadRaw}
           onChange={(event) => setCantidadRaw(event.target.value)}

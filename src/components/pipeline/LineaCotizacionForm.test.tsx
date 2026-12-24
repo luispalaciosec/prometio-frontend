@@ -366,3 +366,11 @@ describe("LineaCotizacionForm con Proveedores apagado", () => {
     expect(enviado.proveedor_id).toBeUndefined()
   })
 })
+
+describe("LineaCotizacionForm: cantidad con decimales", () => {
+  it("una línea con 1,5 se edita y se guarda", () => {
+    const onSubmit = montar({ modo: "edicion", linea: { ...LINEA, cantidad: 1.5 }, cotizacionId: "cot1" })
+    pulsar("Guardar")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ servicio_id: "s1", cantidad: 1.5 })
+  })
+})

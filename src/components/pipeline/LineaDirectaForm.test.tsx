@@ -317,3 +317,104 @@ describe("LineaDirectaForm: editar", () => {
     })
   })
 })
+
+describe("LineaDirectaForm: precio negativo, descripción y accesibilidad", () => {
+  const subtotal = () => screen.getByText(/^Subtotal/).nextElementSibling?.textContent
+
+  it("con precio negativo no avisa descuento ni muestra un subtotal negativo", () => {
+    montar()
+    elegirServicio(/Soporte/)
+    escribir("Precio", "-5")
+    expect(screen.queryByText(/pedirá aprobación/)).toBeNull()
+    expect(subtotal()).toBe("—")
+  })
+
+  const prefillAlta = {
+    sinCatalogo: false,
+    servicio_id: "s1",
+    descripcion: "De la sugerencia",
+    cantidad: 1,
+    caminoProveedor: false,
+    justificacion_precio: "",
+    motivo: "m",
+    categoria_servicio_id: null,
+  }
+
+  it("al cambiar de servicio limpia la descripción que la persona no tocó", () => {
+    montar({ prefillAlta })
+    expect(campo(/^Descripción/).value).toBe("De la sugerencia")
+    elegirServicio(/Licencia CRM/)
+    expect(campo(/^Descripción/).value).toBe("")
+  })
+
+  it("al cambiar de origen limpia la descripción que la persona no tocó", () => {
+    montar({ prefillAlta })
+    pulsar("No está en el catálogo")
+    expect(campo("Nombre del ítem").value).toBe("")
+  })
+
+  it("conserva la descripción que la persona escribió", () => {
+    montar({ prefillAlta })
+    escribir(/^Descripción/, "Mía")
+    elegirServicio(/Licencia CRM/)
+    expect(campo(/^Descripción/).value).toBe("Mía")
+    pulsar("No está en el catálogo")
+    expect(campo("Nombre del ítem").value).toBe("Mía")
+  })
+
+  it("la región de aviso existe siempre y no se oculta con display:none", () => {
+    montar()
+    const region = screen.getByRole("status")
+    expect(region.textContent).toBe("")
+    expect(region.className).not.toMatch(/hidden/)
+    elegirServicio(/Soporte/)
+    escribir("Precio", "10")
+    expect(screen.getByRole("status")).toBe(region)
+    expect(region.textContent).toContain("pedirá aprobación")
+  })
+
+  it("Servicio y Precio se anuncian como obligatorios", () => {
+    montar()
+    expect(campo("Servicio").getAttribute("aria-required")).toBe("true")
+    expect(campo("Precio").getAttribute("aria-required")).toBe("true")
+  })
+
+  it("a medida sin categorías conserva el error y un destino para el foco", () => {
+    montar({ categorias: [] })
+    pulsar("No está en el catálogo")
+    escribir("Nombre del ítem", "Taller")
+    pulsar("Agregar línea")
+    const grupo = screen.getByRole("group", { name: "Categoría" })
+    expect(grupo.textContent).toContain("No hay categorías de servicio")
+    expect(descripcionDe(grupo)).toContain("Elige una categoría.")
+    expect(document.activeElement).toBe(grupo)
+  })
+})
+
+describe("LineaDirectaForm: cantidad y catálogo cambiado", () => {
+  it.each([
+    ["0", 0],
+    ["1.5", 1.5],
+  ])("acepta la cantidad %s", (texto, cantidad) => {
+    const onSubmit = montar()
+    elegirServicio(/Soporte/)
+    escribir("Cantidad", texto)
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0].cantidad).toBe(cantidad)
+  })
+
+  it.each([
+    ["igual", 40],
+    ["menor", 30],
+  ])("una línea con precio manual lo conserva si el catálogo quedó %s", (_caso, catalogo) => {
+    const servicios = SERVICIOS.map((s) => (s.id === "s2" ? { ...s, precio_base_cliente: catalogo } : s))
+    const onSubmit = montar({ modo: "edicion", linea: LINEA, servicios })
+    expect(campo("Precio").value).toBe("40")
+    expect(screen.queryByText(/pedirá aprobación/)).toBeNull()
+    pulsar("Guardar")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      precio_venta_base_manual: 40,
+      justificacion_precio: "Compra anual",
+    })
+  })
+})

@@ -33,6 +33,9 @@ vi.mock("@/lib/api/cotizacion", async (importOriginal) => ({
   sugerirLineasCotizacion: vi.fn(),
 }))
 
+// jsdom no lo trae; se usa al precargar una sugerencia.
+Element.prototype.scrollIntoView ??= () => {}
+
 type Props = ComponentProps<typeof CotizacionConstructor>
 
 const SERVICIOS = [
@@ -228,4 +231,46 @@ it("el asistente encendido sigue diciendo si va con proveedor", async () => {
   pulsar("Sugerir líneas")
   expect((await screen.findByText(/Externo/)).textContent).toBe("Cantidad 2 · con proveedor · Externo")
   expect(screen.getByRole("button", { name: "Revisar en formulario" })).toBeTruthy()
+})
+
+describe("CotizacionConstructor: cancelar una sugerencia de la IA", () => {
+  const campo = (nombre: string) => screen.getByLabelText(nombre) as HTMLInputElement
+
+  async function revisarYCancelar() {
+    vi.mocked(sugerirLineasCotizacion).mockResolvedValue({
+      sugerencias: [
+        {
+          servicio_id: null,
+          servicio_nombre_sugerido: "Impresión",
+          cantidad: 7,
+          descripcion: "Volantes",
+          requiere_proveedor: false,
+          motivo: "Externo",
+        },
+      ],
+    })
+    montar(LINEA)
+    fireEvent.change(screen.getByLabelText("Pedido del cliente"), { target: { value: "volantes" } })
+    pulsar("Sugerir líneas")
+    fireEvent.click(await screen.findByRole("button", { name: "Revisar en formulario" }))
+    expect(campo("Nombre del ítem").value).toBe("Volantes")
+    pulsar("Cancelar")
+    expect(screen.queryByDisplayValue("Volantes")).toBeNull()
+    expect(screen.queryByText("Contexto de la sugerencia")).toBeNull()
+  }
+
+  it("vacía el formulario por pasos", async () => {
+    await revisarYCancelar()
+    expect(screen.getByText("Paso 1 de 5")).toBeTruthy()
+    pulsar("No está en el catálogo")
+    expect(campo("Nombre del ítem").value).toBe("")
+  })
+
+  it("vacía la pantalla única", async () => {
+    apagarModulos("proveedores")
+    await revisarYCancelar()
+    expect(campo("Cantidad").value).toBe("1")
+    pulsar("No está en el catálogo")
+    expect(campo("Nombre del ítem").value).toBe("")
+  })
 })

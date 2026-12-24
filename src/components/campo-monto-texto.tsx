@@ -13,6 +13,7 @@ export function CampoMontoTexto({
   placeholder,
   disabled,
   describedBy,
+  required,
 }: {
   id: string
   value: string
@@ -23,6 +24,7 @@ export function CampoMontoTexto({
   disabled?: boolean
   /** `id` de un texto de ayuda del campo; se anuncia después del error. */
   describedBy?: string
+  required?: boolean
 }) {
   return (
     <>
@@ -34,6 +36,7 @@ export function CampoMontoTexto({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         disabled={disabled}
+        aria-required={required || undefined}
         aria-invalid={mensaje ? true : undefined}
         aria-describedby={[mensaje ? `${id}-error` : null, describedBy].filter(Boolean).join(" ") || undefined}
       />

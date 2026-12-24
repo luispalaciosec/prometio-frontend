@@ -82,6 +82,7 @@ export function SearchCombobox({
   fieldLabel,
   describedBy,
   invalid,
+  required,
   keepFocusAfterChoose = false,
 }: {
   id: string
@@ -105,6 +106,7 @@ export function SearchCombobox({
   describedBy?: string
   /** El valor elegido (o su ausencia) no pasó la validación. */
   invalid?: boolean
+  required?: boolean
   /** Tras elegir, el foco vuelve al botón del valor elegido en vez de perderse. */
   keepFocusAfterChoose?: boolean
 }) {
@@ -283,6 +285,7 @@ export function SearchCombobox({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-invalid={invalid || undefined}
+            aria-required={required || undefined}
             aria-describedby={describedBy}
             aria-activedescendant={
               open && flatList[activeIndex]

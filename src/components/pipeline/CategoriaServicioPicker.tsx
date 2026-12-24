@@ -20,11 +20,35 @@ export function CategoriaServicioPicker({
   id?: string
   mensaje?: string
 }) {
+  const grupo = {
+    id,
+    tabIndex: id ? -1 : undefined,
+    role: "group",
+    "aria-label": "Categoría",
+    "aria-describedby": id && mensaje ? `${id}-error` : undefined,
+  }
+  const error =
+    id && mensaje ? (
+      <p id={`${id}-error`} className="text-kicker text-destructive">
+        {mensaje}
+      </p>
+    ) : null
+
   if (categorias.length === 0) {
-    return (
+    const aviso = (
       <p className="text-kicker text-destructive">
         No hay categorías de servicio. Un admin las define en Configuración → Categorías.
       </p>
+    )
+    return id ? (
+      <div className="space-y-2">
+        <div {...grupo} className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30">
+          {aviso}
+        </div>
+        {error}
+      </div>
+    ) : (
+      aviso
     )
   }
 
@@ -37,11 +61,7 @@ export function CategoriaServicioPicker({
           : "Categoría comercial del ítem."}
       </p>
       <div
-        id={id}
-        tabIndex={id ? -1 : undefined}
-        role="group"
-        aria-label="Categoría"
-        aria-describedby={id && mensaje ? `${id}-error` : undefined}
+        {...grupo}
         className="flex flex-wrap gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
       >
         {categorias.map((row) => {
@@ -65,11 +85,7 @@ export function CategoriaServicioPicker({
           )
         })}
       </div>
-      {id && mensaje ? (
-        <p id={`${id}-error`} className="text-kicker text-destructive">
-          {mensaje}
-        </p>
-      ) : null}
+      {error}
     </div>
   )
 }

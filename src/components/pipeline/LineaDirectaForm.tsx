@@ -67,6 +67,8 @@ export function LineaDirectaForm({
   )
   const [servicioId, setServicioId] = useState(linea?.servicio_id ?? prefillAlta?.servicio_id ?? "")
   const [descripcion, setDescripcion] = useState(linea?.descripcion ?? prefillAlta?.descripcion ?? "")
+  /** Lo que la persona escribió se conserva al cambiar de servicio u origen; lo precargado, no. */
+  const [descripcionEscrita, setDescripcionEscrita] = useState(false)
   const [categoriaId, setCategoriaId] = useState<string | null>(
     linea?.categoria_servicio_id ?? prefillAlta?.categoria_servicio_id ?? categoriaInteresId ?? null,
   )
@@ -130,7 +132,21 @@ export function LineaDirectaForm({
     })
   }
 
+  function escribirDescripcion(valor: string) {
+    setDescripcion(valor)
+    setDescripcionEscrita(true)
+  }
+
+  function soltarDescripcionPrecargada() {
+    if (!descripcionEscrita) {
+      setDescripcion("")
+    }
+  }
+
   function elegirServicio(nuevoId: string) {
+    if (nuevoId !== servicioId) {
+      soltarDescripcionPrecargada()
+    }
     setServicioId(nuevoId)
     setPrecioTexto(textoPrecio(precioDirectoServicio(servicios.find((row) => row.id === nuevoId))))
     setMotivo("")
@@ -142,6 +158,7 @@ export function LineaDirectaForm({
       return
     }
     setAMedida(medida)
+    soltarDescripcionPrecargada()
     setServicioId("")
     setPrecioTexto("")
     setMotivo("")
@@ -253,7 +270,7 @@ export function LineaDirectaForm({
               rows={2}
               value={descripcion}
               onChange={(event) => {
-                setDescripcion(event.target.value)
+                escribirDescripcion(event.target.value)
                 limpiar("nombre")
               }}
               placeholder="Tal como lo verá el cliente en la cotización"
@@ -293,6 +310,7 @@ export function LineaDirectaForm({
             clearSelectionValue=""
             emptyQueryMessage={(q) => `Ninguno coincide con «${q}»`}
             keepFocusAfterChoose
+            required
             invalid={Boolean(errores.servicio)}
             describedBy={errores.servicio ? idError("servicio") : undefined}
           />
@@ -350,6 +368,7 @@ export function LineaDirectaForm({
           }}
           mensaje={errores.precio ?? null}
           disabled={sinServicio}
+          required
           describedBy={ayudaPrecio ? id("precio-ayuda") : undefined}
         />
         {ayudaPrecio ? (
@@ -358,7 +377,7 @@ export function LineaDirectaForm({
           </p>
         ) : null}
         <AvisoDescuentoCatalogo
-          precio={esPrecioCatalogo ? null : precio}
+          precio={esPrecioCatalogo || (precio != null && precio < 0) ? null : precio}
           precioCatalogo={precioCatalogo}
           config={config}
         />
@@ -391,7 +410,7 @@ export function LineaDirectaForm({
           <Textarea
             id={id("descripcion")}
             value={descripcion}
-            onChange={(event) => setDescripcion(event.target.value)}
+            onChange={(event) => escribirDescripcion(event.target.value)}
             placeholder="Reemplaza la descripción del catálogo en el PDF"
           />
         </div>
@@ -400,7 +419,7 @@ export function LineaDirectaForm({
       <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
         <p className="text-kicker text-muted-foreground">Subtotal (sin {impuesto})</p>
         <p className="text-section tabular-nums">
-          {precio != null && cantidad != null ? formatMoney(precio * cantidad) : "—"}
+          {precio != null && precio >= 0 && cantidad != null ? formatMoney(precio * cantidad) : "—"}
         </p>
       </div>
 
