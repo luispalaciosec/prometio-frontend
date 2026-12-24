@@ -57,7 +57,7 @@ function mensajeDeError(error: unknown, fallback: string): string {
 }
 
 export function ContificoProductosPage() {
-  const { activos, nombre: nombrePilar, fallo, reintentar } = usePilares()
+  const { pilares, activos, cargando, nombre: nombrePilar, fallo, reintentar } = usePilares()
   const [lista, setLista] = useState<ListaEstado>({ status: "loading" })
   const [altaAbierta, setAltaAbierta] = useState(false)
   const [nombre, setNombre] = useState("")
@@ -197,7 +197,7 @@ export function ContificoProductosPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {opcionesPilar(activos, row.pilar, nombrePilar).map((pilar) => (
+                      {opcionesPilar(pilares, row.pilar, nombrePilar).map((pilar) => (
                         <SelectItem key={pilar.clave} value={pilar.clave}>
                           {pilar.nombre}
                         </SelectItem>
@@ -267,6 +267,13 @@ export function ContificoProductosPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {fallo ? (
+                <AvisoPilares onReintentar={reintentar} />
+              ) : !cargando && activos.length === 0 ? (
+                <p className="text-kicker text-muted-foreground">
+                  No hay pilares activos. Créalos o actívalos en Configuración → Servicios → Categorías.
+                </p>
+              ) : null}
             </div>
           </form>
           <DialogFooter>

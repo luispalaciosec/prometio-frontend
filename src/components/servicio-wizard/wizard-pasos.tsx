@@ -125,7 +125,7 @@ export function PasoDatosBasicos({
   usaPilares?: boolean
   pilarGuardado?: string | null
 }) {
-  const { activos, nombre: nombrePilar, fallo, reintentar } = usePilares()
+  const { pilares, activos, nombre: nombrePilar, fallo, reintentar } = usePilares()
   const nombres = activos.map((p) => p.nombre)
   const lista =
     nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} o ${nombres[nombres.length - 1]}` : nombres[0]
@@ -191,7 +191,7 @@ export function PasoDatosBasicos({
             </SelectTrigger>
             <SelectContent>
               {!esNuevo ? <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem> : null}
-              {opcionesPilar(activos, pilarGuardado ?? draft.pilar, nombrePilar).map((item) => (
+              {opcionesPilar(pilares, pilarGuardado ?? draft.pilar, nombrePilar).map((item) => (
                 <SelectItem key={item.clave} value={item.clave}>
                   {item.nombre}
                 </SelectItem>

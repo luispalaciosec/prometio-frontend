@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { usePilares } from "@/hooks/use-pilares"
@@ -59,14 +59,47 @@ describe("usePilares", () => {
     expect(screen.getByText("activos:")).toBeTruthy()
   })
 
+  it("una clave desconocida vuelve a leer una sola vez y toma el pilar nuevo", async () => {
+    const marca = { id: "1", clave: "marca", nombre: "Marca", orden: 1, activo: true }
+    vi.mocked(apiFetch)
+      .mockResolvedValueOnce([marca])
+      .mockResolvedValue([marca, { id: "2", clave: "datos", nombre: "Datos", orden: 2, activo: true }])
+    render(<Sonda />)
+    await screen.findByText("propio: Datos")
+    expect(apiFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it("si la clave sigue sin existir no entra en un bucle", async () => {
+    vi.mocked(apiFetch).mockImplementation(async () => [
+      { id: "1", clave: "marca", nombre: "Marca", orden: 1, activo: true },
+    ])
+    const { rerender } = render(<Sonda />)
+    await screen.findByText("propio: datos")
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    rerender(<Sonda />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(apiFetch).toHaveBeenCalledTimes(2)
+  })
+
   it("un desactivado solo se ofrece si es el valor actual", () => {
-    const activos = [{ id: "2", clave: "datos", nombre: "Datos", orden: 2, activo: true }]
+    const activos = [
+      { id: "2", clave: "datos", nombre: "Datos", orden: 2, activo: true },
+      { id: "3", clave: "viejo", nombre: "Viejo", orden: 3, activo: false },
+    ]
     const nombre = (clave: string) => (clave === "viejo" ? "Viejo" : clave)
     expect(opcionesPilar(activos, null, nombre)).toEqual([{ clave: "datos", nombre: "Datos" }])
     expect(opcionesPilar(activos, "datos", nombre)).toEqual([{ clave: "datos", nombre: "Datos" }])
     expect(opcionesPilar(activos, "viejo", nombre)).toEqual([
       { clave: "datos", nombre: "Datos" },
       { clave: "viejo", nombre: "Viejo (desactivado)" },
+    ])
+  })
+
+  it("una clave que no está en la lista no se rotula «(desactivado)»", () => {
+    const pilares = [{ id: "2", clave: "datos", nombre: "Datos", orden: 2, activo: true }]
+    expect(opcionesPilar(pilares, "ajeno", (clave) => clave)).toEqual([
+      { clave: "datos", nombre: "Datos" },
+      { clave: "ajeno", nombre: "ajeno" },
     ])
   })
 })

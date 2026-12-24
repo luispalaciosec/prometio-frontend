@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 
 import { PILARES_DE_HOY, listPilares, type Pilar } from "@/lib/api/pilar"
-import { cargarPilares, leerSnapshotPilares, suscribirPilares } from "@/lib/pilares-store"
+import { cargarPilares, leerSnapshotPilares, releerSiDesconocida, suscribirPilares } from "@/lib/pilares-store"
 
 const NINGUNO: Pilar[] = []
 
@@ -32,8 +32,10 @@ export function usePilares() {
       cargando: !pilares && !fallo,
       fallo,
       reintentar,
-      nombre: (clave: string) =>
-        (pilares ?? PILARES_DE_HOY).find((p) => p.clave === clave)?.nombre ?? (pilares ? clave : "…"),
+      nombre: (clave: string) => {
+        releerSiDesconocida(clave, listPilares)
+        return (pilares ?? PILARES_DE_HOY).find((p) => p.clave === clave)?.nombre ?? (pilares ? clave : "…")
+      },
     }),
     [pilares, fallo, reintentar],
   )

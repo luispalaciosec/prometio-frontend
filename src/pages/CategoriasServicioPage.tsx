@@ -52,7 +52,7 @@ type Draft = { id?: string; nombre: string; pilar: string | null }
 export function CategoriasServicioPage() {
   const perfil = useAuthStore((state) => state.perfil)
   const usaPilares = useUsaPilares()
-  const { activos, nombre: nombrePilar, fallo, reintentar } = usePilares()
+  const { pilares, activos, nombre: nombrePilar, fallo, reintentar } = usePilares()
   const [rows, setRows] = useState<CategoriaServicio[] | null>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>({ nombre: "", pilar: null })
@@ -223,7 +223,7 @@ export function CategoriasServicioPage() {
                       <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem>
                     ) : null}
                     {opcionesPilar(
-                      activos,
+                      pilares,
                       // El que ya tenía la categoría guardada se sigue ofreciendo aunque esté desactivado.
                       rows?.find((row) => row.id === draft.id)?.pilar ?? draft.pilar,
                       nombrePilar,

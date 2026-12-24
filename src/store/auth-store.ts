@@ -1,4 +1,5 @@
 import type { Session, User } from "@supabase/supabase-js"
+import { flushSync } from "react-dom"
 import { create } from "zustand"
 
 import { sentryUsuario } from "@/lib/sentry"
@@ -39,6 +40,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   setLoading: (loading) => set({ loading }),
   signOut: async () => {
     await supabase.auth.signOut()
+    // Primero la sesión, pintada ya: así las pantallas que estaban montadas desaparecen antes de reiniciar los
+    // almacenes, y ninguna vuelve a pedir datos (ni a rellenarlos) con la sesión cerrada.
+    flushSync(() => set({ session: null, user: null, perfil: null, loading: false }))
     useOrgStore.getState().setOrganizacion(null)
     clearOrganizationTheme()
     sentryUsuario(null)
@@ -46,6 +50,5 @@ export const useAuthStore = create<AuthState>((set) => ({
     reiniciarPilares()
     reiniciarModulos()
     reiniciarRegional()
-    set({ session: null, user: null, perfil: null, loading: false })
   },
 }))

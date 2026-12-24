@@ -58,4 +58,9 @@ describe("etiqueta de provincia en contactos", () => {
     render(<ContactoAltaDialog open enviando={false} empresas={[]} onConfirm={nada} onCancel={nada} />)
     expect(screen.getByLabelText("Provincia")).toBeTruthy()
   })
+
+  it("en Ecuador el detalle del contacto sigue diciendo «Provincia»", async () => {
+    detalle()
+    expect(await screen.findByLabelText("Provincia")).toBeTruthy()
+  })
 })

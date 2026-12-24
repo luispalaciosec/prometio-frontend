@@ -6,11 +6,19 @@ import { AvisoPilares } from "@/components/pilares/AvisoPilares"
 import { TableSkeleton } from "@/components/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { usePilares } from "@/hooks/use-pilares"
 import { createPilar, deletePilar, listPilares, updatePilar, type Pilar } from "@/lib/api/pilar"
-import { setPilares } from "@/lib/pilares-store"
+import { invalidarPilares, setPilares } from "@/lib/pilares-store"
 
 /** Los botones quedan enfocables mientras no se pueden usar, para no perder el foco del teclado. */
 const INACTIVO = "aria-disabled:cursor-default aria-disabled:opacity-50"
@@ -20,6 +28,9 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
   const [nuevo, setNuevo] = useState("")
   const [editando, setEditando] = useState<{ id: string; nombre: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
+  /** Se conserva al cerrar para que el diálogo no cambie de texto y el foco sepa adónde volver. */
+  const [aEliminar, setAEliminar] = useState<Pilar | null>(null)
   const botones = useRef(new Map<string, HTMLButtonElement>())
   /** El botón que debe recibir el foco cuando la lista se vuelva a pintar. */
   const foco = useRef<string | null>(null)
@@ -54,7 +65,8 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
     try {
       setPilares(await listPilares())
     } catch {
-      toast.error("No se pudo actualizar la lista. Recarga la página.")
+      // Editar sobre la lista vieja pisaría lo recién guardado: queda el aviso con «Reintentar».
+      invalidarPilares()
     }
     setOcupado(false)
     return bien
@@ -88,6 +100,14 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
     }
     if (await cambiar(() => createPilar(nuevo.trim()), "No se pudo crear el pilar.")) {
       setNuevo("")
+    }
+  }
+
+  async function eliminar(pilar: Pilar) {
+    setConfirmando(false)
+    if (await cambiar(() => deletePilar(pilar.id!), "No se pudo eliminar el pilar.")) {
+      // Su fila ya no está: el foco pasa al campo para agregar otro.
+      document.getElementById("pilar-nuevo")?.focus()
     }
   }
 
@@ -152,7 +172,7 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
                   ) : (
                     <>
                       <span className="flex min-w-0 items-center gap-2">
-                        <span data-nombre className="text-ui-medium break-words">
+                        <span data-nombre className="min-w-0 text-ui-medium wrap-anywhere">
                           {pilar.nombre}
                         </span>
                         {pilar.activo ? null : <Badge variant="outline">Desactivado</Badge>}
@@ -206,13 +226,19 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
                             {pilar.activo ? "Desactivar" : "Activar"}
                           </Button>
                           <Button
+                            ref={conRef(`${pilar.clave}:eliminar`)}
                             type="button"
                             variant="ghost"
                             size="sm"
                             className={`px-2 sm:px-3 ${INACTIVO}`}
                             aria-disabled={ocupado}
                             aria-label={`Eliminar ${pilar.nombre}`}
-                            onClick={() => void cambiar(() => deletePilar(pilar.id!), "No se pudo eliminar el pilar.")}
+                            onClick={() => {
+                              if (!ocupado) {
+                                setAEliminar(pilar)
+                                setConfirmando(true)
+                              }
+                            }}
                           >
                             Eliminar
                           </Button>
@@ -241,6 +267,29 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
           ) : null}
         </>
       )}
+      <Dialog open={confirmando} onOpenChange={setConfirmando}>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            botones.current.get(`${aEliminar?.clave}:eliminar`)?.focus()
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Eliminar pilar</DialogTitle>
+            <DialogDescription className="wrap-anywhere">
+              «{aEliminar?.nombre}» se borra de la lista. Si está en uso no se podrá eliminar: en ese caso, desactívalo.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmando(false)}>
+              Cancelar
+            </Button>
+            <Button type="button" variant="destructive" onClick={() => void eliminar(aEliminar!)}>
+              Eliminar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -96,6 +96,7 @@ describe("PilaresEditor", () => {
     )
     await montar()
     fireEvent.click(screen.getByRole("button", { name: "Eliminar Web" }))
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Eliminar" }))
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Este pilar está en uso. Desactívalo para que no se ofrezca más."),
     )
@@ -118,5 +119,72 @@ describe("PilaresEditor", () => {
     expect(screen.queryByText(/Todavía no hay pilares/)).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }))
     await screen.findByText("Marca")
+  })
+
+  it("«Eliminar» pide confirmación antes de borrar y «Cancelar» devuelve el foco", async () => {
+    vi.mocked(deletePilar).mockImplementation(async (id) => {
+      servidor = servidor.filter((p) => p.id !== id)
+    })
+    await montar()
+    const boton = screen.getByRole("button", { name: "Eliminar Web" })
+    boton.focus()
+    fireEvent.click(boton)
+    const dialogo = await screen.findByRole("dialog")
+    expect(dialogo.textContent).toContain("«Web»")
+    expect(deletePilar).not.toHaveBeenCalled()
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }))
+    await waitFor(() => expect(document.activeElement).toBe(boton))
+    expect(deletePilar).not.toHaveBeenCalled()
+
+    fireEvent.click(boton)
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Eliminar" }))
+    await waitFor(() => expect(nombres()).toEqual(["Marca", "Viejo"]))
+    expect(deletePilar).toHaveBeenCalledWith("id-web")
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Nuevo pilar")))
+  })
+
+  it("si se guardó pero la relectura falla, no deja editar la lista vieja y ofrece reintentar", async () => {
+    await montar()
+    vi.mocked(listPilares).mockRejectedValueOnce(new ApiError(500, "Error"))
+    fireEvent.click(screen.getByRole("button", { name: "Desactivar Web" }))
+    const reintentar = await screen.findByRole("button", { name: "Reintentar" })
+    expect(screen.queryByRole("button", { name: /Marca|Web/ })).toBeNull()
+    expect(screen.queryByLabelText("Nuevo pilar")).toBeNull()
+    fireEvent.click(reintentar)
+    expect(await screen.findByRole("button", { name: "Activar Web" })).toBeTruthy()
+  })
+
+  it("si reordenar falla a la mitad, avisa y muestra lo que quedó en el servidor", async () => {
+    await montar()
+    vi.mocked(updatePilar)
+      .mockImplementationOnce(async (id, cambios) => {
+        servidor = servidor.map((p) => (p.id === id ? { ...p, ...cambios } : p))
+        return servidor[0]
+      })
+      .mockRejectedValueOnce(new ApiError(500, "No se pudo guardar"))
+    fireEvent.click(screen.getByRole("button", { name: "Subir Viejo" }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No se pudo guardar"))
+    // «Viejo» pasó al puesto 2; «Web» no llegó a moverse.
+    await waitFor(() => expect(listPilares).toHaveBeenCalledTimes(2))
+    expect(nombres()).toEqual(["Marca", "Web", "Viejo"])
+    expect(servidor.find((p) => p.clave === "viejo")?.orden).toBe(2)
+  })
+
+  it("un doble clic en «Subir» mueve una sola vez", async () => {
+    await montar()
+    const subir = screen.getByRole("button", { name: "Subir Viejo" })
+    fireEvent.click(subir)
+    fireEvent.click(subir)
+    await waitFor(() => expect(nombres()).toEqual(["Marca", "Viejo", "Web"]))
+    await waitFor(() => expect(subir.getAttribute("aria-disabled")).toBe("false"))
+    expect(updatePilar).toHaveBeenCalledTimes(2)
+  })
+
+  it("un nombre largo sin espacios se puede partir", async () => {
+    servidor = [pilar("marca", "Marca", 1), pilar("largo", "x".repeat(60), 2)]
+    await montar()
+    const nombre = screen.getByText("x".repeat(60))
+    expect(nombre.className).toContain("wrap-anywhere")
+    expect(nombre.className).toContain("min-w-0")
   })
 })

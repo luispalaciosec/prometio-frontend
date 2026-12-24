@@ -8,7 +8,7 @@ import { sinComentarios } from "@/test/sin-comentarios"
  * El nombre o la descripción que una empresa se ponga a sí misma llega en tiempo de ejecución y puede decirlo.
  *
  * Recorre src/**\/*.{ts,tsx} y public/widget/*.{js,html}. Busca sobre todo el código salvo comentarios (literales, texto
- * JSX, atributos, plantillas e identificadores). Quedan fuera los tests, `src/test/` y `src/types/` (declaraciones).
+ * JSX, atributos, plantillas e identificadores). Quedan fuera los tests y `src/test/`.
  * Lo único permitido son los nombres de campos de la API, que no se renombran.
  *
  * LÍMITES (lo que NO puede atrapar):
@@ -49,7 +49,7 @@ export function revisar(
 }
 
 const FUENTES = import.meta.glob(
-  ["/src/**/*.{ts,tsx}", "!/src/**/*.{test,spec}.{ts,tsx}", "!/src/test/**", "!/src/types/**"],
+  ["/src/**/*.{ts,tsx}", "!/src/**/*.{test,spec}.{ts,tsx}", "!/src/test/**"],
   { query: "?raw", import: "default", eager: true },
 ) as Record<string, string>
 const WIDGET = import.meta.glob("/public/widget/*.{js,html}", { query: "?raw", import: "default", eager: true }) as Record<
@@ -68,6 +68,10 @@ function todas(): Record<string, string> {
 describe("ningún texto dice «agencia»", () => {
   it("ni en src/ ni en el widget", () => {
     expect(revisar(todas()).hallazgos).toEqual([])
+  })
+
+  it("también mira src/types/", () => {
+    expect(Object.keys(todas()).some((ruta) => ruta.startsWith("src/types/"))).toBe(true)
   })
 
   it("cada clave permitida sigue haciendo falta", () => {
