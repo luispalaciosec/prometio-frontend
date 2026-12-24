@@ -4,7 +4,8 @@ export type LeadScoreDesglose = {
   frescura: number
   seguimiento: number
   primera_respuesta: number | null
-  tamano_deal: number
+  /** `null`: no aplica (moneda sin montos definidos). */
+  tamano_deal: number | null
   fit_empresa: number
 }
 

@@ -46,6 +46,7 @@ const OPCIONALES: [ClaveModulo, string][] = [
   ["seo", "/seo"],
   ["tv", "/tv"],
   ["salud", "/salud"],
+  ["proveedores", "/proveedores"],
 ]
 
 describe("AppNav y los módulos apagados", () => {
@@ -86,5 +87,10 @@ describe("AppNav y los módulos apagados", () => {
     await montar({ modulo_seo: false }, "marketing")
     expect(enlace("/seo")).toBeNull()
     expect(enlace("/atribucion")).not.toBeNull()
+  })
+
+  it("el analista de proveedores pierde su enlace con el módulo apagado", async () => {
+    await montar({ modulo_proveedores: false }, "proveedores")
+    expect(enlace("/proveedores")).toBeNull()
   })
 })

@@ -78,6 +78,11 @@ function cuerpoServicio(
     tipos_documento_requeridos: input.tipos_documento_requeridos ?? null,
     requiere_documento_alcance: input.requiere_documento_alcance === true,
   }
+  // Solo viajan cuando hay algo que decir: un backend sin la migración 0111 no conoce estas columnas.
+  if (input.unidad !== undefined) {
+    body.unidad = input.unidad
+    body.unidad_plural = input.unidad_plural ?? null
+  }
   if (mode === "create") {
     // Sin pilar se omite: la empresa que no los usa no lo manda, y si sí los usa el backend responde 422.
     if (input.pilar != null) {
@@ -286,10 +291,11 @@ type ConfiguracionGeneralWrite = {
   umbral_descuento_aprobacion_pct?: number
   multiplicador_escalamiento_supervisor?: number
   horas_laborales_mes?: number
+  aprobar_descuento_directo?: boolean
 }
 
 function cuerpoConfig(input: ConfiguracionGeneralWrite) {
-  const body: Record<string, number> = {}
+  const body: Record<string, number | boolean> = {}
   if (input.tasa_impuesto_pct !== undefined) {
     body.tasa_impuesto_pct = input.tasa_impuesto_pct
   }
@@ -310,6 +316,9 @@ function cuerpoConfig(input: ConfiguracionGeneralWrite) {
   }
   if (input.horas_laborales_mes !== undefined) {
     body.horas_laborales_mes = input.horas_laborales_mes
+  }
+  if (input.aprobar_descuento_directo !== undefined) {
+    body.aprobar_descuento_directo = input.aprobar_descuento_directo
   }
   return body
 }

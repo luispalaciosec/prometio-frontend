@@ -2,6 +2,7 @@ import { Navigate } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 import type { ReactNode } from "react"
 
+import { useModulo } from "@/hooks/use-modulos"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -136,6 +137,7 @@ export function MarketingRoute({ children }: { children: ReactNode }) {
 export function ProveedoresRoute({ children }: { children: ReactNode }) {
   const perfil = useAuthStore((state) => state.perfil)
   const loading = useAuthStore((state) => state.loading)
+  const conProveedores = useModulo("proveedores")
 
   if (loading) {
     return (
@@ -145,7 +147,8 @@ export function ProveedoresRoute({ children }: { children: ReactNode }) {
     )
   }
 
-  if (perfil?.equipo !== "administrativo" && perfil?.equipo !== "proveedores") {
+  // Con el módulo apagado se vuelve al inicio, que para el analista muestra el aviso (no lo devuelve aquí).
+  if (!conProveedores || (perfil?.equipo !== "administrativo" && perfil?.equipo !== "proveedores")) {
     return <Navigate to="/" replace />
   }
 

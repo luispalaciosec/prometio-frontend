@@ -148,6 +148,36 @@ describe("UsuariosPage: equipo Marketing según los módulos", () => {
     expect(opciones).toContain("Analista de proveedores")
   })
 
+  it("con Proveedores apagado invitar no ofrece «Analista de proveedores»", async () => {
+    apagarModulos("proveedores")
+    expect(await opcionesDeInvitar()).toEqual(["Administrativo", "Ventas", "Marketing"])
+  })
+
+  it("con Proveedores apagado, quien ya es analista conserva el equipo al editarlo", async () => {
+    apagarModulos("proveedores")
+    const analista = { ...marketing, id: "p-pro", nombre_completo: "Paula Proveedores", equipo: "proveedores" }
+    apiFetch.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === `/perfiles/${analista.id}`
+          ? { ...analista, email: "p@ejemplo.ec", created_at: "2026-01-01" }
+          : path.startsWith("/perfiles")
+            ? [analista]
+            : {},
+      ),
+    )
+    render(
+      <MemoryRouter>
+        <UsuariosPage />
+      </MemoryRouter>,
+    )
+    const fila = (await screen.findByText("Paula Proveedores")).closest("tr")!
+    expect(within(fila).getByText("Analista de proveedores")).toBeTruthy()
+    fireEvent.click(within(fila).getByRole("button", { name: "Editar" }))
+    await waitFor(() => expect(document.getElementById("editar-equipo")).not.toBeNull())
+    const lista = await abrirSelect("editar-equipo")
+    expect(within(lista).getAllByRole("option").map((o) => o.textContent)).toContain("Analista de proveedores")
+  })
+
   it("quien ya es de Marketing conserva el equipo y su valor al editarlo", async () => {
     apagarModulos("seo", "atribucion", "medicion_ads")
     render(

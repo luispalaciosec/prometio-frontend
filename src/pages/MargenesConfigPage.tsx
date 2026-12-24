@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { toast } from "sonner"
 
 import { useRegional } from "@/hooks/use-regional"
@@ -7,6 +7,7 @@ import { DetailSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import {
   MOCK_ORGANIZACION_ID,
   createConfiguracionGeneral,
@@ -14,6 +15,7 @@ import {
   updateConfiguracionGeneral,
 } from "@/lib/config-api"
 import { HORAS_LABORALES_MES_DEFAULT } from "@/lib/costo-interno"
+import { moduloActivo } from "@/lib/modulos"
 import { useAuthStore } from "@/store/auth-store"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 
@@ -26,6 +28,13 @@ const DEFAULT_FIELDS = [
 ] as const
 
 type DefaultField = (typeof DEFAULT_FIELDS)[number]
+
+/** Solo existen con Proveedores encendido. */
+const CAMPOS_DE_PROVEEDORES: readonly DefaultField[] = [
+  "margen_agencia_default_pct",
+  "comision_agencia_default_min_pct",
+  "comision_agencia_default_max_pct",
+]
 type Form = Record<DefaultField, string>
 
 const empty: Form = {
@@ -86,6 +95,10 @@ export function MargenesConfigPage() {
   const [form, setForm] = useState<Form>(empty)
   const [tasaRaw, setTasaRaw] = useState("")
   const [horasRaw, setHorasRaw] = useState("")
+  const [conProveedores, setConProveedores] = useState(true)
+  // `null`: el backend no tiene el control (sin la migración 0111) y no se ofrece.
+  const [descuentoDirecto, setDescuentoDirecto] = useState<boolean | null>(null)
+  const camposVisibles = DEFAULT_FIELDS.filter((campo) => conProveedores || !CAMPOS_DE_PROVEEDORES.includes(campo))
 
   useEffect(() => {
     void getConfiguracionGeneral()
@@ -98,6 +111,8 @@ export function MargenesConfigPage() {
           return
         }
         setExists(true)
+        setConProveedores(moduloActivo(row, "proveedores"))
+        setDescuentoDirecto(row.aprobar_descuento_directo ?? null)
         setForm(formFromRow(row))
         setTasaRaw(String(row.tasa_impuesto_pct))
         setHorasRaw(String(row.horas_laborales_mes ?? HORAS_LABORALES_MES_DEFAULT))
@@ -130,7 +145,7 @@ export function MargenesConfigPage() {
     }
 
     const defaults: Partial<Record<DefaultField, number>> = {}
-    for (const key of DEFAULT_FIELDS) {
+    for (const key of camposVisibles) {
       const parsed = parseOptionalNumber(form[key])
       if (parsed === "invalid") {
         toast.error("Revisa que todos los porcentajes sean números.")
@@ -143,7 +158,11 @@ export function MargenesConfigPage() {
 
     const payload = { ...defaults, tasa_impuesto_pct, horas_laborales_mes }
     if (exists) {
-      const updated = await updateConfiguracionGeneral(payload)
+      const updated = await updateConfiguracionGeneral({
+        ...payload,
+        ...(descuentoDirecto === null ? {} : { aprobar_descuento_directo: descuentoDirecto }),
+      })
+      setDescuentoDirecto(updated.aprobar_descuento_directo ?? null)
       setForm(formFromRow(updated))
       setTasaRaw(String(updated.tasa_impuesto_pct))
       setHorasRaw(String(updated.horas_laborales_mes ?? HORAS_LABORALES_MES_DEFAULT))
@@ -164,17 +183,17 @@ export function MargenesConfigPage() {
   const fields: { key: DefaultField; label: string; hint: string }[] = [
     {
       key: "margen_agencia_default_pct",
-      label: "Margen de agencia por defecto (%)",
+      label: "Margen por defecto (%)",
       hint: "Se aplica a las líneas con proveedor si el servicio no tiene un override. Default 30.",
     },
     {
       key: "comision_agencia_default_min_pct",
-      label: "Comisión de agencia mínima (%)",
+      label: "Comisión mínima (%)",
       hint: "Piso del rango que ve el vendedor al armar una cotización. Default 13.",
     },
     {
       key: "comision_agencia_default_max_pct",
-      label: "Comisión de agencia máxima (%)",
+      label: "Comisión máxima (%)",
       hint: "Techo del mismo rango. Default 20.",
     },
     {
@@ -216,20 +235,44 @@ export function MargenesConfigPage() {
         <DetailSkeleton />
       ) : (
         <>
-      {fields.map((field) => (
-        <div key={field.key} className="flex flex-col gap-2">
-          <Label htmlFor={field.key}>{field.label}</Label>
-          <Input
-            id={field.key}
-            type="number"
-            step="0.1"
-            placeholder={PLACEHOLDERS[field.key]}
-            value={form[field.key]}
-            onChange={(event) => setField(field.key, event.target.value)}
-          />
-          <p className="text-kicker">{field.hint}</p>
-        </div>
-      ))}
+      {fields
+        .filter((field) => camposVisibles.includes(field.key))
+        .map((field) => (
+          <Fragment key={field.key}>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={field.key}>{field.label}</Label>
+              <Input
+                id={field.key}
+                type="number"
+                step="0.1"
+                placeholder={PLACEHOLDERS[field.key]}
+                value={form[field.key]}
+                onChange={(event) => setField(field.key, event.target.value)}
+              />
+              <p className="text-kicker">{field.hint}</p>
+            </div>
+            {field.key === "umbral_descuento_aprobacion_pct" && descuentoDirecto !== null ? (
+              <div className="flex items-start gap-3">
+                <Switch
+                  id="aprobar_descuento_directo"
+                  checked={descuentoDirecto}
+                  onCheckedChange={setDescuentoDirecto}
+                  aria-describedby="aprobar_descuento_directo-ayuda"
+                  className="mt-0.5"
+                />
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="aprobar_descuento_directo" className="leading-snug">
+                    Pedir aprobación por descuentos en precio directo
+                  </Label>
+                  <p id="aprobar_descuento_directo-ayuda" className="text-kicker">
+                    Usa el mismo umbral, contra el precio de catálogo. Los trabajos a medida no se controlan, porque no
+                    tienen precio de catálogo.
+                  </p>
+                </div>
+              </div>
+            ) : null}
+          </Fragment>
+        ))}
       <div className="flex flex-col gap-2">
         <Label htmlFor="tasa_impuesto_pct">Tasa de impuesto / {impuesto} (%)</Label>
         <Input

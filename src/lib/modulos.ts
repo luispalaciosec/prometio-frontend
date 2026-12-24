@@ -9,6 +9,7 @@ export type ClaveModulo =
   | "medios"
   | "contifico"
   | "salud"
+  | "proveedores"
 
 export type ModuloDef = {
   clave: ClaveModulo
@@ -38,6 +39,11 @@ export const MODULOS: readonly ModuloDef[] = [
     descripcion: "Facturas, productos y metas medidas con lo facturado",
   },
   { clave: "salud", label: "Salud del sistema", descripcion: "Estado de los servicios técnicos de prometIO" },
+  {
+    clave: "proveedores",
+    label: "Proveedores",
+    descripcion: "Costos de proveedor, margen y comisión en las cotizaciones",
+  },
 ]
 
 export type EstadoModulos = Record<ClaveModulo, boolean>

@@ -13,6 +13,9 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
 import { usaPilares } from "@/lib/instancia"
+import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
+import { formatMoney } from "@/lib/regional"
+import { useRegional } from "@/hooks/use-regional"
 import { useModulo } from "@/hooks/use-modulos"
 import { setUsaPilares } from "@/lib/usa-pilares-store"
 import { useOrgStore } from "@/store/org-store"
@@ -35,8 +38,16 @@ type CampoTexto =
   | "consideraciones_default_texto"
   | "por_que_nosotros_default_texto"
 
+type CampoMonto = "score_monto_medio" | "score_monto_alto"
+
+const ETIQUETA_MONTO: Record<CampoMonto, string> = {
+  score_monto_medio: "Venta mediana desde",
+  score_monto_alto: "Venta grande desde",
+}
+
 type Form = Record<CampoEntero, string> &
-  Record<CampoTexto, string> & {
+  Record<CampoTexto, string> &
+  Record<CampoMonto, string> & {
     requiere_documento_alcance: boolean
     usa_pilares: boolean
   }
@@ -73,7 +84,10 @@ const ETIQUETA: Record<CampoEntero, string> = {
 
 function formDesde(row: ConfiguracionGeneral): Form {
   const numero = (value: number | undefined) => (value == null ? "" : String(value))
+  const monto = (value: number | null | undefined) => (value == null ? "" : textoEditableMonto(value))
   return {
+    score_monto_medio: monto(row.score_monto_medio),
+    score_monto_alto: monto(row.score_monto_alto),
     dias_validez_cotizacion: numero(row.dias_validez_cotizacion),
     contrato_dias_aviso_renovacion: numero(row.contrato_dias_aviso_renovacion),
     linkedin_cooldown_horas: numero(row.linkedin_cooldown_horas),
@@ -106,6 +120,7 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 
 export function ParametrosGeneralesPage() {
   const conLinkedin = useModulo("linkedin")
+  const { moneda } = useRegional()
   const nombreOrg = useOrgStore((s) => s.organizacion?.nombre) ?? null
   const [original, setOriginal] = useState<ConfiguracionGeneral | null>(null)
   const [form, setForm] = useState<Form | null>(null)
@@ -159,6 +174,62 @@ export function ParametrosGeneralesPage() {
     )
   }
 
+  function campoMonto(campo: CampoMonto) {
+    if (!form) {
+      return null
+    }
+    return (
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={campo}>
+          {ETIQUETA_MONTO[campo]} ({moneda})
+        </Label>
+        <Input
+          id={campo}
+          inputMode="decimal"
+          value={form[campo]}
+          onChange={(event) => setForm((prev) => (prev ? { ...prev, [campo]: event.target.value } : prev))}
+          className="sm:max-w-40"
+        />
+      </div>
+    )
+  }
+
+  /** Los dos montos del puntaje, ya leídos; `null` si algo está mal (y se avisó). */
+  function leerMontos(actual: Form, guardado: ConfiguracionGeneral): Record<CampoMonto, number | null> | null {
+    const montos: Record<CampoMonto, number | null> = { score_monto_medio: null, score_monto_alto: null }
+    const inicial = formDesde(guardado)
+    for (const campo of Object.keys(ETIQUETA_MONTO) as CampoMonto[]) {
+      const texto = actual[campo]
+      // Lo que no se tocó conserva el valor guardado, aunque al releerlo resultara ambiguo.
+      if (texto === inicial[campo]) {
+        montos[campo] = guardado[campo] ?? null
+        continue
+      }
+      if (texto.trim() === "") {
+        continue
+      }
+      const { valor } = leerMonto(texto)
+      if (valor === null) {
+        toast.error(`${ETIQUETA_MONTO[campo]}: ${mensajeMonto(texto)}`)
+        return null
+      }
+      montos[campo] = valor
+    }
+    const { score_monto_medio: medio, score_monto_alto: alto } = montos
+    if (medio === null && alto === null) {
+      return montos
+    }
+    if (medio === null || alto === null) {
+      toast.error("Define los dos montos del puntaje o deja los dos vacíos.")
+      return null
+    }
+    if (medio <= 0 || medio >= alto) {
+      toast.error("La venta mediana tiene que ser mayor que 0 y menor que la venta grande.")
+      return null
+    }
+    return montos
+  }
+
   function campoTexto(campo: CampoTexto, etiqueta: string, ayuda: string) {
     if (!form) {
       return null
@@ -199,6 +270,19 @@ export function ParametrosGeneralesPage() {
     if (Number(form.lead_horario_inicio) >= Number(form.lead_horario_fin)) {
       toast.error("La hora de inicio tiene que ser anterior a la de fin.")
       return
+    }
+    if (original.score_monto_medio !== undefined) {
+      const montos = leerMontos(form, original)
+      if (!montos) {
+        return
+      }
+      // Van juntos: la base exige los dos o ninguno.
+      if (
+        montos.score_monto_medio !== (original.score_monto_medio ?? null) ||
+        montos.score_monto_alto !== (original.score_monto_alto ?? null)
+      ) {
+        Object.assign(patch, montos)
+      }
     }
     for (const campo of [
       "condiciones_comerciales_texto",
@@ -353,6 +437,23 @@ export function ParametrosGeneralesPage() {
             </p>
             {campoEntero("dias_anticipacion_cumpleanos", "Con cuántos días de anticipación aparece un cumpleaños.")}
           </Seccion>
+
+          {original?.score_monto_medio !== undefined ? (
+            <Seccion
+              titulo="Puntaje de leads"
+              descripcion="Desde qué monto una venta suma más puntos, en la moneda de la empresa."
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                {campoMonto("score_monto_medio")}
+                {campoMonto("score_monto_alto")}
+              </div>
+              <p className="text-kicker">
+                {moneda === "USD"
+                  ? `Con los dos vacíos se usan ${formatMoney(500)} y ${formatMoney(2000)}.`
+                  : "Con los dos vacíos, el tamaño de la venta no cuenta en el puntaje."}
+              </p>
+            </Seccion>
+          ) : null}
 
           <Seccion
             titulo="Reloj de respuesta a leads"

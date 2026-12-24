@@ -4,6 +4,8 @@ export type WizardPaso = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 export function pasosVisibles(
   draft: Pick<Servicio, "modelo_cobro" | "tiene_fases">,
+  /** `false`: el paso de márgenes no tiene nada que pedir y se salta. */
+  conPasoPrecio = true,
 ): WizardPaso[] {
   const pasos: WizardPaso[] = [1, 2, 3]
   if (draft.modelo_cobro === "fee_fijo" || draft.modelo_cobro === "fee_recurrente") {
@@ -12,8 +14,16 @@ export function pasosVisibles(
   if (draft.tiene_fases) {
     pasos.push(5)
   }
-  pasos.push(6, 7, 8)
+  if (conPasoPrecio) {
+    pasos.push(6)
+  }
+  pasos.push(7, 8)
   return pasos
+}
+
+/** El paso 6 cambia de nombre cuando no hay márgenes que poner. */
+export function tituloPaso(paso: WizardPaso, conProveedores: boolean): string {
+  return paso === 6 && !conProveedores ? "Precio de catálogo" : PASO_TITULO[paso]
 }
 
 export const PASO_TITULO: Record<WizardPaso, string> = {

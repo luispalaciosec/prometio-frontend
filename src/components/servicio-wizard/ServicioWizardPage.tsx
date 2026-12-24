@@ -14,7 +14,11 @@ import {
   PasoModeloCobro,
   PasoRevision,
 } from "@/components/servicio-wizard/wizard-pasos"
-import { PASO_TITULO, pasosVisibles, type WizardPaso } from "@/lib/servicio-wizard-pasos"
+import { pasosVisibles, tituloPaso, type WizardPaso } from "@/lib/servicio-wizard-pasos"
+import { useModulo } from "@/hooks/use-modulos"
+import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
+import { moduloActivo } from "@/lib/modulos"
+import { errorUnidad, unidadParaGuardar } from "@/lib/unidad-servicio"
 import { Button } from "@/components/ui/button"
 import {
   MOCK_ORGANIZACION_ID,
@@ -42,6 +46,8 @@ function blankServicio(
   created_by: string,
   defaults: ConfiguracionGeneral | null,
 ): Servicio {
+  // Sin Proveedores no se piden márgenes: el servicio nuevo hereda los globales.
+  const margenes = moduloActivo(defaults, "proveedores") ? defaults : null
   return {
     id: "",
     organizacion_id,
@@ -56,9 +62,9 @@ function blankServicio(
     estimacion_interna_por_rol: {},
     fases: null,
     config_fee: null,
-    margen_default_pct: defaults?.margen_agencia_default_pct ?? null,
-    comision_sugerida_min_pct: defaults?.comision_agencia_default_min_pct ?? null,
-    comision_sugerida_max_pct: defaults?.comision_agencia_default_max_pct ?? null,
+    margen_default_pct: margenes?.margen_agencia_default_pct ?? null,
+    comision_sugerida_min_pct: margenes?.comision_agencia_default_min_pct ?? null,
+    comision_sugerida_max_pct: margenes?.comision_agencia_default_max_pct ?? null,
     tipos_documento_requeridos: [],
     requiere_documento_alcance: false,
     estado: "borrador",
@@ -81,6 +87,10 @@ export function ServicioWizardPage() {
   const [defaults, setDefaults] = useState<ConfiguracionGeneral | null>(null)
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
   const [saving, setSaving] = useState(false)
+  const [precioTexto, setPrecioTexto] = useState<string | null>(null)
+  // La unidad tal como está guardada: si la tenía y se borra, hay que mandar `null`.
+  const [teniaUnidad, setTeniaUnidad] = useState(false)
+  const conContifico = useModulo("contifico")
 
   useEffect(() => {
     const organizacion_id = perfil?.organizacion_id ?? MOCK_ORGANIZACION_ID
@@ -97,6 +107,8 @@ export function ServicioWizardPage() {
       setTipos(tiposRows)
       setDefaults(general)
       setCategorias(categoriasRows)
+      setPrecioTexto(null)
+      setTeniaUnidad(Boolean(existing?.unidad))
       setDraft(
         existing
           ? {
@@ -108,10 +120,15 @@ export function ServicioWizardPage() {
     })
   }, [id, perfil])
 
-  const visibles = useMemo(
-    () => (draft ? pasosVisibles(draft) : []),
-    [draft],
-  )
+  const conProveedores = moduloActivo(defaults, "proveedores")
+  const visibles = useMemo(() => {
+    if (!draft) {
+      return []
+    }
+    // Sin Proveedores y por unidad, el precio ya se pidió: el paso 6 solo queda para Contífico.
+    const conPasoPrecio = conProveedores || draft.modelo_cobro !== "por_unidad" || Boolean(draft.id && conContifico)
+    return pasosVisibles(draft, conPasoPrecio)
+  }, [draft, conProveedores, conContifico])
 
   useEffect(() => {
     if (draft && !visibles.includes(paso)) {
@@ -134,7 +151,21 @@ export function ServicioWizardPage() {
     setDraft((prev) => (prev ? updater(prev) : prev))
   }
 
-  function payload(): Omit<Servicio, "id" | "created_at"> & { id?: string; created_at?: string } {
+  /** Lo escrito en el precio; sin tocar, lo guardado. `undefined` si no se puede leer. */
+  function precioBase(): number | null | undefined {
+    if (precioTexto === null) {
+      return current.precio_base_cliente
+    }
+    if (precioTexto.trim() === "") {
+      return null
+    }
+    const { valor } = leerMonto(precioTexto)
+    return valor === null || valor < 0 ? undefined : valor
+  }
+
+  function payload(
+    precio: number | null,
+  ): Omit<Servicio, "id" | "created_at"> & { id?: string; created_at?: string } {
     const feeApplies =
       current.modelo_cobro === "fee_fijo" || current.modelo_cobro === "fee_recurrente"
     return {
@@ -146,7 +177,8 @@ export function ServicioWizardPage() {
       pilar: current.pilar,
       modelo_cobro: current.modelo_cobro,
       tiene_fases: current.tiene_fases,
-      precio_base_cliente: current.precio_base_cliente,
+      precio_base_cliente: precio,
+      ...unidadParaGuardar(current, teniaUnidad),
       estimacion_interna_por_rol: current.estimacion_interna_por_rol,
       fases: current.tiene_fases ? current.fases : null,
       config_fee: feeApplies ? current.config_fee : null,
@@ -175,15 +207,30 @@ export function ServicioWizardPage() {
       toast.error("El pilar es obligatorio en servicios nuevos.")
       return null
     }
+    const precio = precioBase()
+    if (precio === undefined) {
+      toast.error(mensajeMonto(precioTexto ?? "") ?? "El precio no puede ser negativo.")
+      return null
+    }
+    const problema = errorUnidad(current, precio)
+    if (problema) {
+      toast.error(problema)
+      return null
+    }
     setSaving(true)
     try {
-      const saved = await upsertServicio(payload())
+      const saved = await upsertServicio(payload(precio))
       setDraft(saved)
+      setPrecioTexto(null)
+      setTeniaUnidad(Boolean(saved.unidad))
       if (!id) {
         navigate(`/configuracion/servicios/${saved.id}`, { replace: true })
       }
       toast.success("Borrador guardado.")
       return saved
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar el servicio.")
+      return null
     } finally {
       setSaving(false)
     }
@@ -194,10 +241,14 @@ export function ServicioWizardPage() {
     if (!saved) {
       return
     }
-    const activo = await activarServicio(saved.id)
-    setDraft(activo)
-    toast.success("Servicio activado.")
-    navigate("/configuracion/servicios")
+    try {
+      const activo = await activarServicio(saved.id)
+      setDraft(activo)
+      toast.success("Servicio activado.")
+      navigate("/configuracion/servicios")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo activar el servicio.")
+    }
   }
 
   async function archivar() {
@@ -252,7 +303,7 @@ export function ServicioWizardPage() {
           <>
             {archivado ? <span>Archivado</span> : null}
             <span>
-              {PASO_TITULO[paso]} · paso {indice + 1} de {visibles.length}
+              {tituloPaso(paso, conProveedores)} · paso {indice + 1} de {visibles.length}
             </span>
           </>
         }
@@ -287,7 +338,7 @@ export function ServicioWizardPage() {
                   : "rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
               }
             >
-              {item}. {PASO_TITULO[item]}
+              {item}. {tituloPaso(item, conProveedores)}
             </button>
           </li>
         ))}
@@ -302,7 +353,9 @@ export function ServicioWizardPage() {
           usaPilares={conPilares}
         />
       ) : null}
-      {paso === 2 ? <PasoModeloCobro draft={draft} setDraft={update} /> : null}
+      {paso === 2 ? (
+        <PasoModeloCobro draft={draft} setDraft={update} precioTexto={precioTexto} setPrecioTexto={setPrecioTexto} />
+      ) : null}
       {paso === 3 ? (
         <PasoEquipoCosteo
           draft={draft}
@@ -314,7 +367,14 @@ export function ServicioWizardPage() {
       {paso === 4 ? <PasoConfigFee draft={draft} setDraft={update} /> : null}
       {paso === 5 ? <PasoFases draft={draft} setDraft={update} /> : null}
       {paso === 6 ? (
-        <PasoMargenes draft={draft} setDraft={update} defaults={defaults} />
+        <PasoMargenes
+          draft={draft}
+          setDraft={update}
+          defaults={defaults}
+          conProveedores={conProveedores}
+          precioTexto={precioTexto}
+          setPrecioTexto={setPrecioTexto}
+        />
       ) : null}
       {paso === 7 ? (
         <PasoDocumentos
@@ -330,6 +390,7 @@ export function ServicioWizardPage() {
           tarifas={tarifas}
           horasLaboralesMes={horasLaboralesMes}
           usaPilares={conPilares}
+          conProveedores={conProveedores}
         />
       ) : null}
 

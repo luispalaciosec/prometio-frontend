@@ -30,6 +30,8 @@ import {
   modeloTarifa,
 } from "@/lib/costo-interno"
 import { formatMoney } from "@/lib/regional"
+import { textoEditableMonto } from "@/lib/monto-escrito"
+import { LARGO_MAX_UNIDAD, cambiarUnidad } from "@/lib/unidad-servicio"
 
 const SIN_CATEGORIA = "__none__"
 const SIN_PILAR = "__none__"
@@ -41,6 +43,71 @@ function CampoAyuda({ children }: { children: string }) {
 }
 
 type SetDraft = (updater: (prev: Servicio) => Servicio) => void
+
+/** El precio se guarda como texto hasta grabar (`null` = sin tocar): así se avisa de un monto ambiguo. */
+type PrecioEscrito = {
+  precioTexto: string | null
+  setPrecioTexto: (texto: string) => void
+}
+
+function CampoPrecio({
+  draft,
+  precioTexto,
+  setPrecioTexto,
+  etiqueta,
+  ayuda,
+}: PrecioEscrito & { draft: Servicio; etiqueta: string; ayuda: string }) {
+  const guardado = draft.precio_base_cliente
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor="precio_base_cliente">{etiqueta}</Label>
+      <Input
+        id="precio_base_cliente"
+        inputMode="decimal"
+        value={precioTexto ?? (guardado == null ? "" : textoEditableMonto(guardado))}
+        onChange={(event) => setPrecioTexto(event.target.value)}
+        aria-describedby="precio_base_cliente-ayuda"
+      />
+      <p id="precio_base_cliente-ayuda" className="text-kicker">
+        {ayuda}
+      </p>
+    </div>
+  )
+}
+
+function CamposUnidad({ draft, setDraft, opcional }: { draft: Servicio; setDraft: SetDraft; opcional: boolean }) {
+  return (
+    <div className="space-y-2">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="unidad">{opcional ? "Unidad (opcional)" : "Unidad"}</Label>
+          <Input
+            id="unidad"
+            maxLength={LARGO_MAX_UNIDAD}
+            placeholder="licencia"
+            value={draft.unidad ?? ""}
+            onChange={(event) => setDraft((prev) => cambiarUnidad(prev, event.target.value))}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="unidad_plural">Plural</Label>
+          <Input
+            id="unidad_plural"
+            maxLength={LARGO_MAX_UNIDAD}
+            placeholder="licencias"
+            value={draft.unidad_plural ?? ""}
+            onChange={(event) => setDraft((prev) => ({ ...prev, unidad_plural: event.target.value }))}
+          />
+        </div>
+      </div>
+      <CampoAyuda>
+        {opcional
+          ? "Si la llenas, el monto es por cada unidad y el cliente ve, por ejemplo, «3 licencias»."
+          : "Lo que se cuenta: el cliente ve, por ejemplo, «1 licencia» o «3 licencias»."}
+      </CampoAyuda>
+    </div>
+  )
+}
 
 export function PasoDatosBasicos({
   draft,
@@ -166,34 +233,53 @@ export function PasoDatosBasicos({
 export function PasoModeloCobro({
   draft,
   setDraft,
+  precioTexto,
+  setPrecioTexto,
 }: {
   draft: Servicio
   setDraft: SetDraft
-}) {
+} & PrecioEscrito) {
+  const { nombre_impuesto: impuesto } = useRegional()
   return (
-    <RadioGroup
-      value={draft.modelo_cobro}
-      onValueChange={(value) =>
-        setDraft((prev) => ({ ...prev, modelo_cobro: value as ModeloCobro }))
-      }
-      className="max-w-md gap-3"
-    >
-      {(
-        [
-          ["por_hora", "El cliente paga las horas reales del equipo."],
-          ["fee_fijo", "Un monto único, aunque el trabajo dure más de un mes."],
-          ["fee_recurrente", "Un monto que se cobra cada ciclo (mes, en general) mientras dure el contrato."],
-        ] as const
-      ).map(([value, ayuda]) => (
-        <label key={value} className="flex items-start gap-2 text-ui">
-          <RadioGroupItem value={value} id={value} className="mt-0.5" />
-          <span>
-            {MODELO_COBRO_LABELS[value]}
-            <span className="mt-1 block text-kicker">{ayuda}</span>
-          </span>
-        </label>
-      ))}
-    </RadioGroup>
+    <div className="max-w-lg space-y-6">
+      <RadioGroup
+        value={draft.modelo_cobro}
+        onValueChange={(value) =>
+          setDraft((prev) => ({ ...prev, modelo_cobro: value as ModeloCobro }))
+        }
+        className="gap-3"
+      >
+        {(
+          [
+            ["por_hora", "El cliente paga las horas reales del equipo."],
+            ["fee_fijo", "Un monto único, aunque el trabajo dure más de un mes."],
+            ["fee_recurrente", "Un monto que se cobra cada ciclo (mes, en general) mientras dure el contrato."],
+            ["por_unidad", "Un precio por cada unidad (licencias, equipos, sesiones) que se cobra una vez."],
+          ] as const
+        ).map(([value, ayuda]) => (
+          <label key={value} className="flex items-start gap-2 text-ui">
+            <RadioGroupItem value={value} id={value} className="mt-0.5" />
+            <span>
+              {MODELO_COBRO_LABELS[value]}
+              <span className="mt-1 block text-kicker">{ayuda}</span>
+            </span>
+          </label>
+        ))}
+      </RadioGroup>
+      {draft.modelo_cobro === "por_unidad" ? (
+        <>
+          <CamposUnidad draft={draft} setDraft={setDraft} opcional={false} />
+          <CampoPrecio
+            draft={draft}
+            precioTexto={precioTexto}
+            setPrecioTexto={setPrecioTexto}
+            etiqueta={`Precio por unidad, sin ${impuesto}`}
+            ayuda="Precio de catálogo de una unidad."
+          />
+        </>
+      ) : null}
+      {draft.modelo_cobro === "fee_recurrente" ? <CamposUnidad draft={draft} setDraft={setDraft} opcional /> : null}
+    </div>
   )
 }
 
@@ -415,89 +501,89 @@ export function PasoMargenes({
   draft,
   setDraft,
   defaults,
+  conProveedores = true,
+  precioTexto,
+  setPrecioTexto,
 }: {
   draft: Servicio
   setDraft: SetDraft
   defaults: ConfiguracionGeneral | null
-}) {
+  conProveedores?: boolean
+} & PrecioEscrito) {
   const { nombre_impuesto: impuesto } = useRegional()
   const conContifico = useModulo("contifico")
   return (
     <div className="grid max-w-lg gap-4">
-      <p className="text-kicker">
-        Si lo dejas en blanco, hereda los valores globales de Márgenes e impuestos. El override es
-        solo para este servicio.
-      </p>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="margen_default_pct">Margen de agencia (%)</Label>
-        <Input
-          id="margen_default_pct"
-          type="number"
-          value={draft.margen_default_pct ?? ""}
-          placeholder={defaults ? String(defaults.margen_agencia_default_pct) : ""}
-          onChange={(event) =>
-            setDraft((prev) => ({
-              ...prev,
-              margen_default_pct:
-                event.target.value === "" ? null : Number(event.target.value),
-            }))
-          }
+      {conProveedores ? (
+        <>
+          <p className="text-kicker">
+            Si lo dejas en blanco, hereda los valores globales de Márgenes e impuestos. El override es
+            solo para este servicio.
+          </p>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="margen_default_pct">Margen (%)</Label>
+            <Input
+              id="margen_default_pct"
+              type="number"
+              value={draft.margen_default_pct ?? ""}
+              placeholder={defaults ? String(defaults.margen_agencia_default_pct) : ""}
+              onChange={(event) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  margen_default_pct:
+                    event.target.value === "" ? null : Number(event.target.value),
+                }))
+              }
+            />
+            <CampoAyuda>Porcentaje sobre el costo de proveedor que se suma como margen.</CampoAyuda>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="comision_sugerida_min_pct">Comisión sugerida mínima (%)</Label>
+            <Input
+              id="comision_sugerida_min_pct"
+              type="number"
+              value={draft.comision_sugerida_min_pct ?? ""}
+              placeholder={defaults ? String(defaults.comision_agencia_default_min_pct) : ""}
+              onChange={(event) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  comision_sugerida_min_pct:
+                    event.target.value === "" ? null : Number(event.target.value),
+                }))
+              }
+            />
+            <CampoAyuda>Piso del rango que ve el vendedor al armar la línea.</CampoAyuda>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="comision_sugerida_max_pct">Comisión sugerida máxima (%)</Label>
+            <Input
+              id="comision_sugerida_max_pct"
+              type="number"
+              value={draft.comision_sugerida_max_pct ?? ""}
+              placeholder={defaults ? String(defaults.comision_agencia_default_max_pct) : ""}
+              onChange={(event) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  comision_sugerida_max_pct:
+                    event.target.value === "" ? null : Number(event.target.value),
+                }))
+              }
+            />
+            <CampoAyuda>Techo del mismo rango. No es un valor fijo: es un intervalo.</CampoAyuda>
+          </div>
+        </>
+      ) : null}
+      {draft.modelo_cobro !== "por_unidad" ? (
+        <CampoPrecio
+          draft={draft}
+          precioTexto={precioTexto}
+          setPrecioTexto={setPrecioTexto}
+          etiqueta={`Precio de catálogo, sin ${impuesto} (opcional)`}
+          ayuda={`${
+            conProveedores ? "Precio de venta base cuando la línea se cotiza sin proveedor." : "Precio de venta de la línea."
+          } En fee fijo o recurrente, si lo dejas en blanco se usa el monto del fee.`}
         />
-        <CampoAyuda>Porcentaje sobre el costo de proveedor que se suma como margen de agencia.</CampoAyuda>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="comision_sugerida_min_pct">Comisión sugerida mínima (%)</Label>
-        <Input
-          id="comision_sugerida_min_pct"
-          type="number"
-          value={draft.comision_sugerida_min_pct ?? ""}
-          placeholder={defaults ? String(defaults.comision_agencia_default_min_pct) : ""}
-          onChange={(event) =>
-            setDraft((prev) => ({
-              ...prev,
-              comision_sugerida_min_pct:
-                event.target.value === "" ? null : Number(event.target.value),
-            }))
-          }
-        />
-        <CampoAyuda>Piso del rango que ve el vendedor al armar la línea.</CampoAyuda>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="comision_sugerida_max_pct">Comisión sugerida máxima (%)</Label>
-        <Input
-          id="comision_sugerida_max_pct"
-          type="number"
-          value={draft.comision_sugerida_max_pct ?? ""}
-          placeholder={defaults ? String(defaults.comision_agencia_default_max_pct) : ""}
-          onChange={(event) =>
-            setDraft((prev) => ({
-              ...prev,
-              comision_sugerida_max_pct:
-                event.target.value === "" ? null : Number(event.target.value),
-            }))
-          }
-        />
-        <CampoAyuda>Techo del mismo rango. No es un valor fijo: es un intervalo.</CampoAyuda>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="precio_base_cliente">Precio de catálogo, sin {impuesto} (opcional)</Label>
-        <Input
-          id="precio_base_cliente"
-          type="number"
-          min={0}
-          value={draft.precio_base_cliente ?? ""}
-          onChange={(event) =>
-            setDraft((prev) => ({
-              ...prev,
-              precio_base_cliente: event.target.value === "" ? null : Number(event.target.value),
-            }))
-          }
-        />
-        <CampoAyuda>
-          Precio de venta base cuando la línea se cotiza sin proveedor. En fee fijo o recurrente, si lo dejas en
-          blanco se usa el monto del fee.
-        </CampoAyuda>
-      </div>
+      ) : null}
       {draft.id && conContifico ? (
         <div className="flex flex-col gap-2">
           <Label htmlFor="contifico_producto_id">Producto en Contífico (opcional)</Label>
@@ -603,7 +689,9 @@ export function PasoRevision({
   tarifas,
   horasLaboralesMes = HORAS_LABORALES_MES_DEFAULT,
   usaPilares = true,
+  conProveedores = true,
 }: {
+  conProveedores?: boolean
   draft: Servicio
   tarifas: TarifaInterna[]
   horasLaboralesMes?: number
@@ -634,6 +722,14 @@ export function PasoRevision({
         <dt className="text-muted-foreground">Modelo de cobro</dt>
         <dd>{MODELO_COBRO_LABELS[draft.modelo_cobro]}</dd>
       </div>
+      {draft.unidad ? (
+        <div>
+          <dt className="text-muted-foreground">Unidad</dt>
+          <dd>
+            {draft.unidad} / {draft.unidad_plural || "—"}
+          </dd>
+        </div>
+      ) : null}
       <div>
         <dt className="text-muted-foreground">Se entrega en fases</dt>
         <dd>{draft.tiene_fases ? "Sí" : "No"}</dd>
@@ -651,16 +747,20 @@ export function PasoRevision({
           </dd>
         </div>
       ) : null}
-      <div>
-        <dt className="text-muted-foreground">Margen de agencia (%)</dt>
-        <dd>{draft.margen_default_pct ?? "—"}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Comisión sugerida (%)</dt>
-        <dd>
-          {draft.comision_sugerida_min_pct ?? "—"} – {draft.comision_sugerida_max_pct ?? "—"}
-        </dd>
-      </div>
+      {conProveedores ? (
+        <>
+          <div>
+            <dt className="text-muted-foreground">Margen (%)</dt>
+            <dd>{draft.margen_default_pct ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Comisión sugerida (%)</dt>
+            <dd>
+              {draft.comision_sugerida_min_pct ?? "—"} – {draft.comision_sugerida_max_pct ?? "—"}
+            </dd>
+          </div>
+        </>
+      ) : null}
       <div>
         <dt className="text-muted-foreground">Requiere Documento de Alcance</dt>
         <dd>{draft.requiere_documento_alcance ? "Sí" : "No"}</dd>

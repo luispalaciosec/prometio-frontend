@@ -17,6 +17,9 @@ export type LineaCotizacion = {
   margen_pct: number | null
   comision_agencia_pct: number | null
   cantidad: number
+  /** Copia congelada de la unidad del servicio; ausente o `null` = sin unidad. */
+  unidad?: string | null
+  unidad_plural?: string | null
   descripcion: string | null
   categoria_servicio_id: string | null
   categoria_servicio_nombre?: string | null

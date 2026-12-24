@@ -66,3 +66,15 @@ describe("gruposConfigNav con módulos", () => {
     expect(rutas(false, todosApagados)).toEqual(expect.arrayContaining(["/configuracion/modulos", "/usuarios"]))
   })
 })
+
+describe("gruposConfigNav sin Proveedores", () => {
+  const margenes = (apagados: ClaveModulo[]) =>
+    gruposConfigNav(true, estadoCon(apagados))
+      .flatMap((g) => g.items)
+      .find((i) => i.to === "/configuracion/margenes")!
+
+  it("Márgenes no habla de agencia y, apagado, tampoco de margen ni comisión", () => {
+    expect(margenes([]).body).toBe("Margen, rango de comisión y tasa de impuesto.")
+    expect(margenes(["proveedores"]).body).toBe("Tasa de impuesto y aprobación de descuentos.")
+  })
+})

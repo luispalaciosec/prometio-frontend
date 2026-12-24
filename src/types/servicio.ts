@@ -7,12 +7,13 @@ export const PILAR_LABELS: Record<Pilar, string> = {
   transversal: "Transversal",
 }
 
-export type ModeloCobro = "por_hora" | "fee_fijo" | "fee_recurrente"
+export type ModeloCobro = "por_hora" | "fee_fijo" | "fee_recurrente" | "por_unidad"
 
 export const MODELO_COBRO_LABELS: Record<ModeloCobro, string> = {
   por_hora: "Por hora",
   fee_fijo: "Fee fijo",
   fee_recurrente: "Servicio recurrente",
+  por_unidad: "Por unidad",
 }
 
 export type ServicioEstado = "borrador" | "activo" | "archivado"
@@ -53,6 +54,9 @@ export type Servicio = {
   modelo_cobro: ModeloCobro
   tiene_fases: boolean
   precio_base_cliente: number | null
+  /** «licencia» / «licencias»: obligatorias en «Por unidad», opcionales en recurrente, nulas en el resto. */
+  unidad?: string | null
+  unidad_plural?: string | null
   estimacion_interna_por_rol: EstimacionInternaPorRol | null
   fases: ServicioFase[] | null
   config_fee: ServicioConfigFee | null

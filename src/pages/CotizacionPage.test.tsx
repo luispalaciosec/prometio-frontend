@@ -4,7 +4,13 @@ import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/lib/api-client"
-import { crearNuevaVersionCotizacion, getCotizacion, listVersionesCotizacion } from "@/lib/api/cotizacion"
+import { getConfiguracionGeneral } from "@/lib/config-api"
+import {
+  crearNuevaVersionCotizacion,
+  getCotizacion,
+  listProveedores,
+  listVersionesCotizacion,
+} from "@/lib/api/cotizacion"
 import { CotizacionPage } from "@/pages/CotizacionPage"
 import { useAuthStore } from "@/store/auth-store"
 import type { CotizacionConLineas, CotizacionEstado, CotizacionVersion } from "@/types/cotizacion"
@@ -151,6 +157,38 @@ describe("CotizacionPage: versiones", () => {
       .mockResolvedValueOnce([version("1", 1, "enviada")])
     montar("1")
     fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }))
+    expect(await screen.findByText(/Es la única versión/)).toBeTruthy()
+  })
+})
+
+describe("CotizacionPage: módulo Proveedores", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAuthStore.setState({
+      perfil: { id: "p1", organizacion_id: "o", equipo: "ventas", rol_ventas: "vendedor" } as never,
+    })
+    vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "borrador", 1))
+    vi.mocked(listVersionesCotizacion).mockResolvedValue([version("1", 1, "borrador")])
+    vi.mocked(listProveedores).mockResolvedValue([])
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue(null)
+  })
+
+  it("encendido (o sin el campo) pide los proveedores", async () => {
+    montar("1")
+    await screen.findByText(/Es la única versión/)
+    expect(listProveedores).toHaveBeenCalledTimes(1)
+  })
+
+  it("apagado no los pide", async () => {
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue({ modulo_proveedores: false } as never)
+    montar("1")
+    await screen.findByText(/Es la única versión/)
+    expect(listProveedores).not.toHaveBeenCalled()
+  })
+
+  it("si la lista responde 404, abre igual", async () => {
+    vi.mocked(listProveedores).mockRejectedValue(new ApiError(404, "Este módulo no está activo"))
+    montar("1")
     expect(await screen.findByText(/Es la única versión/)).toBeTruthy()
   })
 })
