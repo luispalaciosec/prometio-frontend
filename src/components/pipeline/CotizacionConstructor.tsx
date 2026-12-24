@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { CotizacionAsistenteLineas } from "@/components/pipeline/CotizacionAsistenteLineas"
@@ -111,8 +111,10 @@ export function CotizacionConstructor({
   const [prefillNuevaLinea, setPrefillNuevaLinea] = useState<LineaFormPrefillAlta | null>(null)
   const [notaPrefill, setNotaPrefill] = useState<string | null>(null)
   const [prefillKey, setPrefillKey] = useState(0)
-  /** Cuenta las altas correctas: tras cada una el foco vuelve al buscador del formulario nuevo. */
+  /** Cuenta las altas correctas: tras cada una se recupera el foco si se perdió. */
   const [altas, setAltas] = useState(0)
+  const tituloNuevaLinea = useRef<HTMLHeadingElement>(null)
+  const agregando = useRef(false)
   const enPreparacion = cotizacion.estado === "preparacion"
 
   const esperaAprobacion = enPreparacion && cotizacion.requiere_aprobacion
@@ -140,9 +142,13 @@ export function CotizacionConstructor({
   }
 
   useEffect(() => {
-    // El formulario se vuelve a montar al agregar y el foco caería en <body>.
-    if (altas > 0) {
-      document.querySelector<HTMLInputElement>('#nueva-linea-cotizacion input[role="combobox"]')?.focus()
+    // El formulario se vuelve a montar al agregar y el foco cae en <body>. Va al encabezado, no a un campo:
+    // el buscador abriría su lista encima del formulario. Si la persona ya está en otra cosa, no se toca.
+    const titulo = tituloNuevaLinea.current
+    const perdido = !document.activeElement || document.activeElement === document.body
+    if (altas > 0 && titulo && perdido) {
+      const { top, bottom } = titulo.getBoundingClientRect()
+      titulo.focus({ preventScroll: top >= 0 && bottom <= window.innerHeight })
     }
   }, [altas])
 
@@ -177,6 +183,11 @@ export function CotizacionConstructor({
       toast.error("Elige una categoría para la línea a medida.")
       return
     }
+    // Dos veces Enter no crea dos líneas; si falla, el formulario queda como estaba para reintentar.
+    if (agregando.current) {
+      return
+    }
+    agregando.current = true
     try {
       await createLinea({
         perfil,
@@ -188,6 +199,8 @@ export function CotizacionConstructor({
       setAltas((value) => value + 1)
     } catch (error) {
       toast.error(mensajeError(error, "No se pudo agregar la línea."))
+    } finally {
+      agregando.current = false
     }
   }
 
@@ -399,7 +412,7 @@ export function CotizacionConstructor({
       />
       {cotizacion.estado === "preparacion" ? (
         <p className="rounded-lg bg-secondary px-3 py-2 text-sm">
-          Requiere aprobación por descuento
+          Requiere aprobación
         </p>
       ) : null}
       <p className="text-sm text-muted-foreground">
@@ -499,9 +512,13 @@ export function CotizacionConstructor({
             onPrecargarLinea={precargarDesdeSugerencia}
           />
           <div id="nueva-linea-cotizacion">
-            <p className="mb-2 text-sm font-medium">
+            <h3
+              ref={tituloNuevaLinea}
+              tabIndex={-1}
+              className="mb-2 rounded-sm text-sm font-medium outline-hidden focus-visible:ring-3 focus-visible:ring-ring/30"
+            >
               {prefillNuevaLinea ? "Nueva línea (desde sugerencia)" : "Nueva línea"}
-            </p>
+            </h3>
             <LineaCotizacionForm
               key={`${firmaLineas}-${prefillKey}`}
               modo="alta"

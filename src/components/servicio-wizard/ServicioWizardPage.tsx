@@ -13,12 +13,13 @@ import {
   PasoMargenes,
   PasoModeloCobro,
   PasoRevision,
+  type CampoConProblema,
 } from "@/components/servicio-wizard/wizard-pasos"
 import { pasosVisibles, tituloPaso, type WizardPaso } from "@/lib/servicio-wizard-pasos"
 import { useModulo } from "@/hooks/use-modulos"
 import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
 import { moduloActivo } from "@/lib/modulos"
-import { errorUnidad, unidadParaGuardar } from "@/lib/unidad-servicio"
+import { LARGO_MAX_UNIDAD, errorUnidad, unidadParaGuardar } from "@/lib/unidad-servicio"
 import { Button } from "@/components/ui/button"
 import {
   MOCK_ORGANIZACION_ID,
@@ -93,6 +94,7 @@ export function ServicioWizardPage() {
   const [precioTexto, setPrecioTexto] = useState<string | null>(null)
   // Lo escrito antes de pasar a «Por unidad», para devolverlo al salir.
   const precioAntesDeUnidadRef = useRef<string | null>(null)
+  const [campoAvisado, setCampoAvisado] = useState<CampoConProblema | null>(null)
   // La unidad tal como está guardada: si la tenía y se borra, hay que mandar `null`.
   const [teniaUnidad, setTeniaUnidad] = useState(false)
   const conContifico = useModulo("contifico")
@@ -301,10 +303,28 @@ export function ServicioWizardPage() {
     toast.success("Tipo de documento creado.")
   }
 
+  function tieneProblema(campo: CampoConProblema): boolean {
+    if (campo === "precio_base_cliente") {
+      return precioBase() == null
+    }
+    const texto = current[campo]?.trim() ?? ""
+    return !texto || texto.length > LARGO_MAX_UNIDAD
+  }
+
   function siguiente() {
     // Por unidad, lo que falte se avisa en el paso donde se escribe y no al guardar.
-    if (paso === 2 && current.modelo_cobro === "por_unidad" && precioValidado() === undefined) {
-      return
+    if (paso === 2 && current.modelo_cobro === "por_unidad") {
+      if (precioValidado() === undefined) {
+        // Un precio ilegible se avisa antes que la unidad, igual que en `precioValidado`.
+        const campo =
+          precioBase() === undefined
+            ? "precio_base_cliente"
+            : (["unidad", "unidad_plural"] as const).find(tieneProblema) ?? "precio_base_cliente"
+        setCampoAvisado(campo)
+        document.getElementById(campo)?.focus()
+        return
+      }
+      setCampoAvisado(null)
     }
     const next = visibles[indice + 1]
     if (next) {
@@ -385,6 +405,7 @@ export function ServicioWizardPage() {
           precioTexto={precioTexto}
           setPrecioTexto={setPrecioTexto}
           precioAntesDeUnidadRef={precioAntesDeUnidadRef}
+          invalido={campoAvisado && tieneProblema(campoAvisado) ? campoAvisado : null}
         />
       ) : null}
       {paso === 3 ? (

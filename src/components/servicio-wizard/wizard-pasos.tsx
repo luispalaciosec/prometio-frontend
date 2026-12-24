@@ -57,7 +57,8 @@ function CampoPrecio({
   setPrecioTexto,
   etiqueta,
   ayuda,
-}: PrecioEscrito & { draft: Servicio; etiqueta: string; ayuda: string }) {
+  invalido,
+}: PrecioEscrito & { draft: Servicio; etiqueta: string; ayuda: string; invalido?: boolean }) {
   const guardado = draft.precio_base_cliente
   return (
     <div className="flex flex-col gap-2">
@@ -68,6 +69,7 @@ function CampoPrecio({
         value={precioTexto ?? (guardado == null ? "" : textoEditableMonto(guardado))}
         onChange={(event) => setPrecioTexto(event.target.value)}
         aria-describedby="precio_base_cliente-ayuda"
+        aria-invalid={invalido || undefined}
       />
       <p id="precio_base_cliente-ayuda" className="text-kicker">
         {ayuda}
@@ -76,7 +78,20 @@ function CampoPrecio({
   )
 }
 
-function CamposUnidad({ draft, setDraft, opcional }: { draft: Servicio; setDraft: SetDraft; opcional: boolean }) {
+/** El campo de «Por unidad» que frenó «Siguiente»; su valor es el `id` del input. */
+export type CampoConProblema = "unidad" | "unidad_plural" | "precio_base_cliente"
+
+function CamposUnidad({
+  draft,
+  setDraft,
+  opcional,
+  invalido,
+}: {
+  draft: Servicio
+  setDraft: SetDraft
+  opcional: boolean
+  invalido?: CampoConProblema | null
+}) {
   return (
     <div className="space-y-2">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -84,6 +99,7 @@ function CamposUnidad({ draft, setDraft, opcional }: { draft: Servicio; setDraft
           <Label htmlFor="unidad">{opcional ? "Unidad (opcional)" : "Unidad"}</Label>
           <Input
             id="unidad"
+            aria-invalid={invalido === "unidad" || undefined}
             maxLength={LARGO_MAX_UNIDAD}
             placeholder="licencia"
             value={draft.unidad ?? ""}
@@ -94,6 +110,7 @@ function CamposUnidad({ draft, setDraft, opcional }: { draft: Servicio; setDraft
           <Label htmlFor="unidad_plural">Plural</Label>
           <Input
             id="unidad_plural"
+            aria-invalid={invalido === "unidad_plural" || undefined}
             maxLength={LARGO_MAX_UNIDAD}
             placeholder="licencias"
             value={draft.unidad_plural ?? ""}
@@ -246,10 +263,12 @@ export function PasoModeloCobro({
   precioTexto,
   setPrecioTexto,
   precioAntesDeUnidadRef,
+  invalido,
 }: {
   draft: Servicio
   setDraft: SetDraft
   precioAntesDeUnidadRef: { current: string | null }
+  invalido?: CampoConProblema | null
 } & PrecioEscrito) {
   const { nombre_impuesto: impuesto } = useRegional()
   return (
@@ -287,13 +306,14 @@ export function PasoModeloCobro({
       </RadioGroup>
       {draft.modelo_cobro === "por_unidad" ? (
         <>
-          <CamposUnidad draft={draft} setDraft={setDraft} opcional={false} />
+          <CamposUnidad draft={draft} setDraft={setDraft} opcional={false} invalido={invalido} />
           <CampoPrecio
             draft={draft}
             precioTexto={precioTexto}
             setPrecioTexto={setPrecioTexto}
             etiqueta={`Precio por unidad, sin ${impuesto}`}
             ayuda="Precio de catálogo de una unidad."
+            invalido={invalido === "precio_base_cliente"}
           />
         </>
       ) : null}
@@ -772,8 +792,8 @@ export function PasoRevision({
         <div>
           <dt className="text-muted-foreground">Fee</dt>
           <dd>
-            monto {formatMoney(draft.config_fee.monto)} · duracion_minima {draft.config_fee.duracion_minima}{" "}
-            · ciclo_renovacion {draft.config_fee.ciclo_renovacion || "—"}
+            Monto {formatMoney(draft.config_fee.monto)} · Duración mínima {draft.config_fee.duracion_minima}{" "}
+            · Ciclo de renovación {draft.config_fee.ciclo_renovacion || "—"}
           </dd>
         </div>
       ) : null}

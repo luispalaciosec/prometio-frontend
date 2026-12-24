@@ -369,3 +369,61 @@ describe("ServicioWizardPage: numeración, Siguiente y precio escrito", () => {
     },
   )
 })
+
+describe("ServicioWizardPage: campo con problema y revisión del fee", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    apagarModulos()
+    reiniciarPilares()
+    useAuthStore.setState({ perfil: { id: "p", organizacion_id: "o", equipo: "administrativo" } as Perfil })
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue(config() as never)
+  })
+
+  const siguiente = () => fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
+  const invalido = (etiqueta: string | RegExp) => screen.getByLabelText(etiqueta).getAttribute("aria-invalid")
+
+  it.each([
+    ["sin unidad", "", "", "10", "Unidad", "licencia"],
+    ["sin plural", "equipo", "", "10", "Plural", "equipos"],
+    ["con plural muy largo", "equipo", "x".repeat(41), "10", "Plural", "equipos"],
+    ["sin precio", "equipo", "equipos", "", /^Precio por unidad/, "10"],
+    ["con precio ambiguo", "equipo", "equipos", "1.500", /^Precio por unidad/, "1500"],
+  ])("por unidad %s: foco al campo, inválido hasta corregirlo", async (_caso, unidad, plural, precio, campo, bien) => {
+    await montar()
+    nombrar()
+    fireEvent.click(screen.getByRole("radio", { name: /Por unidad/ }))
+    escribir("Unidad", unidad)
+    escribir("Plural", plural)
+    escribir(/^Precio por unidad/, precio)
+    siguiente()
+    expect(document.activeElement).toBe(screen.getByLabelText(campo))
+    expect(invalido(campo)).toBe("true")
+    escribir(campo, bien)
+    expect(invalido(campo)).toBeNull()
+  })
+
+  it("antes de pulsar «Siguiente» nada se marca inválido", async () => {
+    await montar()
+    nombrar()
+    fireEvent.click(screen.getByRole("radio", { name: /Por unidad/ }))
+    expect(invalido("Unidad")).toBeNull()
+    expect(invalido(/^Precio por unidad/)).toBeNull()
+  })
+
+  it("la revisión del fee usa los nombres de los campos", async () => {
+    vi.mocked(getServicio).mockResolvedValue({
+      id: "s1",
+      nombre: "Soporte",
+      modelo_cobro: "fee_fijo",
+      estado: "borrador",
+      config_fee: { monto: 100, duracion_minima: 3, ciclo_renovacion: "mensual" },
+      estimacion_interna_por_rol: {},
+    } as never)
+    await montar("/s/s1")
+    paso(/Revisión/)
+    const texto = screen.getByText("Fee").nextElementSibling?.textContent ?? ""
+    expect(texto).toContain("Duración mínima 3")
+    expect(texto).toContain("Ciclo de renovación mensual")
+    expect(document.body.textContent).not.toMatch(/duracion_minima|ciclo_renovacion/)
+  })
+})

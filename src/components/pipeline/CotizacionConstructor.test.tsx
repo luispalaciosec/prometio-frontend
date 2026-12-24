@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ComponentProps } from "react"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -306,50 +306,106 @@ describe("CotizacionConstructor: aprobación después de enviar", () => {
   })
 })
 
-describe("CotizacionConstructor: foco tras agregar una línea", () => {
+describe("CotizacionConstructor: foco y doble envío al agregar una línea", () => {
   const buscador = () => screen.getByRole("combobox", { name: "Servicio" })
+  const encabezado = () => screen.getByRole("heading", { name: "Nueva línea" })
 
   function elegirServicio() {
     fireEvent.focus(buscador())
     fireEvent.click(screen.getByRole("option", { name: "Licencia CRM" }))
   }
 
+  /** Deja el formulario listo para «Agregar línea»: pantalla única o el último de los 5 pasos. */
+  function preparar(pantalla: "única" | "por pasos") {
+    if (pantalla === "única") {
+      apagarModulos("proveedores")
+    }
+    montar(LINEA)
+    elegirServicio()
+    if (pantalla === "por pasos") {
+      pulsar("Continuar")
+      pulsar("Continuar")
+      pulsar("Precio directo")
+      pulsar("Continuar")
+      pulsar("Continuar")
+    }
+  }
+
+  const formulario = () => screen.getByRole("button", { name: "Agregar línea" }).closest("form")!
+
   it("al cargar no roba el foco", () => {
     montar(LINEA)
     expect(document.activeElement).toBe(document.body)
   })
 
-  it("pantalla única: va al buscador de servicio del formulario nuevo", async () => {
-    apagarModulos("proveedores")
+  it.each(["única", "por pasos"] as const)(
+    "pantalla %s: va al encabezado «Nueva línea» sin abrir ninguna lista",
+    async (pantalla) => {
+      vi.mocked(createLinea).mockResolvedValue({} as never)
+      preparar(pantalla)
+      pulsar("Agregar línea")
+      await waitFor(() => expect(document.activeElement).toBe(encabezado()))
+      expect(screen.queryByRole("listbox")).toBeNull()
+    },
+  )
+
+  it.each(["única", "por pasos"] as const)(
+    "pantalla %s: si el foco está en otro campo no se mueve",
+    async (pantalla) => {
+      let terminar!: () => void
+      vi.mocked(createLinea).mockReturnValue(new Promise<never>((resolve) => (terminar = resolve as () => void)))
+      preparar(pantalla)
+      pulsar("Agregar línea")
+      const otro = screen.getByLabelText("Pedido del cliente")
+      otro.focus()
+      await act(async () => terminar())
+      expect(document.activeElement).toBe(otro)
+      expect(screen.queryByRole("listbox")).toBeNull()
+    },
+  )
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])("con el encabezado visible (%s) no desplaza la página", async (visible, preventScroll) => {
+    const caja = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ top: visible ? 10 : 5000, bottom: visible ? 30 : 5020 } as DOMRect)
+    const enfocar = vi.spyOn(HTMLElement.prototype, "focus")
     vi.mocked(createLinea).mockResolvedValue({} as never)
-    montar(LINEA)
-    elegirServicio()
+    preparar("única")
+    enfocar.mockClear()
     pulsar("Agregar línea")
-    await waitFor(() => expect(createLinea).toHaveBeenCalled())
-    await waitFor(() => expect(document.activeElement).toBe(buscador()))
+    await waitFor(() => expect(enfocar).toHaveBeenCalledWith({ preventScroll }))
+    caja.mockRestore()
+    enfocar.mockRestore()
   })
 
-  it("pantalla única: si el alta falla no mueve el foco", async () => {
-    apagarModulos("proveedores")
-    vi.mocked(createLinea).mockRejectedValue(new Error("no"))
-    montar(LINEA)
-    elegirServicio()
-    pulsar("Agregar línea")
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(document.activeElement?.getAttribute("role")).not.toBe("combobox")
-  })
+  it.each(["única", "por pasos"] as const)(
+    "pantalla %s: dos envíos seguidos crean una sola línea y tras un fallo se puede reintentar",
+    async (pantalla) => {
+      let fallar!: () => void
+      vi.mocked(createLinea).mockReturnValueOnce(
+        new Promise<never>((_resolve, reject) => (fallar = () => reject(new Error("caído")))),
+      )
+      vi.mocked(createLinea).mockResolvedValue({} as never)
+      preparar(pantalla)
+      const form = formulario()
+      fireEvent.submit(form)
+      fireEvent.submit(form)
+      expect(createLinea).toHaveBeenCalledTimes(1)
+      await act(async () => fallar())
+      expect(toast.error).toHaveBeenCalled()
+      expect(formulario()).toBe(form)
+      fireEvent.submit(form)
+      await waitFor(() => expect(createLinea).toHaveBeenCalledTimes(2))
+      expect(vi.mocked(createLinea).mock.calls[1][0]).toEqual(vi.mocked(createLinea).mock.calls[0][0])
+    },
+  )
+})
 
-  it("por pasos: va al buscador de servicio del formulario nuevo", async () => {
-    vi.mocked(createLinea).mockResolvedValue({} as never)
-    montar(LINEA)
-    elegirServicio()
-    pulsar("Continuar")
-    pulsar("Continuar")
-    pulsar("Precio directo")
-    pulsar("Continuar")
-    pulsar("Continuar")
-    pulsar("Agregar línea")
-    await waitFor(() => expect(createLinea).toHaveBeenCalled())
-    await waitFor(() => expect(document.activeElement).toBe(buscador()))
-  })
+it("en preparación el aviso bajo los PDF no habla de descuento", () => {
+  montar(LINEA, "preparacion", true)
+  expect(screen.getByText("Requiere aprobación")).toBeTruthy()
+  expect(screen.queryByText(/por descuento/)).toBeNull()
 })

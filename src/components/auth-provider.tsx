@@ -33,14 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         limpiarSesion()
         return
       }
+      // Mientras se espera, la sesión puede vencer o cambiar: lo que llegue tarde ya no vale.
+      const vigente = () => !cancelled && useAuthStore.getState().user?.id === userId
       const perfil = await fetchPerfil(userId)
-      if (cancelled) {
+      if (!vigente()) {
         return
       }
       setPerfil(perfil)
       try {
         const org = await getOrganizacion()
-        if (cancelled) {
+        if (!vigente()) {
           return
         }
         useOrgStore.getState().setOrganizacion(org)
@@ -51,10 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           quaternary: org.color_cuaternario,
         })
       } catch {
-        if (!cancelled) {
-          useOrgStore.getState().setOrganizacion(null)
-          clearOrganizationTheme()
+        if (!vigente()) {
+          return
         }
+        useOrgStore.getState().setOrganizacion(null)
+        clearOrganizationTheme()
       }
       setLoading(false)
     }
