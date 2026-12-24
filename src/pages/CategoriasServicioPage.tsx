@@ -37,24 +37,22 @@ import {
   listCategoriasServicio,
   upsertCategoriaServicio,
 } from "@/lib/config-api"
+import { AvisoPilares } from "@/components/pilares/AvisoPilares"
+import { PilaresEditor } from "@/components/pilares/PilaresEditor"
+import { usePilares } from "@/hooks/use-pilares"
+import { opcionesPilar } from "@/lib/pilares-store"
 import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { useAuthStore } from "@/store/auth-store"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
-import { PILAR_LABELS, type Pilar } from "@/types/servicio"
-
-const PILARES: Pilar[] = ["marca", "crecimiento", "transformacion", "transversal"]
 
 const SIN_PILAR = "__sin_pilar__"
 
-type Draft = { id?: string; nombre: string; pilar: Pilar | null }
-
-function etiquetaPilar(pilar: Pilar | null): string {
-  return pilar ? PILAR_LABELS[pilar] : "Sin pilar"
-}
+type Draft = { id?: string; nombre: string; pilar: string | null }
 
 export function CategoriasServicioPage() {
   const perfil = useAuthStore((state) => state.perfil)
   const usaPilares = useUsaPilares()
+  const { activos, nombre: nombrePilar, fallo, reintentar } = usePilares()
   const [rows, setRows] = useState<CategoriaServicio[] | null>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>({ nombre: "", pilar: null })
@@ -72,7 +70,7 @@ export function CategoriasServicioPage() {
       toast.error("El nombre es obligatorio.")
       return
     }
-    if (usaPilares && !draft.id && draft.pilar == null) {
+    if (usaPilares && activos.length > 0 && !draft.id && draft.pilar == null) {
       toast.error("Elige un pilar para la categoría nueva.")
       return
     }
@@ -161,7 +159,7 @@ export function CategoriasServicioPage() {
                 <TableCell className="text-ui-medium">{row.nombre}</TableCell>
                 {usaPilares ? (
                   <TableCell className="text-ui text-muted-foreground">
-                    {etiquetaPilar(row.pilar)}
+                    {row.pilar ? nombrePilar(row.pilar) : "Sin pilar"}
                   </TableCell>
                 ) : null}
                 <TableCell className="text-right">
@@ -185,6 +183,8 @@ export function CategoriasServicioPage() {
         </Table>
       )}
 
+      {usaPilares ? <PilaresEditor editable={perfil?.equipo === "administrativo"} /> : null}
+
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
@@ -204,14 +204,14 @@ export function CategoriasServicioPage() {
             {usaPilares ? (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="pilar">
-                  Pilar{draft.id ? "" : " (obligatorio)"}
+                  Pilar{draft.id || activos.length === 0 ? "" : " (obligatorio)"}
                 </Label>
                 <Select
                   value={draft.pilar ?? SIN_PILAR}
                   onValueChange={(value) =>
                     setDraft((prev) => ({
                       ...prev,
-                      pilar: value === SIN_PILAR ? null : (value as Pilar),
+                      pilar: value === SIN_PILAR ? null : value,
                     }))
                   }
                 >
@@ -222,13 +222,19 @@ export function CategoriasServicioPage() {
                     {draft.id ? (
                       <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem>
                     ) : null}
-                    {PILARES.map((pilar) => (
-                      <SelectItem key={pilar} value={pilar}>
-                        {PILAR_LABELS[pilar]}
+                    {opcionesPilar(
+                      activos,
+                      // El que ya tenía la categoría guardada se sigue ofreciendo aunque esté desactivado.
+                      rows?.find((row) => row.id === draft.id)?.pilar ?? draft.pilar,
+                      nombrePilar,
+                    ).map((pilar) => (
+                      <SelectItem key={pilar.clave} value={pilar.clave}>
+                        {pilar.nombre}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {fallo ? <AvisoPilares onReintentar={reintentar} /> : null}
                 {draft.id ? (
                   <p className="text-kicker text-muted-foreground">
                     Las categorías heredadas pueden mostrar «Sin pilar» hasta que las clasifiques aquí.

@@ -67,4 +67,63 @@ describe("TvFinancieroFila", () => {
       expect(screen.getByText("Sin IVA · Contífico")).toBeTruthy()
     })
   })
+
+  describe("pilares de la empresa (facturacion_pilares)", () => {
+    const pilares = ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis"].map((nombre, i) => ({
+      clave: `p${i}`,
+      nombre,
+      valor: i + 1,
+    }))
+
+    it("usa sus nombres y orden, con cinco tonos que rotan y «Sin clasificar» en gris", () => {
+      render(
+        <TvFinancieroFila
+          datos={{
+            ...base,
+            facturacion_pilares: [...pilares, { clave: "sin_clasificar", nombre: "Sin clasificar", valor: 1 }],
+          }}
+          contificoDisponible
+        />,
+      )
+      const filas = screen.getAllByRole("listitem")
+      expect(filas.map((li) => li.querySelector("span")?.textContent)).toEqual([
+        "Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Sin clasificar",
+      ])
+      const tonos = filas.map((li) => li.querySelector("[style]")!.className.match(/bg-[\w/-]+/)![0])
+      expect(new Set(tonos.slice(0, 5)).size).toBe(5)
+      expect(tonos[5]).toBe(tonos[0])
+      expect(tonos[6]).toBe("bg-muted-foreground/60")
+    })
+
+    it("manda sobre la respuesta anterior; null oculta la tarjeta", () => {
+      render(
+        <TvFinancieroFila
+          datos={{
+            ...base,
+            facturacion_por_pilar: { marca: 10, crecimiento: 0, transformacion: 0, transversal: 0, sin_clasificar: 0 },
+            facturacion_pilares: null,
+          }}
+          contificoDisponible
+        />,
+      )
+      expect(screen.queryByText("Facturación por pilar")).toBeNull()
+    })
+
+    it("sin el campo usa la respuesta anterior con los nombres y tonos de hoy", () => {
+      render(
+        <TvFinancieroFila
+          datos={{
+            ...base,
+            facturacion_por_pilar: { marca: 10, crecimiento: 5, transformacion: 0, transversal: 1, sin_clasificar: 2 },
+          }}
+          contificoDisponible
+        />,
+      )
+      const filas = screen.getAllByRole("listitem")
+      expect(filas.map((li) => li.querySelector("span")?.textContent)).toEqual([
+        "Marca", "Crecimiento", "Transversal", "Sin clasificar",
+      ])
+      expect(filas[2].querySelector("[style]")!.className).toContain("bg-warning")
+    })
+  })
 })

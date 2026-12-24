@@ -36,6 +36,7 @@ import { HORAS_LABORALES_MES_DEFAULT } from "@/lib/costo-interno"
 import { useAuthStore } from "@/store/auth-store"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
+import { usePilares } from "@/hooks/use-pilares"
 import { usaPilares as empresaUsaPilares } from "@/lib/instancia"
 import type { Servicio } from "@/types/servicio"
 import type { TarifaInterna } from "@/types/tarifa-interna"
@@ -87,6 +88,8 @@ export function ServicioWizardPage() {
   const [defaults, setDefaults] = useState<ConfiguracionGeneral | null>(null)
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
   const [saving, setSaving] = useState(false)
+  // Solo se exige un pilar si hay alguno activo para elegir.
+  const hayPilares = usePilares().activos.length > 0
   const [precioTexto, setPrecioTexto] = useState<string | null>(null)
   // La unidad tal como está guardada: si la tenía y se borra, hay que mandar `null`.
   const [teniaUnidad, setTeniaUnidad] = useState(false)
@@ -203,7 +206,7 @@ export function ServicioWizardPage() {
       toast.error("El nombre es obligatorio para guardar el borrador.")
       return null
     }
-    if (conPilares && !current.id && !current.pilar) {
+    if (conPilares && hayPilares && !current.id && !current.pilar) {
       toast.error("El pilar es obligatorio en servicios nuevos.")
       return null
     }

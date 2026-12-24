@@ -5,6 +5,7 @@ export type LeadScoreDesglose = {
   seguimiento: number
   primera_respuesta: number | null
   /** `null`: no aplica (moneda sin montos definidos). */
+  /** `null` = no aplica: la empresa no definió los montos. */
   tamano_deal: number | null
   fit_empresa: number
 }

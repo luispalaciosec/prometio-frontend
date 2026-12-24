@@ -29,7 +29,11 @@ export function etiquetaEquipo(persona: Pick<PersonaAsignacion, "equipo" | "rol_
   return persona.rol_ventas === "supervisor" ? "Ventas · supervisor" : "Ventas · vendedor"
 }
 
+export function etiquetaProvincia(reg: Pick<Regional, "pais">): string {
+  return reg.pais === "EC" ? "Provincia" : "Provincia o región"
+}
+
 /** El nombre de un tipo de regla. Fuera de Ecuador la provincia se llama «Provincia o región». */
 export function etiquetaTipoRegla(tipo: TipoRegla, reg: Pick<Regional, "pais">): string {
-  return tipo === "provincia" && reg.pais !== "EC" ? "Provincia o región" : TIPO_REGLA_LABELS[tipo]
+  return tipo === "provincia" ? etiquetaProvincia(reg) : TIPO_REGLA_LABELS[tipo]
 }

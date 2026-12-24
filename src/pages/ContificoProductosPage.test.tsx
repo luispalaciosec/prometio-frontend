@@ -13,6 +13,10 @@ import { ContificoProductosPage } from "@/pages/ContificoProductosPage"
 import type { ContificoProductoPilar } from "@/types/contifico-producto-pilar"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("@/lib/api/pilar", async (original) => {
+  const real = await original<typeof import("@/lib/api/pilar")>()
+  return { ...real, listPilares: vi.fn(async () => real.PILARES_DE_HOY) }
+})
 vi.mock("@/lib/config-api", () => ({
   listContificoProductoPilar: vi.fn(),
   crearContificoProductoPilar: vi.fn(),

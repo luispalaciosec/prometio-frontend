@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useRegional } from "@/hooks/use-regional"
+import { etiquetaProvincia } from "@/lib/asignacion-leads"
 import {
   ETAPAS_CICLO_VIDA,
   ETAPA_CICLO_LABELS,
@@ -51,6 +53,7 @@ export function ContactoAltaDialog({
   onConfirm: (input: ContactoCreate) => void
   onCancel: () => void
 }) {
+  const regional = useRegional()
   const [draft, setDraft] = useState<ContactoCreate>(VACIO)
 
   useEffect(() => {
@@ -168,7 +171,7 @@ export function ContactoAltaDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="ct-prov">Provincia</Label>
+            <Label htmlFor="ct-prov">{etiquetaProvincia(regional)}</Label>
             <Input
               id="ct-prov"
               value={draft.provincia ?? ""}

@@ -1,12 +1,3 @@
-export type Pilar = "marca" | "crecimiento" | "transformacion" | "transversal"
-
-export const PILAR_LABELS: Record<Pilar, string> = {
-  marca: "Marca",
-  crecimiento: "Crecimiento",
-  transformacion: "Transformación",
-  transversal: "Transversal",
-}
-
 export type ModeloCobro = "por_hora" | "fee_fijo" | "fee_recurrente" | "por_unidad"
 
 export const MODELO_COBRO_LABELS: Record<ModeloCobro, string> = {
@@ -50,7 +41,8 @@ export type Servicio = {
   descripcion: string | null
   categoria_id: string | null
   categoria_nombre?: string | null
-  pilar: Pilar | null
+  /** Clave del pilar de la empresa (`/config/pilares`). */
+  pilar: string | null
   modelo_cobro: ModeloCobro
   tiene_fases: boolean
   precio_base_cliente: number | null

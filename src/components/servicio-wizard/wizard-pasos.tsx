@@ -1,7 +1,10 @@
+import { AvisoPilares } from "@/components/pilares/AvisoPilares"
+import { usePilares } from "@/hooks/use-pilares"
+import { opcionesPilar } from "@/lib/pilares-store"
 import { useRegional } from "@/hooks/use-regional"
 import { useModulo } from "@/hooks/use-modulos"
-import type { ModeloCobro, Pilar, Servicio, ServicioFase } from "@/types/servicio"
-import { MODELO_COBRO_LABELS, PILAR_LABELS } from "@/types/servicio"
+import type { ModeloCobro, Servicio, ServicioFase } from "@/types/servicio"
+import { MODELO_COBRO_LABELS } from "@/types/servicio"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import {
   CANTIDAD_ESTIMACION_LABELS,
@@ -35,8 +38,6 @@ import { LARGO_MAX_UNIDAD, cambiarUnidad } from "@/lib/unidad-servicio"
 
 const SIN_CATEGORIA = "__none__"
 const SIN_PILAR = "__none__"
-
-const PILARES: Pilar[] = ["marca", "crecimiento", "transformacion", "transversal"]
 
 function CampoAyuda({ children }: { children: string }) {
   return <p className="text-kicker">{children}</p>
@@ -122,6 +123,10 @@ export function PasoDatosBasicos({
   esNuevo: boolean
   usaPilares?: boolean
 }) {
+  const { activos, nombre: nombrePilar, fallo, reintentar } = usePilares()
+  const nombres = activos.map((p) => p.nombre)
+  const lista =
+    nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} o ${nombres[nombres.length - 1]}` : nombres[0]
   return (
     <div className="grid max-w-lg gap-4">
       <div className="flex flex-col gap-2">
@@ -175,7 +180,7 @@ export function PasoDatosBasicos({
             onValueChange={(value) =>
               setDraft((prev) => ({
                 ...prev,
-                pilar: value === SIN_PILAR ? null : (value as Pilar),
+                pilar: value === SIN_PILAR ? null : value,
               }))
             }
           >
@@ -184,17 +189,20 @@ export function PasoDatosBasicos({
             </SelectTrigger>
             <SelectContent>
               {!esNuevo ? <SelectItem value={SIN_PILAR}>Sin pilar</SelectItem> : null}
-              {PILARES.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {PILAR_LABELS[item]}
+              {opcionesPilar(activos, draft.pilar, nombrePilar).map((item) => (
+                <SelectItem key={item.clave} value={item.clave}>
+                  {item.nombre}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {fallo ? <AvisoPilares onReintentar={reintentar} /> : null}
           <CampoAyuda>
-            {esNuevo
-              ? "Obligatorio en servicios nuevos: Marca, Crecimiento, Transformación o Transversal."
-              : "Opcional al editar servicios existentes que todavía no tienen pilar asignado."}
+            {!esNuevo
+              ? "Opcional al editar servicios existentes que todavía no tienen pilar asignado."
+              : lista
+                ? `Obligatorio en servicios nuevos: ${lista}.`
+                : "La línea de negocio a la que pertenece el servicio."}
           </CampoAyuda>
         </div>
       ) : null}
@@ -697,6 +705,7 @@ export function PasoRevision({
   horasLaboralesMes?: number
   usaPilares?: boolean
 }) {
+  const { nombre: nombrePilar } = usePilares()
   const total = costoInterno(draft.estimacion_interna_por_rol, tarifas, horasLaboralesMes)
   return (
     <dl className="grid max-w-xl gap-3 text-sm">
@@ -711,7 +720,7 @@ export function PasoRevision({
       {usaPilares ? (
         <div>
           <dt className="text-muted-foreground">Pilar</dt>
-          <dd>{draft.pilar ? PILAR_LABELS[draft.pilar] : "—"}</dd>
+          <dd>{draft.pilar ? nombrePilar(draft.pilar) : "—"}</dd>
         </div>
       ) : null}
       <div>

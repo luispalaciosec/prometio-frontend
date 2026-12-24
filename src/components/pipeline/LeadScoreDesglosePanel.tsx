@@ -35,7 +35,7 @@ export function LeadScoreDesglosePanel({
         {COMPONENTES.map((clave) => {
           const max = LEAD_SCORE_COMPONENTE_MAX[clave]
           const valor = desglose[clave]
-          const noAplica = clave === "primera_respuesta" && valor == null
+          const noAplica = (clave === "primera_respuesta" || clave === "tamano_deal") && valor == null
           const puntos = valor ?? 0
           const pct = noAplica ? 0 : max > 0 ? Math.round((puntos / max) * 100) : 0
 
@@ -61,7 +61,9 @@ export function LeadScoreDesglosePanel({
                 </div>
               ) : (
                 <p className="text-micro text-muted-foreground">
-                  Sin conversación por Bandeja — este componente no penaliza el total.
+                  {clave === "tamano_deal"
+                    ? "No aplica: define los montos en Parámetros generales"
+                    : "Sin conversación por Bandeja — este componente no penaliza el total."}
                 </p>
               )}
             </div>

@@ -8,7 +8,7 @@ import type { ContificoProductoPilar } from "@/types/contifico-producto-pilar"
 import type { ClienteMedios, ClienteMediosCreate } from "@/types/cliente-medios"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
-import type { Pilar, Servicio } from "@/types/servicio"
+import type { Servicio } from "@/types/servicio"
 import type { TarifaInterna } from "@/types/tarifa-interna"
 import type { TipoDocumento } from "@/types/tipo-documento"
 
@@ -371,7 +371,7 @@ export function listContificoProductoPilar(): Promise<ContificoProductoPilar[]> 
 /** Solo administrativo. */
 export function crearContificoProductoPilar(input: {
   nombre_producto: string
-  pilar: Pilar
+  pilar: string
 }): Promise<ContificoProductoPilar> {
   return apiFetch("/config/contifico-producto-pilar", {
     method: "POST",
@@ -380,7 +380,7 @@ export function crearContificoProductoPilar(input: {
 }
 
 /** Solo administrativo. El nombre no se edita: para corregirlo se borra y se crea de nuevo. */
-export function cambiarPilarContificoProducto(id: string, pilar: Pilar): Promise<ContificoProductoPilar> {
+export function cambiarPilarContificoProducto(id: string, pilar: string): Promise<ContificoProductoPilar> {
   return apiFetch(`/config/contifico-producto-pilar/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ pilar }),

@@ -4,7 +4,7 @@ import { KpiCard } from "@/components/kpi-card";
 import { TvFacturacionPilarBarras } from "@/components/tv/TvFacturacionPilarBarras";
 import { formatMoney } from "@/lib/regional";
 import { cn } from "@/lib/utils";
-import type { TvFinanciero } from "@/types/tv-financiero";
+import { filasPorPilar, type TvFinanciero } from "@/types/tv-financiero";
 
 const APROX_HINT = "Estimación heurística — no es dato contable exacto";
 
@@ -30,8 +30,8 @@ export function TvFinancieroFila({
         : undefined;
 
   // Sin datos todavía se reserva el lugar; con datos, `null` es una empresa que no usa pilares.
-  const mostrarPilares =
-    !sinFacturacion && (!datos || datos.facturacion_por_pilar !== null);
+  const pilares = datos ? filasPorPilar(datos) : null;
+  const mostrarPilares = !sinFacturacion && (!datos || pilares !== null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -93,8 +93,8 @@ export function TvFinancieroFila({
             <p className="mb-3 text-micro text-muted-foreground">
               Sin IVA · mes actual
             </p>
-            {datos?.facturacion_por_pilar ? (
-              <TvFacturacionPilarBarras pilares={datos.facturacion_por_pilar} />
+            {pilares ? (
+              <TvFacturacionPilarBarras pilares={pilares} />
             ) : (
               <p className="text-kicker text-muted-foreground">—</p>
             )}
