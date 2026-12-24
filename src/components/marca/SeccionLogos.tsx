@@ -1,0 +1,66 @@
+import { PrometioLogo } from "@/components/prometio-logo"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+
+export type CualLogo = "claro" | "oscuro"
+
+// SVG no: es código y el servidor lo rechaza.
+const TIPOS = "image/png,image/jpeg,image/webp"
+
+export function SeccionLogos({
+  ocupado,
+  onSubir,
+}: {
+  ocupado: boolean
+  onSubir: (cual: CualLogo, file: File) => void
+}) {
+  function campo(cual: CualLogo, id: string, label: string, ayuda: string) {
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        <Input
+          id={id}
+          type="file"
+          accept={TIPOS}
+          disabled={ocupado}
+          aria-describedby={`${id}-ayuda`}
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ""
+            if (file) {
+              onSubir(cual, file)
+            }
+          }}
+        />
+        <p id={`${id}-ayuda`} className="text-kicker">
+          {ayuda}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-section">Logo</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="surface-card p-6">
+          <p className="mb-4 text-kicker">Sobre claro</p>
+          <PrometioLogo className="h-8 w-auto" />
+        </div>
+        <div className="surface-card bg-[var(--brand-sidebar)] p-6">
+          <p className="mb-4 text-kicker text-white/70">Sobre oscuro (PDF / header)</p>
+          <PrometioLogo onDark className="h-8 w-auto" />
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {campo("claro", "marca-logo", "Logo claro", "PNG, JPG o WebP hasta 2 MB. Para fondos claros.")}
+        {campo(
+          "oscuro",
+          "marca-logo-oscuro",
+          "Logo oscuro",
+          "Para el sidebar y el PDF de cotización (header oscuro). Si no hay, se usa el claro.",
+        )}
+      </div>
+    </section>
+  )
+}

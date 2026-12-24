@@ -44,7 +44,9 @@ vi.mock("@/lib/api/organizacion", () => ({
 async function montarYGuardar(cambiar?: () => void) {
   render(<MarcaPage />)
   await screen.findByLabelText("RUC de la empresa")
-  cambiar?.()
+  // Sin ningún cambio no se llama al backend: por defecto se edita otro campo.
+  if (cambiar) cambiar()
+  else fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "099" } })
   fireEvent.click(screen.getByRole("button", { name: /guardar/i }))
   await waitFor(() => expect(updateOrganizacion).toHaveBeenCalled())
   return updateOrganizacion.mock.calls[0][0] as Record<string, unknown>
