@@ -5,7 +5,7 @@ import { debeEsperarProcesamientoAuth } from "@/lib/auth-invite"
 import { fetchPerfil } from "@/lib/perfil-api"
 import { supabase } from "@/lib/supabase"
 import { applyOrganizationTheme, clearOrganizationTheme } from "@/lib/theme"
-import { useAuthStore } from "@/store/auth-store"
+import { limpiarSesion, useAuthStore } from "@/store/auth-store"
 import { useOrgStore } from "@/store/org-store"
 
 function esPkceSupabasePendiente(): boolean {
@@ -30,10 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (esPkceSupabasePendiente()) {
           return
         }
-        setPerfil(null)
-        useOrgStore.getState().setOrganizacion(null)
-        clearOrganizationTheme()
-        setLoading(false)
+        limpiarSesion()
         return
       }
       const perfil = await fetchPerfil(userId)

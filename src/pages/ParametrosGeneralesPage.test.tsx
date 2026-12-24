@@ -112,3 +112,26 @@ describe("ParametrosGeneralesPage: montos del puntaje de leads", () => {
     expect(screen.queryByLabelText(MEDIANO)).toBeNull()
   })
 })
+
+describe("ParametrosGeneralesPage: dónde se definen los pilares", () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it("guardado y marcado: enlaza a Categorías", async () => {
+    await montar(fila({ usa_pilares: true }))
+    const enlace = screen.getByRole("link", { name: "Servicios → Categorías" })
+    expect(enlace.getAttribute("href")).toBe("/configuracion/servicios/categorias")
+  })
+
+  it("marcado sin guardar, o guardado y desmarcado, no lo muestra", async () => {
+    await montar(fila({ usa_pilares: false }))
+    const casilla = screen.getByRole("checkbox", { name: /Usar pilares/ })
+    fireEvent.click(casilla)
+    expect(screen.queryByRole("link", { name: "Servicios → Categorías" })).toBeNull()
+  })
+
+  it("guardado pero desmarcado en pantalla no lo muestra", async () => {
+    await montar(fila({ usa_pilares: true }))
+    fireEvent.click(screen.getByRole("checkbox", { name: /Usar pilares/ }))
+    expect(screen.queryByRole("link", { name: "Servicios → Categorías" })).toBeNull()
+  })
+})

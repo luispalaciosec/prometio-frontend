@@ -279,3 +279,93 @@ describe("ServicioWizardPage: por unidad y módulo Proveedores", () => {
     expect(await screen.findByRole("option", { name: "Viejo (desactivado)" })).toBeTruthy()
   })
 })
+
+describe("ServicioWizardPage: numeración, Siguiente y precio escrito", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    apagarModulos()
+    reiniciarPilares()
+    useAuthStore.setState({ perfil: { id: "p", organizacion_id: "o", equipo: "administrativo" } as Perfil })
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue(config() as never)
+    vi.mocked(upsertServicio).mockImplementation(async (s) => ({ ...s, id: "" }) as Servicio)
+  })
+
+  const porUnidad = (extra: object = {}) => ({
+    id: "s1",
+    nombre: "Licencia CRM",
+    modelo_cobro: "por_unidad",
+    estado: "borrador",
+    precio_base_cliente: 40,
+    unidad: "licencia",
+    unidad_plural: "licencias",
+    ...extra,
+  })
+  const siguiente = () => fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
+  const modelo = (nombre: RegExp) => fireEvent.click(screen.getByRole("radio", { name: nombre }))
+  const enModelo = () => screen.queryByRole("radio", { name: /Por unidad/ }) !== null
+
+  it("numera los pasos por su posición visible", async () => {
+    await montar()
+    const numeros = screen.getAllByRole("listitem").map((li) => li.textContent?.split(".")[0])
+    expect(numeros).toEqual(numeros.map((_, i) => String(i + 1)))
+    expect(numeros).toHaveLength(6)
+  })
+
+  it.each([
+    ["sin unidad", "", "10", /unidad/i],
+    ["sin precio", "equipo", "", /precio/i],
+    ["con precio ambiguo", "equipo", "1.500", /dos formas/],
+  ])("por unidad %s, «Siguiente» avisa y no avanza", async (_caso, unidad, precio, mensaje) => {
+    await montar()
+    nombrar()
+    modelo(/Por unidad/)
+    escribir("Unidad", unidad)
+    escribir(/^Precio por unidad/, precio)
+    siguiente()
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(mensaje))
+    expect(enModelo()).toBe(true)
+  })
+
+  it("por unidad completo avanza; las pestañas y «Atrás» no se bloquean", async () => {
+    await montar()
+    nombrar()
+    modelo(/Por unidad/)
+    paso(/Revisión/)
+    expect(enModelo()).toBe(false)
+    paso(/Modelo de cobro/)
+    fireEvent.click(screen.getByRole("button", { name: "Atrás" }))
+    expect(enModelo()).toBe(false)
+    paso(/Modelo de cobro/)
+    escribir("Unidad", "licencia")
+    escribir(/^Precio por unidad/, "40")
+    siguiente()
+    expect(enModelo()).toBe(false)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("los demás modelos avanzan como hoy", async () => {
+    await montar()
+    nombrar()
+    siguiente()
+    expect(enModelo()).toBe(false)
+  })
+
+  it.each([false, true])(
+    "el precio escrito antes de pasar por «Por unidad» se conserva (editado ahí: %s)",
+    async (editado) => {
+      vi.mocked(getServicio).mockResolvedValue(porUnidad({ modelo_cobro: "fee_fijo", unidad: null, unidad_plural: null, precio_base_cliente: 10 }) as never)
+      await montar("/s/s1")
+      paso(/Márgenes|Precio de catálogo/)
+      escribir(/^Precio de catálogo/, "900")
+      paso(/Modelo de cobro/)
+      modelo(/Por unidad/)
+      if (editado) {
+        escribir(/^Precio por unidad/, "5")
+      }
+      modelo(/Fee fijo/)
+      guardar()
+      await waitFor(() => expect(upsertServicio).toHaveBeenCalled())
+      expect(guardado().precio_base_cliente).toBe(900)
+    },
+  )
+})

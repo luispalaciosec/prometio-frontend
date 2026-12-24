@@ -81,6 +81,20 @@ describe("usePilares", () => {
     expect(apiFetch).toHaveBeenCalledTimes(2)
   })
 
+  it("varias claves desconocidas a la vez comparten una sola relectura", async () => {
+    vi.mocked(apiFetch).mockImplementation(async () => [
+      { id: "1", clave: "marca", nombre: "Marca", orden: 1, activo: true },
+    ])
+    function Varias() {
+      const { nombre } = usePilares()
+      return <p>{["uno", "dos", "tres"].map(nombre).join(",")}</p>
+    }
+    render(<Varias />)
+    await screen.findByText("uno,dos,tres")
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(apiFetch).toHaveBeenCalledTimes(2)
+  })
+
   it("un desactivado solo se ofrece si es el valor actual", () => {
     const activos = [
       { id: "2", clave: "datos", nombre: "Datos", orden: 2, activo: true },

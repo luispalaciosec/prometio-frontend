@@ -378,6 +378,19 @@ export function ParametrosGeneralesPage() {
                 <span className="block text-kicker">Agrupa servicios y facturación por línea de negocio.</span>
               </span>
             </label>
+            {/* El editor de pilares solo aparece en Categorías con la opción ya guardada. */}
+            {form.usa_pilares && usaPilares(original) ? (
+              <p className="pl-6 text-kicker">
+                Se definen en{" "}
+                <Link
+                  to="/configuracion/servicios/categorias"
+                  className="rounded-sm text-primary underline underline-offset-2 focus-visible:ring-3 focus-visible:ring-ring/30"
+                >
+                  Servicios → Categorías
+                </Link>
+                .
+              </p>
+            ) : null}
           </Seccion>
 
           <Seccion

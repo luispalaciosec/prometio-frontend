@@ -23,6 +23,20 @@ type AuthState = {
   signOut: () => Promise<void>
 }
 
+/** Deja el navegador sin nada de la sesión anterior: al salir, al vencer o al cerrarla en otra pestaña. */
+export function limpiarSesion() {
+  // Primero la sesión, pintada ya: así las pantallas que estaban montadas desaparecen antes de reiniciar los
+  // almacenes, y ninguna vuelve a pedir datos (ni a rellenarlos) con la sesión cerrada.
+  flushSync(() => useAuthStore.setState({ session: null, user: null, perfil: null, loading: false }))
+  useOrgStore.getState().setOrganizacion(null)
+  clearOrganizationTheme()
+  sentryUsuario(null)
+  reiniciarUsaPilares()
+  reiniciarPilares()
+  reiniciarModulos()
+  reiniciarRegional()
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   session: null,
   user: null,
@@ -40,15 +54,6 @@ export const useAuthStore = create<AuthState>((set) => ({
   setLoading: (loading) => set({ loading }),
   signOut: async () => {
     await supabase.auth.signOut()
-    // Primero la sesión, pintada ya: así las pantallas que estaban montadas desaparecen antes de reiniciar los
-    // almacenes, y ninguna vuelve a pedir datos (ni a rellenarlos) con la sesión cerrada.
-    flushSync(() => set({ session: null, user: null, perfil: null, loading: false }))
-    useOrgStore.getState().setOrganizacion(null)
-    clearOrganizationTheme()
-    sentryUsuario(null)
-    reiniciarUsaPilares()
-    reiniciarPilares()
-    reiniciarModulos()
-    reiniciarRegional()
+    limpiarSesion()
   },
 }))

@@ -7,7 +7,7 @@ import { ApiError } from "@/lib/api-client"
 import { PILARES_DE_HOY, createPilar, deletePilar, listPilares, updatePilar, type Pilar } from "@/lib/api/pilar"
 import { reiniciarPilares } from "@/lib/pilares-store"
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 vi.mock("@/lib/api/pilar", async (original) => ({
   ...(await original<typeof import("@/lib/api/pilar")>()),
   listPilares: vi.fn(),
@@ -150,8 +150,20 @@ describe("PilaresEditor", () => {
     const reintentar = await screen.findByRole("button", { name: "Reintentar" })
     expect(screen.queryByRole("button", { name: /Marca|Web/ })).toBeNull()
     expect(screen.queryByLabelText("Nuevo pilar")).toBeNull()
+    expect(toast.warning).toHaveBeenCalledWith("Se guardó, pero no se pudo actualizar la lista.")
     fireEvent.click(reintentar)
     expect(await screen.findByRole("button", { name: "Activar Web" })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Nuevo pilar")))
+  })
+
+  it("si no se guardó y además falla la relectura, no dice que se guardó", async () => {
+    await montar()
+    vi.mocked(updatePilar).mockRejectedValueOnce(new ApiError(500, "No se pudo"))
+    vi.mocked(listPilares).mockRejectedValueOnce(new ApiError(500, "Error"))
+    fireEvent.click(screen.getByRole("button", { name: "Desactivar Web" }))
+    await screen.findByRole("button", { name: "Reintentar" })
+    expect(toast.error).toHaveBeenCalledWith("No se pudo")
+    expect(toast.warning).not.toHaveBeenCalled()
   })
 
   it("si reordenar falla a la mitad, avisa y muestra lo que quedó en el servidor", async () => {

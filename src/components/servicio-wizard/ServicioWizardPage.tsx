@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -91,6 +91,8 @@ export function ServicioWizardPage() {
   // Solo se exige un pilar si hay alguno activo para elegir.
   const hayPilares = usePilares().activos.length > 0
   const [precioTexto, setPrecioTexto] = useState<string | null>(null)
+  // Lo escrito antes de pasar a «Por unidad», para devolverlo al salir.
+  const precioAntesDeUnidadRef = useRef<string | null>(null)
   // La unidad tal como está guardada: si la tenía y se borra, hay que mandar `null`.
   const [teniaUnidad, setTeniaUnidad] = useState(false)
   const conContifico = useModulo("contifico")
@@ -113,6 +115,7 @@ export function ServicioWizardPage() {
       setDefaults(general)
       setCategorias(categoriasRows)
       setPrecioTexto(null)
+      precioAntesDeUnidadRef.current = null
       setTeniaUnidad(Boolean(existing?.unidad))
       setPilarGuardado(existing?.pilar ?? null)
       setDraft(
@@ -200,6 +203,21 @@ export function ServicioWizardPage() {
     }
   }
 
+  /** El precio escrito, si permite guardar; `undefined` si no, ya avisado. */
+  function precioValidado(): number | null | undefined {
+    const precio = precioBase()
+    if (precio === undefined) {
+      toast.error(mensajeMonto(precioTexto ?? "") ?? "El precio no puede ser negativo.")
+      return undefined
+    }
+    const problema = errorUnidad(current, precio)
+    if (problema) {
+      toast.error(problema)
+      return undefined
+    }
+    return precio
+  }
+
   async function saveDraft() {
     if (archivado) {
       toast.error("No se puede editar un servicio archivado.")
@@ -213,14 +231,8 @@ export function ServicioWizardPage() {
       toast.error("El pilar es obligatorio en servicios nuevos.")
       return null
     }
-    const precio = precioBase()
+    const precio = precioValidado()
     if (precio === undefined) {
-      toast.error(mensajeMonto(precioTexto ?? "") ?? "El precio no puede ser negativo.")
-      return null
-    }
-    const problema = errorUnidad(current, precio)
-    if (problema) {
-      toast.error(problema)
       return null
     }
     setSaving(true)
@@ -228,6 +240,7 @@ export function ServicioWizardPage() {
       const saved = await upsertServicio(payload(precio))
       setDraft(saved)
       setPrecioTexto(null)
+      precioAntesDeUnidadRef.current = null
       setTeniaUnidad(Boolean(saved.unidad))
       setPilarGuardado(saved.pilar)
       if (!id) {
@@ -289,6 +302,10 @@ export function ServicioWizardPage() {
   }
 
   function siguiente() {
+    // Por unidad, lo que falte se avisa en el paso donde se escribe y no al guardar.
+    if (paso === 2 && current.modelo_cobro === "por_unidad" && precioValidado() === undefined) {
+      return
+    }
     const next = visibles[indice + 1]
     if (next) {
       setPaso(next)
@@ -334,7 +351,7 @@ export function ServicioWizardPage() {
       />
 
       <ol className="mb-8 flex flex-wrap gap-2 text-kicker">
-        {visibles.map((item) => (
+        {visibles.map((item, posicion) => (
           <li key={item}>
             <button
               type="button"
@@ -345,7 +362,7 @@ export function ServicioWizardPage() {
                   : "rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
               }
             >
-              {item}. {tituloPaso(item, conProveedores, current.modelo_cobro)}
+              {posicion + 1}. {tituloPaso(item, conProveedores, current.modelo_cobro)}
             </button>
           </li>
         ))}
@@ -362,7 +379,13 @@ export function ServicioWizardPage() {
         />
       ) : null}
       {paso === 2 ? (
-        <PasoModeloCobro draft={draft} setDraft={update} precioTexto={precioTexto} setPrecioTexto={setPrecioTexto} />
+        <PasoModeloCobro
+          draft={draft}
+          setDraft={update}
+          precioTexto={precioTexto}
+          setPrecioTexto={setPrecioTexto}
+          precioAntesDeUnidadRef={precioAntesDeUnidadRef}
+        />
       ) : null}
       {paso === 3 ? (
         <PasoEquipoCosteo

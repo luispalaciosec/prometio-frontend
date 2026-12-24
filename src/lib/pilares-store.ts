@@ -17,6 +17,8 @@ let generacion = 0
 const oyentes = new Set<() => void>()
 /** Claves desconocidas por las que ya se volvió a leer: una vez cada una, nunca un bucle. */
 const releidas = new Set<string>()
+/** Generación de la relectura en vuelo por claves desconocidas; -1 = ninguna. */
+let relectura = -1
 
 function publicar(siguiente: SnapshotPilares) {
   snapshot = siguiente
@@ -64,6 +66,11 @@ export function releerSiDesconocida(clave: string, pedir: () => Promise<Pilar[]>
   }
   releidas.add(clave)
   const mia = generacion
+  // La que ya está en vuelo sirve para todas.
+  if (relectura === mia) {
+    return
+  }
+  relectura = mia
   // Aplazado porque se llama mientras se pinta. Si falla, queda la lista que ya había.
   void Promise.resolve()
     .then(async () => {
@@ -76,6 +83,11 @@ export function releerSiDesconocida(clave: string, pedir: () => Promise<Pilar[]>
       }
     })
     .catch(() => {})
+    .finally(() => {
+      if (relectura === mia) {
+        relectura = -1
+      }
+    })
 }
 
 /** Pide la lista una sola vez; una respuesta de antes de un cambio o reinicio se descarta. */

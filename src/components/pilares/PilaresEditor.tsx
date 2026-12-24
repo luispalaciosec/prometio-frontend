@@ -34,6 +34,8 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
   const botones = useRef(new Map<string, HTMLButtonElement>())
   /** El botón que debe recibir el foco cuando la lista se vuelva a pintar. */
   const foco = useRef<string | null>(null)
+  /** Tras «Reintentar», cuando la lista vuelva, el foco va a «Nuevo pilar». */
+  const enfocarNuevo = useRef(false)
   // Sin id (backend o base anteriores) cualquier cambio fallaría: solo lectura.
   const puedeEditar = editable && pilares.every((p) => p.id != null)
 
@@ -43,6 +45,13 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
       foco.current = null
     }
   }, [pilares, editando, ocupado])
+
+  useEffect(() => {
+    if (enfocarNuevo.current && !cargando && !fallo) {
+      enfocarNuevo.current = false
+      document.getElementById("pilar-nuevo")?.focus()
+    }
+  }, [cargando, fallo])
 
   const conRef = (clave: string) => (el: HTMLButtonElement | null) => {
     if (el) {
@@ -67,6 +76,9 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
     } catch {
       // Editar sobre la lista vieja pisaría lo recién guardado: queda el aviso con «Reintentar».
       invalidarPilares()
+      if (bien) {
+        toast.warning("Se guardó, pero no se pudo actualizar la lista.")
+      }
     }
     setOcupado(false)
     return bien
@@ -139,7 +151,12 @@ export function PilaresEditor({ editable }: { editable: boolean }) {
         </p>
       </div>
       {fallo ? (
-        <AvisoPilares onReintentar={reintentar} />
+        <AvisoPilares
+          onReintentar={() => {
+            enfocarNuevo.current = true
+            reintentar()
+          }}
+        />
       ) : cargando ? (
         <TableSkeleton />
       ) : (

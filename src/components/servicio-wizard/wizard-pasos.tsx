@@ -245,9 +245,11 @@ export function PasoModeloCobro({
   setDraft,
   precioTexto,
   setPrecioTexto,
+  precioAntesDeUnidadRef,
 }: {
   draft: Servicio
   setDraft: SetDraft
+  precioAntesDeUnidadRef: { current: string | null }
 } & PrecioEscrito) {
   const { nombre_impuesto: impuesto } = useRegional()
   return (
@@ -255,9 +257,12 @@ export function PasoModeloCobro({
       <RadioGroup
         value={draft.modelo_cobro}
         onValueChange={(value) => {
-          // Un precio por unidad sin guardar no es el precio de catálogo de otro modelo de cobro.
-          if (draft.modelo_cobro === "por_unidad" && value !== "por_unidad") {
-            setPrecioTexto(null)
+          // Un precio por unidad sin guardar no es el precio de catálogo de otro modelo de cobro:
+          // al salir vuelve lo que había escrito antes de entrar.
+          if (value === "por_unidad" && draft.modelo_cobro !== "por_unidad") {
+            precioAntesDeUnidadRef.current = precioTexto
+          } else if (draft.modelo_cobro === "por_unidad" && value !== "por_unidad") {
+            setPrecioTexto(precioAntesDeUnidadRef.current)
           }
           setDraft((prev) => ({ ...prev, modelo_cobro: value as ModeloCobro }))
         }}
