@@ -100,6 +100,19 @@ export type SugerirLineasResponse = {
 
 export type PreviewAprobacion = {
   requiere_aprobacion: boolean
+  /** `descuento_proveedor`, `comision_reducida`, `descuento_catalogo`. Un backend anterior no lo manda. */
+  motivos?: string[]
+}
+
+const MOTIVOS_APROBACION: Record<string, string> = {
+  descuento_proveedor: "el descuento de una línea con costo pasa del límite",
+  comision_reducida: "la comisión de una línea es menor que la mínima",
+  descuento_catalogo: "el precio de una línea está por debajo del catálogo en más del límite",
+}
+
+/** Los motivos conocidos en una frase; `null` si no hay ninguno. */
+export function explicarMotivosAprobacion(motivos: string[]): string | null {
+  return motivos.map((motivo) => MOTIVOS_APROBACION[motivo]).filter(Boolean).join("; ") || null
 }
 
 /** Cotización ganada ofrecida como punto de partida (`GET /cotizaciones/plantillas`). Sin costos ni márgenes. */

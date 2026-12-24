@@ -1,0 +1,231 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import type { ComponentProps } from "react"
+import { toast } from "sonner"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { CotizacionConstructor } from "@/components/pipeline/CotizacionConstructor"
+import { ApiError } from "@/lib/api-client"
+import {
+  createLinea,
+  deleteLineaCosto,
+  getPreviewAprobacion,
+  sugerirLineasCotizacion,
+  updateLinea,
+} from "@/lib/api/cotizacion"
+import { apagarModulos, sinConfigurarModulos } from "@/test/modulos"
+import { sinRegional } from "@/test/regional"
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), message: vi.fn(), warning: vi.fn() },
+}))
+vi.mock("@/components/pipeline/DocumentoAlcanceSection", () => ({ DocumentoAlcanceSection: () => null }))
+vi.mock("@/lib/config-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/config-api")>()),
+  getConfiguracionGeneral: vi.fn().mockResolvedValue(null),
+  getSugerenciaPrecio: vi.fn().mockRejectedValue(new Error("sin historial")),
+}))
+vi.mock("@/lib/api/cotizacion", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/cotizacion")>()),
+  getPreviewAprobacion: vi.fn(),
+  updateLinea: vi.fn(),
+  createLinea: vi.fn(),
+  deleteLineaCosto: vi.fn(),
+  sugerirLineasCotizacion: vi.fn(),
+}))
+
+type Props = ComponentProps<typeof CotizacionConstructor>
+
+const SERVICIOS = [
+  {
+    id: "s2",
+    nombre: "Licencia CRM",
+    estado: "activo",
+    modelo_cobro: "por_unidad",
+    precio_base_cliente: 50,
+    unidad: "licencia",
+    unidad_plural: "licencias",
+    config_fee: null,
+  },
+] as unknown as Props["servicios"]
+const LINEA = {
+  id: "l1",
+  cotizacion_id: "cot1",
+  servicio_id: "s2",
+  proveedor_id: null,
+  costo_proveedor: null,
+  costos: [],
+  margen_pct: null,
+  comision_agencia_pct: null,
+  cantidad: 3,
+  descripcion: null,
+  categoria_servicio_id: null,
+  precio_base_cliente_aplicado: null,
+  precio_venta_base_manual: null,
+  justificacion_precio: null,
+  precio_venta_base: 50,
+  subtotal_con_comision: 50,
+  total_linea: 57.5,
+}
+const CON_COSTO = {
+  ...LINEA,
+  proveedor_id: "prov1",
+  costo_proveedor: 200,
+  margen_pct: 30,
+  comision_agencia_pct: 13,
+}
+const COSTOS = [
+  { id: "c1", linea_cotizacion_id: "l1", proveedor_id: "prov1", proveedor_nombre: "Imprenta", descripcion: null, monto: 200 },
+]
+
+function montar(linea: object, estado = "borrador") {
+  const onChange = vi.fn().mockResolvedValue(undefined)
+  const props = (l: object) =>
+    ({
+      cotizacion: { id: "cot1", numero: "COT-1", estado, requiere_aprobacion: false, lineas: [l] },
+      perfil: { id: "p1", equipo: "ventas", rol_ventas: "vendedor" },
+      ejecutivoId: "p1",
+      servicios: SERVICIOS,
+      proveedores: [],
+      categorias: [],
+      config: { tasa_impuesto_pct: 15, umbral_descuento_aprobacion_pct: 10 },
+      onChange,
+    }) as unknown as Props
+  const { rerender } = render(<CotizacionConstructor {...props(linea)} />)
+  return { onChange, cambiar: (l: object) => rerender(<CotizacionConstructor {...props(l)} />) }
+}
+const pulsar = (nombre: string) => fireEvent.click(screen.getByRole("button", { name: nombre }))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  sinConfigurarModulos()
+  sinRegional()
+  vi.mocked(getPreviewAprobacion).mockResolvedValue({ requiere_aprobacion: false })
+})
+
+describe("CotizacionConstructor: cantidad con unidad", () => {
+  it.each(["borrador", "enviada"])("la muestra en una cotización %s", async (estado) => {
+    montar({ ...LINEA, unidad: "licencia", unidad_plural: "licencias" }, estado)
+    expect(await screen.findByText(/cantidad 3 licencias · \$150,00/)).toBeTruthy()
+  })
+
+  it("sin unidad se ve igual que hoy", async () => {
+    montar({ ...LINEA, cantidad: 1200 }, "enviada")
+    expect((await screen.findByText(/cantidad/)).textContent).toBe("Sin proveedor · cantidad 1200 · $60.000,00")
+  })
+})
+
+describe("CotizacionConstructor: insignia de aprobación", () => {
+  it("explica los motivos en texto", async () => {
+    vi.mocked(getPreviewAprobacion).mockResolvedValue({
+      requiere_aprobacion: true,
+      motivos: ["comision_reducida", "descuento_catalogo", "otro_nuevo"],
+    })
+    montar(LINEA)
+    expect(await screen.findByText("Pedirá aprobación al enviar")).toBeTruthy()
+    const texto = screen.getByText(/^Motivo de la aprobación/).textContent ?? ""
+    expect(texto).toMatch(/comisión/)
+    expect(texto).toMatch(/catálogo/)
+    expect(texto).not.toMatch(/otro_nuevo/)
+  })
+
+  it("sin el campo se ve como hoy", async () => {
+    vi.mocked(getPreviewAprobacion).mockResolvedValue({ requiere_aprobacion: true })
+    montar(LINEA)
+    expect(await screen.findByText("Pedirá aprobación al enviar")).toBeTruthy()
+    expect(screen.queryByText(/^Motivo de la aprobación/)).toBeNull()
+  })
+
+  it("se vuelve a consultar cuando cambia el precio de una línea", async () => {
+    const { cambiar } = montar(LINEA)
+    await screen.findByText("Sin aprobación por descuento")
+    vi.mocked(getPreviewAprobacion).mockResolvedValue({ requiere_aprobacion: true })
+    cambiar({ ...LINEA, precio_venta_base_manual: 10 })
+    expect(await screen.findByText("Pedirá aprobación al enviar")).toBeTruthy()
+  })
+})
+
+describe("CotizacionConstructor: guardar una línea con costo", () => {
+  it("encendido manda costo y proveedor como hoy", async () => {
+    montar(CON_COSTO)
+    pulsar("Editar")
+    pulsar("Guardar")
+    await waitFor(() => expect(updateLinea).toHaveBeenCalled())
+    expect(vi.mocked(updateLinea).mock.calls[0][0]).toMatchObject({ proveedor_id: "prov1", costo_proveedor: 200 })
+  })
+
+  it("apagado no manda ni costo ni proveedor", async () => {
+    apagarModulos("proveedores")
+    montar(CON_COSTO)
+    pulsar("Editar")
+    pulsar("Guardar")
+    await waitFor(() => expect(updateLinea).toHaveBeenCalled())
+    const enviado = vi.mocked(updateLinea).mock.calls[0][0]
+    expect(enviado).not.toHaveProperty("proveedor_id")
+    expect(enviado).not.toHaveProperty("costo_proveedor")
+    expect(enviado).toMatchObject({ margen_pct: 30, comision_agencia_pct: 13, cantidad: 3 })
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("al quitar el último costo muestra el mensaje del servidor", async () => {
+    apagarModulos("proveedores")
+    const detalle =
+      "Esta línea se quedaría sin precio. Elimínala y agrégala de nuevo con un precio directo."
+    vi.mocked(deleteLineaCosto).mockRejectedValue(new ApiError(422, detalle))
+    montar({ ...CON_COSTO, costos: COSTOS })
+    pulsar("Eliminar costo")
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detalle))
+  })
+})
+
+describe("CotizacionConstructor con Proveedores apagado", () => {
+  beforeEach(() => apagarModulos("proveedores"))
+
+  it("una línea sin costo dice «Precio directo»", async () => {
+    montar({ ...LINEA, cantidad: 2 })
+    expect((await screen.findByText(/cantidad 2/)).textContent).toMatch(/^Precio directo/)
+    expect(document.body.textContent).not.toMatch(/proveedor/i)
+  })
+
+  it("el asistente muestra la unidad, no habla de proveedor y agrega directo", async () => {
+    vi.mocked(sugerirLineasCotizacion).mockResolvedValue({
+      sugerencias: [
+        {
+          servicio_id: "s2",
+          servicio_nombre_sugerido: "Licencia CRM",
+          cantidad: 4,
+          descripcion: "Para ventas",
+          requiere_proveedor: true,
+          motivo: "Lo pidió",
+        },
+      ],
+    })
+    vi.mocked(createLinea).mockResolvedValue({} as never)
+    montar(LINEA)
+    fireEvent.change(screen.getByLabelText("Pedido del cliente"), { target: { value: "licencias" } })
+    pulsar("Sugerir líneas")
+    expect((await screen.findByText(/Lo pidió/)).textContent).toBe("Cantidad 4 licencias · Lo pidió")
+    expect(document.body.textContent).not.toMatch(/proveedor/i)
+    pulsar("Agregar esta línea")
+    await waitFor(() => expect(createLinea).toHaveBeenCalled())
+  })
+})
+
+it("el asistente encendido sigue diciendo si va con proveedor", async () => {
+  vi.mocked(sugerirLineasCotizacion).mockResolvedValue({
+    sugerencias: [
+      {
+        servicio_id: null,
+        servicio_nombre_sugerido: "Impresión",
+        cantidad: 2,
+        descripcion: "Volantes",
+        requiere_proveedor: true,
+        motivo: "Externo",
+      },
+    ],
+  })
+  montar(LINEA)
+  fireEvent.change(screen.getByLabelText("Pedido del cliente"), { target: { value: "volantes" } })
+  pulsar("Sugerir líneas")
+  expect((await screen.findByText(/Externo/)).textContent).toBe("Cantidad 2 · con proveedor · Externo")
+  expect(screen.getByRole("button", { name: "Revisar en formulario" })).toBeTruthy()
+})

@@ -8,12 +8,17 @@ export function CategoriaServicioPicker({
   onChange,
   disabled,
   obligatorio = true,
+  id,
+  mensaje,
 }: {
   categorias: CategoriaServicio[]
   value: string | null
   onChange: (id: string | null) => void
   disabled?: boolean
   obligatorio?: boolean
+  /** Con `id`, el grupo puede recibir el foco al enviar con error. */
+  id?: string
+  mensaje?: string
 }) {
   if (categorias.length === 0) {
     return (
@@ -31,7 +36,14 @@ export function CategoriaServicioPicker({
           ? "Clasifica el ítem para reportes y mix comercial."
           : "Categoría comercial del ítem."}
       </p>
-      <div role="group" aria-label="Categoría" className="flex flex-wrap gap-2">
+      <div
+        id={id}
+        tabIndex={id ? -1 : undefined}
+        role="group"
+        aria-label="Categoría"
+        aria-describedby={id && mensaje ? `${id}-error` : undefined}
+        className="flex flex-wrap gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+      >
         {categorias.map((row) => {
           const activo = value === row.id
           return (
@@ -53,6 +65,11 @@ export function CategoriaServicioPicker({
           )
         })}
       </div>
+      {id && mensaje ? (
+        <p id={`${id}-error`} className="text-kicker text-destructive">
+          {mensaje}
+        </p>
+      ) : null}
     </div>
   )
 }

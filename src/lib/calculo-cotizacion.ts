@@ -1,3 +1,4 @@
+import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type { CalculoLinea } from "@/types/linea-cotizacion"
 
 /** Espejo de prometio-backend/app/core/calculo.py */
@@ -39,6 +40,23 @@ export function precioDirectoServicio(servicio: {
     return servicio.config_fee?.monto ?? null
   }
   return null
+}
+
+/**
+ * Porcentaje bajo el catálogo cuando ese descuento pedirá aprobación; `null` si no la pide. Espejo de la condición
+ * `descuento_catalogo` del backend: control encendido, catálogo mayor que 0 y descuento mayor que el umbral (justo
+ * en el umbral no la pide). Se redondea a 6 decimales para que el resto binario no cruce el umbral.
+ */
+export function descuentoQuePideAprobacion(
+  precio: number | null,
+  precioCatalogo: number | null,
+  config: ConfiguracionGeneral | null,
+): number | null {
+  if (!config?.aprobar_descuento_directo || precio == null || precioCatalogo == null || precioCatalogo <= 0) {
+    return null
+  }
+  const descuento = Math.round(((precioCatalogo - precio) / precioCatalogo) * 100 * 1e6) / 1e6
+  return descuento > config.umbral_descuento_aprobacion_pct ? descuento : null
 }
 
 /** Vacío → null (cambia de camino si es costo_proveedor). "0" → 0. */
