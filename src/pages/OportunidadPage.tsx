@@ -6,11 +6,13 @@ import { OportunidadSkeleton } from "@/components/skeleton"
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
 import { CotizacionesSection } from "@/components/pipeline/CotizacionesSection"
 import { LeadScoreDesglosePanel } from "@/components/pipeline/LeadScoreDesglosePanel"
+import { MoverAMenu } from "@/components/pipeline/MoverAMenu"
 import { OportunidadDetalle } from "@/components/pipeline/OportunidadDetalle"
 import { OportunidadRecorridoEtapas } from "@/components/pipeline/OportunidadRecorridoEtapas"
 import { OportunidadEditarDialog } from "@/components/pipeline/OportunidadEditarDialog"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
+import { useMoverOportunidad } from "@/hooks/use-mover-oportunidad"
 import { ApiError } from "@/lib/api-client"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
@@ -22,6 +24,7 @@ import {
   reactivarOportunidad,
   updateOportunidad,
 } from "@/lib/api/oportunidad"
+import { listCamposOportunidad } from "@/lib/api/requisitos"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import {
   listCategoriasServicio,
@@ -42,7 +45,9 @@ import type { Empresa } from "@/types/empresa"
 import type { OportunidadKanban, OportunidadUpdate } from "@/types/oportunidad"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Servicio } from "@/types/servicio"
+import type { CausaPerdida } from "@/types/causa-perdida"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
+import type { CampoOportunidad } from "@/types/requisitos"
 
 type LoadState =
   | { status: "loading" }
@@ -52,12 +57,11 @@ type LoadState =
   | {
       status: "ok"
       oportunidad: OportunidadKanban
-      etapaNombre: string
       etapas: EtapaPipeline[]
       servicios: { id: string; nombre: string }[]
       catalogoServicios: Servicio[]
-      causaPrincipal: string | null
-      causaSecundaria: string | null
+      causas: CausaPerdida[]
+      campos: CampoOportunidad[]
     }
 
 export function OportunidadPage() {
@@ -73,6 +77,20 @@ export function OportunidadPage() {
   const [contactos, setContactos] = useState<Contacto[]>([])
   const [empresas, setEmpresas] = useState<Empresa[]>([])
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
+  // Sube al mover: la ficha, el recorrido y las actividades se piden de nuevo.
+  const [version, setVersion] = useState(0)
+  const ficha = state.status === "ok" ? state : null
+  const { mover, dialogos } = useMoverOportunidad({
+    perfil,
+    etapas: ficha?.etapas ?? [],
+    causas: ficha?.causas ?? [],
+    categorias,
+    onMovida: async (oportunidad) => {
+      setState((prev) => (prev.status === "ok" ? { ...prev, oportunidad } : prev))
+      setVersion((v) => v + 1)
+    },
+    onRecargar: async () => setVersion((v) => v + 1),
+  })
 
   useEffect(() => {
     if (!id || !perfil) {
@@ -81,22 +99,22 @@ export function OportunidadPage() {
     let cancelled = false
     void (async () => {
       try {
-        const [oportunidad, etapas, servicios, causas, cats] = await Promise.all([
+        const [oportunidad, etapas, servicios, causas, cats, campos] = await Promise.all([
           getOportunidad(id, perfil),
           listEtapasPipeline({ archivadas: true }),
           listServicios(),
           listCausasPerdida(),
           listCategoriasServicio(),
+          // Sin ellos la ficha sirve igual.
+          listCamposOportunidad().catch(() => []),
         ])
         if (cancelled) {
           return
         }
-        const etapaNombre = nombreEtapa(etapas, oportunidad.etapa)
         setCategorias(cats)
         setState({
           status: "ok",
           oportunidad,
-          etapaNombre,
           etapas,
           servicios: oportunidad.servicios_ids.map((servicioId) => ({
             id: servicioId,
@@ -105,12 +123,8 @@ export function OportunidadPage() {
               servicioId,
           })),
           catalogoServicios: servicios,
-          causaPrincipal:
-            causas.find((causa) => causa.id === oportunidad.causa_perdida_principal_id)
-              ?.nombre ?? null,
-          causaSecundaria:
-            causas.find((causa) => causa.id === oportunidad.causa_perdida_secundaria_id)
-              ?.nombre ?? null,
+          causas,
+          campos,
         })
       } catch (error) {
         if (cancelled) {
@@ -124,16 +138,18 @@ export function OportunidadPage() {
           setState({ status: "fuera_de_alcance" })
           return
         }
-        setState({
-          status: "error",
-          message: error instanceof Error ? error.message : "No se pudo cargar.",
-        })
+        // Recargar después de mover no reemplaza la ficha que ya se ve.
+        setState((prev) =>
+          prev.status === "ok" && prev.oportunidad.id === id
+            ? prev
+            : { status: "error", message: error instanceof Error ? error.message : "No se pudo cargar." },
+        )
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [id, perfil])
+  }, [id, perfil, version])
 
   if (!id) {
     return <OportunidadError title="Oportunidad no encontrada" />
@@ -240,6 +256,8 @@ export function OportunidadPage() {
     }
   }
 
+  const nombreCausa = (causaId: string | null) =>
+    state.causas.find((causa) => causa.id === causaId)?.nombre ?? null
   const nombreLibre = oportunidadNombreLibre(state.oportunidad.nombre)
 
   return (
@@ -266,6 +284,19 @@ export function OportunidadPage() {
             <Button type="button" onClick={() => void abrirEdicion()}>
               Editar
             </Button>
+            {state.oportunidad.activo ? (
+              <MoverAMenu
+                id={state.oportunidad.id}
+                etapaActual={state.oportunidad.etapa}
+                etapas={state.etapas}
+                onMover={(etapa) => void mover(state.oportunidad, etapa, true)}
+                trigger={
+                  <Button type="button" variant="outline">
+                    Mover a…
+                  </Button>
+                }
+              />
+            ) : null}
             {perfil && puedeVerEquipo(perfil) ? (
               <Button
                 type="button"
@@ -284,13 +315,14 @@ export function OportunidadPage() {
       />
       <OportunidadDetalle
         oportunidad={state.oportunidad}
-        etapaNombre={state.etapaNombre}
+        etapaNombre={nombreEtapa(state.etapas, state.oportunidad.etapa)}
         seAvanzaCuando={
           state.etapas.find((etapa) => etapa.codigo === state.oportunidad.etapa)?.se_avanza_cuando
         }
+        campos={state.campos}
         servicios={state.servicios}
-        causaPrincipal={state.causaPrincipal}
-        causaSecundaria={state.causaSecundaria}
+        causaPrincipal={nombreCausa(state.oportunidad.causa_perdida_principal_id)}
+        causaSecundaria={nombreCausa(state.oportunidad.causa_perdida_secundaria_id)}
         puedeAjustarProbabilidad={
           perfil != null && (puedeVerEquipo(perfil) || state.oportunidad.ejecutivo_id === perfil.id)
         }
@@ -316,11 +348,13 @@ export function OportunidadPage() {
         contactos={contactos}
         empresas={empresas}
         categorias={categorias}
+        campos={state.campos}
         onConfirm={(input) => void guardar(input)}
         onCancel={() => setEditarOpen(false)}
       />
       <div className="mt-8">
         <ActividadesSection
+          key={version}
           oportunidadId={state.oportunidad.id}
           contactoId={state.oportunidad.contacto.id}
         />
@@ -328,6 +362,7 @@ export function OportunidadPage() {
       <div className="mt-8">
         <CotizacionesSection oportunidadId={state.oportunidad.id} />
       </div>
+      {dialogos}
     </>
   )
 }

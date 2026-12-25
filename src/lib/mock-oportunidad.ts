@@ -179,6 +179,7 @@ function row(
     fecha_ultima_actividad: extra?.fecha_ultima_actividad ?? null,
     activo: extra?.activo ?? true,
     lead_score: extra?.lead_score ?? 55,
+    propiedades_custom: {},
     lead_score_desglose: extra?.lead_score_desglose ?? {
       ...DESGLOSE_VACIO,
       frescura: 25,

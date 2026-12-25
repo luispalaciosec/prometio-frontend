@@ -4,14 +4,10 @@ import { MoreHorizontal } from "lucide-react"
 
 import { AlertaEstadoBadge } from "@/components/alertas/AlertaEstadoBadge"
 import { LeadScoreBadge } from "@/components/pipeline/LeadScoreBadge"
+import { MoverAMenu } from "@/components/pipeline/MoverAMenu"
 import { OportunidadValor } from "@/components/pipeline/OportunidadValor"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import {
   diasSinActividad,
   oportunidadNombreLibre,
@@ -20,16 +16,21 @@ import {
 } from "@/lib/oportunidad-presentacion"
 import { cn } from "@/lib/utils"
 import type { EstadoAlerta } from "@/types/alerta"
+import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { OportunidadKanban } from "@/types/oportunidad"
 
 export function OportunidadCard({
   oportunidad,
+  etapas,
+  onMover,
   estadoAlerta,
   mostrarEjecutivo,
   onReasignar,
   onAbrir,
 }: {
   oportunidad: OportunidadKanban
+  etapas: EtapaPipeline[]
+  onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
   estadoAlerta?: EstadoAlerta
   /** Solo con «Todo el equipo»: un vendedor ve únicamente lo suyo. */
   mostrarEjecutivo: boolean
@@ -86,22 +87,30 @@ export function OportunidadCard({
           <p className="truncate text-kicker text-muted-foreground">{oportunidad.ejecutivo.nombre_completo}</p>
         ) : null}
       </div>
-      {onReasignar ? (
-        <div className="absolute top-2 right-1" onPointerDown={(event) => event.stopPropagation()}>
-          {/* No modal: "Reasignar" abre un diálogo al cerrarse el menú (ver PipelineLista). */}
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="xs" aria-label="Acciones de la oportunidad">
-                <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => onAbrir(oportunidad.id)}>Abrir</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onReasignar(oportunidad.id)}>Reasignar</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ) : null}
+      <div className="absolute top-2 right-1" onPointerDown={(event) => event.stopPropagation()}>
+        <MoverAMenu
+          id={oportunidad.id}
+          etapaActual={oportunidad.etapa}
+          etapas={etapas}
+          onMover={(etapa) => onMover(oportunidad.id, etapa, true)}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="relative after:absolute after:-inset-2"
+              aria-label={`Acciones de ${nombreLibre ?? oportunidad.contacto.nombre_completo}`}
+            >
+              <MoreHorizontal className="size-4" strokeWidth={1.75} aria-hidden />
+            </Button>
+          }
+        >
+          <DropdownMenuItem onSelect={() => onAbrir(oportunidad.id)}>Abrir</DropdownMenuItem>
+          {onReasignar ? (
+            <DropdownMenuItem onSelect={() => onReasignar(oportunidad.id)}>Reasignar</DropdownMenuItem>
+          ) : null}
+        </MoverAMenu>
+      </div>
     </article>
   )
 }

@@ -30,6 +30,10 @@ vi.mock("@/lib/api/oportunidad", async (importOriginal) => ({
   listOportunidades: vi.fn(),
   moverOportunidad: vi.fn(),
 }))
+vi.mock("@/lib/api/requisitos", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/requisitos")>()),
+  getRequisitos: vi.fn(async () => null),
+}))
 vi.mock("@/lib/api/alerta", () => ({ listAlertas: vi.fn() }))
 vi.mock("@/lib/api/perfiles", () => ({ listPerfilesElegiblesEjecutivo: vi.fn() }))
 vi.mock("@/lib/config-api", async (importOriginal) => ({
@@ -75,6 +79,7 @@ describe("PipelinePage con etapas de la empresa", () => {
     vi.mocked(listCausasPerdida).mockResolvedValue([])
     vi.mocked(listPerfilesElegiblesEjecutivo).mockResolvedValue([])
     vi.mocked(listAlertas).mockResolvedValue([])
+    vi.mocked(moverOportunidad).mockResolvedValue(oportunidad)
     localStorage.setItem("prometio-pipeline-vista", "tablero")
     vi.mocked(listOportunidades).mockResolvedValue([oportunidad])
     useAuthStore.setState({

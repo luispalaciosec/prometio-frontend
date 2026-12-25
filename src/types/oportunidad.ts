@@ -1,4 +1,5 @@
 import type { EtapaPipelineCodigo } from "./etapa-pipeline"
+import type { PropiedadesCustom } from "./requisitos"
 
 export type LeadScoreDesglose = {
   frescura: number
@@ -34,6 +35,8 @@ export type Oportunidad = {
   created_at: string
   lead_score: number
   lead_score_desglose: LeadScoreDesglose
+  /** Campos propios de la empresa, por clave. */
+  propiedades_custom: PropiedadesCustom
 }
 
 /** Fila de tablero: mismos campos de `oportunidad` más nombres ya resueltos. */
@@ -63,4 +66,6 @@ export type OportunidadUpdate = {
   categoria_interes_id?: string | null
   /** 0–100. Ajuste manual dentro de la etapa: el próximo cambio de etapa lo vuelve al default. */
   probabilidad_cierre?: number
+  /** Solo las claves que cambian. */
+  propiedades_custom?: PropiedadesCustom
 }

@@ -40,7 +40,6 @@ const oportunidad = (id: string, codigo: string) =>
   }) as unknown as OportunidadKanban
 
 const onMover = vi.fn()
-const onPedirCierrePerdido = vi.fn()
 
 function montar(etapas: EtapaPipeline[], items: OportunidadKanban[]) {
   render(
@@ -48,7 +47,6 @@ function montar(etapas: EtapaPipeline[], items: OportunidadKanban[]) {
       etapas={etapas}
       items={items}
       onMover={onMover}
-      onPedirCierrePerdido={onPedirCierrePerdido}
       onAbrir={vi.fn()}
       mostrarEjecutivo={false}
       onVerCerradas={vi.fn()}
@@ -72,12 +70,12 @@ describe("PipelineBoard con etapas de la empresa", () => {
     montar(propias, [oportunidad("o1", "detectado"), oportunidad("o2", "demo_hecha")])
     soltar("o1", "demo_hecha")
     soltar("o1", "o2")
+    soltar("o1", "cierre_perdido")
     expect(onMover.mock.calls).toEqual([
       ["o1", "demo_hecha"],
       ["o1", "demo_hecha"],
+      ["o1", "cierre_perdido"],
     ])
-    soltar("o1", "cierre_perdido")
-    expect(onPedirCierrePerdido).toHaveBeenCalledWith("o1")
   })
 
   it("no mueve a un destino que no está entre las etapas recibidas", () => {

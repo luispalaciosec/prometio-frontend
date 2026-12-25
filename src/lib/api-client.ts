@@ -1,12 +1,15 @@
 import { toast } from "sonner"
 
 import { useAuthStore } from "@/store/auth-store"
+import type { Faltante } from "@/types/requisitos"
 
 export class ApiError extends Error {
   status: number
   detail: string
   /** Segundos de espera que pidió el backend (429 con Retry-After). */
   retryAfter: number | null
+  /** 422 al mover una oportunidad: lo que impide el cambio de etapa. */
+  faltantes?: Faltante[]
 
   /**
    * `detail` es siempre el texto del backend (hay pantallas que lo parsean, p. ej. el cooldown
@@ -58,8 +61,11 @@ function cerrarSesionDesactivada(detail: string) {
 
 async function errorDeRespuesta(response: Response): Promise<ApiError> {
   let detail = response.statusText
+  let faltantes: Faltante[] | undefined
   try {
-    detail = leerDetail(await response.json())
+    const body: unknown = await response.json()
+    detail = leerDetail(body)
+    faltantes = leerFaltantes(body)
   } catch {
     /* cuerpo no JSON */
   }
@@ -77,7 +83,15 @@ async function errorDeRespuesta(response: Response): Promise<ApiError> {
   if (response.status === 403 && /cuenta est[aá] desactivada/i.test(detail)) {
     cerrarSesionDesactivada(detail)
   }
-  return new ApiError(response.status, detail)
+  const error = new ApiError(response.status, detail)
+  error.faltantes = faltantes
+  return error
+}
+
+/** `detail: {mensaje, faltantes}`; el resto de los errores no lo trae. */
+function leerFaltantes(body: unknown): Faltante[] | undefined {
+  const faltantes = (body as { detail?: { faltantes?: unknown } } | null)?.detail?.faltantes
+  return Array.isArray(faltantes) ? (faltantes as Faltante[]) : undefined
 }
 
 export function apiBase(): string {
@@ -105,6 +119,9 @@ function leerDetail(body: unknown): string {
             : JSON.stringify(item),
         )
         .join(" ")
+    }
+    if (detail && typeof detail === "object" && "mensaje" in detail && typeof detail.mensaje === "string") {
+      return detail.mensaje
     }
   }
   return "No se pudo completar la petición."

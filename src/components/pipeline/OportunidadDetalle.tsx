@@ -1,11 +1,14 @@
+import { CamposPropiosDetalle } from "@/components/pipeline/CamposPropios"
 import { OportunidadValor } from "@/components/pipeline/OportunidadValor"
 import { ProbabilidadCierreCampo } from "@/components/pipeline/ProbabilidadCierreCampo"
 import type { OportunidadKanban } from "@/types/oportunidad"
+import type { CampoOportunidad } from "@/types/requisitos"
 
 export function OportunidadDetalle({
   oportunidad,
   etapaNombre,
   seAvanzaCuando,
+  campos = [],
   servicios,
   causaPrincipal,
   causaSecundaria,
@@ -16,6 +19,8 @@ export function OportunidadDetalle({
   etapaNombre: string
   /** Texto de su etapa actual, si la empresa lo definió. */
   seAvanzaCuando?: string | null
+  /** Campos propios de la empresa. */
+  campos?: CampoOportunidad[]
   servicios: { id: string; nombre: string }[]
   causaPrincipal: string | null
   causaSecundaria: string | null
@@ -56,6 +61,7 @@ export function OportunidadDetalle({
         label="Interés comercial"
         value={oportunidad.categoria_interes_nombre ?? "Sin clasificar"}
       />
+      <CamposPropiosDetalle campos={campos} valores={oportunidad.propiedades_custom ?? {}} />
       {servicios.length > 0 ? (
         <div className="flex flex-col gap-1 sm:col-span-2">
           <dt className="text-micro">Servicios (legado)</dt>

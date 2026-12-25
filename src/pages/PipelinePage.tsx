@@ -5,7 +5,6 @@ import { toast } from "sonner"
 import { EmptyState } from "@/components/empty-state"
 import { ExportarBoton } from "@/components/exportar/ExportarBoton"
 import { PipelineSkeleton } from "@/components/skeleton"
-import { CierrePerdidoDialog } from "@/components/pipeline/CierrePerdidoDialog"
 import { OportunidadAltaDialog } from "@/components/pipeline/OportunidadAltaDialog"
 import { PipelineBoard } from "@/components/pipeline/PipelineBoard"
 import { PipelineLista } from "@/components/pipeline/PipelineLista"
@@ -16,7 +15,6 @@ import {
 import { ReasignarOportunidadDialog } from "@/components/pipeline/ReasignarOportunidadDialog"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
-import { esConflicto } from "@/lib/api-client"
 import { listAlertas } from "@/lib/api/alerta"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
@@ -24,16 +22,17 @@ import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
 import {
   createOportunidad,
   listOportunidades,
-  moverOportunidad,
   puedeVerEquipo,
   reasignarOportunidad,
 } from "@/lib/api/oportunidad"
+import { useMoverOportunidad } from "@/hooks/use-mover-oportunidad"
 import {
   listCategoriasServicio,
   listCausasPerdida,
   listEtapasPipeline,
   listServicios,
 } from "@/lib/config-api"
+import { esCierre } from "@/lib/etapa-tono"
 import { coincideTexto } from "@/lib/lista-filtros"
 import { useAuthStore } from "@/store/auth-store"
 import type { EstadoAlerta } from "@/types/alerta"
@@ -100,9 +99,8 @@ export function PipelinePage() {
   }, [servicios])
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
   const [causas, setCausas] = useState<CausaPerdida[]>([])
-  const [items, setItems] = useState<OportunidadKanban[]>([])
+  const [cargadas, setCargadas] = useState<OportunidadKanban[]>([])
   const [alertasPorId, setAlertasPorId] = useState<Map<string, EstadoAlerta>>(new Map())
-  const [pendientePerdido, setPendientePerdido] = useState<string | null>(null)
   const [pendienteReasignar, setPendienteReasignar] = useState<string | null>(null)
   const [perfilesElegibles, setPerfilesElegibles] = useState<Perfil[]>([])
   const [contactosAlta, setContactosAlta] = useState<Contacto[]>([])
@@ -143,11 +141,14 @@ export function PipelinePage() {
     return peticion
   }, [])
 
-  const reload = useCallback(async () => {
+  /** `silencioso`: sin quitar el tablero mientras llega (se perderían el foco y el desplazamiento). */
+  const reload = useCallback(async (silencioso = false) => {
     if (!perfil) {
       return
     }
-    setCargandoLista(true)
+    if (!silencioso) {
+      setCargandoLista(true)
+    }
     try {
       const [rows, alertas] = await Promise.all([
         listOportunidades({
@@ -170,7 +171,7 @@ export function PipelinePage() {
       } else if (codigos) {
         setErrorEtapas(null)
       }
-      setItems(rows)
+      setCargadas(rows)
       setAlertasPorId(new Map(alertas.map((row) => [row.oportunidad_id, row.estado_alerta])))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo cargar el pipeline.")
@@ -222,6 +223,30 @@ export function PipelinePage() {
       /* ignore */
     }
   }
+
+  const { mover, dialogos, enCurso } = useMoverOportunidad({
+    perfil,
+    etapas,
+    causas,
+    categorias,
+    onMovida: (movida) => {
+      setCargadas((prev) => prev.map((row) => (row.id === movida.id ? movida : row)))
+      return reload(true)
+    },
+    onRecargar: () => recargarTablero(true),
+  })
+  // Lo que se está moviendo se ve ya en su etapa nueva; si el servidor no lo acepta, vuelve.
+  const items = useMemo(
+    () =>
+      cargadas.map((row) => {
+        const etapa = enCurso[row.id]
+        if (!etapa) {
+          return row
+        }
+        return { ...row, etapa, fecha_cierre: esCierre(etapa) ? new Date().toISOString() : row.fecha_cierre }
+      }),
+    [cargadas, enCurso],
+  )
 
   const ejecutivos = useMemo(() => {
     const seen = new Map<string, string>()
@@ -283,52 +308,10 @@ export function PipelinePage() {
     }
   }
 
-  async function mover(id: string, etapa: EtapaPipelineCodigo) {
-    if (!perfil) {
-      return
-    }
-    try {
-      await moverOportunidad({ perfil, id, etapa })
-      await reload()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo mover.")
-      await recargarTablero()
-    }
-  }
-
   /** Tras un error al mover (o al reintentar): las etapas o la oportunidad pudieron cambiar desde otro navegador. */
-  async function recargarTablero() {
+  async function recargarTablero(silencioso = false) {
     // Si las etapas no cargan se queda la lista que había; `reload` avisa sus propios errores.
-    await Promise.all([cargarEtapas().catch(() => {}), reload()])
-  }
-
-  async function confirmarPerdido(input: {
-    causa_perdida_principal_id: string
-    causa_perdida_secundaria_id: string | null
-    competidor_mencionado: string | null
-  }) {
-    if (!perfil || !pendientePerdido) {
-      return
-    }
-    try {
-      await moverOportunidad({
-        perfil,
-        id: pendientePerdido,
-        etapa: "cierre_perdido",
-        causa_perdida_principal_id: input.causa_perdida_principal_id,
-        causa_perdida_secundaria_id: input.causa_perdida_secundaria_id ?? "",
-        competidor_mencionado: input.competidor_mencionado,
-      })
-      setPendientePerdido(null)
-      await reload()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo cerrar como perdido.")
-      // Otra persona ya la movió: que decida de nuevo viendo dónde quedó.
-      if (esConflicto(error)) {
-        setPendientePerdido(null)
-      }
-      await recargarTablero()
-    }
+    await Promise.all([cargarEtapas().catch(() => {}), reload(silencioso)])
   }
 
   async function confirmarReasignar(nuevo_ejecutivo_id: string) {
@@ -430,8 +413,12 @@ export function PipelinePage() {
           etapas={etapas}
           items={filtradas}
           alertasPorId={alertasPorId}
-          onMover={(id, etapa) => void mover(id, etapa)}
-          onPedirCierrePerdido={setPendientePerdido}
+          onMover={(id, etapa, desdeMenu) => {
+            const oportunidad = cargadas.find((row) => row.id === id)
+            if (oportunidad) {
+              void mover(oportunidad, etapa, desdeMenu)
+            }
+          }}
           onReasignar={mostrarAlcance ? setPendienteReasignar : undefined}
           onAbrir={(id) => navigate(`/pipeline/${id}`)}
           mostrarEjecutivo={mostrarAlcance && scope === "equipo"}
@@ -451,12 +438,7 @@ export function PipelinePage() {
           onAbrir={(id) => navigate(`/pipeline/${id}`)}
         />
       )}
-      <CierrePerdidoDialog
-        open={pendientePerdido !== null}
-        causas={causas}
-        onConfirm={(input) => void confirmarPerdido(input)}
-        onCancel={() => setPendientePerdido(null)}
-      />
+      {dialogos}
       <ReasignarOportunidadDialog
         open={pendienteReasignar !== null}
         oportunidad={items.find((row) => row.id === pendienteReasignar) ?? null}

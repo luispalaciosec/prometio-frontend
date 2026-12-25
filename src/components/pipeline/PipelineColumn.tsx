@@ -6,7 +6,7 @@ import { claseCuerpoEtapa, claseTituloEtapa, esCierre } from "@/lib/etapa-tono"
 import { valorEfectivoOportunidad } from "@/lib/oportunidad-presentacion"
 import { cn } from "@/lib/utils"
 import type { EstadoAlerta } from "@/types/alerta"
-import type { EtapaPipeline } from "@/types/etapa-pipeline"
+import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { OportunidadKanban } from "@/types/oportunidad"
 
 /** Ganado y Perdido muestran solo lo cerrado en esta ventana; el resto queda en la vista Lista. */
@@ -18,6 +18,8 @@ export const ID_SIN_ETAPA = "__sin_etapa__"
 export function PipelineColumn({
   etapa,
   items,
+  etapas,
+  onMover,
   ocultas = 0,
   alertasPorId,
   mostrarEjecutivo,
@@ -27,6 +29,9 @@ export function PipelineColumn({
 }: {
   etapa: Pick<EtapaPipeline, "codigo" | "nombre" | "tono">
   items: OportunidadKanban[]
+  /** Destinos de «Mover a…». */
+  etapas: EtapaPipeline[]
+  onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
   /** Cerradas fuera de la ventana reciente (solo Ganado y Perdido). */
   ocultas?: number
   alertasPorId?: Map<string, EstadoAlerta>
@@ -70,6 +75,8 @@ export function PipelineColumn({
           <OportunidadCard
             key={item.id}
             oportunidad={item}
+            etapas={etapas}
+            onMover={onMover}
             estadoAlerta={alertasPorId?.get(item.id)}
             mostrarEjecutivo={mostrarEjecutivo}
             onReasignar={onReasignar}

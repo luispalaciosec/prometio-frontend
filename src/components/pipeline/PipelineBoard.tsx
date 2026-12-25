@@ -19,7 +19,6 @@ export function PipelineBoard({
   items,
   alertasPorId,
   onMover,
-  onPedirCierrePerdido,
   onReasignar,
   onAbrir,
   mostrarEjecutivo,
@@ -28,8 +27,7 @@ export function PipelineBoard({
   etapas: EtapaPipeline[]
   items: OportunidadKanban[]
   alertasPorId?: Map<string, EstadoAlerta>
-  onMover: (id: string, etapa: EtapaPipelineCodigo) => void
-  onPedirCierrePerdido: (id: string) => void
+  onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
   onReasignar?: (id: string) => void
   onAbrir: (id: string) => void
   mostrarEjecutivo: boolean
@@ -64,11 +62,7 @@ export function PipelineBoard({
     const from = items.find((row) => row.id === activeId)?.etapa
     const to = etapaDestino(event)
     if (from && to && from !== to) {
-      if (to === "cierre_perdido") {
-        onPedirCierrePerdido(activeId)
-      } else {
-        onMover(activeId, to)
-      }
+      onMover(activeId, to)
     }
     window.setTimeout(() => {
       dragDidActivate.current = false
@@ -104,6 +98,8 @@ export function PipelineBoard({
           <PipelineColumn
             etapa={{ codigo: ID_SIN_ETAPA, nombre: "Sin etapa" }}
             items={sinEtapa}
+            etapas={etapas}
+            onMover={onMover}
             alertasPorId={alertasPorId}
             mostrarEjecutivo={mostrarEjecutivo}
             onReasignar={onReasignar}
@@ -119,6 +115,8 @@ export function PipelineBoard({
               key={etapa.id}
               etapa={etapa}
               items={visibles}
+              etapas={etapas}
+              onMover={onMover}
               ocultas={deEtapa.length - visibles.length}
               alertasPorId={alertasPorId}
               mostrarEjecutivo={mostrarEjecutivo}
