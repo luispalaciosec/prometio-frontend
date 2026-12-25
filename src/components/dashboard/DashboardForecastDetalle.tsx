@@ -264,7 +264,7 @@ export function DashboardForecastDetalle({
                             </p>
                           </Link>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{nombreEtapa(etapas, fila.oportunidad.etapa)}</TableCell>
+                        <TableCell className="text-muted-foreground">{etapas.length > 0 ? nombreEtapa(etapas, fila.oportunidad.etapa) : "—"}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatMoney(fila.valor)}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground">
                           {Math.round(fila.probabilidad * 100)}%

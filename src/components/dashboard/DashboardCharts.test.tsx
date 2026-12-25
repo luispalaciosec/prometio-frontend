@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest"
 
 import { PipelineBarras } from "@/components/dashboard/DashboardCharts"
 
-const { Pasa } = vi.hoisted(() => ({ Pasa: ({ children }: { children?: ReactNode }) => <>{children}</> }))
+const { Pasa, ejeY } = vi.hoisted(() => ({
+  Pasa: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  ejeY: {} as { interval?: number; tickFormatter?: (nombre: string) => string },
+}))
 
 // Recharts no dibuja sin medidas: basta con ver qué color recibe cada barra.
 vi.mock("recharts", async (importOriginal) => ({
@@ -14,7 +17,10 @@ vi.mock("recharts", async (importOriginal) => ({
   Bar: Pasa,
   CartesianGrid: () => null,
   XAxis: () => null,
-  YAxis: () => null,
+  YAxis: (props: typeof ejeY) => {
+    Object.assign(ejeY, props)
+    return null
+  },
   Tooltip: () => null,
   Cell: ({ fill }: { fill: string }) => <i data-fill={fill} />,
 }))
@@ -41,5 +47,20 @@ describe("PipelineBarras", () => {
       "var(--warning)",
       "var(--success)",
     ])
+  })
+
+  it.each([
+    [9, "18rem"],
+    [14, "28rem"],
+  ])("con %i etapas mide %s y nombra todas", (cuantas, alto) => {
+    const { container } = render(<PipelineBarras rows={Array.from({ length: cuantas }, (_, i) => fila(`e${i}`))} />)
+    expect((container.querySelector("[style]") as HTMLElement).style.height).toBe(alto)
+    expect(ejeY.interval).toBe(0)
+  })
+
+  it("acorta en el eje los nombres largos, no los de siempre", () => {
+    render(<PipelineBarras rows={[fila("demo")]} />)
+    expect(ejeY.tickFormatter!("Presentación inicial")).toBe("Presentación inicial")
+    expect(ejeY.tickFormatter!("Negociación con el comité de compras ok")).toBe("Negociación con el comité de…")
   })
 })

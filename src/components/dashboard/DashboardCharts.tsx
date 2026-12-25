@@ -78,10 +78,16 @@ function TooltipTorta({
   )
 }
 
+/** 2 rem por etapa: las 9 originales miden los 18 rem de siempre; con más, crece para que quepan todos los nombres. */
+const altoBarras = (filas: number) => `${Math.max(18, filas * 2)}rem`
+
+/** Recharts parte el nombre en líneas; más de dos no caben en su fila. Entero está en el tooltip y en la tabla. */
+const nombreEnEje = (nombre: string) => (nombre.length > 30 ? `${nombre.slice(0, 29).trimEnd()}…` : nombre)
+
 export function PipelineBarras({ rows }: { rows: PipelinePorEtapa[] }) {
   return (
     <div className="overflow-x-auto">
-      <div className="h-72 min-w-[28rem] md:min-w-0">
+      <div className="min-w-[28rem] md:min-w-0" style={{ height: altoBarras(rows.length) }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart layout="vertical" data={rows} margin={{ top: 4, right: 12, left: 4, bottom: 4 }}>
           <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" horizontal={false} />
@@ -95,6 +101,8 @@ export function PipelineBarras({ rows }: { rows: PipelinePorEtapa[] }) {
           <YAxis
             type="category"
             dataKey="nombre"
+            interval={0}
+            tickFormatter={nombreEnEje}
             width={128}
             tick={{ fill: "var(--foreground)", fontSize: 12 }}
             axisLine={false}

@@ -57,6 +57,10 @@ function leerVista(): PipelineVista {
   }
 }
 
+function mensajeEtapas(error: unknown): string {
+  return error instanceof Error ? error.message : "Revisa tu conexión e inténtalo de nuevo."
+}
+
 export function PipelinePage() {
   const navigate = useNavigate()
   const perfil = useAuthStore((state) => state.perfil)
@@ -108,11 +112,30 @@ export function PipelinePage() {
   const [cargandoLista, setCargandoLista] = useState(true)
   const [catalogoListo, setCatalogoListo] = useState(false)
 
-  const cargarEtapas = useCallback(async () => {
-    const pipeline = await listEtapasPipeline()
-    setEtapas(pipeline)
-    // Si quitaron la etapa filtrada, el filtro dejaría todo oculto.
-    setEtapaId((actual) => (pipeline.some((row) => row.codigo === actual) ? actual : null))
+  const [errorEtapas, setErrorEtapas] = useState<string | null>(null)
+  // Últimos códigos cargados (null: nunca llegaron) y la petición en curso, que `reload` espera.
+  const codigosRef = useRef<Set<string> | null>(null)
+  const peticionEtapasRef = useRef<Promise<unknown>>(Promise.resolve())
+
+  const cargarEtapas = useCallback(() => {
+    const peticion = listEtapasPipeline().then(
+      (pipeline) => {
+        codigosRef.current = new Set(pipeline.map((row) => row.codigo))
+        setEtapas(pipeline)
+        setErrorEtapas(null)
+        // Si quitaron la etapa filtrada, el filtro dejaría todo oculto.
+        setEtapaId((actual) => (pipeline.some((row) => row.codigo === actual) ? actual : null))
+      },
+      (error: unknown) => {
+        // Con una lista anterior se sigue trabajando; sin ninguna no hay tablero que mostrar.
+        if (!codigosRef.current) {
+          setErrorEtapas(mensajeEtapas(error))
+        }
+        throw error
+      },
+    )
+    peticionEtapasRef.current = peticion
+    return peticion
   }, [])
 
   const reload = useCallback(async () => {
@@ -130,6 +153,12 @@ export function PipelinePage() {
         }),
         listAlertas(perfil),
       ])
+      await peticionEtapasRef.current.catch(() => {})
+      const codigos = codigosRef.current
+      // Alguien creó una etapa después de cargar esta pantalla: se piden de nuevo, una vez, antes de mostrar.
+      if (codigos && rows.some((row) => !codigos.has(row.etapa))) {
+        await cargarEtapas().catch((error: unknown) => setErrorEtapas(mensajeEtapas(error)))
+      }
       setItems(rows)
       setAlertasPorId(new Map(alertas.map((row) => [row.oportunidad_id, row.estado_alerta])))
     } catch (error) {
@@ -137,17 +166,21 @@ export function PipelinePage() {
     } finally {
       setCargandoLista(false)
     }
-  }, [perfil, scope, servicioId])
+  }, [perfil, scope, servicioId, cargarEtapas])
+
+  // Antes que la carga de oportunidades, que espera esta petición. El fallo se muestra en la pantalla.
+  useEffect(() => {
+    void cargarEtapas().catch(() => {})
+  }, [cargarEtapas])
 
   useEffect(() => {
     void Promise.all([
-      cargarEtapas(),
       listServicios(),
       listCategoriasServicio(),
       listCausasPerdida(),
       mostrarAlcance ? listPerfilesElegiblesEjecutivo() : Promise.resolve([]),
     ])
-      .then(([, catalogo, cats, catalogoCausas, perfiles]) => {
+      .then(([catalogo, cats, catalogoCausas, perfiles]) => {
         setServicios(catalogo)
         setCategorias(cats)
         setCausas(catalogoCausas)
@@ -158,7 +191,7 @@ export function PipelinePage() {
         toast.error(error instanceof Error ? error.message : "No se pudo cargar el pipeline.")
         setCatalogoListo(true)
       })
-  }, [mostrarAlcance, cargarEtapas])
+  }, [mostrarAlcance])
 
   useEffect(() => {
     if (perfil && !puedeVerEquipo(perfil)) {
@@ -252,7 +285,7 @@ export function PipelinePage() {
     }
   }
 
-  /** Tras un error al mover: las etapas o la oportunidad pudieron cambiar desde otro navegador. */
+  /** Tras un error al mover (o al reintentar): las etapas o la oportunidad pudieron cambiar desde otro navegador. */
   async function recargarTablero() {
     // Si las etapas no cargan se queda la lista que había; `reload` avisa sus propios errores.
     await Promise.all([cargarEtapas().catch(() => {}), reload()])
@@ -356,6 +389,19 @@ export function PipelinePage() {
       </div>
       {!catalogoListo || cargandoLista ? (
         <PipelineSkeleton />
+      ) : errorEtapas ? (
+        <div role="alert">
+          <EmptyState
+            icon={Columns3}
+            title="No se pudieron cargar las etapas"
+            body={errorEtapas}
+            action={
+              <Button type="button" variant="outline" onClick={() => void recargarTablero()}>
+                Reintentar
+              </Button>
+            }
+          />
+        </div>
       ) : items.length === 0 ? (
         <EmptyState
           icon={Columns3}
