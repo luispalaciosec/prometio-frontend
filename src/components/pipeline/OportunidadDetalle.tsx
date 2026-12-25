@@ -5,6 +5,7 @@ import type { OportunidadKanban } from "@/types/oportunidad"
 export function OportunidadDetalle({
   oportunidad,
   etapaNombre,
+  seAvanzaCuando,
   servicios,
   causaPrincipal,
   causaSecundaria,
@@ -13,6 +14,8 @@ export function OportunidadDetalle({
 }: {
   oportunidad: OportunidadKanban
   etapaNombre: string
+  /** Texto de su etapa actual, si la empresa lo definió. */
+  seAvanzaCuando?: string | null
   servicios: { id: string; nombre: string }[]
   causaPrincipal: string | null
   causaSecundaria: string | null
@@ -34,6 +37,12 @@ export function OportunidadDetalle({
         editable={puedeAjustarProbabilidad && oportunidad.activo && !cerrada}
         onGuardar={onGuardarProbabilidad}
       />
+      {seAvanzaCuando && !cerrada ? (
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <dt className="text-micro">Se avanza cuando…</dt>
+          <dd className="break-words text-ui">{seAvanzaCuando}</dd>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-1">
         <dt className="text-micro">Valor</dt>
         <dd className="text-ui">

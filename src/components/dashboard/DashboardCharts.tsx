@@ -14,7 +14,6 @@ import {
 
 import { formatMoney } from "@/lib/regional"
 import { tonoEtapa } from "@/lib/etapa-tono"
-import { ETAPA_PIPELINE_CODIGOS, type EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { CotizacionesPorEstado, PipelinePorEtapa } from "@/types/dashboard"
 
 const COLORES_TORTA = [
@@ -31,17 +30,6 @@ const FILL_TONO = {
   ganado: "var(--success)",
   perdido: "var(--destructive)",
 } as const
-
-function esEtapa(codigo: string): codigo is EtapaPipelineCodigo {
-  return (ETAPA_PIPELINE_CODIGOS as readonly string[]).includes(codigo)
-}
-
-function fillEtapa(etapa: string): string {
-  if (!esEtapa(etapa)) {
-    return "var(--chart-1)"
-  }
-  return FILL_TONO[tonoEtapa(etapa)]
-}
 
 function MarcoTooltip({ children }: { children: ReactNode }) {
   return (
@@ -115,7 +103,7 @@ export function PipelineBarras({ rows }: { rows: PipelinePorEtapa[] }) {
           <Tooltip cursor={{ fill: "var(--muted)" }} content={<TooltipPipeline />} />
           <Bar dataKey="cantidad" name="Oportunidades" radius={[0, 4, 4, 0]} barSize={14}>
             {rows.map((row) => (
-              <Cell key={row.etapa} fill={fillEtapa(row.etapa)} />
+              <Cell key={row.etapa} fill={FILL_TONO[tonoEtapa({ codigo: row.etapa, tono: row.tono })]} />
             ))}
           </Bar>
         </BarChart>

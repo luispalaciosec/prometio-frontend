@@ -2,16 +2,11 @@ import { useRef, useState } from "react"
 import { DndContext, PointerSensor, closestCorners, useSensor, useSensors } from "@dnd-kit/core"
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core"
 
-import { DIAS_CIERRES_RECIENTES, PipelineColumn } from "@/components/pipeline/PipelineColumn"
-import { ETAPA_PIPELINE_CODIGOS, type EtapaPipeline, type EtapaPipelineCodigo } from "@/types/etapa-pipeline"
+import { DIAS_CIERRES_RECIENTES, ID_SIN_ETAPA, PipelineColumn } from "@/components/pipeline/PipelineColumn"
+import { esCierre } from "@/lib/etapa-tono"
+import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { EstadoAlerta } from "@/types/alerta"
 import type { OportunidadKanban } from "@/types/oportunidad"
-
-function isEtapaCodigo(value: string): value is EtapaPipelineCodigo {
-  return (ETAPA_PIPELINE_CODIGOS as readonly string[]).includes(value)
-}
-
-const ETAPAS_CERRADAS: EtapaPipelineCodigo[] = ["cierre_ganado", "cierre_perdido"]
 
 /** Cerrada dentro de la ventana reciente. Sin fecha de cierre (datos viejos) cuenta como antigua. */
 function cierreReciente(row: OportunidadKanban, desde: number): boolean {
@@ -48,15 +43,16 @@ export function PipelineBoard({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   )
 
+  const codigos = new Set(etapas.map((etapa) => etapa.codigo))
+
+  /** Solo las etapas recibidas son destino; «Sin etapa» y sus tarjetas, no. */
   function etapaDestino(event: DragEndEvent): EtapaPipelineCodigo | null {
     const overId = event.over?.id
     if (typeof overId !== "string") {
       return null
     }
-    if (isEtapaCodigo(overId)) {
-      return overId
-    }
-    return items.find((row) => row.id === overId)?.etapa ?? null
+    const destino = codigos.has(overId) ? overId : items.find((row) => row.id === overId)?.etapa
+    return destino && codigos.has(destino) ? destino : null
   }
 
   function handleDragStart(_event: DragStartEvent) {
@@ -88,6 +84,8 @@ export function PipelineBoard({
 
   const ordered = [...etapas].sort((a, b) => a.orden - b.orden)
   const desde = desdeCierresRecientes
+  // Sin catálogo cargado no hay con qué comparar.
+  const sinEtapa = etapas.length > 0 ? items.filter((row) => !codigos.has(row.etapa)) : []
 
   return (
     <DndContext
@@ -102,9 +100,19 @@ export function PipelineBoard({
       }}
     >
       <div className="flex gap-3 overflow-x-auto pb-4">
+        {sinEtapa.length > 0 ? (
+          <PipelineColumn
+            etapa={{ codigo: ID_SIN_ETAPA, nombre: "Sin etapa" }}
+            items={sinEtapa}
+            alertasPorId={alertasPorId}
+            mostrarEjecutivo={mostrarEjecutivo}
+            onReasignar={onReasignar}
+            onAbrir={handleAbrir}
+          />
+        ) : null}
         {ordered.map((etapa) => {
           const deEtapa = items.filter((row) => row.etapa === etapa.codigo)
-          const cerrada = ETAPAS_CERRADAS.includes(etapa.codigo)
+          const cerrada = esCierre(etapa.codigo)
           const visibles = cerrada ? deEtapa.filter((row) => cierreReciente(row, desde)) : deEtapa
           return (
             <PipelineColumn

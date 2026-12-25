@@ -26,8 +26,9 @@ export type HistorialPreciosResponse = {
   resultados: HistorialPrecioContifico[]
 }
 
-export function listEtapasPipeline(): Promise<EtapaPipeline[]> {
-  return apiFetch("/config/etapas-pipeline")
+/** Solo las activas; con `archivadas`, también las quitadas, para nombrar lo antiguo. */
+export function listEtapasPipeline({ archivadas }: { archivadas?: boolean } = {}): Promise<EtapaPipeline[]> {
+  return apiFetch(`/config/etapas-pipeline${archivadas ? "?incluir_archivadas=true" : ""}`)
 }
 
 export function updateEtapaPipeline(

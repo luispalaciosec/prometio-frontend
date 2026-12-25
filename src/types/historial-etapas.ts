@@ -12,4 +12,8 @@ export type CambioEtapa = {
   /** Días en esa etapa (2 decimales). En la actual, hasta ahora. */
   dias_en_etapa: number
   es_actual: boolean
+  /** true: no se movió la venta, la empresa quitó la etapa en la que estaba. Sus días cuentan desde la última entrada de verdad. */
+  reorganizacion?: boolean
+  /** Nombre de `etapa_nueva`, también si está archivada. */
+  nombre_etapa?: string | null
 }

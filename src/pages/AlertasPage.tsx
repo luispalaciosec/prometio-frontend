@@ -12,6 +12,7 @@ import {
   puedeVerEquipo,
 } from "@/lib/api/oportunidad"
 import { listEtapasPipeline } from "@/lib/config-api"
+import { nombreEtapa } from "@/lib/etapa-tono"
 import { useAuthStore } from "@/store/auth-store"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 
@@ -27,11 +28,10 @@ export function AlertasPage() {
     let cancelled = false
     void (async () => {
       try {
-        const [rows, etapas] = await Promise.all([listAlertas(perfil), listEtapasPipeline()])
+        const [rows, etapas] = await Promise.all([listAlertas(perfil), listEtapasPipeline({ archivadas: true })])
         if (cancelled) {
           return
         }
-        const nombreEtapa = new Map(etapas.map((etapa) => [etapa.codigo, etapa.nombre]))
         setEtapas(etapas)
         setAlertas(
           rows.map((row) => ({
@@ -39,7 +39,7 @@ export function AlertasPage() {
             contactoNombre: etiquetaContacto(row.contacto_id),
             empresaNombre: etiquetaEmpresa(row.empresa_id),
             ejecutivoNombre: etiquetaEjecutivo(row.ejecutivo_id, perfil),
-            etapaNombre: nombreEtapa.get(row.etapa) ?? row.etapa,
+            etapaNombre: nombreEtapa(etapas, row.etapa),
           })),
         )
       } catch (error) {

@@ -35,6 +35,7 @@ import {
   subtituloContactoEmpresa,
   tituloOportunidadLegacyContacto,
 } from "@/lib/oportunidad-presentacion"
+import { nombreEtapa } from "@/lib/etapa-tono"
 import { useAuthStore } from "@/store/auth-store"
 import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
@@ -82,7 +83,7 @@ export function OportunidadPage() {
       try {
         const [oportunidad, etapas, servicios, causas, cats] = await Promise.all([
           getOportunidad(id, perfil),
-          listEtapasPipeline(),
+          listEtapasPipeline({ archivadas: true }),
           listServicios(),
           listCausasPerdida(),
           listCategoriasServicio(),
@@ -90,9 +91,7 @@ export function OportunidadPage() {
         if (cancelled) {
           return
         }
-        const etapaNombre =
-          etapas.find((etapa) => etapa.codigo === oportunidad.etapa)?.nombre ??
-          oportunidad.etapa
+        const etapaNombre = nombreEtapa(etapas, oportunidad.etapa)
         setCategorias(cats)
         setState({
           status: "ok",
@@ -286,6 +285,9 @@ export function OportunidadPage() {
       <OportunidadDetalle
         oportunidad={state.oportunidad}
         etapaNombre={state.etapaNombre}
+        seAvanzaCuando={
+          state.etapas.find((etapa) => etapa.codigo === state.oportunidad.etapa)?.se_avanza_cuando
+        }
         servicios={state.servicios}
         causaPrincipal={state.causaPrincipal}
         causaSecundaria={state.causaSecundaria}

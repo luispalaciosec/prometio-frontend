@@ -1,9 +1,13 @@
+import type { EtapaTono } from "./etapa-pipeline"
+
 export type PipelinePorEtapa = {
   etapa: string
   nombre: string
   orden: number
   cantidad: number
   valor_en_juego: number
+  /** Ausente en un backend anterior: se calcula por código. */
+  tono?: EtapaTono
 }
 
 export type ConversionResumen = {

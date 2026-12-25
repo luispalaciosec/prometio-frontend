@@ -16,6 +16,7 @@ import {
 import { ReasignarOportunidadDialog } from "@/components/pipeline/ReasignarOportunidadDialog"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
+import { esConflicto } from "@/lib/api-client"
 import { listAlertas } from "@/lib/api/alerta"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
@@ -107,6 +108,13 @@ export function PipelinePage() {
   const [cargandoLista, setCargandoLista] = useState(true)
   const [catalogoListo, setCatalogoListo] = useState(false)
 
+  const cargarEtapas = useCallback(async () => {
+    const pipeline = await listEtapasPipeline()
+    setEtapas(pipeline)
+    // Si quitaron la etapa filtrada, el filtro dejaría todo oculto.
+    setEtapaId((actual) => (pipeline.some((row) => row.codigo === actual) ? actual : null))
+  }, [])
+
   const reload = useCallback(async () => {
     if (!perfil) {
       return
@@ -133,14 +141,13 @@ export function PipelinePage() {
 
   useEffect(() => {
     void Promise.all([
-      listEtapasPipeline(),
+      cargarEtapas(),
       listServicios(),
       listCategoriasServicio(),
       listCausasPerdida(),
       mostrarAlcance ? listPerfilesElegiblesEjecutivo() : Promise.resolve([]),
     ])
-      .then(([pipeline, catalogo, cats, catalogoCausas, perfiles]) => {
-        setEtapas(pipeline)
+      .then(([, catalogo, cats, catalogoCausas, perfiles]) => {
         setServicios(catalogo)
         setCategorias(cats)
         setCausas(catalogoCausas)
@@ -151,7 +158,7 @@ export function PipelinePage() {
         toast.error(error instanceof Error ? error.message : "No se pudo cargar el pipeline.")
         setCatalogoListo(true)
       })
-  }, [mostrarAlcance])
+  }, [mostrarAlcance, cargarEtapas])
 
   useEffect(() => {
     if (perfil && !puedeVerEquipo(perfil)) {
@@ -241,7 +248,14 @@ export function PipelinePage() {
       await reload()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo mover.")
+      await recargarTablero()
     }
+  }
+
+  /** Tras un error al mover: las etapas o la oportunidad pudieron cambiar desde otro navegador. */
+  async function recargarTablero() {
+    // Si las etapas no cargan se queda la lista que había; `reload` avisa sus propios errores.
+    await Promise.all([cargarEtapas().catch(() => {}), reload()])
   }
 
   async function confirmarPerdido(input: {
@@ -265,6 +279,11 @@ export function PipelinePage() {
       await reload()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo cerrar como perdido.")
+      // Otra persona ya la movió: que decida de nuevo viendo dónde quedó.
+      if (esConflicto(error)) {
+        setPendientePerdido(null)
+      }
+      await recargarTablero()
     }
   }
 
@@ -289,7 +308,7 @@ export function PipelinePage() {
     <>
       <PageHeader
         title="Pipeline"
-        description="9 etapas fijas. El valor cotizado manda; si no hay, se muestra el referencial como estimado."
+        description="El valor cotizado manda; si no hay, se muestra el referencial como estimado."
         action={
           <div className="flex flex-wrap gap-2">
           <ExportarBoton recurso="oportunidades" filtrosIniciales={filtrosExportacion} />

@@ -1,10 +1,27 @@
 import { cn } from "@/lib/utils"
-import type { EtapaPipelineCodigo } from "@/types/etapa-pipeline"
+import type { EtapaPipeline, EtapaPipelineCodigo, EtapaTono } from "@/types/etapa-pipeline"
 
-export type EtapaTono = "temprana" | "media" | "ganado" | "perdido"
+export type { EtapaTono }
 
-/** Agrupa las 9 etapas fijas en 4 tonos de progreso. No un color por columna. */
-export function tonoEtapa(codigo: EtapaPipelineCodigo): EtapaTono {
+type ConTono = { codigo: EtapaPipelineCodigo; tono?: EtapaTono | null }
+
+export function esCierre(codigo: EtapaPipelineCodigo): boolean {
+  return codigo === "cierre_ganado" || codigo === "cierre_perdido"
+}
+
+/** Nunca muestra el código interno: una etapa fuera de la lista es «Sin etapa». */
+export function nombreEtapa(
+  etapas: Pick<EtapaPipeline, "codigo" | "nombre">[],
+  codigo: EtapaPipelineCodigo,
+): string {
+  return etapas.find((etapa) => etapa.codigo === codigo)?.nombre ?? "Sin etapa"
+}
+
+/** 4 tonos de progreso, no un color por columna. Manda el del servidor; sin él, el de las etapas originales. */
+export function tonoEtapa({ codigo, tono }: ConTono): EtapaTono {
+  if (tono) {
+    return tono
+  }
   if (codigo === "cierre_ganado") {
     return "ganado"
   }
@@ -22,8 +39,8 @@ export function tonoEtapa(codigo: EtapaPipelineCodigo): EtapaTono {
   return "temprana"
 }
 
-export function claseTituloEtapa(codigo: EtapaPipelineCodigo): string {
-  const tono = tonoEtapa(codigo)
+export function claseTituloEtapa(etapa: ConTono): string {
+  const tono = tonoEtapa(etapa)
   return {
     temprana: "text-primary",
     media: "text-warning",
@@ -32,8 +49,8 @@ export function claseTituloEtapa(codigo: EtapaPipelineCodigo): string {
   }[tono]
 }
 
-export function claseCuerpoEtapa(codigo: EtapaPipelineCodigo, isOver: boolean): string {
-  const tono = tonoEtapa(codigo)
+export function claseCuerpoEtapa(etapa: ConTono, isOver: boolean): string {
+  const tono = tonoEtapa(etapa)
   return cn(
     "border border-border/80",
     tono === "temprana" && "border-primary/15 bg-primary/10",

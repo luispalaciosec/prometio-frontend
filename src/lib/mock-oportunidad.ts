@@ -23,7 +23,7 @@ import type {
   PipelineScope,
 } from "@/types/oportunidad"
 import type { Perfil } from "@/types/perfil"
-import { ETAPA_PIPELINE_CODIGOS, type EtapaPipelineCodigo } from "@/types/etapa-pipeline"
+import type { EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 
 function contactoSeed(
   id: string,
@@ -329,9 +329,6 @@ export async function moverOportunidad(
     throw new Error("oportunidad no encontrada")
   }
   assertPuedeVerOportunidad(input.perfil, existing)
-  if (!ETAPA_PIPELINE_CODIGOS.includes(input.etapa)) {
-    throw new Error("etapa inválida")
-  }
   if (input.etapa === "cierre_perdido") {
     const principal = input.causa_perdida_principal_id?.trim() ?? ""
     if (principal === "") {

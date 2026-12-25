@@ -2,7 +2,7 @@ import { useDroppable } from "@dnd-kit/core"
 
 import { OportunidadCard } from "@/components/pipeline/OportunidadCard"
 import { formatMoney } from "@/lib/regional"
-import { claseCuerpoEtapa, claseTituloEtapa } from "@/lib/etapa-tono"
+import { claseCuerpoEtapa, claseTituloEtapa, esCierre } from "@/lib/etapa-tono"
 import { valorEfectivoOportunidad } from "@/lib/oportunidad-presentacion"
 import { cn } from "@/lib/utils"
 import type { EstadoAlerta } from "@/types/alerta"
@@ -11,6 +11,9 @@ import type { OportunidadKanban } from "@/types/oportunidad"
 
 /** Ganado y Perdido muestran solo lo cerrado en esta ventana; el resto queda en la vista Lista. */
 export const DIAS_CIERRES_RECIENTES = 30
+
+/** Columna de las oportunidades cuya etapa no está en la lista. Los códigos del servidor no empiezan con «_». */
+export const ID_SIN_ETAPA = "__sin_etapa__"
 
 export function PipelineColumn({
   etapa,
@@ -22,7 +25,7 @@ export function PipelineColumn({
   onAbrir,
   onVerTodas,
 }: {
-  etapa: EtapaPipeline
+  etapa: Pick<EtapaPipeline, "codigo" | "nombre" | "tono">
   items: OportunidadKanban[]
   /** Cerradas fuera de la ventana reciente (solo Ganado y Perdido). */
   ocultas?: number
@@ -36,26 +39,31 @@ export function PipelineColumn({
     id: etapa.codigo,
     data: { etapa: etapa.codigo },
   })
-  const cerrada = etapa.codigo === "cierre_ganado" || etapa.codigo === "cierre_perdido"
+  const cerrada = esCierre(etapa.codigo)
+  // Sigue siendo «droppable» para que soltar encima no caiga en la columna vecina; el tablero lo ignora.
+  const sinEtapa = etapa.codigo === ID_SIN_ETAPA
   const total = items.reduce((suma, row) => suma + valorEfectivoOportunidad(row), 0)
 
   return (
     <section className="flex w-60 shrink-0 flex-col">
       <header className="mb-2 px-1">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className={cn("text-ui-medium", claseTituloEtapa(etapa.codigo))}>{etapa.nombre}</h2>
+          <h2 className={cn("min-w-0 break-words text-ui-medium", !sinEtapa && claseTituloEtapa(etapa))}>{etapa.nombre}</h2>
           <span className="text-kicker tabular-nums">{items.length}</span>
         </div>
         <p className="text-kicker tabular-nums text-muted-foreground">
           {total > 0 ? formatMoney(total) : "Sin valor"}
           {cerrada ? ` · últimos ${DIAS_CIERRES_RECIENTES} días` : ""}
         </p>
+        {sinEtapa ? (
+          <p className="text-kicker text-muted-foreground">Su etapa ya no existe. Arrástralas a una etapa.</p>
+        ) : null}
       </header>
       <div
         ref={setNodeRef}
         className={cn(
           "flex min-h-24 flex-1 flex-col gap-2 rounded-xl p-2 transition-colors duration-150",
-          claseCuerpoEtapa(etapa.codigo, isOver),
+          sinEtapa ? "border border-dashed border-border bg-muted/40" : claseCuerpoEtapa(etapa, isOver),
         )}
       >
         {items.map((item) => (
