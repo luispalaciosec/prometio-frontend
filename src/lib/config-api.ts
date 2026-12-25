@@ -211,7 +211,7 @@ export function listCausasPerdida(): Promise<CausaPerdida[]> {
 export function upsertCausaPerdida(
   input: Omit<CausaPerdida, "id"> & { id?: string },
 ): Promise<CausaPerdida> {
-  // Sin `exige_intentos` (backend anterior a la 0114) la clave no viaja.
+  // Sin `exige_intentos` (no cambió) la clave no viaja: un backend sin la 0114 la rechaza.
   const body = JSON.stringify({ nombre: input.nombre, exige_intentos: input.exige_intentos })
   if (input.id) {
     return apiFetch(`/config/causas-perdida/${input.id}`, { method: "PATCH", body })

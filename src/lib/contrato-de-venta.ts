@@ -10,12 +10,22 @@ import type { Oportunidad } from "@/types/oportunidad"
 import type { Servicio } from "@/types/servicio"
 
 const ESCRIBE = "Escribe lo que se cobra cada mes."
-const UNIDAD_DE_TIEMPO = /\b(dias?|semanas?|mes|meses|bimestres?|trimestres?|semestres?|anos?)\b/
+const OTRO_PERIODO =
+  /\b(horas?|dias?|diari[oa]s?|seman(as?|al|ales)|quincen(as?|al|ales)|meses|(bi|tri|cuatri|se)mes(tres?|tral|trales)|bimensual(es)?|anos?|anual(es|idad)?)\b/
 
-/** El ciclo es texto libre: «mensual» o «mes» como palabra y ningún número distinto de 1. */
+/** El ciclo es texto libre: nombra el mes, ningún otro período y ningún número distinto de 1. */
 function esMensual(ciclo: string): boolean {
   const texto = normalizarParaBusqueda(ciclo)
-  return /\b(mensual|mes)\b/.test(texto) && (texto.match(/\d+/g) ?? []).every((numero) => Number(numero) === 1)
+  return (
+    /\b(mensual|mensuales|mes)\b/.test(texto) &&
+    !OTRO_PERIODO.test(texto) &&
+    (texto.match(/\d+/g) ?? []).every((numero) => Number(numero) === 1)
+  )
+}
+
+function esDeTiempo(unidad: string): boolean {
+  const texto = normalizarParaBusqueda(unidad)
+  return /\bmes\b/.test(texto) || OTRO_PERIODO.test(texto)
 }
 
 function borrador(servicio: Servicio, descripcion: string | null, monto: number | null, origen: string) {
@@ -44,7 +54,7 @@ function deCotizacion(linea: LineaCotizacionCalculada, servicio: Servicio, numer
   if (ciclo && !esMensual(ciclo)) {
     return vacia(`En ${numero} es ${cuenta} y el ciclo del servicio es «${ciclo}».`)
   }
-  if (UNIDAD_DE_TIEMPO.test(normalizarParaBusqueda(unidad ?? ""))) {
+  if (esDeTiempo(unidad ?? "")) {
     return vacia(`En ${numero} es ${cuenta}.`)
   }
   return borrador(

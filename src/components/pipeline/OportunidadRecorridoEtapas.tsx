@@ -16,7 +16,7 @@ import type { CambioEtapa } from "@/types/historial-etapas"
 type Estado =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ok"; cambios: CambioEtapa[] }
+  | { status: "ok"; de: string; cambios: CambioEtapa[] }
 
 /**
  * Recorrido de la oportunidad por el pipeline (`GET /oportunidades/{id}/historial-etapas`), con los nombres de
@@ -38,11 +38,12 @@ export function OportunidadRecorridoEtapas({
 
   useEffect(() => {
     let cancelled = false
-    setEstado({ status: "loading" })
+    // Si solo cambió la etapa, el recorrido anterior se queda a la vista mientras llega el nuevo.
+    setEstado((prev) => (prev.status === "ok" && prev.de === oportunidadId ? prev : { status: "loading" }))
     listHistorialEtapas(oportunidadId)
       .then((cambios) => {
         if (!cancelled) {
-          setEstado({ status: "ok", cambios })
+          setEstado({ status: "ok", de: oportunidadId, cambios })
         }
       })
       .catch((error: unknown) => {

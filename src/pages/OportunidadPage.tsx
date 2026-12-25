@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -54,6 +54,7 @@ type LoadState =
   | { status: "loading" }
   | { status: "not_found" }
   | { status: "fuera_de_alcance" }
+  | { status: "traspasada" }
   | { status: "error"; message: string }
   | {
       status: "ok"
@@ -78,8 +79,10 @@ export function OportunidadPage() {
   const [contactos, setContactos] = useState<Contacto[]>([])
   const [empresas, setEmpresas] = useState<Empresa[]>([])
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
-  // Sube al mover: la ficha, el recorrido y las actividades se piden de nuevo.
+  // Sube al mover o al guardar una actividad: la ficha, el recorrido y las actividades se piden de nuevo.
   const [version, setVersion] = useState(0)
+  /** Venta en la que se acaba de guardar algo: si la recarga la da por ajena, es que pasó a otra persona. */
+  const accionPropia = useRef<string | null>(null)
   const ficha = state.status === "ok" ? state : null
   const { mover, ofrecerContrato, marcarPagoUnico, dialogos, enCurso } = useMoverOportunidad({
     perfil,
@@ -89,10 +92,15 @@ export function OportunidadPage() {
     servicios: ficha?.catalogoServicios ?? [],
     onMovida: async (oportunidad) => {
       setState((prev) => (prev.status === "ok" ? { ...prev, oportunidad } : prev))
-      setVersion((v) => v + 1)
+      recargarTrasAccion(oportunidad.id)
     },
     onRecargar: async () => setVersion((v) => v + 1),
   })
+
+  function recargarTrasAccion(oportunidadId: string) {
+    accionPropia.current = oportunidadId
+    setVersion((v) => v + 1)
+  }
 
   useEffect(() => {
     if (!id || !perfil) {
@@ -113,6 +121,7 @@ export function OportunidadPage() {
         if (cancelled) {
           return
         }
+        accionPropia.current = null
         setCategorias(cats)
         setState({
           status: "ok",
@@ -137,7 +146,7 @@ export function OportunidadPage() {
           return
         }
         if (error instanceof OportunidadFueraDeAlcanceError) {
-          setState({ status: "fuera_de_alcance" })
+          setState({ status: accionPropia.current === id ? "traspasada" : "fuera_de_alcance" })
           return
         }
         // Recargar después de mover no reemplaza la ficha que ya se ve.
@@ -181,6 +190,10 @@ export function OportunidadPage() {
         body="No tienes acceso a esta oportunidad."
       />
     )
+  }
+
+  if (state.status === "traspasada") {
+    return <OportunidadError title="Esta venta pasó a otra persona del equipo." />
   }
 
   if (state.status === "error") {
@@ -369,7 +382,9 @@ export function OportunidadPage() {
       />
       <div className="mt-8">
         <ActividadesSection
-          key={version}
+          key={state.oportunidad.id}
+          version={version}
+          onCambio={() => recargarTrasAccion(state.oportunidad.id)}
           oportunidadId={state.oportunidad.id}
           contactoId={state.oportunidad.contacto.id}
         />

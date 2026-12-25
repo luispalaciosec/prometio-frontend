@@ -105,13 +105,16 @@ export function OportunidadEditarDialog({
     return [{ id: oportunidad.empresa_id, nombre: oportunidad.empresa.nombre }, ...empresas]
   }, [empresas, oportunidad])
 
+  // Si la ficha se recarga con el diálogo abierto, no pisa lo que se está escribiendo.
+  const oportunidadId = oportunidad?.id
   useEffect(() => {
     if (open && oportunidad) {
       setDraft(draftDesde(oportunidad))
       setErrorValor(null)
       setErroresPropios({})
     }
-  }, [open, oportunidad])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, oportunidadId])
 
   function elegirContacto(contactoId: string) {
     const contacto = contactos.find((row) => row.id === contactoId)

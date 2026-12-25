@@ -52,6 +52,34 @@ describe("Causas de pérdida: intentos mínimos", () => {
     expect(vi.mocked(upsertCausaPerdida).mock.calls[0][0].exige_intentos).toBeUndefined()
   })
 
+  // El servidor manda la clave con su valor por defecto aunque falte la 0114, y rechaza recibirla.
+  it("renombrar sin tocar la casilla no manda `exige_intentos`", async () => {
+    vi.mocked(listCausasPerdida).mockResolvedValue([fila({ exige_intentos: true })])
+    render(<CausasPerdidaPage />)
+    await screen.findByText("Se piden")
+    await pulsar("Editar")
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Otro nombre" } })
+    await pulsar("Guardar")
+    expect(vi.mocked(upsertCausaPerdida).mock.calls[0][0]).toMatchObject({ id: "k1", nombre: "Otro nombre" })
+    expect(vi.mocked(upsertCausaPerdida).mock.calls[0][0].exige_intentos).toBeUndefined()
+  })
+
+  it.each([
+    [false, undefined],
+    [true, false],
+  ])("al crear, con la casilla desmarcada = %s, manda exige_intentos = %s", async (desmarcar, enviado) => {
+    vi.mocked(listCausasPerdida).mockResolvedValue([fila({ exige_intentos: true })])
+    render(<CausasPerdidaPage />)
+    await screen.findByText("Se piden")
+    await pulsar("Nueva causa")
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Precio" } })
+    if (desmarcar) {
+      fireEvent.click(casilla()!)
+    }
+    await pulsar("Guardar")
+    expect(vi.mocked(upsertCausaPerdida).mock.calls[0][0].exige_intentos).toBe(enviado)
+  })
+
   it("si no se pudo guardar muestra el texto del servidor y el diálogo sigue abierto", async () => {
     vi.mocked(listCausasPerdida).mockResolvedValue([fila({ exige_intentos: true })])
     vi.mocked(upsertCausaPerdida).mockRejectedValue(new ApiError(409, "Falta aplicar la migración 0114."))

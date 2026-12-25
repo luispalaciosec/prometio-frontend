@@ -18,7 +18,7 @@ async function linea({ ciclo, ...extra }: { ciclo?: string; cantidad?: number; u
   return (await lineasDeVenta(OPORTUNIDAD, [servicio])).lineas[0]
 }
 
-it.each([undefined, "", "Mensual", "Cada mes", "1 mes", "MENSUAL, 1 mes"])(
+it.each([undefined, "", "Mensual", "Cada mes", "1 mes", "MENSUAL, 1 mes", "Pagos mensuales"])(
   "con el ciclo «%s» el monto es el total de la línea",
   async (ciclo) => {
     expect(await linea({ ciclo })).toMatchObject({
@@ -28,7 +28,7 @@ it.each([undefined, "", "Mensual", "Cada mes", "1 mes", "MENSUAL, 1 mes"])(
   },
 )
 
-it.each(["Anual", "bimensual", "trimestral", "cada 3 meses", "mensual por 12 meses", "único"])(
+it.each(["Anual", "bimensual", "trimestral", "cada 3 meses", "mensual por 12 meses", "único", "Anual, pago mensual", "Mensual, renovación cada año", "quincenal o mensual", "trimestral (cobro cada mes)", "semanal/mensual"])(
   "con el ciclo «%s» queda vacío y dice por qué",
   async (ciclo) => {
     expect(await linea({ ciclo })).toMatchObject({
@@ -41,6 +41,8 @@ it.each(["Anual", "bimensual", "trimestral", "cada 3 meses", "mensual por 12 mes
 it.each([
   ["día", "días"],
   ["semana", "semanas"],
+  ["hora", "horas"],
+  ["quincena", "quincenas"],
   ["mes", "meses"],
   ["bimestre", "bimestres"],
   ["trimestre", "trimestres"],
