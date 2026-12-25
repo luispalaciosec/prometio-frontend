@@ -57,6 +57,9 @@ function recordarNombre(nombre: string) {
   }
 }
 
+/** Arriba: abajo taparía el botón Guardar, que está siempre a la vista. */
+const AVISO = { position: "top-center" } as const
+
 export function MarcaPage() {
   const { nombre_id_fiscal: idFiscal, pais } = useRegional()
   const conContifico = useModulo("contifico")
@@ -142,7 +145,7 @@ export function MarcaPage() {
     }
     const cambios = cambiosDe(borrador, org)
     if (Object.keys(cambios).length === 0) {
-      toast.info("No hay cambios por guardar.")
+      toast.info("No hay cambios por guardar.", AVISO)
       return
     }
     hoja.setError(null)
@@ -155,10 +158,10 @@ export function MarcaPage() {
       setOrganizacion(row)
       setHojaRevisada([])
       recordarNombre(row.nombre)
-      toast.success("Marca actualizada.")
+      toast.success("Marca actualizada.", AVISO)
     } catch (error) {
       const mensaje = error instanceof Error ? error.message : "No se pudo guardar."
-      toast.error(mensaje)
+      toast.error(mensaje, AVISO)
       const seccion = seccionDelError(error, cambios)
       if (seccion === "hoja") {
         hoja.setError(mensaje)
@@ -175,7 +178,7 @@ export function MarcaPage() {
     setSubiendoLogo(cual)
     try {
       actualizar(await (cual === "oscuro" ? uploadLogoOscuroOrganizacion(file) : uploadLogoOrganizacion(file)))
-      toast.success(cual === "oscuro" ? "Logo para fondos oscuros actualizado." : "Logo actualizado.")
+      toast.success(cual === "oscuro" ? "Logo para fondos oscuros actualizado." : "Logo actualizado.", AVISO)
     } catch (error) {
       setErrorLogo({ cual, mensaje: mensajeDe(error, "No se pudo subir el logo. Revisa tu conexión e intenta de nuevo.") })
     } finally {
@@ -195,7 +198,7 @@ export function MarcaPage() {
     const row = await hoja.quitar()
     if (row) {
       actualizar(row, { modoHoja: row.hoja_modo })
-      toast.success("Hoja quitada.")
+      toast.success("Hoja quitada.", AVISO)
     }
   }
 

@@ -114,7 +114,7 @@ export function SeccionHoja({
                 type="file"
                 accept="application/pdf,image/png,image/jpeg"
                 disabled={sinArchivo}
-                aria-invalid={faltaRevisada ? true : undefined}
+                aria-invalid={faltaRevisada || error ? true : undefined}
                 aria-describedby="marca-hoja-ayuda marca-hoja-error marca-hoja-falta marca-hoja-estado"
                 onChange={(event) => {
                   const file = event.target.files?.[0]

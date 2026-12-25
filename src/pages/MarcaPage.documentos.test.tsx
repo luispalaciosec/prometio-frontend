@@ -199,6 +199,14 @@ describe("MarcaPage: carga, orden y barra de guardar", () => {
     guardar()
     await waitFor(() => expect(screen.queryByText(SIN_GUARDAR)).toBeNull())
   })
+
+  it("el mismo color en minúsculas (así lo da el selector) no es un cambio", async () => {
+    await montar({ ...org, color_primario: "#05729F" })
+    fireEvent.change(screen.getByLabelText("Color primario"), { target: { value: "#05729f" } })
+    expect(screen.queryByText(SIN_GUARDAR)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Color primario"), { target: { value: "#05729e" } })
+    expect(screen.getByText(SIN_GUARDAR)).toBeTruthy()
+  })
 })
 
 describe("MarcaPage: errores de un campo", () => {

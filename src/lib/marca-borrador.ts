@@ -103,11 +103,18 @@ function sinMargenesOcultos<T extends VistaPreviaMarcaInput>(cambios: T, borrado
   return cambios
 }
 
+/** El selector de color del navegador devuelve minúsculas: `#05729F` y `#05729f` son el mismo color. */
+function iguales(campo: string, a: unknown, b: unknown): boolean {
+  return campo.startsWith("color_") && typeof a === "string" && typeof b === "string"
+    ? a.toLowerCase() === b.toLowerCase()
+    : a === b
+}
+
 /** Solo lo que cambió: un backend sin una migración no conoce sus columnas y rechazaría todo el guardado. */
 export function cambiosDe(borrador: BorradorMarca, org: Organizacion | null): OrganizacionUpdate {
   const guardado = cuerpo(borradorDe(org))
   const cambios = Object.fromEntries(
-    Object.entries(cuerpo(borrador)).filter(([campo, valor]) => valor !== guardado[campo as keyof OrganizacionUpdate]),
+    Object.entries(cuerpo(borrador)).filter(([campo, valor]) => !iguales(campo, valor, guardado[campo as keyof OrganizacionUpdate])),
   ) as OrganizacionUpdate
   return sinMargenesOcultos(cambios, borrador)
 }
