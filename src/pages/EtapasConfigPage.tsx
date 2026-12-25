@@ -1,229 +1,662 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { ListOrdered } from "lucide-react"
 import { toast } from "sonner"
 
+import { AvisoSalida } from "@/components/aviso-salida"
+import { EmptyState } from "@/components/empty-state"
+import { CampoConError } from "@/components/etapas/CampoEtapa"
+import { EtapaEditor } from "@/components/etapas/EtapaEditor"
+import { EtapaFila } from "@/components/etapas/EtapaFila"
+import { EtapaNuevaDialog } from "@/components/etapas/EtapaNuevaDialog"
+import { QuitarEtapaDialog } from "@/components/etapas/QuitarEtapaDialog"
 import { PageHeader } from "@/components/page-header"
-import { TableSkeleton } from "@/components/skeleton"
+import { Skeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { ApiError } from "@/lib/api-client"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import {
+  aplicarMetodoRecomendado,
+  crearEtapaPipeline,
   getConfiguracionGeneral,
   listEtapasPipeline,
-  updateConfiguracionGeneral,
+  ordenarEtapasPipeline,
+  quitarEtapaPipeline,
   updateEtapaPipeline,
+  updateParametrosGenerales,
+  usoEtapaPipeline,
+  type EtapaPipelineAlta,
+  type EtapaPipelineCambios,
 } from "@/lib/config-api"
+import {
+  CAMPOS_ETAPA,
+  idBoton,
+  idCampo,
+  INACTIVO,
+  leerNumero,
+  revisarBorrador,
+  sinLoGuardado,
+  textoCampo,
+  textoGuardado,
+  type BorradorEtapa,
+  type CampoEtapa,
+  type ErroresEtapa,
+} from "@/lib/etapa-borrador"
+import { esCierre } from "@/lib/etapa-tono"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 
+const MIN_ABIERTAS = 2
+const MAX_ABIERTAS = 12
+const ID_MULTIPLICADOR = "multiplicador_escalamiento_supervisor"
+
+type Borradores = Record<string, BorradorEtapa>
+
+const mensaje = (error: unknown, otro: string) => (error instanceof Error ? error.message : otro)
+
+/** Las desactivadas también cuentan y toda oportunidad está en una etapa activa: si en todas hay 0, no hay ninguna. */
+async function sinOportunidades(etapas: EtapaPipeline[]): Promise<boolean> {
+  for (const etapa of etapas) {
+    if ((await usoEtapaPipeline(etapa.id)).oportunidades > 0) {
+      return false
+    }
+  }
+  return true
+}
+
 export function EtapasConfigPage() {
-  const [etapas, setEtapas] = useState<EtapaPipeline[] | null>(null)
+  const [etapas, setEtapasEstado] = useState<EtapaPipeline[] | null>(null)
+  const [borradores, setBorradoresEstado] = useState<Borradores>({})
+  // Lo último, para lo que sigue después de esperar al servidor: mientras tanto se pudo seguir escribiendo.
+  const etapasRef = useRef<EtapaPipeline[]>([])
+  const borradoresRef = useRef<Borradores>({})
+  const [errores, setErrores] = useState<Record<string, ErroresEtapa>>({})
+  const [abiertasEnPantalla, setAbiertasEnPantalla] = useState<ReadonlySet<string>>(new Set())
+
   const [general, setGeneral] = useState<ConfiguracionGeneral | null>(null)
   const [multiplicador, setMultiplicador] = useState("2")
+  const [errorMultiplicador, setErrorMultiplicador] = useState<string>()
 
-  useEffect(() => {
-    void Promise.all([listEtapasPipeline(), getConfiguracionGeneral()]).then(
-      ([pipeline, config]) => {
-        setEtapas(pipeline)
-        setGeneral(config)
-        if (config) {
-          setMultiplicador(String(config.multiplicador_escalamiento_supervisor))
-        }
-      },
-    )
+  const [falloCarga, setFalloCarga] = useState<string | null>(null)
+  /** La lista en pantalla puede no ser la guardada: no se deja reordenar, agregar ni quitar hasta volver a leerla. */
+  const [desactualizada, setDesactualizada] = useState(false)
+  const [ocupado, setOcupado] = useState<"guardar" | "lista" | null>(null)
+  const [anuncio, setAnuncio] = useState("")
+  const [ofrecerMetodo, setOfrecerMetodo] = useState(false)
+  const [dialogo, setDialogo] = useState<"agregar" | "quitar" | "metodo" | null>(null)
+  const [aQuitar, setAQuitar] = useState<EtapaPipeline | null>(null)
+  /** Id del elemento que recibe el foco cuando la pantalla se vuelva a pintar. */
+  const foco = useRef<string | null>(null)
+  /** Lo mismo al cerrarse un diálogo, si no toca volver al botón que lo abrió. */
+  const focoAlCerrar = useRef<string | null>(null)
+
+  const ponerEtapas = useCallback((filas: EtapaPipeline[]) => {
+    etapasRef.current = filas
+    setEtapasEstado(filas)
+  }, [])
+  const ponerBorradores = useCallback((siguientes: Borradores) => {
+    borradoresRef.current = siguientes
+    setBorradoresEstado(siguientes)
   }, [])
 
-  const hayReglas = etapas?.some((row) => row.exige_proxima_actividad != null) ?? false
+  const cargar = useCallback(async () => {
+    setFalloCarga(null)
+    try {
+      const [filas, config] = await Promise.all([listEtapasPipeline(), getConfiguracionGeneral()])
+      ponerEtapas(filas)
+      setGeneral(config)
+      if (config) {
+        setMultiplicador(String(config.multiplicador_escalamiento_supervisor))
+      }
+    } catch (error) {
+      setFalloCarga(mensaje(error, "Revisa tu conexión e inténtalo de nuevo."))
+    }
+  }, [ponerEtapas])
 
-  function patchRegla(id: string, cambio: Partial<EtapaPipeline>) {
-    setEtapas((prev) => prev?.map((row) => (row.id === id ? { ...row, ...cambio } : row)) ?? prev)
-  }
+  useEffect(() => {
+    void cargar()
+  }, [cargar])
 
-  function patchEtapa(
-    id: string,
-    field: "probabilidad_cierre_default_pct" | "umbral_alerta_horas",
-    value: string,
-  ) {
-    setEtapas((prev) =>
-      prev.map((row) => {
-        if (row.id !== id) {
-          return row
-        }
-        if (field === "umbral_alerta_horas") {
-          return {
-            ...row,
-            umbral_alerta_horas: value === "" ? null : Number(value),
-          }
-        }
-        return { ...row, probabilidad_cierre_default_pct: Number(value) }
-      }),
-    )
-  }
+  // Un servidor anterior a las etapas propias no manda `activa` ni `tono`: solo probabilidades y avisos, como siempre.
+  const propias = etapas?.every((e) => e.activa !== undefined && e.tono !== undefined) ?? false
+  const conReglas = etapas?.some((e) => e.exige_proxima_actividad != null) ?? false
+  const abiertas = etapas?.filter((e) => !esCierre(e.codigo)) ?? []
+  const cierres = etapas?.filter((e) => esCierre(e.codigo)) ?? []
 
-  async function save() {
-    if (!etapas) {
+  // Se pregunta una vez, con la primera lista. Ante la duda no se ofrece; al aplicarlo el servidor vuelve a comprobar.
+  const listo = etapas != null
+  useEffect(() => {
+    if (!listo || !propias) {
       return
     }
-    await Promise.all(
-      etapas.map((row) =>
-        updateEtapaPipeline(row.id, {
-          probabilidad_cierre_default_pct: row.probabilidad_cierre_default_pct,
-          umbral_alerta_horas: row.umbral_alerta_horas,
-          ...(hayReglas
-            ? { exige_proxima_actividad: row.exige_proxima_actividad, max_dias_en_etapa: row.max_dias_en_etapa }
-            : {}),
-        }),
-      ),
+    let vigente = true
+    sinOportunidades(etapasRef.current).then(
+      (si) => vigente && setOfrecerMetodo(si),
+      () => {},
     )
-    if (general) {
-      const multiplicador_escalamiento_supervisor = Number(multiplicador)
-      if (Number.isNaN(multiplicador_escalamiento_supervisor)) {
-        toast.error("El multiplicador de escalamiento no es un número válido.")
-        return
-      }
-      await updateConfiguracionGeneral({
-        margen_agencia_default_pct: general.margen_agencia_default_pct,
-        comision_agencia_default_min_pct: general.comision_agencia_default_min_pct,
-        comision_agencia_default_max_pct: general.comision_agencia_default_max_pct,
-        umbral_descuento_aprobacion_pct: general.umbral_descuento_aprobacion_pct,
-        tasa_impuesto_pct: general.tasa_impuesto_pct,
-        multiplicador_escalamiento_supervisor,
-      })
+    return () => {
+      vigente = false
     }
-    toast.success("Etapas guardadas.")
+  }, [listo, propias])
+
+  // Al moverse una fila el navegador suelta el foco: vuelve a su botón. También lleva al primer error.
+  useEffect(() => {
+    if (foco.current && !ocupado) {
+      document.getElementById(foco.current)?.focus()
+      foco.current = null
+    }
+  }, [etapas, errores, errorMultiplicador, ocupado])
+
+  const hayMultiplicador =
+    general != null && multiplicador !== String(general.multiplicador_escalamiento_supervisor)
+  const hayCambios = Object.keys(borradores).length > 0 || hayMultiplicador
+  const bloqueada = ocupado != null || desactualizada
+
+  function cambiar(etapa: EtapaPipeline, cambio: BorradorEtapa) {
+    const campo = Object.keys(cambio)[0] as CampoEtapa
+    const borrador = { ...borradoresRef.current[etapa.id], ...cambio }
+    const igual =
+      campo === "exige_proxima_actividad"
+        ? cambio[campo] === Boolean(etapa[campo])
+        : cambio[campo] === textoGuardado(etapa, campo)
+    if (igual) {
+      delete borrador[campo]
+    }
+    const { [etapa.id]: _, ...resto } = borradoresRef.current
+    ponerBorradores(Object.keys(borrador).length > 0 ? { ...resto, [etapa.id]: borrador } : resto)
+    setErrores((prev) => ({ ...prev, [etapa.id]: { ...prev[etapa.id], [campo]: undefined } }))
   }
+
+  function alternar(id: string, abrir?: boolean) {
+    setAbiertasEnPantalla((prev) => {
+      const siguiente = new Set(prev)
+      if (abrir ?? !prev.has(id)) {
+        siguiente.add(id)
+      } else {
+        siguiente.delete(id)
+      }
+      return siguiente
+    })
+  }
+
+  /** Pone la lista del servidor. Lo escrito se conserva; si su etapa ya no existe, se dice cuál se perdió. */
+  function recibir(filas: EtapaPipeline[], { avisar = true } = {}) {
+    const ids = new Set(filas.map((e) => e.id))
+    const perdidas = etapasRef.current.filter((e) => borradoresRef.current[e.id] && !ids.has(e.id))
+    ponerBorradores(Object.fromEntries(Object.entries(borradoresRef.current).filter(([id]) => ids.has(id))))
+    ponerEtapas(filas)
+    setDesactualizada(false)
+    if (avisar && perdidas.length > 0) {
+      const nombres = perdidas.map((e) => `«${e.nombre}»`).join(", ")
+      toast.warning(
+        perdidas.length === 1
+          ? `${nombres} ya no existe: se perdió lo que tenías sin guardar en esa etapa.`
+          : `${nombres} ya no existen: se perdió lo que tenías sin guardar en esas etapas.`,
+      )
+    }
+  }
+
+  async function recargar(opciones?: { avisar?: boolean }) {
+    try {
+      recibir(await listEtapasPipeline(), opciones)
+    } catch {
+      setDesactualizada(true)
+    }
+  }
+
+  async function mover(etapa: EtapaPipeline, paso: -1 | 1) {
+    const desde = abiertas.indexOf(etapa)
+    const hasta = desde + paso
+    if (bloqueada || hasta < 0 || hasta >= abiertas.length) {
+      return
+    }
+    const codigos = abiertas.map((e) => e.codigo)
+    codigos.splice(desde, 1)
+    codigos.splice(hasta, 0, etapa.codigo)
+    setOcupado("lista")
+    foco.current = idBoton(etapa.id, paso)
+    try {
+      recibir(await ordenarEtapasPipeline(codigos))
+      setAnuncio(`«${etapa.nombre}» quedó en el puesto ${hasta + 1} de ${codigos.length}.`)
+    } catch (error) {
+      toast.error(mensaje(error, "No se pudo cambiar el orden."))
+      await recargar()
+    }
+    setOcupado(null)
+  }
+
+  async function agregar(alta: EtapaPipelineAlta) {
+    setOcupado("lista")
+    try {
+      const nueva = await crearEtapaPipeline(alta)
+      await recargar()
+      alternar(nueva.id, true)
+      focoAlCerrar.current = idBoton(nueva.id, "abrir")
+      setDialogo(null)
+      toast.success(`Agregaste «${nueva.nombre}».`)
+    } catch (error) {
+      await recargar()
+      throw error
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  async function quitar(etapa: EtapaPipeline, moverA: string | null) {
+    setOcupado("lista")
+    try {
+      const indice = abiertas.findIndex((e) => e.id === etapa.id)
+      const vecina = abiertas[indice + 1] ?? abiertas[indice - 1]
+      const { movidas } = await quitarEtapaPipeline(etapa.id, moverA)
+      await recargar({ avisar: false })
+      focoAlCerrar.current = vecina ? idBoton(vecina.id, "abrir") : null
+      setDialogo(null)
+      const destino = abiertas.find((e) => e.codigo === moverA)?.nombre
+      const pasaron = movidas === 1 ? "1 oportunidad pasó" : `${movidas} oportunidades pasaron`
+      toast.success(`Quitaste «${etapa.nombre}».${movidas > 0 ? ` ${pasaron} a «${destino}».` : ""}`)
+    } catch (error) {
+      await recargar()
+      throw error
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  async function usarMetodo() {
+    if (ocupado) {
+      return
+    }
+    setOcupado("lista")
+    try {
+      recibir(await aplicarMetodoRecomendado(), { avisar: false })
+      toast.success("Listo: tu proceso usa el método recomendado. Ajusta lo que necesites.")
+    } catch (error) {
+      toast.error(mensaje(error, "No se pudo aplicar el método."))
+      if (error instanceof ApiError && error.status === 409) {
+        setOfrecerMetodo(false)
+      }
+      await recargar()
+    }
+    focoAlCerrar.current = "etapas-titulo"
+    setDialogo(null)
+    setOcupado(null)
+  }
+
+  async function guardar(event: FormEvent) {
+    event.preventDefault()
+    if (ocupado || !etapas) {
+      return
+    }
+    const envios: { etapa: EtapaPipeline; borrador: BorradorEtapa; cambios: EtapaPipelineCambios }[] = []
+    const revisados: Record<string, ErroresEtapa> = {}
+    let primero: string | null = null
+
+    const valorMultiplicador = leerNumero(multiplicador)
+    if (hayMultiplicador && !(valorMultiplicador != null && valorMultiplicador >= 1)) {
+      setErrorMultiplicador("Escribe un número, 1 o más.")
+      primero = ID_MULTIPLICADOR
+    }
+    for (const etapa of etapas) {
+      const borrador = borradores[etapa.id]
+      if (!borrador) {
+        continue
+      }
+      const otros = etapas.filter((e) => e !== etapa).map((e) => textoCampo(e, borradores[e.id], "nombre"))
+      const { cambios, errores: malos } = revisarBorrador(etapa, borrador, otros)
+      const campo = CAMPOS_ETAPA.find((c) => malos[c])
+      if (campo) {
+        revisados[etapa.id] = malos
+        primero ??= idCampo(etapa.id, campo)
+        alternar(etapa.id, true)
+      }
+      envios.push({ etapa, borrador, cambios })
+    }
+    setErrores(revisados)
+    if (primero) {
+      foco.current = primero
+      return
+    }
+
+    setOcupado("guardar")
+    const fallos: string[] = []
+    let releer = false
+    for (const { etapa, borrador, cambios } of envios) {
+      try {
+        if (Object.keys(cambios).length > 0) {
+          await updateEtapaPipeline(etapa.id, cambios)
+        }
+        ponerEtapas(etapasRef.current.map((e) => (e.id === etapa.id ? { ...e, ...cambios } : e)))
+        const { [etapa.id]: actual, ...resto } = borradoresRef.current
+        const pendiente = sinLoGuardado(actual ?? {}, borrador)
+        ponerBorradores(Object.keys(pendiente).length > 0 ? { ...resto, [etapa.id]: pendiente } : resto)
+      } catch (error) {
+        const texto = mensaje(error, "No se pudo guardar.")
+        if (cambios.nombre && error instanceof ApiError && /ese nombre/.test(error.detail)) {
+          setErrores((prev) => ({ ...prev, [etapa.id]: { nombre: texto } }))
+          alternar(etapa.id, true)
+          foco.current ??= idCampo(etapa.id, "nombre")
+        }
+        // Otra persona pudo quitarla o renombrar una: la lista de esta pantalla quedó vieja.
+        releer ||= error instanceof ApiError && (error.status === 404 || error.status === 409)
+        fallos.push(`«${etapa.nombre}»: ${texto}`)
+      }
+    }
+    if (hayMultiplicador) {
+      try {
+        await updateParametrosGenerales({ multiplicador_escalamiento_supervisor: valorMultiplicador! })
+        setGeneral((prev) => prev && { ...prev, multiplicador_escalamiento_supervisor: valorMultiplicador! })
+        setMultiplicador((actual) => (actual === multiplicador ? String(valorMultiplicador) : actual))
+      } catch (error) {
+        fallos.push(`Multiplicador: ${mensaje(error, "no se pudo guardar.")}`)
+      }
+    }
+    if (releer) {
+      await recargar()
+    }
+    setOcupado(null)
+    if (fallos.length > 0) {
+      toast.error(`No se guardó todo. ${fallos.join(" ")}`)
+    } else if (envios.length > 0 || hayMultiplicador) {
+      toast.success("Proceso de venta guardado.")
+    } else {
+      toast.success("No hay cambios que guardar.")
+    }
+  }
+
+  const alCerrarDialogo = (vuelta: string) => (event: Event) => {
+    event.preventDefault()
+    document.getElementById(focoAlCerrar.current ?? vuelta)?.focus()
+    focoAlCerrar.current = null
+  }
+  /** Con una petición en curso no se cierra: si falla, el diálogo tiene que poder decirlo. */
+  const cerrarDialogo = () => !ocupado && setDialogo(null)
+
+  const editor = (etapa: EtapaPipeline, pie?: ReactNode) => (
+    <EtapaEditor
+      etapa={etapa}
+      borrador={borradores[etapa.id]}
+      errores={errores[etapa.id]}
+      conTextos={propias}
+      conReglas={conReglas}
+      onCambiar={(cambio) => cambiar(etapa, cambio)}
+      pie={pie}
+    />
+  )
+  const filas = propias ? abiertas : (etapas ?? [])
+  const llena = abiertas.length >= MAX_ABIERTAS
 
   return (
     <>
       <PageHeader
-        title="Etapas y alertas"
-        description="Las 9 etapas son fijas: su nombre y su orden no se editan. Cada oportunidad en alerta muestra el motivo; los cierres no se vigilan."
-        action={<Button onClick={() => void save()}>Guardar</Button>}
+        title="Tu proceso de venta"
+        description={
+          propias || !etapas
+            ? "Las etapas por las que pasa cada venta, en orden. Abre una para cambiarla."
+            : "La probabilidad de cierre y los avisos de cada etapa. Abre una para cambiarla."
+        }
       />
-      <div className="mb-6 max-w-lg space-y-2">
-        <Label htmlFor="multiplicador_escalamiento_supervisor">
-          Multiplicador de escalamiento al supervisor
-        </Label>
-        <Input
-          id="multiplicador_escalamiento_supervisor"
-          type="number"
-          min="1"
-          step="0.1"
-          value={multiplicador}
-          disabled={!general}
-          onChange={(event) => setMultiplicador(event.target.value)}
-        />
-        <p className="text-kicker">
-          Es global, no cambia por etapa. Si una oportunidad se queda sin actividad más allá del
-          umbral de la etapa, entra en alerta. Si además supera umbral × este número (2 = el doble
-          de horas), escala al supervisor.{" "}
-          {hayReglas ? "El máximo de días escala igual: máximo × este número. " : null}
-          {general
-            ? null
-            : "Crea la fila en Márgenes e impuestos para poder editarlo."}
-        </p>
-      </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Orden</TableHead>
-            <TableHead>Etapa</TableHead>
-            <TableHead>Probabilidad de cierre (%)</TableHead>
-            <TableHead>Umbral de alerta (horas)</TableHead>
-            {hayReglas ? (
-              <>
-                <TableHead>Máximo de días en la etapa</TableHead>
-                <TableHead>Exige próxima actividad</TableHead>
-              </>
-            ) : null}
-          </TableRow>
-        </TableHeader>
-        {etapas == null ? (
-          <TableBody>
-            <TableRow>
-              <TableCell colSpan={hayReglas ? 6 : 4} className="p-0">
-                <TableSkeleton rows={9} />
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        ) : (
-        <TableBody>
-          {etapas.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell>{row.orden}</TableCell>
-              <TableCell>{row.nombre}</TableCell>
-              <TableCell>
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  className="h-8 w-24"
-                  value={row.probabilidad_cierre_default_pct}
-                  onChange={(event) =>
-                    patchEtapa(
-                      row.id,
-                      "probabilidad_cierre_default_pct",
-                      event.target.value,
-                    )
-                  }
-                />
-              </TableCell>
-              <TableCell>
-                <Input
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="h-8 w-24"
-                  value={row.umbral_alerta_horas ?? ""}
-                  placeholder="—"
-                  onChange={(event) =>
-                    patchEtapa(row.id, "umbral_alerta_horas", event.target.value)
-                  }
-                />
-              </TableCell>
-              {hayReglas ? (
-                <>
-                  <TableCell>
-                    <Input
-                      type="number"
-                      min="1"
-                      max="3650"
-                      step="1"
-                      className="h-8 w-24"
-                      aria-label={`Máximo de días en ${row.nombre}`}
-                      value={row.max_dias_en_etapa ?? ""}
-                      placeholder="—"
-                      disabled={row.codigo.startsWith("cierre_")}
-                      onChange={(event) =>
-                        patchRegla(row.id, {
-                          max_dias_en_etapa: event.target.value === "" ? null : Number(event.target.value),
-                        })
-                      }
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Checkbox
-                      aria-label={`Exigir próxima actividad en ${row.nombre}`}
-                      checked={Boolean(row.exige_proxima_actividad)}
-                      disabled={row.codigo.startsWith("cierre_")}
-                      onCheckedChange={(v) => patchRegla(row.id, { exige_proxima_actividad: v === true })}
-                    />
-                  </TableCell>
-                </>
+      {falloCarga ? (
+        <div role="alert">
+          <EmptyState
+            icon={ListOrdered}
+            title="No se pudo cargar tu proceso de venta"
+            body={falloCarga}
+            action={
+              <Button type="button" variant="outline" onClick={() => void cargar()}>
+                Reintentar
+              </Button>
+            }
+          />
+        </div>
+      ) : !etapas ? (
+        <div role="status" aria-label="Cargando" className="space-y-6">
+          <Skeleton className="h-20 max-w-lg" />
+          <Skeleton className="h-96 w-full rounded-xl" />
+        </div>
+      ) : (
+        <>
+          <form noValidate className="space-y-8" onSubmit={(event) => void guardar(event)}>
+            <div className="max-w-lg">
+              <CampoConError
+                id={ID_MULTIPLICADOR}
+                etiqueta="Multiplicador de escalamiento al supervisor"
+                error={errorMultiplicador}
+                ayuda={
+                  general
+                    ? `Vale para todas las etapas. Una venta que pasa el límite de su etapa entra en alerta; si pasa el límite × este número, se avisa también al supervisor (2 = el doble${conReglas ? " de horas o de días" : " de horas"}).`
+                    : "Primero completa Márgenes e impuestos para poder cambiarlo."
+                }
+              >
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    className="h-9 max-w-32"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={multiplicador}
+                    disabled={!general}
+                    onChange={(event) => {
+                      setMultiplicador(event.target.value)
+                      setErrorMultiplicador(undefined)
+                    }}
+                  />
+                )}
+              </CampoConError>
+            </div>
+
+            <section aria-labelledby="etapas-titulo" className="space-y-3">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 id="etapas-titulo" tabIndex={-1} className="text-section outline-none">
+                    Etapas
+                  </h2>
+                  {propias ? (
+                    <p id="etapas-limite" className="mt-1 text-kicker">
+                      {llena
+                        ? "Ya tienes 12 etapas, el máximo. Quita una para agregar otra."
+                        : "El orden se guarda al momento; lo demás, con «Guardar»."}
+                    </p>
+                  ) : null}
+                </div>
+                {propias ? (
+                  <Button
+                    id="etapas-agregar"
+                    type="button"
+                    variant="outline"
+                    className={INACTIVO}
+                    aria-disabled={llena || bloqueada}
+                    aria-describedby={llena ? "etapas-limite" : undefined}
+                    onClick={() => !llena && !bloqueada && setDialogo("agregar")}
+                  >
+                    Agregar etapa
+                  </Button>
+                ) : null}
+              </div>
+              {desactualizada ? (
+                <div role="alert" className="flex flex-wrap items-center gap-3">
+                  <p className="text-kicker text-destructive">
+                    No se pudo actualizar la lista de etapas. Lo que escribiste sigue aquí.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      foco.current = "etapas-titulo"
+                      void recargar()
+                    }}
+                  >
+                    Reintentar
+                  </Button>
+                </div>
               ) : null}
-            </TableRow>
-          ))}
-        </TableBody>
-        )}
-      </Table>
+              <ol aria-label="Etapas" className="divide-y divide-border surface-card">
+                {filas.map((etapa, i) => (
+                  <EtapaFila
+                    key={etapa.id}
+                    etapa={etapa}
+                    puesto={i + 1}
+                    total={filas.length}
+                    abierta={abiertasEnPantalla.has(etapa.id)}
+                    conCambios={borradores[etapa.id] != null}
+                    ordenable={propias}
+                    bloqueada={bloqueada}
+                    onAlternar={() => alternar(etapa.id)}
+                    onMover={(paso) => void mover(etapa, paso)}
+                  >
+                    {editor(
+                      etapa,
+                      !propias ? undefined : abiertas.length <= MIN_ABIERTAS ? (
+                        <p className="text-kicker">No se puede quitar: tu proceso necesita al menos 2 etapas.</p>
+                      ) : (
+                        <Button
+                          id={idBoton(etapa.id, "quitar")}
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          className={INACTIVO}
+                          aria-disabled={bloqueada}
+                          aria-label={`Quitar ${etapa.nombre}`}
+                          onClick={() => {
+                            if (!bloqueada) {
+                              setAQuitar(etapa)
+                              setDialogo("quitar")
+                            }
+                          }}
+                        >
+                          Quitar
+                        </Button>
+                      ),
+                    )}
+                  </EtapaFila>
+                ))}
+              </ol>
+              <p role="status" className="sr-only">
+                {anuncio}
+              </p>
+              {ofrecerMetodo ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 surface-muted p-4">
+                  <p className="min-w-0 flex-1 basis-64 text-ui">
+                    ¿No sabes por dónde empezar? Usa etapas ya definidas, con sus textos y avisos, y ajústalas después.
+                  </p>
+                  <Button
+                    id="etapas-metodo"
+                    type="button"
+                    variant="outline"
+                    className={INACTIVO}
+                    aria-disabled={bloqueada}
+                    onClick={() => !bloqueada && setDialogo("metodo")}
+                  >
+                    Usar el método recomendado
+                  </Button>
+                </div>
+              ) : null}
+            </section>
+
+            {propias ? (
+              <section aria-labelledby="finales-titulo" className="space-y-3">
+                <div>
+                  <h2 id="finales-titulo" className="text-section">
+                    Cómo termina una venta
+                  </h2>
+                  <p className="mt-1 text-kicker">
+                    Toda venta termina de una de estas dos formas. Solo puedes cambiar cómo se llaman.
+                  </p>
+                </div>
+                <div className="grid gap-4 surface-card p-4 sm:grid-cols-2 sm:p-5">
+                  {cierres.map((etapa) => (
+                    <CampoConError
+                      key={etapa.id}
+                      id={idCampo(etapa.id, "nombre")}
+                      etiqueta={etapa.codigo === "cierre_ganado" ? "Cuando la venta se gana" : "Cuando la venta se pierde"}
+                      error={errores[etapa.id]?.nombre}
+                    >
+                      {(atributos) => (
+                        <Input
+                          {...atributos}
+                          className="h-9"
+                          autoComplete="off"
+                          value={textoCampo(etapa, borradores[etapa.id], "nombre")}
+                          onChange={(event) => cambiar(etapa, { nombre: event.target.value })}
+                        />
+                      )}
+                    </CampoConError>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            <div
+              data-barra-inferior
+              className="sticky bottom-0 z-10 -mx-4 -mb-4 flex min-h-16 items-center justify-end gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-8 md:-mb-8 md:px-8"
+            >
+              <p role="status" className="min-w-0 flex-1 text-ui">
+                {hayCambios ? "Tienes cambios sin guardar." : null}
+              </p>
+              <Button type="submit" className={INACTIVO} aria-disabled={ocupado != null}>
+                {ocupado === "guardar" ? "Guardando…" : "Guardar"}
+              </Button>
+            </div>
+          </form>
+
+          <EtapaNuevaDialog
+            open={dialogo === "agregar"}
+            abiertas={abiertas}
+            nombres={etapas.map((e) => e.nombre)}
+            onCrear={agregar}
+            onCancelar={cerrarDialogo}
+            onCloseAutoFocus={alCerrarDialogo("etapas-agregar")}
+          />
+          <QuitarEtapaDialog
+            open={dialogo === "quitar"}
+            etapa={aQuitar}
+            destinos={abiertas.filter((e) => e.id !== aQuitar?.id)}
+            conCambios={aQuitar != null && borradores[aQuitar.id] != null}
+            onQuitar={(moverA) => quitar(aQuitar!, moverA)}
+            onCancelar={cerrarDialogo}
+            onCloseAutoFocus={alCerrarDialogo(aQuitar ? idBoton(aQuitar.id, "quitar") : "etapas-titulo")}
+          />
+          <Dialog open={dialogo === "metodo"} onOpenChange={(open) => !open && cerrarDialogo()}>
+            <DialogContent
+              showCloseButton={false}
+              className="sm:max-w-md"
+              onCloseAutoFocus={alCerrarDialogo("etapas-metodo")}
+            >
+              <DialogHeader>
+                <DialogTitle>Usar el método recomendado</DialogTitle>
+                <DialogDescription>
+                  Tus {abiertas.length} etapas se borran y entran las del método, con sus textos, avisos y probabilidades.
+                  Los nombres de cómo termina una venta no cambian. No se puede deshacer.
+                </DialogDescription>
+              </DialogHeader>
+              {abiertas.some((e) => borradores[e.id]) ? (
+                <p className="text-ui">También se pierden los cambios sin guardar de tus etapas.</p>
+              ) : null}
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={cerrarDialogo}>
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  aria-disabled={ocupado != null}
+                  onClick={() => void usarMetodo()}
+                >
+                  Reemplazar mis etapas
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <AvisoSalida activo={hayCambios} />
+        </>
+      )}
     </>
   )
 }

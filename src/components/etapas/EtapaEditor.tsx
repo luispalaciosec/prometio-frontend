@@ -1,0 +1,121 @@
+import { useId, type ReactNode } from "react"
+
+import { CampoConError } from "@/components/etapas/CampoEtapa"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { idCampo, textoCampo, type BorradorEtapa, type CampoTexto, type ErroresEtapa } from "@/lib/etapa-borrador"
+import { esCierre } from "@/lib/etapa-tono"
+import type { EtapaPipeline } from "@/types/etapa-pipeline"
+
+function Grupo({ titulo, detalle, children }: { titulo: string; detalle: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <div
+      role="group"
+      aria-labelledby={id}
+      className="grid gap-x-6 gap-y-3 border-t border-border py-5 md:grid-cols-[10rem_minmax(0,1fr)]"
+    >
+      <div>
+        <h4 id={id} className="text-ui-medium">
+          {titulo}
+        </h4>
+        <p className="mt-0.5 text-kicker">{detalle}</p>
+      </div>
+      <div className="grid content-start gap-4 sm:grid-cols-2">{children}</div>
+    </div>
+  )
+}
+
+/** Una etapa abierta para editar. No guarda: cada cambio va al borrador de la pantalla. */
+export function EtapaEditor({
+  etapa,
+  borrador,
+  errores,
+  conTextos,
+  conReglas,
+  onCambiar,
+  pie,
+}: {
+  etapa: EtapaPipeline
+  borrador: BorradorEtapa | undefined
+  errores: ErroresEtapa | undefined
+  /** El servidor permite nombre y textos (etapas propias). */
+  conTextos: boolean
+  /** El servidor tiene el máximo de días y la próxima actividad. */
+  conReglas: boolean
+  onCambiar: (cambio: BorradorEtapa) => void
+  pie?: ReactNode
+}) {
+  const reglas = conReglas && !esCierre(etapa.codigo)
+
+  function campo(nombre: CampoTexto, etiqueta: string, extra: { ayuda?: string; ejemplo?: string; largo?: boolean } = {}) {
+    return (
+      <CampoConError
+        id={idCampo(etapa.id, nombre)}
+        etiqueta={etiqueta}
+        ayuda={extra.ayuda}
+        error={errores?.[nombre]}
+      >
+        {(atributos) => {
+          const props = {
+            ...atributos,
+            value: textoCampo(etapa, borrador, nombre),
+            placeholder: extra.ejemplo,
+            onChange: (event: { target: { value: string } }) => onCambiar({ [nombre]: event.target.value }),
+          }
+          return extra.largo ? <Textarea rows={2} {...props} /> : <Input className="h-9" autoComplete="off" {...props} />
+        }}
+      </CampoConError>
+    )
+  }
+  const numero = (nombre: CampoTexto, etiqueta: string, ayuda?: string) => campo(nombre, etiqueta, { ayuda })
+
+  const exige = idCampo(etapa.id, "exige_proxima_actividad")
+  return (
+    <div role="region" aria-label={etapa.nombre} className="px-4 sm:px-5">
+      {conTextos ? (
+        <>
+          <Grupo titulo="Define" detalle="Cuándo entra y cuándo sale una venta.">
+            <div className="sm:col-span-2">{campo("nombre", "Nombre de la etapa")}</div>
+            {campo("se_entra_cuando", "Se entra cuando", { largo: true, ejemplo: "Ej.: respondió o pidió información" })}
+            {campo("se_avanza_cuando", "Se avanza cuando", { largo: true, ejemplo: "Ej.: acepta la reunión" })}
+            {campo("se_pierde_cuando", "Se pierde cuando", { largo: true, ejemplo: "Ej.: no tiene presupuesto" })}
+          </Grupo>
+          <Grupo titulo="Obliga" detalle="Quién se hace cargo.">
+            {campo("quien_responde", "Quién responde", { ejemplo: "Ej.: Ventas" })}
+          </Grupo>
+        </>
+      ) : null}
+      <Grupo titulo="Controla" detalle="Cuándo avisar si una venta se queda quieta.">
+        {numero("umbral_alerta_horas", "Aviso sin actividad (horas)", "Vacío: no avisa.")}
+        {reglas ? (
+          <>
+            {numero("max_dias_en_etapa", "Máximo de días en la etapa", "Vacío: sin límite.")}
+            <div className="flex items-start gap-2.5 sm:col-span-2">
+              <Checkbox
+                id={exige}
+                className="mt-0.5"
+                aria-describedby={`${exige}-ayuda`}
+                checked={borrador?.exige_proxima_actividad ?? Boolean(etapa.exige_proxima_actividad)}
+                onCheckedChange={(v) => onCambiar({ exige_proxima_actividad: v === true })}
+              />
+              <div className="space-y-1">
+                <label htmlFor={exige} className="text-ui">
+                  Pedir siempre una próxima actividad con fecha
+                </label>
+                <p id={`${exige}-ayuda`} className="text-kicker">
+                  Si falta, la oportunidad aparece en Alertas.
+                </p>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </Grupo>
+      <Grupo titulo="Mide" detalle="Qué tan cerca está de ganarse.">
+        {numero("probabilidad_cierre_default_pct", "Probabilidad de cierre (%)", "Se aplica al entrar a la etapa.")}
+      </Grupo>
+      {pie ? <div className="border-t border-border py-4">{pie}</div> : null}
+    </div>
+  )
+}

@@ -118,8 +118,13 @@ export function PipelinePage() {
   const peticionEtapasRef = useRef<Promise<unknown>>(Promise.resolve())
 
   const cargarEtapas = useCallback(() => {
-    const peticion = listEtapasPipeline().then(
+    // Si se cruzan dos peticiones vale la última que se pidió, llegue cuando llegue la otra.
+    const vigente = () => peticionEtapasRef.current === peticion
+    const peticion: Promise<unknown> = listEtapasPipeline().then(
       (pipeline) => {
+        if (!vigente()) {
+          return
+        }
         codigosRef.current = new Set(pipeline.map((row) => row.codigo))
         setEtapas(pipeline)
         setErrorEtapas(null)
@@ -128,7 +133,7 @@ export function PipelinePage() {
       },
       (error: unknown) => {
         // Con una lista anterior se sigue trabajando; sin ninguna no hay tablero que mostrar.
-        if (!codigosRef.current) {
+        if (vigente() && !codigosRef.current) {
           setErrorEtapas(mensajeEtapas(error))
         }
         throw error
@@ -153,11 +158,17 @@ export function PipelinePage() {
         }),
         listAlertas(perfil),
       ])
-      await peticionEtapasRef.current.catch(() => {})
+      let esperada: Promise<unknown>
+      do {
+        esperada = peticionEtapasRef.current
+        await esperada.catch(() => {})
+      } while (esperada !== peticionEtapasRef.current)
       const codigos = codigosRef.current
       // Alguien creó una etapa después de cargar esta pantalla: se piden de nuevo, una vez, antes de mostrar.
       if (codigos && rows.some((row) => !codigos.has(row.etapa))) {
         await cargarEtapas().catch((error: unknown) => setErrorEtapas(mensajeEtapas(error)))
+      } else if (codigos) {
+        setErrorEtapas(null)
       }
       setItems(rows)
       setAlertasPorId(new Map(alertas.map((row) => [row.oportunidad_id, row.estado_alerta])))

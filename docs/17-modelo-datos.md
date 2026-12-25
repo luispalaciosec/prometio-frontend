@@ -78,7 +78,7 @@ Al crearse un usuario en Supabase Auth, el trigger `on_auth_user_created` (`hand
 | Tabla | Para qué | Columnas clave |
 |---|---|---|
 | `oportunidad` | Un negocio en el pipeline | `nombre`, `contacto_id`, `empresa_id`, `ejecutivo_id`, `etapa`, `valor_referencial` (estimado), `valor_cotizado` (en firme), `cotizacion_valor_activa_id`, `probabilidad_cierre`, `categoria_interes_id`, `causa_perdida_principal_id` / `_secundaria_id`, `competidor_mencionado`, `fecha_ultima_actividad`, `fecha_cierre`, `activo` |
-| `etapa_pipeline` | Las 9 etapas y sus parámetros | `codigo`, `nombre`, `orden`, `probabilidad_cierre_default_pct`, `umbral_alerta_horas` (NULL en cierres) |
+| `etapa_pipeline` | Las etapas de la empresa y sus parámetros | `codigo`, `nombre`, `orden`, `probabilidad_cierre_default_pct`, `umbral_alerta_horas` (NULL en cierres) |
 | `causa_perdida` | Catálogo de causas de Cierre Perdido | `nombre` |
 | `cuenta_contrato` | Referencia post-cierre (no es gestión de proyectos) | `oportunidad_id`, `fase_actual`, `basecamp_url`, `es_recurrente`, `monto_recurrente`, `fecha_renovacion` |
 | `meta_comercial` | Meta mensual o trimestral, por vendedor o total | `perfil_id` (NULL = agencia), `periodo_tipo`, `fecha_inicio`, `fecha_fin`, `monto` |

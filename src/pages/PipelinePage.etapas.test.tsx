@@ -177,4 +177,35 @@ describe("PipelinePage con etapas de la empresa", () => {
     expect(await screen.findByText("Detectado")).toBeTruthy()
     expect(screen.queryByText("Sin etapa")).toBeNull()
   })
+
+  it("si dos peticiones de etapas se cruzan, vale la última aunque llegue primero", async () => {
+    let llegaVieja!: (etapas: EtapaPipeline[]) => void
+    vi.mocked(listEtapasPipeline)
+      .mockResolvedValueOnce(base)
+      .mockReturnValueOnce(new Promise((resolve) => (llegaVieja = resolve)))
+      .mockResolvedValue([...base, etapa("piloto", "Piloto", 3)])
+    vi.mocked(moverOportunidad).mockRejectedValue(new ApiError(422, "Esa etapa ya no existe."))
+    montar()
+    await screen.findByText("Demo")
+
+    await mover("demo")
+    await mover("demo")
+    expect(await screen.findByText("Piloto")).toBeTruthy()
+
+    await act(async () => llegaVieja([base[0]]))
+    expect(screen.getByText("Piloto")).toBeTruthy()
+    expect(screen.getByText("Demo")).toBeTruthy()
+  })
+
+  it("el error de etapas se quita cuando ya no queda ningún código desconocido", async () => {
+    vi.mocked(listEtapasPipeline).mockResolvedValueOnce(base).mockRejectedValue(new ApiError(500, "Error interno"))
+    vi.mocked(listOportunidades).mockResolvedValueOnce(enEtapa("fantasma")).mockResolvedValue([oportunidad])
+    montar()
+    expect(await screen.findByText("Error interno")).toBeTruthy()
+
+    await act(async () => useAuthStore.setState((s) => ({ perfil: { ...s.perfil! } })))
+
+    expect(await screen.findByText("Deal o1")).toBeTruthy()
+    expect(screen.queryByText("Error interno")).toBeNull()
+  })
 })

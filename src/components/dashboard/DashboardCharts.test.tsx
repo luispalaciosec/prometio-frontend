@@ -61,6 +61,7 @@ describe("PipelineBarras", () => {
   it("acorta en el eje los nombres largos, no los de siempre", () => {
     render(<PipelineBarras rows={[fila("demo")]} />)
     expect(ejeY.tickFormatter!("Presentación inicial")).toBe("Presentación inicial")
-    expect(ejeY.tickFormatter!("Negociación con el comité de compras ok")).toBe("Negociación con el comité de…")
+    expect(ejeY.tickFormatter!("Diagnóstico de necesidad")).toBe("Diagnóstico de necesidad")
+    expect(ejeY.tickFormatter!("Negociación con el comité de compras ok")).toBe("Negociación con el comi…")
   })
 })

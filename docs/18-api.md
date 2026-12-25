@@ -412,7 +412,7 @@ Lectura: Usuario. Escritura: Admin. Salvo donde se indica, cada catálogo tiene 
 | Mapeo producto Contífico → pilar | `/config/contifico-producto-pilar` | |
 | Clientes "Medios" | `/config/clientes-medios` | Solo `GET`, `POST`, `DELETE /{id}` |
 | Asignación geográfica | `/config/asignacion-geografica` | Heredado: responde sobre las reglas de tipo provincia. La pantalla usa `/config/asignacion-leads` |
-| Etapas del pipeline | `/config/etapas-pipeline` | Solo `GET` y `PATCH /{id}` (las 9 etapas son fijas) |
+| Etapas del pipeline | `/config/etapas-pipeline` | `GET`, `POST`, `PATCH /{id}`, `PUT /orden`, `GET /{id}/uso`, `POST /{id}/quitar` y `POST /metodo`. Escribir es solo de administrativo |
 | Configuración general | `/config/general` | `GET` (404 si no existe), `POST` (409 si ya existe), `PATCH` |
 
 Solo admin, también para leer:

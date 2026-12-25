@@ -215,7 +215,7 @@ export function MargenesConfigPage() {
     {
       key: "multiplicador_escalamiento_supervisor",
       label: "Multiplicador de escalamiento al supervisor",
-      hint: "Global, no por etapa. Si una oportunidad supera umbral × este número, escala al supervisor. También se edita en Etapas y alertas. Default 2.",
+      hint: "Global, no por etapa. Si una oportunidad supera umbral × este número, escala al supervisor. También se edita en Tu proceso de venta. Default 2.",
     },
   ]
 

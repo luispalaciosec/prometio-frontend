@@ -82,7 +82,7 @@ function TooltipTorta({
 const altoBarras = (filas: number) => `${Math.max(18, filas * 2)}rem`
 
 /** Recharts parte el nombre en líneas; más de dos no caben en su fila. Entero está en el tooltip y en la tabla. */
-const nombreEnEje = (nombre: string) => (nombre.length > 30 ? `${nombre.slice(0, 29).trimEnd()}…` : nombre)
+const nombreEnEje = (nombre: string) => (nombre.length > 24 ? `${nombre.slice(0, 23).trimEnd()}…` : nombre)
 
 export function PipelineBarras({ rows }: { rows: PipelinePorEtapa[] }) {
   return (

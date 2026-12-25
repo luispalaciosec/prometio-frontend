@@ -31,14 +31,65 @@ export function listEtapasPipeline({ archivadas }: { archivadas?: boolean } = {}
   return apiFetch(`/config/etapas-pipeline${archivadas ? "?incluir_archivadas=true" : ""}`)
 }
 
-export function updateEtapaPipeline(
-  id: string,
-  patch: Pick<EtapaPipeline, "probabilidad_cierre_default_pct" | "umbral_alerta_horas"> &
-    Partial<Pick<EtapaPipeline, "exige_proxima_actividad" | "max_dias_en_etapa">>,
-): Promise<EtapaPipeline> {
+/** Lo que se puede cambiar de una etapa; se manda solo lo que cambió. */
+export type EtapaPipelineCambios = Partial<
+  Pick<
+    EtapaPipeline,
+    | "nombre"
+    | "probabilidad_cierre_default_pct"
+    | "umbral_alerta_horas"
+    | "exige_proxima_actividad"
+    | "max_dias_en_etapa"
+    | "se_entra_cuando"
+    | "se_avanza_cuando"
+    | "se_pierde_cuando"
+    | "quien_responde"
+  >
+>
+
+/** Escribir etapas es solo de administrativo; los 409 y 422 traen el motivo en `detail`. */
+export function updateEtapaPipeline(id: string, cambios: EtapaPipelineCambios): Promise<EtapaPipeline> {
   return apiFetch(`/config/etapas-pipeline/${id}`, {
     method: "PATCH",
-    body: JSON.stringify(patch),
+    body: JSON.stringify(cambios),
+  })
+}
+
+export type EtapaPipelineAlta = {
+  nombre: string
+  probabilidad_cierre_default_pct: number
+  /** 1 = la primera de las abiertas. */
+  posicion: number
+}
+
+export function crearEtapaPipeline(alta: EtapaPipelineAlta): Promise<EtapaPipeline> {
+  return apiFetch("/config/etapas-pipeline", { method: "POST", body: JSON.stringify(alta) })
+}
+
+/** Todas las abiertas, una vez cada una. Si no coinciden con las guardadas: 409. */
+export function ordenarEtapasPipeline(codigos: string[]): Promise<EtapaPipeline[]> {
+  return apiFetch("/config/etapas-pipeline/orden", { method: "PUT", body: JSON.stringify({ codigos }) })
+}
+
+/** `usada`: hay que elegir a qué etapa pasa, aunque hoy no tenga oportunidades (cuentan también las desactivadas). */
+export type EtapaPipelineUso = { oportunidades: number; usada: boolean }
+
+export function usoEtapaPipeline(id: string): Promise<EtapaPipelineUso> {
+  return apiFetch(`/config/etapas-pipeline/${id}/uso`)
+}
+
+export function quitarEtapaPipeline(id: string, moverA: string | null): Promise<{ movidas: number }> {
+  return apiFetch(`/config/etapas-pipeline/${id}/quitar`, {
+    method: "POST",
+    body: JSON.stringify({ mover_a: moverA }),
+  })
+}
+
+/** Reemplaza las etapas abiertas. 409 si la empresa ya tiene alguna oportunidad. */
+export function aplicarMetodoRecomendado(): Promise<EtapaPipeline[]> {
+  return apiFetch("/config/etapas-pipeline/metodo", {
+    method: "POST",
+    body: JSON.stringify({ metodo: "recomendado" }),
   })
 }
 
