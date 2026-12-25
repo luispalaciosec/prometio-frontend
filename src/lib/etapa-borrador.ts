@@ -1,4 +1,5 @@
 import type { EtapaPipelineCambios } from "@/lib/config-api"
+import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 
 /** Lo escrito y sin guardar de una etapa. Solo tiene los campos que ya no coinciden con lo guardado. */
@@ -48,17 +49,21 @@ export function textoCampo(etapa: EtapaPipeline, borrador: BorradorEtapa | undef
   return borrador?.[campo] ?? textoGuardado(etapa, campo)
 }
 
-/** Acepta coma o punto. `null` si está vacío, `NaN` si no es un número. */
+/** Con las reglas de los montos de toda la app. `null` si está vacío, `NaN` si no es un número o es ambiguo («1.000»). */
 export function leerNumero(texto: string): number | null {
-  const limpio = texto.trim().replace(",", ".")
-  if (!limpio) {
+  if (!texto.trim()) {
     return null
   }
-  return /^-?\d+(\.\d+)?$/.test(limpio) ? Number(limpio) : Number.NaN
+  return /^[-+\d.,\s]+$/.test(texto) ? (leerMonto(texto).valor ?? Number.NaN) : Number.NaN
+}
+
+/** Si lo escrito se puede leer de dos formas, cómo escribirlo; si no, el error del campo. */
+export function errorDeNumero(texto: string, delCampo: string): string {
+  return (leerMonto(texto).ambiguo && mensajeMonto(texto, undefined, "número")) || delCampo
 }
 
 /** Como compara el servidor: sin tildes, mayúsculas ni espacios de los lados. */
-const normalizado = (nombre: string) =>
+export const normalizado = (nombre: string) =>
   nombre
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
@@ -77,8 +82,11 @@ export function errorDeNombre(nombre: string, otros: string[]): string | undefin
   }
 }
 
-export function errorDeProbabilidad(valor: number | null): string | undefined {
-  return valor != null && valor >= 0 && valor <= 100 ? undefined : "Escribe un número entre 0 y 100."
+export function errorDeProbabilidad(texto: string): string | undefined {
+  const valor = leerNumero(texto)
+  return valor != null && valor >= 0 && valor <= 100
+    ? undefined
+    : errorDeNumero(texto, "Escribe un número entre 0 y 100.")
 }
 
 /** Lo que hay que mandar de esta etapa y lo que está mal escrito. `otros`: los nombres de las demás. */
@@ -112,7 +120,10 @@ export function revisarBorrador(
   if (borrador.umbral_alerta_horas !== undefined) {
     const horas = leerNumero(borrador.umbral_alerta_horas)
     if (horas != null && !(horas >= 0)) {
-      errores.umbral_alerta_horas = "Escribe un número de horas, o déjalo vacío."
+      errores.umbral_alerta_horas = errorDeNumero(
+        borrador.umbral_alerta_horas,
+        "Escribe un número de horas, o déjalo vacío.",
+      )
     } else if (horas !== etapa.umbral_alerta_horas) {
       cambios.umbral_alerta_horas = horas
     }
@@ -120,7 +131,10 @@ export function revisarBorrador(
   if (borrador.max_dias_en_etapa !== undefined) {
     const dias = leerNumero(borrador.max_dias_en_etapa)
     if (dias != null && !(Number.isInteger(dias) && dias >= 1 && dias <= 3650)) {
-      errores.max_dias_en_etapa = "Escribe un número entero de días, de 1 a 3650."
+      errores.max_dias_en_etapa = errorDeNumero(
+        borrador.max_dias_en_etapa,
+        "Escribe un número entero de días, de 1 a 3650.",
+      )
     } else if (dias !== (etapa.max_dias_en_etapa ?? null)) {
       cambios.max_dias_en_etapa = dias
     }
@@ -130,7 +144,7 @@ export function revisarBorrador(
   }
   if (borrador.probabilidad_cierre_default_pct !== undefined) {
     const valor = leerNumero(borrador.probabilidad_cierre_default_pct)
-    const error = errorDeProbabilidad(valor)
+    const error = errorDeProbabilidad(borrador.probabilidad_cierre_default_pct)
     if (error) {
       errores.probabilidad_cierre_default_pct = error
     } else if (valor !== etapa.probabilidad_cierre_default_pct) {
@@ -138,6 +152,54 @@ export function revisarBorrador(
     }
   }
   return { cambios, errores }
+}
+
+/**
+ * El servidor no admite dos etapas con el mismo nombre ni un momento: si una toma el nombre que otra deja, va primero la
+ * que lo deja. En `enCirculo`, las que se los intercambian: ningún orden sirve.
+ */
+export function ordenarPorNombre<T extends { etapa: EtapaPipeline; cambios: EtapaPipelineCambios }>(
+  envios: T[],
+): { enOrden: T[]; enCirculo: T[] } {
+  const laQueDeja = ({ etapa, cambios }: T) => {
+    const nuevo = cambios.nombre && normalizado(cambios.nombre)
+    return nuevo
+      ? envios.find((otro) => otro.etapa !== etapa && otro.cambios.nombre && normalizado(otro.etapa.nombre) === nuevo)
+      : undefined
+  }
+  const enOrden: T[] = []
+  const vistos = new Set<T>()
+  const agregar = (envio: T) => {
+    if (vistos.has(envio)) {
+      return
+    }
+    vistos.add(envio)
+    const antes = laQueDeja(envio)
+    if (antes) {
+      agregar(antes)
+    }
+    enOrden.push(envio)
+  }
+  envios.forEach(agregar)
+  const enCirculo = envios.filter((envio) => {
+    let siguiente = laQueDeja(envio)
+    for (let i = 0; siguiente && siguiente !== envio && i < envios.length; i++) {
+      siguiente = laQueDeja(siguiente)
+    }
+    return siguiente === envio
+  })
+  return { enOrden, enCirculo }
+}
+
+/** Solo los campos que no coinciden con lo guardado. */
+export function soloCambios(etapa: EtapaPipeline, borrador: BorradorEtapa): BorradorEtapa {
+  return Object.fromEntries(
+    Object.entries(borrador).filter(([campo, valor]) =>
+      campo === "exige_proxima_actividad"
+        ? valor !== Boolean(etapa.exige_proxima_actividad)
+        : valor !== textoGuardado(etapa, campo as CampoTexto),
+    ),
+  ) as BorradorEtapa
 }
 
 /** Quita del borrador lo que ya se guardó; lo que se siguió escribiendo mientras tanto se queda. */

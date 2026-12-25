@@ -484,4 +484,187 @@ describe("Tu proceso de venta", () => {
     escribir("Cuando la venta se gana", "Venta lograda")
     expect(salir()).toBe(false)
   })
+
+  describe("mientras el servidor responde", () => {
+    function diferida<T>() {
+      let resolver!: (valor: T) => void
+      let rechazar!: (error: Error) => void
+      const promesa = new Promise<T>((si, no) => {
+        resolver = si
+        rechazar = no
+      })
+      return { promesa, resolver, rechazar }
+    }
+
+    it("deshacer un cambio durante Guardar no se pierde: queda sin guardar", async () => {
+      const patch = diferida<EtapaPipeline>()
+      vi.mocked(updateEtapaPipeline).mockReturnValueOnce(patch.promesa)
+      await montar()
+      abrir("Potencial")
+      const casilla = () => screen.getByRole("checkbox")
+      fireEvent.click(casilla())
+      escribir("Quién responde", "Ventas")
+      await pulsar("Guardar")
+      fireEvent.click(casilla())
+      escribir("Quién responde", "")
+      await act(async () => patch.resolver(A))
+      expect(casilla().getAttribute("aria-checked")).toBe("true")
+      expect((screen.getByLabelText("Quién responde") as HTMLInputElement).value).toBe("")
+      expect(screen.getByText("Tienes cambios sin guardar.")).toBeTruthy()
+      await pulsar("Guardar")
+      expect(updateEtapaPipeline).toHaveBeenLastCalledWith("id-a", {
+        quien_responde: null,
+        exige_proxima_actividad: true,
+      })
+      expect(screen.queryByText("Tienes cambios sin guardar.")).toBeNull()
+    })
+
+    it("lo mismo con el nombre de un cierre y el multiplicador", async () => {
+      const patch = diferida<EtapaPipeline>()
+      const general = diferida<ConfiguracionGeneral>()
+      vi.mocked(updateEtapaPipeline).mockReturnValueOnce(patch.promesa)
+      vi.mocked(updateParametrosGenerales).mockReturnValueOnce(general.promesa)
+      const multiplicador = "Multiplicador de escalamiento al supervisor"
+      await montar()
+      escribir("Cuando la venta se gana", "Cliente")
+      escribir(multiplicador, "3")
+      await pulsar("Guardar")
+      escribir("Cuando la venta se gana", "Venta lograda")
+      await act(async () => patch.resolver(GANADO))
+      escribir(multiplicador, "2")
+      await act(async () => general.resolver({} as ConfiguracionGeneral))
+      expect((screen.getByLabelText("Cuando la venta se gana") as HTMLInputElement).value).toBe("Venta lograda")
+      expect((screen.getByLabelText(multiplicador) as HTMLInputElement).value).toBe("2")
+      expect(screen.getByText("Tienes cambios sin guardar.")).toBeTruthy()
+    })
+
+    it("si Guardar falla y se deshizo el cambio, no queda nada pendiente", async () => {
+      const patch = diferida<EtapaPipeline>()
+      vi.mocked(updateEtapaPipeline).mockReturnValueOnce(patch.promesa)
+      await montar()
+      escribir("Cuando la venta se gana", "Cliente")
+      await pulsar("Guardar")
+      escribir("Cuando la venta se gana", "Venta lograda")
+      await act(async () => patch.rechazar(new Error("Sin conexión")))
+      expect(screen.queryByText("Tienes cambios sin guardar.")).toBeNull()
+    })
+
+    it("la respuesta del orden no quita el foco de donde se está escribiendo", async () => {
+      const orden = diferida<EtapaPipeline[]>()
+      vi.mocked(ordenarEtapasPipeline).mockReturnValue(orden.promesa)
+      await montar()
+      abrir("Contactado")
+      boton("Bajar Potencial").focus()
+      await pulsar("Bajar Potencial")
+      const campo = screen.getByLabelText("Quién responde")
+      campo.focus()
+      await act(async () => orden.resolver([B, A, C, GANADO, PERDIDO]))
+      expect(nombresEnOrden()[0]).toBe("Contactado")
+      expect(document.activeElement).toBe(campo)
+    })
+
+    it("un Reintentar fallido no mueve el foco al seguir escribiendo", async () => {
+      vi.mocked(ordenarEtapasPipeline).mockRejectedValue(new Error("Sin conexión"))
+      await montar()
+      vi.mocked(listEtapasPipeline).mockRejectedValue(new Error("Sin conexión"))
+      await pulsar("Bajar Potencial")
+      await pulsar("Reintentar")
+      const campo = screen.getByLabelText("Cuando la venta se gana")
+      campo.focus()
+      escribir("Cuando la venta se gana", "C")
+      expect(document.activeElement).toBe(campo)
+    })
+
+    it("un nombre rechazado no quita el foco de otro campo", async () => {
+      const patch = diferida<EtapaPipeline>()
+      vi.mocked(updateEtapaPipeline).mockReturnValueOnce(patch.promesa)
+      await montar()
+      escribir("Cuando la venta se gana", "Cliente")
+      await pulsar("Guardar")
+      const otro = screen.getByLabelText("Cuando la venta se pierde")
+      otro.focus()
+      await act(async () => patch.rechazar(new ApiError(409, "Ya existe una etapa con ese nombre.")))
+      expect(screen.getByLabelText("Cuando la venta se gana").getAttribute("aria-invalid")).toBe("true")
+      expect(document.activeElement).toBe(otro)
+    })
+
+    it("al salir deja de preguntar por el uso de las etapas", async () => {
+      const uso = diferida<{ oportunidades: number; usada: boolean }>()
+      vi.mocked(usoEtapaPipeline).mockReturnValue(uso.promesa)
+      const { unmount } = render(
+        <MemoryRouter>
+          <EtapasConfigPage />
+        </MemoryRouter>,
+      )
+      await waitFor(() => expect(usoEtapaPipeline).toHaveBeenCalledTimes(1))
+      unmount()
+      await act(async () => uso.resolver({ oportunidades: 0, usada: false }))
+      expect(usoEtapaPipeline).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it("al quitar una etapa avisa si además desapareció otra con cambios", async () => {
+    vi.mocked(usoEtapaPipeline).mockResolvedValue({ oportunidades: 0, usada: false })
+    vi.mocked(quitarEtapaPipeline).mockResolvedValue({ movidas: 0 })
+    vi.mocked(listEtapasPipeline).mockResolvedValue([A, B, C, etapa("d", "Piloto", 4), GANADO, PERDIDO])
+    await montar()
+    abrir("Propuesta")
+    escribir("Quién responde", "Ventas")
+    abrir("Propuesta")
+    abrir("Contactado")
+    escribir("Quién responde", "Ventas")
+    await pulsar("Quitar Contactado")
+    vi.mocked(listEtapasPipeline).mockResolvedValue([A, etapa("d", "Piloto", 4), GANADO, PERDIDO])
+    await pulsar("Quitar etapa")
+    expect(toast.warning).toHaveBeenCalledTimes(1)
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("«Propuesta»"))
+    expect(toast.warning).not.toHaveBeenCalledWith(expect.stringContaining("«Contactado»"))
+  })
+
+  it("si la etapa desapareció con Quitar abierto, al cerrar el foco va a «Etapas»", async () => {
+    vi.mocked(quitarEtapaPipeline).mockRejectedValue(new ApiError(409, "Esa etapa ya no existe."))
+    await montar()
+    abrir("Contactado")
+    await pulsar("Quitar Contactado")
+    await elegir("Pasan a", "Propuesta")
+    vi.mocked(listEtapasPipeline).mockResolvedValue([A, C, GANADO, PERDIDO])
+    await pulsar("Quitar etapa")
+    await pulsar("Cancelar")
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Etapas" })))
+  })
+
+  it("si un nombre depende de otro, manda primero el que lo libera", async () => {
+    await montar()
+    abrir("Potencial")
+    escribir("Nombre de la etapa", "Contactado")
+    abrir("Potencial")
+    abrir("Contactado")
+    escribir("Nombre de la etapa", "Propuesta")
+    abrir("Contactado")
+    abrir("Propuesta")
+    escribir("Nombre de la etapa", "Oferta")
+    await pulsar("Guardar")
+    expect(vi.mocked(updateEtapaPipeline).mock.calls).toEqual([
+      ["id-c", { nombre: "Oferta" }],
+      ["id-b", { nombre: "Propuesta" }],
+      ["id-a", { nombre: "Contactado" }],
+    ])
+  })
+
+  it("intercambiar dos nombres se explica en su campo y no envía nada", async () => {
+    await montar()
+    abrir("Potencial")
+    escribir("Nombre de la etapa", "contactado")
+    abrir("Potencial")
+    abrir("Contactado")
+    escribir("Nombre de la etapa", "Potencial")
+    await pulsar("Guardar")
+    expect(updateEtapaPipeline).not.toHaveBeenCalled()
+    const campos = screen.getAllByLabelText("Nombre de la etapa")
+    expect(campos).toHaveLength(2)
+    for (const campo of campos) {
+      expect(document.getElementById(campo.getAttribute("aria-describedby")!)?.textContent).toMatch(/dos pasos/)
+    }
+    expect(document.activeElement).toBe(campos[0])
+  })
 })

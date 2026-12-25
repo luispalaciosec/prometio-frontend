@@ -63,9 +63,9 @@ export function EtapaFila({
               <span className="mt-0.5 block text-kicker">
                 {resumenReglas(etapa).map((regla, i, todas) => (
                   <Fragment key={regla}>
-                    <span className="inline-block">
+                    <span className="block sm:inline-block">
                       {regla}
-                      {i < todas.length - 1 ? " ·" : null}
+                      {i < todas.length - 1 ? <span className="hidden sm:inline"> ·</span> : null}
                     </span>{" "}
                   </Fragment>
                 ))}

@@ -37,14 +37,16 @@ import {
 } from "@/lib/config-api"
 import {
   CAMPOS_ETAPA,
+  errorDeNumero,
   idBoton,
   idCampo,
   INACTIVO,
   leerNumero,
+  ordenarPorNombre,
   revisarBorrador,
   sinLoGuardado,
+  soloCambios,
   textoCampo,
-  textoGuardado,
   type BorradorEtapa,
   type CampoEtapa,
   type ErroresEtapa,
@@ -62,9 +64,9 @@ type Borradores = Record<string, BorradorEtapa>
 const mensaje = (error: unknown, otro: string) => (error instanceof Error ? error.message : otro)
 
 /** Las desactivadas también cuentan y toda oportunidad está en una etapa activa: si en todas hay 0, no hay ninguna. */
-async function sinOportunidades(etapas: EtapaPipeline[]): Promise<boolean> {
+async function sinOportunidades(etapas: EtapaPipeline[], vigente: () => boolean): Promise<boolean> {
   for (const etapa of etapas) {
-    if ((await usoEtapaPipeline(etapa.id)).oportunidades > 0) {
+    if (!vigente() || (await usoEtapaPipeline(etapa.id)).oportunidades > 0) {
       return false
     }
   }
@@ -92,8 +94,8 @@ export function EtapasConfigPage() {
   const [ofrecerMetodo, setOfrecerMetodo] = useState(false)
   const [dialogo, setDialogo] = useState<"agregar" | "quitar" | "metodo" | null>(null)
   const [aQuitar, setAQuitar] = useState<EtapaPipeline | null>(null)
-  /** Id del elemento que recibe el foco cuando la pantalla se vuelva a pintar. */
-  const foco = useRef<string | null>(null)
+  /** Lo que recibe el foco cuando la pantalla se vuelva a pintar: un id o el elemento que ya lo tenía. */
+  const foco = useRef<string | Element | null>(null)
   /** Lo mismo al cerrarse un diálogo, si no toca volver al botón que lo abrió. */
   const focoAlCerrar = useRef<string | null>(null)
 
@@ -137,7 +139,7 @@ export function EtapasConfigPage() {
       return
     }
     let vigente = true
-    sinOportunidades(etapasRef.current).then(
+    sinOportunidades(etapasRef.current, () => vigente).then(
       (si) => vigente && setOfrecerMetodo(si),
       () => {},
     )
@@ -146,13 +148,20 @@ export function EtapasConfigPage() {
     }
   }, [listo, propias])
 
-  // Al moverse una fila el navegador suelta el foco: vuelve a su botón. También lleva al primer error.
+  // Al moverse una fila el navegador suelta el foco: vuelve a donde estaba. También lleva al primer error.
   useEffect(() => {
-    if (foco.current && !ocupado) {
-      document.getElementById(foco.current)?.focus()
-      foco.current = null
+    const destino = typeof foco.current === "string" ? document.getElementById(foco.current) : foco.current
+    foco.current = null
+    if (destino instanceof HTMLElement && destino !== document.activeElement) {
+      destino.focus()
     }
-  }, [etapas, errores, errorMultiplicador, ocupado])
+  }, [etapas, errores, errorMultiplicador])
+
+  /** Lleva el foco a `id`, salvo que la persona ya se haya ido de `origen` a otro lado: entonces se queda ahí. */
+  function pedirFoco(id: string, origen: Element | null) {
+    const actual = document.activeElement
+    foco.current = !actual || actual === document.body || actual === origen ? id : actual
+  }
 
   const hayMultiplicador =
     general != null && multiplicador !== String(general.multiplicador_escalamiento_supervisor)
@@ -161,13 +170,10 @@ export function EtapasConfigPage() {
 
   function cambiar(etapa: EtapaPipeline, cambio: BorradorEtapa) {
     const campo = Object.keys(cambio)[0] as CampoEtapa
-    const borrador = { ...borradoresRef.current[etapa.id], ...cambio }
-    const igual =
-      campo === "exige_proxima_actividad"
-        ? cambio[campo] === Boolean(etapa[campo])
-        : cambio[campo] === textoGuardado(etapa, campo)
-    if (igual) {
-      delete borrador[campo]
+    let borrador: BorradorEtapa = { ...borradoresRef.current[etapa.id], ...cambio }
+    // Mientras se guarda, lo guardado está por cambiar: volver al valor anterior también es un cambio. Se compara al final.
+    if (ocupado !== "guardar") {
+      borrador = soloCambios(etapa, borrador)
     }
     const { [etapa.id]: _, ...resto } = borradoresRef.current
     ponerBorradores(Object.keys(borrador).length > 0 ? { ...resto, [etapa.id]: borrador } : resto)
@@ -187,13 +193,13 @@ export function EtapasConfigPage() {
   }
 
   /** Pone la lista del servidor. Lo escrito se conserva; si su etapa ya no existe, se dice cuál se perdió. */
-  function recibir(filas: EtapaPipeline[], { avisar = true } = {}) {
+  function recibir(filas: EtapaPipeline[]) {
     const ids = new Set(filas.map((e) => e.id))
     const perdidas = etapasRef.current.filter((e) => borradoresRef.current[e.id] && !ids.has(e.id))
     ponerBorradores(Object.fromEntries(Object.entries(borradoresRef.current).filter(([id]) => ids.has(id))))
     ponerEtapas(filas)
     setDesactualizada(false)
-    if (avisar && perdidas.length > 0) {
+    if (perdidas.length > 0) {
       const nombres = perdidas.map((e) => `«${e.nombre}»`).join(", ")
       toast.warning(
         perdidas.length === 1
@@ -203,9 +209,16 @@ export function EtapasConfigPage() {
     }
   }
 
-  async function recargar(opciones?: { avisar?: boolean }) {
+  function descartar(quitadas: EtapaPipeline[]) {
+    const ids = new Set(quitadas.map((e) => e.id))
+    ponerBorradores(Object.fromEntries(Object.entries(borradoresRef.current).filter(([id]) => !ids.has(id))))
+  }
+
+  async function recargar(alLlegar?: () => void) {
     try {
-      recibir(await listEtapasPipeline(), opciones)
+      const filas = await listEtapasPipeline()
+      alLlegar?.()
+      recibir(filas)
     } catch {
       setDesactualizada(true)
     }
@@ -221,13 +234,16 @@ export function EtapasConfigPage() {
     codigos.splice(desde, 1)
     codigos.splice(hasta, 0, etapa.codigo)
     setOcupado("lista")
-    foco.current = idBoton(etapa.id, paso)
+    const origen = document.activeElement
+    const conservarFoco = () => pedirFoco(idBoton(etapa.id, paso), origen)
     try {
-      recibir(await ordenarEtapasPipeline(codigos))
+      const filas = await ordenarEtapasPipeline(codigos)
+      conservarFoco()
+      recibir(filas)
       setAnuncio(`«${etapa.nombre}» quedó en el puesto ${hasta + 1} de ${codigos.length}.`)
     } catch (error) {
       toast.error(mensaje(error, "No se pudo cambiar el orden."))
-      await recargar()
+      await recargar(conservarFoco)
     }
     setOcupado(null)
   }
@@ -255,7 +271,9 @@ export function EtapasConfigPage() {
       const indice = abiertas.findIndex((e) => e.id === etapa.id)
       const vecina = abiertas[indice + 1] ?? abiertas[indice - 1]
       const { movidas } = await quitarEtapaPipeline(etapa.id, moverA)
-      await recargar({ avisar: false })
+      // Lo de esta etapa se descarta, como decía el diálogo; si además desapareció otra con cambios, se avisa.
+      descartar([etapa])
+      await recargar()
       focoAlCerrar.current = vecina ? idBoton(vecina.id, "abrir") : null
       setDialogo(null)
       const destino = abiertas.find((e) => e.codigo === moverA)?.nombre
@@ -275,7 +293,9 @@ export function EtapasConfigPage() {
     }
     setOcupado("lista")
     try {
-      recibir(await aplicarMetodoRecomendado(), { avisar: false })
+      const filas = await aplicarMetodoRecomendado()
+      descartar(abiertas)
+      recibir(filas)
       toast.success("Listo: tu proceso usa el método recomendado. Ajusta lo que necesites.")
     } catch (error) {
       toast.error(mensaje(error, "No se pudo aplicar el método."))
@@ -300,7 +320,7 @@ export function EtapasConfigPage() {
 
     const valorMultiplicador = leerNumero(multiplicador)
     if (hayMultiplicador && !(valorMultiplicador != null && valorMultiplicador >= 1)) {
-      setErrorMultiplicador("Escribe un número, 1 o más.")
+      setErrorMultiplicador(errorDeNumero(multiplicador, "Escribe un número, 1 o más."))
       primero = ID_MULTIPLICADOR
     }
     for (const etapa of etapas) {
@@ -310,13 +330,20 @@ export function EtapasConfigPage() {
       }
       const otros = etapas.filter((e) => e !== etapa).map((e) => textoCampo(e, borradores[e.id], "nombre"))
       const { cambios, errores: malos } = revisarBorrador(etapa, borrador, otros)
-      const campo = CAMPOS_ETAPA.find((c) => malos[c])
+      revisados[etapa.id] = malos
+      envios.push({ etapa, borrador, cambios })
+    }
+    const { enOrden, enCirculo } = ordenarPorNombre(envios)
+    for (const { etapa } of enCirculo) {
+      revisados[etapa.id].nombre =
+        "Ese nombre todavía lo tiene otra etapa. Para intercambiarlos hazlo en dos pasos: ponle a una un nombre distinto, guarda y vuelve a cambiarlos."
+    }
+    for (const { etapa } of envios) {
+      const campo = CAMPOS_ETAPA.find((c) => revisados[etapa.id][c])
       if (campo) {
-        revisados[etapa.id] = malos
         primero ??= idCampo(etapa.id, campo)
         alternar(etapa.id, true)
       }
-      envios.push({ etapa, borrador, cambios })
     }
     setErrores(revisados)
     if (primero) {
@@ -325,9 +352,11 @@ export function EtapasConfigPage() {
     }
 
     setOcupado("guardar")
+    const origen = document.activeElement
     const fallos: string[] = []
+    let enfocado = false
     let releer = false
-    for (const { etapa, borrador, cambios } of envios) {
+    for (const { etapa, borrador, cambios } of enOrden) {
       try {
         if (Object.keys(cambios).length > 0) {
           await updateEtapaPipeline(etapa.id, cambios)
@@ -341,7 +370,10 @@ export function EtapasConfigPage() {
         if (cambios.nombre && error instanceof ApiError && /ese nombre/.test(error.detail)) {
           setErrores((prev) => ({ ...prev, [etapa.id]: { nombre: texto } }))
           alternar(etapa.id, true)
-          foco.current ??= idCampo(etapa.id, "nombre")
+          if (!enfocado) {
+            pedirFoco(idCampo(etapa.id, "nombre"), origen)
+            enfocado = true
+          }
         }
         // Otra persona pudo quitarla o renombrar una: la lista de esta pantalla quedó vieja.
         releer ||= error instanceof ApiError && (error.status === 404 || error.status === 409)
@@ -360,6 +392,9 @@ export function EtapasConfigPage() {
     if (releer) {
       await recargar()
     }
+    // Ahora sí: lo que volvió a coincidir con lo guardado deja de ser un cambio.
+    const alDia = etapasRef.current.map((e) => [e.id, soloCambios(e, borradoresRef.current[e.id] ?? {})] as const)
+    ponerBorradores(Object.fromEntries(alDia.filter(([, borrador]) => Object.keys(borrador).length > 0)))
     setOcupado(null)
     if (fallos.length > 0) {
       toast.error(`No se guardó todo. ${fallos.join(" ")}`)
@@ -372,7 +407,9 @@ export function EtapasConfigPage() {
 
   const alCerrarDialogo = (vuelta: string) => (event: Event) => {
     event.preventDefault()
-    document.getElementById(focoAlCerrar.current ?? vuelta)?.focus()
+    // El botón que lo abrió pudo desaparecer con su etapa.
+    const destino = document.getElementById(focoAlCerrar.current ?? vuelta) ?? document.getElementById("etapas-titulo")
+    destino?.focus()
     focoAlCerrar.current = null
   }
   /** Con una petición en curso no se cierra: si falla, el diálogo tiene que poder decirlo. */
@@ -488,9 +525,9 @@ export function EtapasConfigPage() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      foco.current = "etapas-titulo"
-                      void recargar()
+                    onClick={(event) => {
+                      const origen = event.currentTarget
+                      void recargar(() => pedirFoco("etapas-titulo", origen))
                     }}
                   >
                     Reintentar

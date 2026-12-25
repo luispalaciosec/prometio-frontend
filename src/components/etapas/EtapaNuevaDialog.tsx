@@ -61,7 +61,7 @@ function Formulario({ abiertas, nombres, onCrear, onCancelar }: Props) {
       return
     }
     const valor = leerNumero(probabilidad)
-    const revision = { nombre: errorDeNombre(nombre, nombres), probabilidad: errorDeProbabilidad(valor) }
+    const revision = { nombre: errorDeNombre(nombre, nombres), probabilidad: errorDeProbabilidad(probabilidad) }
     setErrores(revision)
     if (revision.nombre || revision.probabilidad) {
       document.getElementById(revision.nombre ? "etapa-nueva-nombre" : "etapa-nueva-probabilidad")?.focus()
