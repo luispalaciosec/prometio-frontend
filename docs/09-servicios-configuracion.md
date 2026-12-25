@@ -247,7 +247,8 @@ cuaternario) y el email, teléfono y sitio web de la organización.
   uso: hay que guardar. Reemplazar una hoja que ya está en uso sí cambia los documentos de inmediato.
 - **Vista previa:** el PDF de una cotización inventada con los cambios sin guardar, incluidos nombre y contacto. Se pide con un botón (hasta 20 por
   minuto) y en teléfonos y tabletas se abre aparte.
-- Con un backend anterior a la migración 0112 que no manda estos campos, la pantalla queda sin esas secciones.
+- La pantalla queda sin esas secciones solo con una versión anterior del backend, que no manda estos campos. Con el
+  backend nuevo y sin la migración 0112 las secciones salen, pero guardar sus cambios responde 409.
 
 **Los colores de marca solo pintan entregables.** Se aplican al PDF de cotización, al Documento de Alcance, al widget
 del formulario web y a las vistas previas de esos entregables. **Nunca** tiñen la interfaz del CRM: botones, sidebar

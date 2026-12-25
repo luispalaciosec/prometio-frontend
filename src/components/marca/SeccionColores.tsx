@@ -1,9 +1,11 @@
 import { BrandSurface } from "@/components/brand-surface"
+import { EnlaceApariencia } from "@/components/marca/EnlaceApariencia"
+import { MensajeError } from "@/components/marca/MensajeError"
 import { PrometioLogo } from "@/components/prometio-logo"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { HEX, type CampoColor } from "@/lib/marca-borrador"
+import { HEX, type CampoColor, type ErrorCampo } from "@/lib/marca-borrador"
 import { formatMoney } from "@/lib/regional"
 import { readThemeHex } from "@/lib/theme"
 
@@ -16,7 +18,7 @@ const COLORES = [
   {
     campo: "secundario",
     token: "--brand-secondary",
-    uso: "Una línea de acento en tus documentos de alcance. En las cotizaciones no se usa.",
+    uso: "Una línea de acento en tus documentos de alcance y, si no eliges un terciario, el acento del formulario web. En las cotizaciones no se usa.",
   },
   {
     campo: "terciario",
@@ -34,29 +36,30 @@ const COLORES = [
 export function SeccionColores({
   valores,
   conMuestra,
+  error,
   onChange,
 }: {
   valores: Record<CampoColor, string>
   conMuestra: boolean
+  error: ErrorCampo | null
   onChange: (campo: CampoColor, value: string) => void
 }) {
   return (
     <>
       <section className="space-y-4">
-        <h2 className="text-section">Colores</h2>
-        <p className="max-w-[75ch] text-pretty text-kicker">
-          Se usan en lo que reciben tus clientes; no cambian los colores de prometIO. El tema y los textos del formulario
-          web se eligen en{" "}
-          <a href="/configuracion/formulario-web?tab=apariencia" className="underline underline-offset-4">
-            su apariencia
-          </a>
-          .
-        </p>
+        <div className="space-y-1">
+          <h2 className="text-section">Colores</h2>
+          <p className="max-w-[75ch] text-pretty text-kicker">
+            Se usan en lo que reciben tus clientes; no cambian los colores de prometIO. El tema y los textos del
+            formulario web se eligen en <EnlaceApariencia />.
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {COLORES.map(({ campo, token, uso }) => {
             const id = `marca-${campo}`
             const label = `Color ${campo}`
             const value = valores[campo]
+            const mensaje = error?.campo === campo ? error.mensaje : null
             const picker = HEX.test(value) ? value : readThemeHex(token)
             return (
               <div key={campo} className="flex flex-col gap-2">
@@ -65,23 +68,25 @@ export function SeccionColores({
                   {picker ? (
                     <input
                       type="color"
-                      aria-label={label}
+                      aria-label={`Elegir color ${campo}`}
                       value={picker}
                       onChange={(event) => onChange(campo, event.target.value)}
-                      className="size-8 shrink-0 cursor-pointer rounded-md border border-border bg-background p-0.5"
+                      className="size-9 shrink-0 cursor-pointer pointer-coarse:size-11 rounded-md border border-border bg-background p-0.5"
                     />
                   ) : (
-                    <span className="size-8 shrink-0 rounded-md border border-border bg-primary" aria-hidden />
+                    <span className="size-9 shrink-0 rounded-md border border-border bg-primary pointer-coarse:size-11" aria-hidden />
                   )}
                   <Input
                     id={id}
                     value={value}
                     onChange={(event) => onChange(campo, event.target.value)}
                     placeholder="#05729F"
-                    aria-describedby={`${id}-uso`}
+                    aria-invalid={mensaje ? true : undefined}
+                    aria-describedby={mensaje ? `${id}-error ${id}-uso` : `${id}-uso`}
                     className="font-mono uppercase"
                   />
                 </div>
+                {mensaje ? <MensajeError id={`${id}-error`}>{mensaje}</MensajeError> : null}
                 <p id={`${id}-uso`} className="text-pretty text-kicker">
                   {uso}
                 </p>

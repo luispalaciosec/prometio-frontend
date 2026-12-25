@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { MensajeError } from "@/components/marca/MensajeError"
 import { Button } from "@/components/ui/button"
 import { useVisorPdf } from "@/hooks/use-visor-pdf"
 
@@ -45,16 +45,13 @@ export function VistaPreviaDocumento({
             </a>
           </Button>
         ) : null}
-        <span role="status">
-          {url && desactualizada && !cargando ? <Badge variant="warning">Hay cambios sin mostrar</Badge> : null}
+        <p role="status" className="text-ui">
+          {url && desactualizada && !cargando ? "El ejemplo no incluye tus últimos cambios. Actualízalo para verlos."
+            : null}
           {cargando ? <span className="sr-only">Preparando ejemplo</span> : null}
-        </span>
-      </div>
-      {error ? (
-        <p role="alert" className="text-kicker text-destructive">
-          {error}
         </p>
-      ) : null}
+      </div>
+      {error ? <MensajeError>{error}</MensajeError> : null}
       {url && incrustar ? (
         <div className="relative h-[min(80vh,900px)] w-full max-w-4xl overflow-hidden rounded-xl border border-border bg-muted">
           <p className="absolute inset-x-0 top-10 px-6 text-center text-kicker">

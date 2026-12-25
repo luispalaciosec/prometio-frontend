@@ -8,7 +8,6 @@ import type {
 } from "@/types/organizacion"
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-export const SIN_NOMBRE = "Escribe el nombre de la empresa."
 
 export const HEX = /^#[0-9A-Fa-f]{6}$/
 
@@ -31,6 +30,9 @@ export type BorradorMarca = {
 }
 
 export type CampoColor = "primario" | "secundario" | "terciario" | "cuaternario"
+const CAMPOS_COLOR: readonly CampoColor[] = ["primario", "secundario", "terciario", "cuaternario"]
+/** Un campo mal escrito y lo que hay que decir debajo de él. Su control es `marca-<campo>`. */
+export type ErrorCampo = { campo: "nombre" | "email" | CampoColor; mensaje: string }
 export type CampoMargen = "margenSuperior" | "margenInferior"
 /** Lo que puede faltar o estar mal en la hoja propia. */
 export type CampoHoja = "archivo" | CampoMargen
@@ -128,14 +130,22 @@ export function errorMargen(campo: CampoMargen, value: string): string | null {
     : null
 }
 
-export function errorColor(borrador: BorradorMarca, campos: CampoColor[]): string | null {
-  const malo = campos.find((campo) => borrador[campo] && !HEX.test(borrador[campo]))
-  return malo ? `El color ${malo} no es válido. Escríbelo con # y seis letras o números, por ejemplo #05729F.` : null
-}
-
-export function errorEmail(borrador: BorradorMarca): string | null {
+/** Primer campo mal escrito, en el orden de la pantalla. */
+export function problemaCampo(borrador: BorradorMarca, colores = CAMPOS_COLOR): ErrorCampo | null {
+  if (borrador.nombre.trim() === "") {
+    return { campo: "nombre", mensaje: "Escribe el nombre de la empresa." }
+  }
   const email = borrador.email.trim()
-  return email && !EMAIL.test(email) ? "El email de la empresa no es válido." : null
+  if (email && !EMAIL.test(email)) {
+    return { campo: "email", mensaje: "El email de la empresa no es válido." }
+  }
+  const color = colores.find((campo) => borrador[campo] && !HEX.test(borrador[campo]))
+  return color
+    ? {
+        campo: color,
+        mensaje: `El color ${color} no es válido. Escríbelo con # y seis letras o números, por ejemplo #05729F.`,
+      }
+    : null
 }
 
 /** Primer problema de la hoja elegida, con el campo que lo arregla. */

@@ -1,5 +1,7 @@
 import { useEffect } from "react"
 
+import { EnlaceApariencia } from "@/components/marca/EnlaceApariencia"
+import { MensajeError } from "@/components/marca/MensajeError"
 import { OpcionMarca } from "@/components/marca/OpcionMarca"
 import { RadioGroup } from "@/components/ui/radio-group"
 import { fontFamilyFormulario } from "@/lib/formulario-apariencia"
@@ -35,10 +37,7 @@ export function SeccionTipografia({
         </h2>
         <p className="max-w-[75ch] text-pretty text-kicker">
           La letra de tus cotizaciones y documentos de alcance. La del formulario de tu sitio web se elige aparte, en{" "}
-          <a href="/configuracion/formulario-web?tab=apariencia" className="underline underline-offset-4">
-            su apariencia
-          </a>
-          .
+          <EnlaceApariencia />.
         </p>
       </div>
       <RadioGroup
@@ -59,11 +58,7 @@ export function SeccionTipografia({
           </OpcionMarca>
         ))}
       </RadioGroup>
-      {error ? (
-        <p role="alert" className="text-kicker text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <MensajeError>{error}</MensajeError> : null}
     </section>
   )
 }

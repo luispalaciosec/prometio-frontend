@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/lib/api-client"
+import { reiniciarModulos, setModulos } from "@/lib/modulos-store"
 import { MarcaPage } from "@/pages/MarcaPage"
 import type { Organizacion } from "@/types/organizacion"
 
@@ -53,6 +54,9 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock("@/lib/api/organizacion", () => api)
 
+const SIN_MOSTRAR = "El ejemplo no incluye tus últimos cambios. Actualízalo para verlos."
+const SIN_GUARDAR = "Tienes cambios sin guardar."
+
 const crear = vi.fn()
 const liberar = vi.fn()
 const pdf = () => new Blob(["%PDF"], { type: "application/pdf" })
@@ -83,6 +87,7 @@ const pedirVista = () => fireEvent.click(screen.getByRole("button", { name: /^(V
 
 beforeEach(() => {
   vi.resetAllMocks()
+  reiniciarModulos()
   let n = 0
   crear.mockImplementation(() => `blob:${++n}`)
   URL.createObjectURL = crear
@@ -154,6 +159,142 @@ describe("MarcaPage: guardar", () => {
     const seccion = screen.getByRole("region", { name: "Hoja membretada" })
     expect(await within(seccion).findByText("Falta aplicar la migración 0112.")).toBeTruthy()
     expect(opcion("Automática").getAttribute("aria-checked")).toBe("true")
+  })
+})
+
+describe("MarcaPage: carga, orden y barra de guardar", () => {
+  it("si la marca no carga, no muestra el formulario en blanco y deja reintentar", async () => {
+    api.getOrganizacion.mockRejectedValueOnce(new Error("Failed to fetch"))
+    render(<MarcaPage />)
+    expect(await screen.findByText("No se pudo cargar tu marca")).toBeTruthy()
+    expect(screen.getByText("Revisa tu conexión e inténtalo de nuevo.")).toBeTruthy()
+    expect(screen.queryByLabelText("Nombre de la empresa")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull()
+    api.getOrganizacion.mockResolvedValue(org)
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }))
+    expect(await screen.findByDisplayValue("Empresa")).toBeTruthy()
+    expect(screen.queryByText("No se pudo cargar tu marca")).toBeNull()
+  })
+
+  it("las secciones van en orden y Guardar queda al final, fuera de ellas", async () => {
+    await montar()
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Logo", "Empresa", "Contacto", "Colores", "Tipografía de los documentos", "Hoja membretada",
+      "Vista previa de tus documentos",
+    ])
+    const boton = screen.getByRole("button", { name: "Guardar" })
+    expect(boton.closest("section")).toBeNull()
+    expect(boton.closest(".sticky")?.nextElementSibling).toBeNull()
+  })
+
+  it("avisa de los cambios sin guardar mientras los haya", async () => {
+    api.updateOrganizacion.mockResolvedValue({ ...org, telefono: "099" })
+    await montar()
+    expect(screen.queryByText(SIN_GUARDAR)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "099" } })
+    expect(screen.getByText(SIN_GUARDAR).closest('[role="status"]')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "" } })
+    expect(screen.queryByText(SIN_GUARDAR)).toBeNull()
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "099" } })
+    guardar()
+    await waitFor(() => expect(screen.queryByText(SIN_GUARDAR)).toBeNull())
+  })
+})
+
+describe("MarcaPage: errores de un campo", () => {
+  it.each([
+    ["Nombre de la empresa", "  ", "Escribe el nombre de la empresa."],
+    ["Email", "hola@", "El email de la empresa no es válido."],
+    ["Color primario", "azul", "El color primario no es válido."],
+    ["Color cuaternario", "#12", "El color cuaternario no es válido."],
+  ])("%s inválido: foco, error enlazado y se borra solo al editar ese campo", async (label, value, mensaje) => {
+    await montar()
+    const campo = screen.getByLabelText(label)
+    const ayuda = campo.getAttribute("aria-describedby")
+    fireEvent.change(campo, { target: { value } })
+    guardar()
+    expect(api.updateOrganizacion).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(campo)
+    expect(campo.getAttribute("aria-invalid")).toBe("true")
+    const alerta = screen.getByRole("alert")
+    expect(alerta.textContent).toContain(mensaje)
+    const enlazados = campo.getAttribute("aria-describedby")?.split(" ") ?? []
+    expect(enlazados).toContain(alerta.id)
+    if (ayuda) {
+      expect(enlazados).toContain(ayuda)
+    }
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "099" } })
+    expect(screen.queryByRole("alert")).toBeTruthy()
+    fireEvent.change(campo, { target: { value: "otro" } })
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(campo.getAttribute("aria-invalid")).toBeNull()
+  })
+
+  it("subir un logo: lo anuncia, y el error sale bajo su campo", async () => {
+    let fallar: (e: Error) => void = () => {}
+    api.uploadLogoOscuroOrganizacion.mockImplementation(() => new Promise((_, reject) => (fallar = reject)))
+    await montar()
+    const campo = screen.getByLabelText("Logo para fondos oscuros")
+    const seccion = screen.getByRole("region", { name: "Logo" })
+    const estados = within(seccion).getAllByRole("status")
+    expect(estados.map((e) => e.textContent)).toEqual(["", ""])
+    fireEvent.change(campo, { target: { files: [new File(["x"], "l.png")] } })
+    expect(estados.map((e) => e.textContent)).toEqual(["", "Subiendo tu logo…"])
+    await act(async () => fallar(new ApiError(422, "El logo no puede superar 2 MB.")))
+    expect(estados.map((e) => e.textContent)).toEqual(["", ""])
+    const alerta = within(seccion).getByRole("alert")
+    expect(alerta.textContent).toBe("El logo no puede superar 2 MB.")
+    expect(campo.getAttribute("aria-describedby")?.split(" ")).toContain(alerta.id)
+    expect(within(seccion).getAllByText(/Se guarda al subirlo\./)).toHaveLength(2)
+  })
+
+  it("el rechazo de la hoja queda justo bajo la ayuda del archivo y enlazado", async () => {
+    api.uploadHojaOrganizacion.mockRejectedValue(new ApiError(422, "El PDF tiene clave."))
+    await montar()
+    fireEvent.click(opcion("La mía"))
+    subir()
+    const alerta = await screen.findByText("El PDF tiene clave.")
+    expect(alerta.previousElementSibling?.id).toBe("marca-hoja-ayuda")
+    expect(screen.getByLabelText("Subir tu hoja").getAttribute("aria-describedby")?.split(" ")).toContain(alerta.id)
+  })
+
+  it("los márgenes salen solo cuando ya hay hoja", async () => {
+    api.uploadHojaOrganizacion.mockResolvedValue({ ...org, tiene_hoja: true })
+    await montar()
+    fireEvent.click(opcion("La mía"))
+    expect(screen.queryByLabelText("Margen de arriba (cm)")).toBeNull()
+    subir()
+    expect(await screen.findByLabelText("Margen de arriba (cm)")).toBeTruthy()
+  })
+})
+
+describe("MarcaPage: textos y enlaces", () => {
+  it("los enlaces a la apariencia abren otra pestaña y no pierden el borrador", async () => {
+    await montar()
+    const enlaces = screen.getAllByRole("link", { name: /^su apariencia ?\(en otra pestaña\)$/ })
+    expect(enlaces).toHaveLength(2)
+    for (const enlace of enlaces) {
+      expect(enlace.getAttribute("target")).toBe("_blank")
+      expect(enlace.getAttribute("rel")).toBe("noopener")
+    }
+  })
+
+  it("Contífico se menciona solo con su módulo encendido", async () => {
+    await montar()
+    const ruc = screen.getByLabelText("RUC de la empresa")
+    const ayuda = screen.getByText("Se compara con la cuenta de Contífico.")
+    expect(ruc.getAttribute("aria-describedby")).toBe(ayuda.id)
+    act(() => setModulos({ contifico: false }))
+    expect(document.body.textContent).not.toContain("Contífico")
+    expect(ruc.getAttribute("aria-describedby")).toBeNull()
+  })
+
+  it("cada selector de color dice qué elige", async () => {
+    await montar()
+    for (const color of ["primario", "secundario", "terciario", "cuaternario"]) {
+      expect(screen.queryByLabelText(`Color ${color}`)?.id).toBe(`marca-${color}`)
+    }
+    expect(screen.getByLabelText("Elegir color primario").getAttribute("type")).toBe("color")
   })
 })
 
@@ -342,9 +483,9 @@ describe("MarcaPage: vista previa", () => {
     for (const [campo, value] of cambios) {
       const antes = (screen.getByLabelText(campo) as HTMLInputElement).value
       fireEvent.change(screen.getByLabelText(campo), { target: { value } })
-      expect(screen.getByText("Hay cambios sin mostrar")).toBeTruthy()
+      expect(screen.getByText(SIN_MOSTRAR)).toBeTruthy()
       fireEvent.change(screen.getByLabelText(campo), { target: { value: antes } })
-      expect(screen.queryByText("Hay cambios sin mostrar")).toBeNull()
+      expect(screen.queryByText(SIN_MOSTRAR)).toBeNull()
     }
     cambios.forEach(([campo, value]) => fireEvent.change(screen.getByLabelText(campo), { target: { value } }))
     pedirVista()
@@ -371,7 +512,7 @@ describe("MarcaPage: vista previa", () => {
     guardar()
     await waitFor(() => expect((screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement).disabled).toBe(false))
     expect(api.updateOrganizacion).toHaveBeenCalledWith({ nombre: "Otra" })
-    expect(screen.queryByText("Hay cambios sin mostrar")).toBeNull()
+    expect(screen.queryByText(SIN_MOSTRAR)).toBeNull()
   })
 
   it.each([
@@ -390,12 +531,12 @@ describe("MarcaPage: vista previa", () => {
     const { unmount } = await montar()
     pedirVista()
     await waitFor(() => expect(visor()).toBeTruthy())
-    expect(screen.queryByText("Hay cambios sin mostrar")).toBeNull()
+    expect(screen.queryByText(SIN_MOSTRAR)).toBeNull()
     fireEvent.click(opcion("Inter"))
-    expect(screen.getByText("Hay cambios sin mostrar")).toBeTruthy()
+    expect(screen.getByText(SIN_MOSTRAR)).toBeTruthy()
     pedirVista()
     await waitFor(() => expect(visor()?.getAttribute("src")).toContain("blob:2"))
-    expect(screen.queryByText("Hay cambios sin mostrar")).toBeNull()
+    expect(screen.queryByText(SIN_MOSTRAR)).toBeNull()
     expect(liberar.mock.calls).toEqual([["blob:1"]])
     unmount()
     expect(liberar.mock.calls).toEqual([["blob:1"], ["blob:2"]])
@@ -413,7 +554,7 @@ describe("MarcaPage: vista previa", () => {
     await act(async () => respuestas[1](nueva))
     await act(async () => respuestas[0](pdf()))
     expect(crear.mock.calls).toEqual([[nueva]])
-    expect(screen.queryByText("Hay cambios sin mostrar")).toBeNull()
+    expect(screen.queryByText(SIN_MOSTRAR)).toBeNull()
   })
 
   it("una respuesta que llega con la pantalla cerrada no deja nada en memoria", async () => {
@@ -458,7 +599,7 @@ describe("MarcaPage: lo que no cambia", () => {
   it("con un backend sin los campos nuevos queda la pantalla de hoy", async () => {
     await montar(orgAnterior)
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Logo", "Colores", "Vista previa de tus colores", "Contacto", "Empresa",
+      "Logo", "Empresa", "Contacto", "Colores", "Vista previa de tus colores",
     ])
     expect(screen.queryByRole("radio")).toBeNull()
     expect(api.getHojaOrganizacion).not.toHaveBeenCalled()

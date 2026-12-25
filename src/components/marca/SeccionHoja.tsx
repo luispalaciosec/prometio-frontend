@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
 
+import { MensajeError } from "@/components/marca/MensajeError"
 import { MiniaturaHoja } from "@/components/marca/MiniaturaHoja"
 import { OpcionMarca } from "@/components/marca/OpcionMarca"
 import { Button } from "@/components/ui/button"
@@ -114,7 +115,7 @@ export function SeccionHoja({
                 accept="application/pdf,image/png,image/jpeg"
                 disabled={sinArchivo}
                 aria-invalid={faltaRevisada ? true : undefined}
-                aria-describedby="marca-hoja-ayuda marca-hoja-falta marca-hoja-estado"
+                aria-describedby="marca-hoja-ayuda marca-hoja-error marca-hoja-falta marca-hoja-estado"
                 onChange={(event) => {
                   const file = event.target.files?.[0]
                   event.target.value = ""
@@ -139,6 +140,7 @@ export function SeccionHoja({
               PDF, PNG o JPG de hasta 5 MB, vertical y en tamaño A4 o carta. De un PDF se usa la primera página.
               {guardada?.enUso ? " Si la reemplazas, tus documentos usan la nueva de inmediato." : null}
             </p>
+            {error ? <MensajeError id="marca-hoja-error">{error}</MensajeError> : null}
             {falta ? (
               <p
                 key={faltaRevisada ? "error" : "aviso"}
@@ -152,35 +154,33 @@ export function SeccionHoja({
             {errorImagen ? <p className="text-kicker">{errorImagen}</p> : null}
           </div>
 
-          <div className="space-y-2">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <CampoDeMargen
-                campo="margenSuperior"
-                label="Margen de arriba (cm)"
-                value={valores.margenSuperior}
-                mostrarError={revisados.includes("margenSuperior")}
-                onChange={(value) => onChange("margenSuperior", value)}
-              />
-              <CampoDeMargen
-                campo="margenInferior"
-                label="Margen de abajo (cm)"
-                value={valores.margenInferior}
-                mostrarError={revisados.includes("margenInferior")}
-                onChange={(value) => onChange("margenInferior", value)}
-              />
+          {guardada ? (
+            <div className="space-y-2">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <CampoDeMargen
+                  campo="margenSuperior"
+                  label="Margen de arriba (cm)"
+                  value={valores.margenSuperior}
+                  mostrarError={revisados.includes("margenSuperior")}
+                  onChange={(value) => onChange("margenSuperior", value)}
+                />
+                <CampoDeMargen
+                  campo="margenInferior"
+                  label="Margen de abajo (cm)"
+                  value={valores.margenInferior}
+                  mostrarError={revisados.includes("margenInferior")}
+                  onChange={(value) => onChange("margenInferior", value)}
+                />
+              </div>
+              <p id="marca-margenes-ayuda" className="max-w-[75ch] text-pretty text-kicker">
+                El espacio que queda libre en cada página para que el texto no tape tu diseño.
+              </p>
             </div>
-            <p id="marca-margenes-ayuda" className="max-w-[75ch] text-pretty text-kicker">
-              El espacio que queda libre en cada página para que el texto no tape tu diseño.
-            </p>
-          </div>
+          ) : null}
         </div>
       ) : null}
 
-      {error ? (
-        <p role="alert" className="text-kicker text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error && !propia ? <MensajeError>{error}</MensajeError> : null}
 
       <Dialog open={confirmando} onOpenChange={setConfirmando}>
         <DialogContent
@@ -256,11 +256,7 @@ function CampoDeMargen({
         }}
         onBlur={() => setRevisado(true)}
       />
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="text-kicker text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <MensajeError id={`${id}-error`}>{error}</MensajeError> : null}
     </div>
   )
 }
