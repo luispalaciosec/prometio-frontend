@@ -42,7 +42,10 @@ export function ContratoLineasEditor({
 }) {
   const { nombre_impuesto: impuesto, formato_numeros: formato } = useRegional()
   const decimal = formato === "coma" ? "," : "."
-  const serviciosActivos = servicios.filter((row) => row.estado === "activo")
+  // Lo vendido puede haberse archivado después: la línea que ya lo trae lo sigue mostrando.
+  const serviciosActivos = servicios.filter(
+    (row) => row.estado === "activo" || lineas.some((linea) => linea.servicio_id === row.id),
+  )
   // Una línea escrita que no se puede leer (ambigua o mal escrita) deja el total en «—»: no se suma de menos en silencio.
   const montos = lineas.map((linea) => ({ vacia: linea.monto.trim() === "", ...montoDeLinea(linea) }))
   const hayIlegible = montos.some((m) => !m.vacia && m.valor === null)

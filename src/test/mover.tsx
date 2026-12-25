@@ -10,6 +10,7 @@ import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { OportunidadKanban } from "@/types/oportunidad"
 import type { Perfil } from "@/types/perfil"
 import type { Faltante } from "@/types/requisitos"
+import type { Servicio } from "@/types/servicio"
 
 type Respuesta = { status?: number; json: unknown }
 type Llamada = { metodo: string; ruta: string; cuerpo: Record<string, unknown> | null }
@@ -88,6 +89,27 @@ export const falta = (clave: string, etiqueta: string, extra: Partial<Faltante> 
   ...extra,
 })
 
+/** Uno se cobra cada mes; el otro, una vez. */
+export const SERVICIOS = [
+  { id: "s1", nombre: "Soporte", modelo_cobro: "fee_recurrente", estado: "activo" },
+  { id: "s2", nombre: "Logotipo", modelo_cobro: "fee_fijo", estado: "activo" },
+] as Servicio[]
+
+/** Cotización aprobada con una línea de cada servicio. */
+export const COTIZACION_GANADA = {
+  id: "q1",
+  numero: "COT-1",
+  oportunidad_id: "o1",
+  estado: "aprobada",
+  created_at: "2026-02-01T00:00:00Z",
+  subtotal_cotizacion: 1801,
+  total_cotizacion: 2071.15,
+  lineas: [
+    { id: "l1", servicio_id: "s1", descripcion: "Soporte de prueba", cantidad: 2, subtotal_con_comision: 150.5, total_linea: 173.08 },
+    { id: "l2", servicio_id: "s2", descripcion: "Logotipo nuevo", cantidad: 1, subtotal_con_comision: 1500, total_linea: 1725 },
+  ],
+}
+
 export const requisitos = (faltantes: Faltante[], puede_exceptuar = false) => () => ({
   json: {
     nivel: faltantes.some((f) => f.nivel === "bloquea") ? "bloquea" : faltantes.length ? "avisa" : "no",
@@ -125,6 +147,7 @@ export function montarMover({
         { id: "k2", nombre: "Otro perfil" },
       ] as CausaPerdida[],
       categorias: [{ id: "cat1", nombre: "Categoría de prueba" }] as CategoriaServicio[],
+      servicios: SERVICIOS,
       onMovida,
       onRecargar,
     })

@@ -9,6 +9,7 @@ import { DuplicarCotizacionDialog } from "@/components/pipeline/DuplicarCotizaci
 import { OportunidadValor } from "@/components/pipeline/OportunidadValor"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
+import { useMoverOportunidad } from "@/hooks/use-mover-oportunidad"
 import { moduloActivo } from "@/lib/modulos"
 import { ApiError } from "@/lib/api-client"
 import {
@@ -152,6 +153,21 @@ export function CotizacionPage() {
       prev.status === "ok" ? { ...prev, cotizacion, documentos, oportunidad, etapaNombre } : prev,
     )
   }, [id, perfil])
+
+  const recargar = () =>
+    reloadCotizacion().catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : "No se pudo cargar.")
+    })
+  const cargada = state.status === "ok" ? state : null
+  const { ofrecerContrato, dialogos } = useMoverOportunidad({
+    perfil,
+    etapas: [],
+    causas: [],
+    categorias: cargada?.categorias ?? [],
+    servicios: cargada?.servicios ?? [],
+    onMovida: recargar,
+    onRecargar: recargar,
+  })
 
   useEffect(() => {
     if (!id || !perfil) {
@@ -306,7 +322,10 @@ export function CotizacionPage() {
                 </Button>
               ) : null}
               <Button asChild variant="outline">
-                <Link to={`/pipeline/${oportunidad.id}`}>Volver al deal</Link>
+                {/* El botón con el que se aprobó ya no está: al cerrar el contrato, el foco viene aquí. */}
+                <Link to={`/pipeline/${oportunidad.id}`} data-mover={oportunidad.id}>
+                  Volver al deal
+                </Link>
               </Button>
             </div>
           }
@@ -326,6 +345,7 @@ export function CotizacionPage() {
             documentoIdInicial={documentoQuery}
             documentos={documentos}
             onChange={reloadCotizacion}
+            onContratoPendiente={() => void ofrecerContrato(oportunidad)}
             onDocumentosChange={(rows) =>
               setState((prev) =>
                 prev.status === "ok" ? { ...prev, documentos: rows } : prev,
@@ -388,6 +408,7 @@ export function CotizacionPage() {
         onConfirm={(destino) => void confirmarDuplicar(destino)}
         onCancel={() => setDuplicarAbierto(false)}
       />
+      {dialogos}
     </div>
   )
 }

@@ -37,6 +37,8 @@ export type Oportunidad = {
   lead_score_desglose: LeadScoreDesglose
   /** Campos propios de la empresa, por clave. */
   propiedades_custom: PropiedadesCustom
+  /** Venta ganada con un servicio recurrente que todavía no tiene contrato. */
+  contrato_pendiente?: boolean
 }
 
 /** Fila de tablero: mismos campos de `oportunidad` más nombres ya resueltos. */

@@ -72,7 +72,8 @@ function mapearError(error: unknown): never {
     throw new OportunidadNotFoundError()
   }
   if (error instanceof ApiError && error.status === 403) {
-    throw new OportunidadFueraDeAlcanceError(error.message === SIN_DETALLE ? undefined : error.message)
+    const sinTexto = !error.message.trim() || error.message === SIN_DETALLE
+    throw new OportunidadFueraDeAlcanceError(sinTexto ? undefined : error.message)
   }
   throw error
 }
@@ -291,6 +292,17 @@ export async function moverOportunidad({ perfil, id, ...input }: MoverOportunida
       body: JSON.stringify(body),
     })
     // Ya se movió: si fallan los nombres, no se dice que falló el cambio.
+    await refrescarEtiquetasOportunidad().catch(() => {})
+    return toKanban(normalizar(row), perfil)
+  } catch (error) {
+    mapearError(error)
+  }
+}
+
+/** La venta ganada es de un pago único: deja de esperar un contrato. */
+export async function marcarSinContrato(id: string, perfil: Perfil): Promise<OportunidadKanban> {
+  try {
+    const row = await apiFetch<Oportunidad>(`/oportunidades/${id}/sin-contrato`, { method: "POST" })
     await refrescarEtiquetasOportunidad().catch(() => {})
     return toKanban(normalizar(row), perfil)
   } catch (error) {

@@ -1,20 +1,25 @@
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { ContratoNuevoDialog } from "@/components/contratos/ContratoNuevoDialog"
 import { CierrePerdidoDialog, type CierrePerdidoInput } from "@/components/pipeline/CierrePerdidoDialog"
 import { RequisitosDialog } from "@/components/pipeline/RequisitosDialog"
 import { ApiError, esConflicto } from "@/lib/api-client"
-import { moverOportunidad, puedeVerEquipo, type MoverOportunidadInput } from "@/lib/api/oportunidad"
+import { marcarSinContrato, moverOportunidad, puedeVerEquipo, type MoverOportunidadInput } from "@/lib/api/oportunidad"
 import { getRequisitos, listCamposOportunidad } from "@/lib/api/requisitos"
+import { lineasDeVenta } from "@/lib/contrato-de-venta"
+import type { ContratoLineaBorrador } from "@/lib/contrato-lineas-borrador"
 import { esCierre, nombreEtapa } from "@/lib/etapa-tono"
 import { conLoGuardado } from "@/lib/mover-oportunidad"
 import { oportunidadNombreLibre } from "@/lib/oportunidad-presentacion"
+import { puedeCrearContrato } from "@/lib/pipeline-acceso"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { CausaPerdida } from "@/types/causa-perdida"
 import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { OportunidadKanban } from "@/types/oportunidad"
 import type { Perfil } from "@/types/perfil"
 import type { CampoOportunidad, Faltante } from "@/types/requisitos"
+import type { Servicio } from "@/types/servicio"
 
 type Movimiento = {
   oportunidad: OportunidadKanban
@@ -30,8 +35,11 @@ type Pendiente = Movimiento & {
   campos: CampoOportunidad[]
 }
 
-/** Lo que espera respuesta de la persona: completar datos o elegir la causa de la pérdida. */
-type Dialogo = Pendiente | (Movimiento & { tipo: "perder" })
+/** La venta ya está ganada: crear su contrato, decir que es un pago único o dejarlo para después. */
+type SinContrato = { tipo: "contrato"; oportunidad: OportunidadKanban; lineas: ContratoLineaBorrador[] }
+
+/** Lo que espera respuesta de la persona: completar datos, elegir la causa de la pérdida o el contrato. */
+type Dialogo = Pendiente | (Movimiento & { tipo: "perder" }) | SinContrato
 
 /** Sin permiso o sin sesión no se mueve; con cualquier otro fallo sí: al mover, el servidor revisa lo mismo. */
 function sinConsulta(error: unknown): null {
@@ -60,13 +68,15 @@ function enfocar(id: string) {
 
 /**
  * Único camino para mover una oportunidad de etapa: tablero, «Mover a…» y ficha. Hacia adelante pregunta antes al
- * servidor qué falta; perder pide la causa; retroceder, reabrir y ganar nunca preguntan.
+ * servidor qué falta; perder pide la causa; retroceder, reabrir y ganar nunca preguntan. Ya ganada, si la venta espera
+ * un contrato lo ofrece (`ofrecerContrato`, también para la ficha y al aprobar una cotización).
  */
 export function useMoverOportunidad({
   perfil,
   etapas,
   causas,
   categorias,
+  servicios,
   onMovida,
   onRecargar,
 }: {
@@ -74,7 +84,8 @@ export function useMoverOportunidad({
   etapas: EtapaPipeline[]
   causas: CausaPerdida[]
   categorias: CategoriaServicio[]
-  /** Con la oportunidad ya movida. */
+  servicios: Servicio[]
+  /** Con la oportunidad ya movida, o con su contrato resuelto. */
   onMovida: (oportunidad: OportunidadKanban) => Promise<void>
   /** Lo que se ve puede estar viejo: otra persona la movió, quitaron la etapa o se guardó solo una parte. */
   onRecargar: () => Promise<void>
@@ -125,7 +136,56 @@ export function useMoverOportunidad({
     if (m.anunciar) {
       toast.success(`«${nombreDe(m.oportunidad)}» ahora está en ${nombreEtapa(etapas, m.etapa)}.`)
     }
+    if (movida.contrato_pendiente) {
+      void ofrecerContrato(movida)
+    }
     await recarga
+  }
+
+  /** Va a la cola: nunca encima de otro diálogo. */
+  async function ofrecerContrato(oportunidad: OportunidadKanban) {
+    if (!perfil || !puedeCrearContrato(perfil, oportunidad.ejecutivo_id)) {
+      return
+    }
+    const lineas = await lineasDeVenta(oportunidad, servicios)
+    if (montada.current) {
+      setCola((prev) =>
+        prev.some((d) => d.oportunidad.id === oportunidad.id) ? prev : [...prev, { tipo: "contrato", oportunidad, lineas }],
+      )
+    }
+  }
+
+  async function contratoResuelto(oportunidad: OportunidadKanban, aviso: string) {
+    cerrar(oportunidad.id)
+    toast.success(aviso)
+    await avisos.current.onMovida(oportunidad)
+  }
+
+  /** Lo que se muestra donde se pidió; `null` si ya se cerró. */
+  function falloDeContrato(error: unknown): string | null {
+    const mensaje = `No se guardó. La venta sigue ganada, sin contrato. ${mensajeDe(error)}`
+    if (montada.current) {
+      return mensaje
+    }
+    toast.error(mensaje)
+    return null
+  }
+
+  async function marcarPagoUnico({ id }: OportunidadKanban): Promise<string | null> {
+    try {
+      const guardada = await marcarSinContrato(id, perfil!)
+      void contratoResuelto(guardada, `«${nombreDe(guardada)}» quedó como pago único.`)
+      return null
+    } catch (error) {
+      // Otra persona ya lo resolvió.
+      if (esConflicto(error)) {
+        cerrar(id)
+        toast.error(mensajeDe(error))
+        void avisos.current.onRecargar()
+        return null
+      }
+      return falloDeContrato(error)
+    }
   }
 
   async function pedir(m: Movimiento, faltantes: Faltante[], puedeExceptuar: boolean) {
@@ -262,6 +322,23 @@ export function useMoverOportunidad({
           }
         }}
       />
+    ) : abierto.tipo === "contrato" ? (
+      <ContratoNuevoDialog
+        key={abierto.oportunidad.id}
+        open
+        servicios={servicios}
+        categorias={categorias}
+        venta={{
+          oportunidad: abierto.oportunidad,
+          lineas: abierto.lineas,
+          onPagoUnico: () => marcarPagoUnico(abierto.oportunidad),
+          onFallo: falloDeContrato,
+        }}
+        onCreated={() =>
+          void contratoResuelto({ ...abierto.oportunidad, contrato_pendiente: false }, "Contrato creado.")
+        }
+        onCancel={() => cerrar(abierto.oportunidad.id)}
+      />
     ) : (
       <CierrePerdidoDialog
         key={abierto.oportunidad.id}
@@ -273,5 +350,5 @@ export function useMoverOportunidad({
       />
     )
 
-  return { mover, dialogos, enCurso }
+  return { mover, ofrecerContrato, marcarPagoUnico, dialogos, enCurso }
 }

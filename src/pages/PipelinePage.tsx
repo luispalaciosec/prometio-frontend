@@ -32,6 +32,7 @@ import {
   listEtapasPipeline,
   listServicios,
 } from "@/lib/config-api"
+import { leerConfigGeneralCompartida } from "@/lib/config-general-compartida"
 import { esCierre } from "@/lib/etapa-tono"
 import { coincideTexto } from "@/lib/lista-filtros"
 import { useAuthStore } from "@/store/auth-store"
@@ -88,6 +89,8 @@ export function PipelinePage() {
       ),
     [setSearchParams],
   )
+  const [sinContrato, setSinContrato] = useState(false)
+  const [contratoAlGanar, setContratoAlGanar] = useState(false)
   const [vista, setVista] = useState<PipelineVista>(leerVista)
   const [etapas, setEtapas] = useState<EtapaPipeline[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
@@ -229,6 +232,20 @@ export function PipelinePage() {
     void reload()
   }, [reload])
 
+  // Solo decide si se ofrece el filtro «Sin contrato» cuando no hay ninguna: si falla, no se ofrece.
+  useEffect(() => {
+    leerConfigGeneralCompartida().then(
+      (general) => setContratoAlGanar(general?.contrato_al_ganar === true),
+      () => {},
+    )
+  }, [])
+
+  // Una acción puede terminar después de cambiar de alcance o de filtro: recarga lo que se ve entonces.
+  const reloadVigente = useRef(reload)
+  useEffect(() => {
+    reloadVigente.current = reload
+  }, [reload])
+
   function cambiarVista(next: PipelineVista) {
     setVista(next)
     try {
@@ -243,6 +260,7 @@ export function PipelinePage() {
     etapas,
     causas,
     categorias,
+    servicios,
     onMovida: (movida) => {
       setCargadas((prev) => prev.map((row) => (row.id === movida.id ? movida : row)))
       return reload(true)
@@ -285,6 +303,9 @@ export function PipelinePage() {
       if (ejecutivoId && row.ejecutivo.id !== ejecutivoId) {
         return false
       }
+      if (sinContrato && !row.contrato_pendiente) {
+        return false
+      }
       return coincideTexto(
         busqueda,
         row.nombre,
@@ -292,9 +313,9 @@ export function PipelinePage() {
         row.empresa.nombre,
       )
     })
-  }, [items, etapaId, ejecutivoId, busqueda])
+  }, [items, etapaId, ejecutivoId, sinContrato, busqueda])
 
-  const hayFiltroLocal = Boolean(busqueda.trim() || etapaId || ejecutivoId)
+  const hayFiltroLocal = Boolean(busqueda.trim() || etapaId || ejecutivoId || sinContrato)
 
   // La exportación arranca con los mismos filtros que la pantalla. «Solo lo mío» de un supervisor o admin es su
   // propio ejecutivo; a un vendedor el backend ya lo limita a lo suyo (y no le ofrece el filtro).
@@ -339,7 +360,7 @@ export function PipelinePage() {
         nuevo_ejecutivo_id,
       })
       setPendienteReasignar(null)
-      await reload()
+      await reloadVigente.current()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo reasignar.")
     }
@@ -388,6 +409,9 @@ export function PipelinePage() {
           servicios={servicios}
           servicioId={servicioId}
           onServicioId={setServicioId}
+          mostrarSinContrato={sinContrato || contratoAlGanar || items.some((row) => row.contrato_pendiente)}
+          sinContrato={sinContrato}
+          onSinContrato={setSinContrato}
           mostrarAlcance={mostrarAlcance}
           scope={scope}
           onScope={setScope}
@@ -420,7 +444,7 @@ export function PipelinePage() {
         <EmptyState
           icon={Columns3}
           title="Nada coincide"
-          body="Ninguna oportunidad pasa los filtros. Prueba limpiar búsqueda, etapa o ejecutivo."
+          body="Ninguna oportunidad pasa los filtros. Prueba quitar alguno."
         />
       ) : vista === "tablero" ? (
         <PipelineBoard

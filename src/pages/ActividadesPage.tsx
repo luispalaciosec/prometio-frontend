@@ -394,8 +394,14 @@ export function ActividadesPage() {
                     }
                   }}
                 >
-                  <TableCell>
+                  <TableCell className="min-w-48 whitespace-normal">
                     <TipoActividadMark tipo={row.tipo} />
+                    {row.automatica ? (
+                      <>
+                        <p className="mt-1 text-ui">{row.comentario}</p>
+                        <p className="text-kicker text-muted-foreground">La creó el sistema</p>
+                      </>
+                    ) : null}
                   </TableCell>
                   <TableCell>
                     <ActividadEstadoBadge actividad={row} />

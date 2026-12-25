@@ -28,6 +28,9 @@ export function PipelineToolbar({
   servicios,
   servicioId,
   onServicioId,
+  mostrarSinContrato,
+  sinContrato,
+  onSinContrato,
   mostrarAlcance,
   scope,
   onScope,
@@ -46,6 +49,9 @@ export function PipelineToolbar({
   servicios: Servicio[]
   servicioId: string | null
   onServicioId: (id: string | null) => void
+  mostrarSinContrato: boolean
+  sinContrato: boolean
+  onSinContrato: (value: boolean) => void
   mostrarAlcance: boolean
   scope: PipelineScope
   onScope: (scope: PipelineScope) => void
@@ -125,6 +131,21 @@ export function PipelineToolbar({
               ))}
             </SelectContent>
           </Select>
+        </div>
+      ) : null}
+      {mostrarSinContrato ? (
+        <div className="flex flex-col gap-2">
+          <Label>Ventas ganadas</Label>
+          <Button
+            type="button"
+            size="sm"
+            variant={sinContrato ? "default" : "outline"}
+            className="self-start"
+            aria-pressed={sinContrato}
+            onClick={() => onSinContrato(!sinContrato)}
+          >
+            Sin contrato
+          </Button>
         </div>
       ) : null}
       {mostrarAlcance ? (

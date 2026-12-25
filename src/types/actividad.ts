@@ -33,6 +33,9 @@ export type Actividad = {
   programada_para: string | null
   reportada_en: string | null
   feedback: string | null
+  comentario?: string | null
+  /** La creó el sistema: próximo paso de una etapa o seguimiento de una venta. */
+  automatica?: "etapa" | "seguimiento" | null
   audio_url: string | null
   google_calendar_event_id: string | null
   google_meet_url: string | null

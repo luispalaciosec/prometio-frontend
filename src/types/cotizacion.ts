@@ -53,6 +53,8 @@ export type Cotizacion = {
   version?: number
   /** Primera versión de la cadena; null en la original. */
   cotizacion_raiz_id?: string | null
+  /** Solo al marcarla aprobada: la venta espera su contrato. */
+  contrato_pendiente?: boolean
   created_at: string
 }
 

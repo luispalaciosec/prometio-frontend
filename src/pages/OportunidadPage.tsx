@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { OportunidadSkeleton } from "@/components/skeleton"
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
+import { ContratoPendienteAviso } from "@/components/pipeline/ContratoPendienteAviso"
 import { CotizacionesSection } from "@/components/pipeline/CotizacionesSection"
 import { LeadScoreDesglosePanel } from "@/components/pipeline/LeadScoreDesglosePanel"
 import { MoverAMenu } from "@/components/pipeline/MoverAMenu"
@@ -25,7 +26,7 @@ import {
   updateOportunidad,
 } from "@/lib/api/oportunidad"
 import { listCamposOportunidad } from "@/lib/api/requisitos"
-import { puedeVerEquipo } from "@/lib/pipeline-acceso"
+import { puedeCrearContrato, puedeVerEquipo } from "@/lib/pipeline-acceso"
 import {
   listCategoriasServicio,
   listCausasPerdida,
@@ -80,11 +81,12 @@ export function OportunidadPage() {
   // Sube al mover: la ficha, el recorrido y las actividades se piden de nuevo.
   const [version, setVersion] = useState(0)
   const ficha = state.status === "ok" ? state : null
-  const { mover, dialogos, enCurso } = useMoverOportunidad({
+  const { mover, ofrecerContrato, marcarPagoUnico, dialogos, enCurso } = useMoverOportunidad({
     perfil,
     etapas: ficha?.etapas ?? [],
     causas: ficha?.causas ?? [],
     categorias,
+    servicios: ficha?.catalogoServicios ?? [],
     onMovida: async (oportunidad) => {
       setState((prev) => (prev.status === "ok" ? { ...prev, oportunidad } : prev))
       setVersion((v) => v + 1)
@@ -314,6 +316,18 @@ export function OportunidadPage() {
           </div>
         }
       />
+      {state.oportunidad.contrato_pendiente ? (
+        <ContratoPendienteAviso
+          puedeResolver={perfil != null && puedeCrearContrato(perfil, state.oportunidad.ejecutivo_id)}
+          onCrear={() => void ofrecerContrato(state.oportunidad)}
+          onPagoUnico={async () => {
+            const fallo = await marcarPagoUnico(state.oportunidad)
+            if (fallo) {
+              toast.error(fallo)
+            }
+          }}
+        />
+      ) : null}
       <OportunidadDetalle
         oportunidad={state.oportunidad}
         etapaNombre={nombreEtapa(state.etapas, state.oportunidad.etapa)}

@@ -34,45 +34,61 @@ import {
   type ErrorMontoLinea,
   type ContratoLineaBorrador,
 } from "@/lib/contrato-lineas-borrador"
+import { oportunidadNombreLibre } from "@/lib/oportunidad-presentacion"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
 import type { ContratoRecurrenteDetalle } from "@/types/contrato-recurrente"
 import type { Empresa } from "@/types/empresa"
-import type { Oportunidad } from "@/types/oportunidad"
+import type { Oportunidad, OportunidadKanban } from "@/types/oportunidad"
 import type { Servicio } from "@/types/servicio"
 
 const NUEVA_OPORTUNIDAD = "__nueva__"
+
+/** El contrato de una venta ya ganada: empresa y oportunidad quedan fijas y hay salidas sin crear nada. */
+export type VentaSinContrato = {
+  oportunidad: OportunidadKanban
+  lineas: ContratoLineaBorrador[]
+  /** Los dos devuelven lo que se muestra en el diálogo; `null` si ya no está abierto. */
+  onPagoUnico: () => Promise<string | null>
+  onFallo: (error: unknown) => string | null
+}
 
 export function ContratoNuevoDialog({
   open,
   servicios,
   categorias,
+  venta,
   onCreated,
   onCancel,
 }: {
   open: boolean
   servicios: Servicio[]
   categorias: CategoriaServicio[]
+  venta?: VentaSinContrato
   onCreated: (contrato: ContratoRecurrenteDetalle) => void
   onCancel: () => void
 }) {
   const { nombre_impuesto: impuesto } = useRegional()
-  const [empresas, setEmpresas] = useState<Empresa[]>([])
-  const [oportunidades, setOportunidades] = useState<Oportunidad[]>([])
-  const [contactos, setContactos] = useState<Contacto[]>([])
-  const [empresaId, setEmpresaId] = useState("")
-  const [contactoId, setContactoId] = useState("")
-  const [oportunidadId, setOportunidadId] = useState(NUEVA_OPORTUNIDAD)
-  const [nombre, setNombre] = useState("")
+  const [empresas, setEmpresas] = useState<Pick<Empresa, "id" | "nombre">[]>(venta ? [venta.oportunidad.empresa] : [])
+  const [oportunidades, setOportunidades] = useState<Oportunidad[]>(venta ? [venta.oportunidad] : [])
+  const [contactos, setContactos] = useState<Pick<Contacto, "id" | "nombre_completo">[]>([])
+  const [empresaId, setEmpresaId] = useState(venta?.oportunidad.empresa_id ?? "")
+  const [contactoId, setContactoId] = useState(venta?.oportunidad.contacto_id ?? "")
+  const [oportunidadId, setOportunidadId] = useState(venta?.oportunidad.id ?? NUEVA_OPORTUNIDAD)
+  const [nombre, setNombre] = useState(
+    venta ? (oportunidadNombreLibre(venta.oportunidad.nombre) ?? venta.oportunidad.empresa.nombre) : "",
+  )
   const [fechaInicio, setFechaInicio] = useState("")
   const [fechaFin, setFechaFin] = useState("")
   const [notas, setNotas] = useState("")
-  const [lineas, setLineas] = useState<ContratoLineaBorrador[]>(() => [lineaBorradorVacia()])
+  const [lineas, setLineas] = useState<ContratoLineaBorrador[]>(() => venta?.lineas ?? [lineaBorradorVacia()])
   const [enviando, setEnviando] = useState(false)
   const [errorMonto, setErrorMonto] = useState<ErrorMontoLinea | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+  const deVenta = venta !== undefined
 
   useEffect(() => {
-    if (!open) {
+    if (!open || deVenta) {
       return
     }
     let cancelled = false
@@ -91,11 +107,9 @@ export function ContratoNuevoDialog({
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [open, deVenta])
 
   useEffect(() => {
-    setContactoId("")
-    setOportunidadId(NUEVA_OPORTUNIDAD)
     if (!empresaId) {
       setContactos([])
       return
@@ -117,7 +131,20 @@ export function ContratoNuevoDialog({
     }
   }, [empresaId])
 
+  // El contacto de la venta puede no estar asociado a la empresa.
+  const contactosVisibles =
+    venta && !contactos.some((row) => row.id === venta.oportunidad.contacto_id)
+      ? [venta.oportunidad.contacto, ...contactos]
+      : contactos
   const oportunidadesEmpresa = oportunidades.filter((row) => row.empresa_id === empresaId)
+
+  function elegirEmpresa(id: string) {
+    if (id !== empresaId) {
+      setEmpresaId(id)
+      setContactoId("")
+      setOportunidadId(NUEVA_OPORTUNIDAD)
+    }
+  }
 
   function reset() {
     setEmpresaId("")
@@ -132,8 +159,21 @@ export function ContratoNuevoDialog({
   }
 
   function cerrar() {
+    if (venta) {
+      if (!enviando) {
+        onCancel()
+      }
+      return
+    }
     reset()
     onCancel()
+  }
+
+  async function pagoUnico(deLaVenta: VentaSinContrato) {
+    setFallo(null)
+    setEnviando(true)
+    setFallo(await deLaVenta.onPagoUnico())
+    setEnviando(false)
   }
 
   async function guardar() {
@@ -163,6 +203,7 @@ export function ContratoNuevoDialog({
       }
       return
     }
+    setFallo(null)
     setEnviando(true)
     try {
       const contrato = await createContrato({
@@ -175,9 +216,15 @@ export function ContratoNuevoDialog({
         notas,
         lineas: validadas.lineas,
       })
-      reset()
+      if (!venta) {
+        reset()
+      }
       onCreated(contrato)
     } catch (error) {
+      if (venta) {
+        setFallo(venta.onFallo(error))
+        return
+      }
       toast.error(error instanceof Error ? error.message : "No se pudo crear el contrato.")
     } finally {
       setEnviando(false)
@@ -202,8 +249,11 @@ export function ContratoNuevoDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>Nuevo contrato de servicio recurrente</DialogTitle>
+            <DialogTitle className="pr-8">
+              {venta ? "Crear el contrato de la venta" : "Nuevo contrato de servicio recurrente"}
+            </DialogTitle>
             <DialogDescription>
+              {venta ? "La venta ya está ganada. Si no se cobra cada mes, elige «Es un pago único». " : null}
               Cada mes de vigencia genera una cotización en «Por facturar» con estas líneas. Montos
               sin {impuesto}.
             </DialogDescription>
@@ -215,9 +265,9 @@ export function ContratoNuevoDialog({
                 label="Empresa"
                 placeholder="Buscar empresa"
                 value={empresaId}
-                onChange={setEmpresaId}
+                onChange={elegirEmpresa}
                 options={empresas.map((row) => ({ value: row.id, label: row.nombre }))}
-                disabled={enviando}
+                disabled={enviando || deVenta}
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -232,14 +282,14 @@ export function ContratoNuevoDialog({
                     placeholder={
                       !empresaId
                         ? "Primero elige la empresa"
-                        : contactos.length === 0
+                        : contactosVisibles.length === 0
                           ? "La empresa no tiene contactos"
                           : "Elige un contacto"
                     }
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  {contactos.map((row) => (
+                  {contactosVisibles.map((row) => (
                     <SelectItem key={row.id} value={row.id}>
                       {row.nombre_completo}
                     </SelectItem>
@@ -252,7 +302,7 @@ export function ContratoNuevoDialog({
               <Select
                 value={oportunidadId}
                 onValueChange={setOportunidadId}
-                disabled={enviando || !empresaId}
+                disabled={enviando || deVenta || !empresaId}
               >
                 <SelectTrigger id="contrato-oportunidad">
                   <SelectValue />
@@ -323,10 +373,20 @@ export function ContratoNuevoDialog({
               disabled={enviando}
             />
           </div>
+          {fallo ? (
+            <p role="alert" className="text-kicker text-destructive">
+              {fallo}
+            </p>
+          ) : null}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={cerrar}>
-              Cancelar
+            <Button type="button" variant="outline" disabled={deVenta && enviando} onClick={cerrar}>
+              {venta ? "Después" : "Cancelar"}
             </Button>
+            {venta ? (
+              <Button type="button" variant="outline" disabled={enviando} onClick={() => void pagoUnico(venta)}>
+                Es un pago único
+              </Button>
+            ) : null}
             <Button type="submit" disabled={enviando}>
               Crear contrato
             </Button>
