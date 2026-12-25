@@ -40,7 +40,9 @@ describe("API de la hoja membretada", () => {
   it("la vista previa manda el borrador en JSON y devuelve el PDF", async () => {
     const llamada = responder(new Response("%PDF"))
     const borrador = { hoja_modo: "automatica", documentos_tipografia: "inter" } as const
-    expect(await (await getVistaPreviaMarca(borrador)).text()).toBe("%PDF")
+    const pdf = await getVistaPreviaMarca(borrador)
+    expect(await pdf.text()).toBe("%PDF")
+    expect(pdf.type).toBe("application/pdf") // el servidor simulado respondió text/plain
     expect(llamada().ruta).toBe("/organizacion/marca/vista-previa")
     expect(llamada().init.method).toBe("POST")
     expect(JSON.parse(String(llamada().init.body))).toEqual(borrador)

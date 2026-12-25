@@ -8,33 +8,52 @@ import { formatMoney } from "@/lib/regional"
 import { readThemeHex } from "@/lib/theme"
 
 const COLORES = [
-  { campo: "primario", token: "--brand-primary" },
-  { campo: "secundario", token: "--brand-secondary" },
-  { campo: "terciario", token: "--brand-highlight" },
-  { campo: "cuaternario", token: "--brand-sidebar" },
+  {
+    campo: "primario",
+    token: "--brand-primary",
+    uso: "El principal: títulos, tablas y líneas de tus cotizaciones y documentos de alcance, y el botón del formulario web.",
+  },
+  {
+    campo: "secundario",
+    token: "--brand-secondary",
+    uso: "Una línea de acento en tus documentos de alcance. En las cotizaciones no se usa.",
+  },
+  {
+    campo: "terciario",
+    token: "--brand-highlight",
+    uso: "Solo en el formulario web: el título y los detalles que resaltan. Si lo dejas vacío, se usa el secundario.",
+  },
+  {
+    campo: "cuaternario",
+    token: "--brand-sidebar",
+    uso: "Solo en el formulario web, y solo si eliges su tema oscuro: es el color de fondo.",
+  },
 ] as const
 
-/** Los cuatro colores y la muestra que cambia al instante con ellos (lee los tokens `--brand-*` que aplica la página). */
+/** Los cuatro colores. La muestra (lee los `--brand-*` que aplica la página) es para un backend sin vista previa en PDF. */
 export function SeccionColores({
   valores,
+  conMuestra,
   onChange,
 }: {
   valores: Record<CampoColor, string>
+  conMuestra: boolean
   onChange: (campo: CampoColor, value: string) => void
 }) {
   return (
     <>
       <section className="space-y-4">
         <h2 className="text-section">Colores</h2>
-        <p className="text-kicker text-muted-foreground">
-          Logo y colores también alimentan el widget público del formulario web (
-          <a href="/configuracion/formulario-web?tab=apariencia" className="underline-offset-4 hover:underline">
-            look & feel del formulario
+        <p className="max-w-[75ch] text-pretty text-kicker">
+          Se usan en lo que reciben tus clientes; no cambian los colores de prometIO. El tema y los textos del formulario
+          web se eligen en{" "}
+          <a href="/configuracion/formulario-web?tab=apariencia" className="underline underline-offset-4">
+            su apariencia
           </a>
-          ).
+          .
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          {COLORES.map(({ campo, token }) => {
+          {COLORES.map(({ campo, token, uso }) => {
             const id = `marca-${campo}`
             const label = `Color ${campo}`
             const value = valores[campo]
@@ -58,31 +77,35 @@ export function SeccionColores({
                     id={id}
                     value={value}
                     onChange={(event) => onChange(campo, event.target.value)}
-                    placeholder="#RRGGBB"
+                    placeholder="#05729F"
+                    aria-describedby={`${id}-uso`}
                     className="font-mono uppercase"
                   />
                 </div>
+                <p id={`${id}-uso`} className="text-pretty text-kicker">
+                  {uso}
+                </p>
               </div>
             )
           })}
         </div>
       </section>
-      <section className="space-y-3">
-        <h2 className="text-section">Vista previa entregables</h2>
-        <p className="text-kicker text-muted-foreground">
-          Botón y acentos en PDF de cotización y formulario web. La interfaz del CRM no usa estos colores.
-        </p>
-        <BrandSurface className="surface-card max-w-md space-y-4 p-6">
-          <div className="rounded-lg bg-[var(--brand-sidebar)] px-4 py-3">
-            <PrometioLogo onDark className="h-7 w-auto" />
-          </div>
-          <div>
-            <p className="text-kicker text-muted-foreground">Total propuesta</p>
-            <p className="text-page tabular-nums">{formatMoney(12450)}</p>
-          </div>
-          <Button type="button">Aceptar cotización</Button>
-        </BrandSurface>
-      </section>
+      {conMuestra ? (
+        <section className="space-y-3">
+          <h2 className="text-section">Vista previa de tus colores</h2>
+          <p className="text-kicker">Una muestra de cómo se ven juntos.</p>
+          <BrandSurface className="surface-card max-w-md space-y-4 p-6">
+            <div className="rounded-lg bg-[var(--brand-sidebar)] px-4 py-3">
+              <PrometioLogo onDark className="h-7 w-auto" />
+            </div>
+            <div>
+              <p className="text-kicker text-muted-foreground">Total propuesta</p>
+              <p className="text-page tabular-nums">{formatMoney(12450)}</p>
+            </div>
+            <Button type="button">Aceptar cotización</Button>
+          </BrandSurface>
+        </section>
+      ) : null}
     </>
   )
 }

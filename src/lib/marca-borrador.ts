@@ -7,6 +7,9 @@ import type {
   VistaPreviaMarcaInput,
 } from "@/types/organizacion"
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const SIN_NOMBRE = "Escribe el nombre de la empresa."
+
 export const HEX = /^#[0-9A-Fa-f]{6}$/
 
 /** Lo que se edita en Configuración → Marca, tal como está escrito en los campos. */
@@ -29,6 +32,9 @@ export type BorradorMarca = {
 
 export type CampoColor = "primario" | "secundario" | "terciario" | "cuaternario"
 export type CampoMargen = "margenSuperior" | "margenInferior"
+/** Lo que puede faltar o estar mal en la hoja propia. */
+export type CampoHoja = "archivo" | CampoMargen
+export const CAMPOS_HOJA: readonly CampoHoja[] = ["archivo", "margenSuperior", "margenInferior"]
 
 /** Mismos límites que el backend, en centímetros. */
 export const LIMITES_MARGEN: Record<CampoMargen, { min: number; max: number }> = {
@@ -104,13 +110,12 @@ export function cambiosDe(borrador: BorradorMarca, org: Organizacion | null): Or
   return sinMargenesOcultos(cambios, borrador)
 }
 
-/** Llegó otra fila del servidor (logo, hoja): lo que la persona no tocó se actualiza y lo que editó se conserva. */
+/** Llegó otra fila del servidor: lo que la persona no tocó desde `base` se actualiza y lo que editó se conserva. */
 export function conservarEdiciones(
   borrador: BorradorMarca,
-  anterior: Organizacion | null,
+  base: BorradorMarca,
   nueva: Organizacion,
 ): BorradorMarca {
-  const base = borradorDe(anterior)
   const editado = Object.entries(borrador).filter(([campo, valor]) => valor !== base[campo as keyof BorradorMarca])
   return { ...borradorDe(nueva), ...Object.fromEntries(editado) }
 }
@@ -125,14 +130,19 @@ export function errorMargen(campo: CampoMargen, value: string): string | null {
 
 export function errorColor(borrador: BorradorMarca, campos: CampoColor[]): string | null {
   const malo = campos.find((campo) => borrador[campo] && !HEX.test(borrador[campo]))
-  return malo ? `El color ${malo} debe ser un hex #RRGGBB.` : null
+  return malo ? `El color ${malo} no es válido. Escríbelo con # y seis letras o números, por ejemplo #05729F.` : null
+}
+
+export function errorEmail(borrador: BorradorMarca): string | null {
+  const email = borrador.email.trim()
+  return email && !EMAIL.test(email) ? "El email de la empresa no es válido." : null
 }
 
 /** Primer problema de la hoja elegida, con el campo que lo arregla. */
 export function problemaHoja(
   borrador: BorradorMarca,
   tieneHoja: boolean,
-): { campo: "archivo" | CampoMargen; mensaje: string } | null {
+): { campo: CampoHoja; mensaje: string } | null {
   if (borrador.modoHoja !== "propia") {
     return null
   }
@@ -148,10 +158,15 @@ export function problemaHoja(
   return null
 }
 
-export function vistaPreviaDe(borrador: BorradorMarca): VistaPreviaMarcaInput {
+const CAMPOS_EMPRESA = ["nombre", "email", "telefono", "sitio_web_url"] as const
+
+/** El borrador que se prueba. El nombre y el contacto viajan solo si difieren de lo guardado. */
+export function vistaPreviaDe(borrador: BorradorMarca, org: Organizacion | null): VistaPreviaMarcaInput {
   const completo = cuerpo(borrador)
+  const cambios = cambiosDe(borrador, org)
   return sinMargenesOcultos(
     {
+      ...Object.fromEntries(CAMPOS_EMPRESA.filter((campo) => campo in cambios).map((campo) => [campo, cambios[campo]])),
       color_primario: completo.color_primario,
       color_secundario: completo.color_secundario,
       documentos_tipografia: completo.documentos_tipografia,
@@ -161,6 +176,30 @@ export function vistaPreviaDe(borrador: BorradorMarca): VistaPreviaMarcaInput {
     },
     borrador,
   )
+}
+
+/** Todo lo escrito que cambia el PDF, esté guardado o no: guardar lo que ya se ve no lo vuelve viejo. */
+export function claveVistaPrevia(borrador: BorradorMarca): string {
+  const completo = cuerpo(borrador)
+  return JSON.stringify([vistaPreviaDe(borrador, null), ...CAMPOS_EMPRESA.map((campo) => completo[campo])])
+}
+
+/** Sección a la que pertenece un guardado rechazado, o null si pudo ser por otro campo. */
+export function seccionDelError(error: unknown, cambios: OrganizacionUpdate): "hoja" | "tipografia" | null {
+  if (!(error instanceof ApiError)) {
+    return null
+  }
+  const campos = Object.keys(cambios)
+  const otros = campos.filter((campo) => campo !== "documentos_tipografia" && !campo.startsWith("hoja_"))
+  // 409: falta una migración, y la otra posible es la de estos dos campos. 422: un valor rechazado, de cualquiera.
+  const deOtro =
+    error.status === 409
+      ? otros.some((campo) => campo === "ruc" || campo === "descripcion_negocio")
+      : error.status !== 422 || otros.length > 0
+  if (deOtro || otros.length === campos.length) {
+    return null
+  }
+  return campos.some((campo) => campo.startsWith("hoja_")) ? "hoja" : "tipografia"
 }
 
 /** El texto del servidor; si no hubo respuesta (sin conexión), uno propio en vez del mensaje del navegador. */

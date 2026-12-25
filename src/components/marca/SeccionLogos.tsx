@@ -43,22 +43,24 @@ export function SeccionLogos({
     <section className="space-y-3">
       <h2 className="text-section">Logo</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="surface-card p-6">
-          <p className="mb-4 text-kicker">Sobre claro</p>
-          <PrometioLogo className="h-8 w-auto" />
+        {/* Fondos fijos, también en modo oscuro: blanco, y el primario, que es el de la franja de la cotización.
+            Sin surface-card ni text-kicker: fijan sus propios colores. */}
+        <div className="rounded-xl border border-border bg-white p-6">
+          <p className="mb-4 text-[13px] text-neutral-600">Sobre fondo claro</p>
+          <PrometioLogo className="h-8 w-auto [&>span]:text-neutral-900" />
         </div>
-        <div className="surface-card bg-[var(--brand-sidebar)] p-6">
-          <p className="mb-4 text-kicker text-white/70">Sobre oscuro (PDF / header)</p>
+        <div className="rounded-xl border border-border bg-[var(--brand-primary)] p-6">
+          <p className="mb-4 text-[13px] text-white">Sobre tu color primario</p>
           <PrometioLogo onDark className="h-8 w-auto" />
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {campo("claro", "marca-logo", "Logo claro", "PNG, JPG o WebP hasta 2 MB. Para fondos claros.")}
+        {campo("claro", "marca-logo", "Logo para fondos claros", "Se ve en el menú de prometIO, en la hoja membretada automática y en el formulario web. PNG, JPG o WebP hasta 2 MB.")}
         {campo(
           "oscuro",
           "marca-logo-oscuro",
-          "Logo oscuro",
-          "Para el sidebar y el PDF de cotización (header oscuro). Si no hay, se usa el claro.",
+          "Logo para fondos oscuros",
+          "Se ve en la franja de color de las cotizaciones, en la portada de los documentos de alcance y en el formulario web con tema oscuro. Si no lo subes, se usa el otro. PNG, JPG o WebP hasta 2 MB.",
         )}
       </div>
     </section>

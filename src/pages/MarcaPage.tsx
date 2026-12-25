@@ -24,19 +24,24 @@ import {
 import {
   admiteMarcaDocumentos,
   borradorDe,
+  CAMPOS_HOJA,
   cambiosDe,
+  claveVistaPrevia,
   conservarEdiciones,
   errorColor,
+  errorEmail,
   HEX,
   problemaHoja,
+  seccionDelError,
+  SIN_NOMBRE,
   vistaPreviaDe,
   type BorradorMarca,
+  type CampoHoja,
 } from "@/lib/marca-borrador"
 import { applyOrganizationBrandTheme } from "@/lib/theme"
 import { useOrgStore } from "@/store/org-store"
 import type { Organizacion } from "@/types/organizacion"
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MARCA_NOMBRE_KEY = "prometio-marca-nombre"
 
 /** La pantalla de login muestra este nombre antes de tener sesión. */
@@ -58,7 +63,8 @@ export function MarcaPage() {
   const [cargando, setCargando] = useState(true)
   const [errorNombre, setErrorNombre] = useState<string | null>(null)
   const [errorTipografia, setErrorTipografia] = useState<string | null>(null)
-  const [intentoGuardar, setIntentoGuardar] = useState(false)
+  // Campos de la hoja revisados al intentar guardar: lo que les falte se muestra como error hasta que se toquen.
+  const [hojaRevisada, setHojaRevisada] = useState<readonly CampoHoja[]>([])
   const [guardando, setGuardando] = useState(false)
   const [subiendoLogo, setSubiendoLogo] = useState(false)
   const conDocumentos = admiteMarcaDocumentos(org)
@@ -92,14 +98,26 @@ export function MarcaPage() {
     })
   }, [primario, secundario, terciario, cuaternario, org, cargando])
 
-  function cambiar(campo: keyof BorradorMarca, value: string) {
+  function cambiar<K extends keyof BorradorMarca>(campo: K, valor: BorradorMarca[K]) {
     vista.setError(null)
-    setEstado((prev) => ({ ...prev, borrador: { ...prev.borrador, [campo]: value } }))
+    if (campo === "tipografia") {
+      setErrorTipografia(null)
+    } else if (campo === "modoHoja") {
+      hoja.setError(null)
+      setHojaRevisada([])
+    } else if (campo === "margenSuperior" || campo === "margenInferior") {
+      hoja.setError(null)
+      setHojaRevisada((prev) => prev.filter((revisado) => revisado !== campo))
+    }
+    setEstado((prev) => ({ ...prev, borrador: { ...prev.borrador, [campo]: valor } }))
   }
 
   /** Fila nueva tras subir o quitar un archivo: lo que está a medio editar no se pierde. */
   function actualizar(row: Organizacion, forzar: Partial<BorradorMarca> = {}) {
-    setEstado((prev) => ({ org: row, borrador: { ...conservarEdiciones(prev.borrador, prev.org, row), ...forzar } }))
+    setEstado((prev) => ({
+      org: row,
+      borrador: { ...conservarEdiciones(prev.borrador, borradorDe(prev.org), row), ...forzar },
+    }))
     setOrganizacion(row)
   }
 
@@ -110,18 +128,18 @@ export function MarcaPage() {
       return
     }
     if (borrador.nombre.trim() === "") {
-      setErrorNombre("Escribe el nombre de la empresa.")
+      setErrorNombre(SIN_NOMBRE)
       return
     }
     setErrorNombre(null)
-    const email = borrador.email.trim()
-    if (email && !EMAIL.test(email)) {
-      toast.error("El email de la organización no es válido.")
+    const malEmail = errorEmail(borrador)
+    if (malEmail) {
+      toast.error(malEmail)
       return
     }
     const problema = conDocumentos ? problemaHoja(borrador, tieneHoja) : null
     if (problema) {
-      setIntentoGuardar(true)
+      setHojaRevisada(CAMPOS_HOJA)
       document.getElementById(`marca-hoja-${problema.campo}`)?.focus()
       return
     }
@@ -135,18 +153,20 @@ export function MarcaPage() {
     setGuardando(true)
     try {
       const row = await updateOrganizacion(cambios)
-      setEstado({ org: row, borrador: borradorDe(row) })
+      // `borrador` es lo que se envió: lo escrito mientras tanto queda por guardar.
+      setEstado((prev) => ({ org: row, borrador: conservarEdiciones(prev.borrador, borrador, row) }))
       setOrganizacion(row)
-      setIntentoGuardar(false)
+      setHojaRevisada([])
       recordarNombre(row.nombre)
       toast.success("Marca actualizada.")
     } catch (error) {
       const mensaje = error instanceof Error ? error.message : "No se pudo guardar."
       toast.error(mensaje)
-      // Si el servidor habla de la hoja o de su migración, además queda escrito junto a lo que se cambió.
-      if (/hoja|0112/i.test(mensaje)) {
-        const deLaHoja = Object.keys(cambios).some((campo) => campo.startsWith("hoja_"))
-        ;(deLaHoja ? hoja.setError : setErrorTipografia)(mensaje)
+      const seccion = seccionDelError(error, cambios)
+      if (seccion === "hoja") {
+        hoja.setError(mensaje)
+      } else if (seccion === "tipografia") {
+        setErrorTipografia(mensaje)
       }
     } finally {
       setGuardando(false)
@@ -157,7 +177,7 @@ export function MarcaPage() {
     setSubiendoLogo(true)
     try {
       actualizar(await (cual === "oscuro" ? uploadLogoOscuroOrganizacion(file) : uploadLogoOrganizacion(file)))
-      toast.success(cual === "oscuro" ? "Logo oscuro actualizado." : "Logo actualizado.")
+      toast.success(cual === "oscuro" ? "Logo para fondos oscuros actualizado." : "Logo actualizado.")
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo subir el logo.")
     } finally {
@@ -169,7 +189,7 @@ export function MarcaPage() {
     const row = await hoja.subir(file)
     if (row) {
       actualizar(row, { modoHoja: "propia" })
-      setIntentoGuardar(false)
+      setHojaRevisada([])
     }
   }
 
@@ -181,33 +201,33 @@ export function MarcaPage() {
     }
   }
 
-  // Todo lo que cambia el PDF: el borrador, el archivo de la hoja y lo ya guardado (logos, nombre, contacto).
-  const clave = JSON.stringify([
-    vistaPreviaDe(borrador), hoja.version, org?.logo_url, org?.logo_url_oscuro,
-    org?.nombre, org?.email, org?.telefono, org?.sitio_web_url,
-  ])
+  // Todo lo que cambia el PDF: lo escrito y los archivos subidos.
+  const clave = JSON.stringify([claveVistaPrevia(borrador), hoja.version, org?.logo_url, org?.logo_url_oscuro])
 
   function pedirVista() {
-    const problema = errorColor(borrador, ["primario", "secundario"]) ?? problemaHoja(borrador, tieneHoja)?.mensaje
+    const problema =
+      errorColor(borrador, ["primario", "secundario"]) ??
+      problemaHoja(borrador, tieneHoja)?.mensaje ??
+      (borrador.nombre.trim() === "" ? SIN_NOMBRE : errorEmail(borrador))
     if (problema) {
       vista.setError(problema)
       return
     }
-    void vista.pedir(vistaPreviaDe(borrador), clave)
+    void vista.pedir(vistaPreviaDe(borrador, org), clave)
   }
 
   return (
     <>
       <PageHeader
         title="Marca"
-        description="Logo y colores para cotizaciones PDF, documentos generados y formulario web. La interfaz del CRM usa el theme app (Stripe); estos colores no la tiñen."
+        description="Tu logo, tus colores y tus datos, tal como los verán tus clientes en las cotizaciones, los documentos de alcance y el formulario de tu sitio web."
       />
       {cargando && !org ? (
         <DetailSkeleton />
       ) : (
       <div className="space-y-8">
         <SeccionLogos ocupado={ocupado} onSubir={(cual, file) => void subirLogo(cual, file)} />
-        <SeccionColores valores={borrador} onChange={cambiar} />
+        <SeccionColores valores={borrador} conMuestra={!conDocumentos} onChange={cambiar} />
         {conDocumentos ? (
           <>
             <SeccionTipografia
@@ -223,7 +243,7 @@ export function MarcaPage() {
               ocupada={hoja.ocupada}
               bloqueada={guardando || subiendoLogo}
               error={hoja.error}
-              mostrarErrores={intentoGuardar}
+              revisados={hojaRevisada}
               onChange={cambiar}
               onSubir={(file) => void subirHoja(file)}
               onQuitar={() => void quitarHoja()}

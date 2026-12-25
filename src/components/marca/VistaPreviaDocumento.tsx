@@ -28,7 +28,7 @@ export function VistaPreviaDocumento({
           Vista previa de tus documentos
         </h2>
         <p className="max-w-[75ch] text-pretty text-kicker">
-          Una cotización inventada con los cambios que aún no guardas. No guarda nada ni gasta un número.
+          Una cotización inventada, con los cambios que aún no guardas. Verla no guarda nada ni crea una cotización.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -56,14 +56,19 @@ export function VistaPreviaDocumento({
         </p>
       ) : null}
       {url && incrustar ? (
-        <iframe
-          // Con `key`, cada PDF estrena visor y no suma pasos al botón Atrás.
-          key={url}
-          src={`${url}#navpanes=0&view=FitH`}
-          title="Vista previa de la cotización de ejemplo"
-          aria-busy={cargando}
-          className="surface-card h-[min(80vh,56rem)] w-full max-w-4xl"
-        />
+        <div className="relative h-[min(80vh,900px)] w-full max-w-4xl overflow-hidden rounded-xl border border-border bg-muted">
+          <p className="absolute inset-x-0 top-10 px-6 text-center text-kicker">
+            Si el ejemplo no aparece aquí, usa «Abrir aparte».
+          </p>
+          <iframe
+            // Con `key`, cada PDF estrena visor y no suma pasos al botón Atrás.
+            key={url}
+            src={`${url}#navpanes=0&view=FitH`}
+            title="Vista previa de la cotización de ejemplo"
+            aria-busy={cargando}
+            className="relative size-full"
+          />
+        </div>
       ) : null}
     </section>
   )

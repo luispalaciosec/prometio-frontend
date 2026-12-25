@@ -49,5 +49,6 @@ export async function getVistaPreviaMarca(borrador: VistaPreviaMarcaInput, signa
     body: JSON.stringify(borrador),
     signal,
   })
-  return blob
+  // El visor incrustado decide por el tipo: no depende de la cabecera que llegue.
+  return new Blob([blob], { type: "application/pdf" })
 }

@@ -14,17 +14,17 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup } from "@/components/ui/radio-group"
-import { errorMargen, LIMITES_MARGEN, SIN_HOJA_PROPIA, type CampoMargen } from "@/lib/marca-borrador"
+import { errorMargen, LIMITES_MARGEN, SIN_HOJA_PROPIA, type CampoHoja, type CampoMargen } from "@/lib/marca-borrador"
 import type { ModoHoja } from "@/types/organizacion"
 
 const OPCIONES: { value: ModoHoja; titulo: string; detalle: string }[] = [
-  { value: "ninguna", titulo: "Sin hoja", detalle: "Una franja de color con tu logo al inicio, como hasta ahora." },
+  { value: "ninguna", titulo: "Sin hoja", detalle: "Una franja de tu color primario con tu logo, solo al inicio del documento." },
   {
     value: "automatica",
     titulo: "Automática",
-    detalle: "Logo y nombre arriba; tu color, tus datos de contacto y el número de página abajo.",
+    detalle: "En cada página: tu logo y tu nombre arriba, y tus datos de contacto y el número de página abajo.",
   },
-  { value: "propia", titulo: "La mía", detalle: "Sube tu hoja y el contenido se imprime encima, en cada página." },
+  { value: "propia", titulo: "La mía", detalle: "Sube el diseño que ya usas. El contenido se escribe encima, en cada página." },
 ]
 
 export type ValoresHoja = { modoHoja: ModoHoja; margenSuperior: string; margenInferior: string }
@@ -37,7 +37,7 @@ export function SeccionHoja({
   ocupada,
   bloqueada,
   error,
-  mostrarErrores,
+  revisados,
   onChange,
   onSubir,
   onQuitar,
@@ -51,9 +51,9 @@ export function SeccionHoja({
   /** Otra acción en curso (guardar): no se puede cambiar el archivo mientras tanto. */
   bloqueada: boolean
   error: string | null
-  /** Se intentó guardar: lo que falta pasa de indicación a error. */
-  mostrarErrores: boolean
-  onChange: (campo: keyof ValoresHoja, value: string) => void
+  /** Se intentó guardar con estos campos así: lo que les falte pasa de indicación a error. */
+  revisados: readonly CampoHoja[]
+  onChange: <K extends keyof ValoresHoja>(campo: K, valor: ValoresHoja[K]) => void
   onSubir: (file: File) => void
   onQuitar: () => void
 }) {
@@ -62,7 +62,15 @@ export function SeccionHoja({
   const quitada = useRef(false)
   const propia = valores.modoHoja === "propia"
   const falta = propia && !guardada && !ocupada
+  const faltaRevisada = falta && revisados.includes("archivo")
   const sinArchivo = ocupada != null || bloqueada
+  let estado: string | null = null
+  if (ocupada === "subiendo") {
+    estado = "Subiendo y preparando tu hoja. Puede tardar hasta medio minuto."
+  } else if (propia && guardada && !guardada.enUso && !ocupada) {
+    const tamano = guardada.tamano === "carta" ? "carta" : "A4"
+    estado = `Tu hoja está lista, en tamaño ${tamano}. Mira la vista previa y pulsa Guardar para empezar a usarla.`
+  }
 
   return (
     <section aria-labelledby="marca-hoja" className="space-y-4">
@@ -71,13 +79,13 @@ export function SeccionHoja({
           Hoja membretada
         </h2>
         <p className="max-w-[75ch] text-pretty text-kicker">
-          El papel de tus cotizaciones para el cliente y de las páginas interiores de tus documentos de alcance.
+          El papel con tu marca en el que salen tus cotizaciones y las páginas interiores de tus documentos de alcance.
         </p>
       </div>
       <RadioGroup
         aria-labelledby="marca-hoja"
         value={valores.modoHoja}
-        onValueChange={(value) => onChange("modoHoja", value)}
+        onValueChange={(value) => onChange("modoHoja", value as ModoHoja)}
         disabled={ocupada != null}
         className="gap-3 sm:grid-cols-3"
       >
@@ -90,6 +98,11 @@ export function SeccionHoja({
         ))}
       </RadioGroup>
 
+      {/* Siempre presente: un lector de pantalla solo anuncia cambios en una zona que ya existía. */}
+      <p id="marca-hoja-estado" role="status" className={estado ? "text-ui" : "sr-only"}>
+        {estado}
+      </p>
+
       {propia ? (
         <div className="surface-muted space-y-5 rounded-xl p-4">
           <div className="flex flex-col gap-2">
@@ -100,8 +113,8 @@ export function SeccionHoja({
                 type="file"
                 accept="application/pdf,image/png,image/jpeg"
                 disabled={sinArchivo}
-                aria-invalid={falta && mostrarErrores ? true : undefined}
-                aria-describedby="marca-hoja-ayuda marca-hoja-estado"
+                aria-invalid={faltaRevisada ? true : undefined}
+                aria-describedby="marca-hoja-ayuda marca-hoja-falta marca-hoja-estado"
                 onChange={(event) => {
                   const file = event.target.files?.[0]
                   event.target.value = ""
@@ -126,24 +139,16 @@ export function SeccionHoja({
               PDF, PNG o JPG de hasta 5 MB, vertical y en tamaño A4 o carta. De un PDF se usa la primera página.
               {guardada?.enUso ? " Si la reemplazas, tus documentos usan la nueva de inmediato." : null}
             </p>
-            <div id="marca-hoja-estado">
-              <p role="status" className="text-ui empty:hidden">
-                {ocupada === "subiendo"
-                  ? "Subiendo y preparando tu hoja. Puede tardar hasta medio minuto."
-                  : guardada && !guardada.enUso && !ocupada
-                    ? `Tu hoja está lista, en tamaño ${guardada.tamano === "carta" ? "carta" : "A4"}. Mira la vista previa y pulsa Guardar para empezar a usarla.`
-                    : null}
+            {falta ? (
+              <p
+                key={faltaRevisada ? "error" : "aviso"}
+                id="marca-hoja-falta"
+                role={faltaRevisada ? "alert" : undefined}
+                className={faltaRevisada ? "text-kicker text-destructive" : "text-kicker"}
+              >
+                {SIN_HOJA_PROPIA}
               </p>
-              {falta ? (
-                <p
-                  key={mostrarErrores ? "error" : "aviso"}
-                  role={mostrarErrores ? "alert" : undefined}
-                  className={mostrarErrores ? "text-kicker text-destructive" : "text-kicker"}
-                >
-                  {SIN_HOJA_PROPIA}
-                </p>
-              ) : null}
-            </div>
+            ) : null}
             {errorImagen ? <p className="text-kicker">{errorImagen}</p> : null}
           </div>
 
@@ -153,14 +158,14 @@ export function SeccionHoja({
                 campo="margenSuperior"
                 label="Margen de arriba (cm)"
                 value={valores.margenSuperior}
-                mostrarError={mostrarErrores}
+                mostrarError={revisados.includes("margenSuperior")}
                 onChange={(value) => onChange("margenSuperior", value)}
               />
               <CampoDeMargen
                 campo="margenInferior"
                 label="Margen de abajo (cm)"
                 value={valores.margenInferior}
-                mostrarError={mostrarErrores}
+                mostrarError={revisados.includes("margenInferior")}
                 onChange={(value) => onChange("margenInferior", value)}
               />
             </div>

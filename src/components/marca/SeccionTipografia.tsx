@@ -34,7 +34,7 @@ export function SeccionTipografia({
           Tipografía de los documentos
         </h2>
         <p className="max-w-[75ch] text-pretty text-kicker">
-          La letra de tus cotizaciones y documentos de alcance en PDF. La del formulario web se elige aparte, en{" "}
+          La letra de tus cotizaciones y documentos de alcance. La del formulario de tu sitio web se elige aparte, en{" "}
           <a href="/configuracion/formulario-web?tab=apariencia" className="underline underline-offset-4">
             su apariencia
           </a>
@@ -45,7 +45,7 @@ export function SeccionTipografia({
         aria-labelledby="marca-tipografia"
         value={valor}
         onValueChange={(value) => onChange(value as TipografiaDocumentos)}
-        className="gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        className="gap-3 sm:grid-cols-2 xl:grid-cols-5 sm:max-xl:[&>:first-child]:col-span-2"
       >
         {OPCIONES.map(({ value, titulo, detalle }) => (
           <OpcionMarca key={value} id={`marca-tipografia-${value}`} value={value} titulo={titulo} detalle={detalle}>

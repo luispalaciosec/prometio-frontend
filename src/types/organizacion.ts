@@ -17,6 +17,10 @@ type MarcaDocumentosUpdate = {
 export type VistaPreviaMarcaInput = MarcaDocumentosUpdate & {
   color_primario?: string | null
   color_secundario?: string | null
+  nombre?: string
+  email?: string | null
+  telefono?: string | null
+  sitio_web_url?: string | null
 }
 
 export type TemaFormulario = "claro" | "oscuro"

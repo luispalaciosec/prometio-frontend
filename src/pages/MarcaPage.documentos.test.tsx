@@ -157,6 +157,93 @@ describe("MarcaPage: guardar", () => {
   })
 })
 
+describe("MarcaPage: mientras se guarda y al corregir", () => {
+  it("lo que se escribe después de enviar se conserva y queda por guardar", async () => {
+    let responder: (o: Organizacion) => void = () => {}
+    api.updateOrganizacion.mockImplementationOnce(() => new Promise<Organizacion>((resolve) => (responder = resolve)))
+    await montar()
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "099" } })
+    guardar()
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "0991" } })
+    fireEvent.change(screen.getByLabelText("Sitio web"), { target: { value: "https://a.example" } })
+    await act(async () => responder({ ...org, telefono: "099", email: "nuevo@example.com" }))
+    expect((screen.getByLabelText("Teléfono") as HTMLInputElement).value).toBe("0991")
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("nuevo@example.com")
+    guardar()
+    await waitFor(() =>
+      expect(api.updateOrganizacion).toHaveBeenLastCalledWith({ telefono: "0991", sitio_web_url: "https://a.example" }),
+    )
+  })
+
+  it("el error de la hoja se va al elegir otra opción", async () => {
+    api.updateOrganizacion.mockRejectedValue(new ApiError(409, "Falta aplicar la migración 0112."))
+    await montar()
+    fireEvent.click(opcion("Automática"))
+    guardar()
+    const seccion = screen.getByRole("region", { name: "Hoja membretada" })
+    await within(seccion).findByRole("alert")
+    fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "099" } })
+    expect(within(seccion).queryByRole("alert")).toBeTruthy()
+    fireEvent.click(opcion("Sin hoja"))
+    expect(within(seccion).queryByRole("alert")).toBeNull()
+  })
+
+  it("el error de la tipografía sale en su sección, sin depender del texto, y se va al cambiarla", async () => {
+    api.updateOrganizacion.mockRejectedValue(new ApiError(409, "Mensaje cualquiera."))
+    await montar()
+    fireEvent.click(opcion("Inter"))
+    guardar()
+    const seccion = screen.getByRole("region", { name: "Tipografía de los documentos" })
+    expect((await within(seccion).findByRole("alert")).textContent).toBe("Mensaje cualquiera.")
+    fireEvent.click(opcion("Poppins"))
+    expect(within(seccion).queryByRole("alert")).toBeNull()
+  })
+
+  it("un error que puede ser de otro campo no se le achaca a la hoja", async () => {
+    api.updateOrganizacion.mockRejectedValue(new ApiError(409, "La hoja de datos 0112 no existe."))
+    await montar()
+    fireEvent.click(opcion("Automática"))
+    fireEvent.change(screen.getByLabelText("Descripción del negocio"), { target: { value: "algo" } })
+    guardar()
+    await waitFor(() => expect((screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("tras intentar guardar, corregir un margen quita su error y no el del otro", async () => {
+    await montar(orgConHoja)
+    fireEvent.change(screen.getByLabelText("Margen de arriba (cm)"), { target: { value: "99" } })
+    fireEvent.change(screen.getByLabelText("Margen de abajo (cm)"), { target: { value: "99" } })
+    guardar()
+    expect(screen.getAllByRole("alert")).toHaveLength(2)
+    fireEvent.change(screen.getByLabelText("Margen de arriba (cm)"), { target: { value: "98" } })
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Escribe un número entre 1 y 10."])
+  })
+
+  it("«La mía» sin hoja vuelve a ser una indicación si se cambia de opción y se regresa", async () => {
+    await montar()
+    fireEvent.click(opcion("La mía"))
+    guardar()
+    expect(screen.getByRole("alert")).toBeTruthy()
+    fireEvent.click(opcion("Automática"))
+    fireEvent.click(opcion("La mía"))
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("la zona que anuncia el estado de la hoja existe siempre", async () => {
+    await montar()
+    const seccion = screen.getByRole("region", { name: "Hoja membretada" })
+    const estado = within(seccion).getByRole("status")
+    expect(estado.textContent).toBe("")
+    expect(estado.className).not.toContain("hidden")
+    api.uploadHojaOrganizacion.mockResolvedValue({ ...org, tiene_hoja: true })
+    fireEvent.click(opcion("La mía"))
+    subir()
+    expect(within(seccion).getByRole("status")).toBe(estado)
+    expect(estado.textContent).toContain("medio minuto")
+    await waitFor(() => expect(estado.textContent).toContain("Tu hoja está lista"))
+  })
+})
+
 describe("MarcaPage: hoja propia", () => {
   it("subirla la elige en el borrador, conserva lo demás y no guarda", async () => {
     api.uploadHojaOrganizacion.mockResolvedValue({ ...org, tiene_hoja: true, hoja_tamano: "carta" })
@@ -242,6 +329,63 @@ describe("MarcaPage: vista previa", () => {
     expect(api.updateOrganizacion).not.toHaveBeenCalled()
   })
 
+  it("lleva el nombre y el contacto que aún no se guardan, y solo los que cambiaron", async () => {
+    await montar()
+    pedirVista()
+    await waitFor(() => expect(visor()).toBeTruthy())
+    const cambios = [
+      ["Nombre de la empresa", " Otra "],
+      ["Email", ""],
+      ["Teléfono", "099"],
+      ["Sitio web", "https://otra.example"],
+    ]
+    for (const [campo, value] of cambios) {
+      const antes = (screen.getByLabelText(campo) as HTMLInputElement).value
+      fireEvent.change(screen.getByLabelText(campo), { target: { value } })
+      expect(screen.getByText("Hay cambios sin mostrar")).toBeTruthy()
+      fireEvent.change(screen.getByLabelText(campo), { target: { value: antes } })
+      expect(screen.queryByText("Hay cambios sin mostrar")).toBeNull()
+    }
+    cambios.forEach(([campo, value]) => fireEvent.change(screen.getByLabelText(campo), { target: { value } }))
+    pedirVista()
+    await waitFor(() => expect(visor()?.getAttribute("src")).toContain("blob:2"))
+    expect(api.getVistaPreviaMarca.mock.calls[0][0]).not.toHaveProperty("nombre")
+    expect(api.getVistaPreviaMarca.mock.calls[1][0]).toEqual({
+      color_primario: "#112233",
+      color_secundario: null,
+      documentos_tipografia: "sistema",
+      hoja_modo: "ninguna",
+      nombre: "Otra",
+      email: null,
+      telefono: "099",
+      sitio_web_url: "https://otra.example",
+    })
+  })
+
+  it("guardar lo que ya se ve no la da por vieja", async () => {
+    api.updateOrganizacion.mockResolvedValue({ ...org, nombre: "Otra" })
+    await montar()
+    fireEvent.change(screen.getByLabelText("Nombre de la empresa"), { target: { value: "Otra" } })
+    pedirVista()
+    await waitFor(() => expect(visor()).toBeTruthy())
+    guardar()
+    await waitFor(() => expect((screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement).disabled).toBe(false))
+    expect(api.updateOrganizacion).toHaveBeenCalledWith({ nombre: "Otra" })
+    expect(screen.queryByText("Hay cambios sin mostrar")).toBeNull()
+  })
+
+  it.each([
+    ["Nombre de la empresa", "  ", "Escribe el nombre de la empresa."],
+    ["Email", "hola@", "El email de la empresa no es válido."],
+  ])("con %s inválido no se pide y lo explica", async (campo, value, mensaje) => {
+    await montar()
+    fireEvent.change(screen.getByLabelText(campo), { target: { value } })
+    pedirVista()
+    const seccion = screen.getByRole("region", { name: "Vista previa de tus documentos" })
+    expect(within(seccion).getByRole("alert").textContent).toBe(mensaje)
+    expect(api.getVistaPreviaMarca).not.toHaveBeenCalled()
+  })
+
   it("avisa si quedó vieja, y al pedir otra libera la anterior; al salir, la última", async () => {
     const { unmount } = await montar()
     pedirVista()
@@ -314,7 +458,7 @@ describe("MarcaPage: lo que no cambia", () => {
   it("con un backend sin los campos nuevos queda la pantalla de hoy", async () => {
     await montar(orgAnterior)
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Logo", "Colores", "Vista previa entregables", "Contacto", "Empresa",
+      "Logo", "Colores", "Vista previa de tus colores", "Contacto", "Empresa",
     ])
     expect(screen.queryByRole("radio")).toBeNull()
     expect(api.getHojaOrganizacion).not.toHaveBeenCalled()
@@ -323,12 +467,22 @@ describe("MarcaPage: lo que no cambia", () => {
     await waitFor(() => expect(api.updateOrganizacion).toHaveBeenCalledWith({ telefono: "099" }))
   })
 
+  it("con la vista previa en PDF ya no sale la muestra antigua", async () => {
+    await montar()
+    expect(screen.queryByText("Aceptar cotización")).toBeNull()
+  })
+
+  it("los textos no usan jerga", async () => {
+    await montar(orgConHoja)
+    expect(document.body.textContent).not.toMatch(/theme|stripe|tiñen|look|sidebar|header|entregable|widget|\bhex\b/i)
+  })
+
   it("los logos no ofrecen SVG", async () => {
     await montar()
-    for (const nombre of ["Logo claro", "Logo oscuro"]) {
+    for (const nombre of ["Logo para fondos claros", "Logo para fondos oscuros"]) {
       expect((screen.getByLabelText(nombre) as HTMLInputElement).accept).toBe("image/png,image/jpeg,image/webp")
     }
-    expect(screen.getByText(/PNG, JPG o WebP hasta 2 MB/)).toBeTruthy()
+    expect(screen.getAllByText(/PNG, JPG o WebP hasta 2 MB/)).toHaveLength(2)
     expect(document.body.textContent).not.toMatch(/svg/i)
   })
 
@@ -336,7 +490,7 @@ describe("MarcaPage: lo que no cambia", () => {
     api.uploadLogoOrganizacion.mockResolvedValue({ ...org, logo_url: "https://example.com/l.png" })
     await montar()
     fireEvent.click(opcion("Inter"))
-    fireEvent.change(screen.getByLabelText("Logo claro"), { target: { files: [new File(["x"], "l.png")] } })
+    fireEvent.change(screen.getByLabelText("Logo para fondos claros"), { target: { files: [new File(["x"], "l.png")] } })
     await waitFor(() => expect(document.querySelector('img[src="https://example.com/l.png"]')).toBeTruthy())
     expect(opcion("Inter").getAttribute("aria-checked")).toBe("true")
   })

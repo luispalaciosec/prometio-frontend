@@ -233,14 +233,19 @@ Configuración → Marca guarda el logo claro, el logo oscuro, cuatro colores (p
 cuaternario) y el email, teléfono y sitio web de la organización.
 
 - Logos: PNG, JPG o WebP, hasta 2 MB. El backend valida que el archivo sea una imagen real y rechaza SVG.
-- El logo oscuro se usa en el sidebar y en la cabecera del PDF de cotización. Si no hay, se usa el claro.
+- El logo para fondos claros se usa en el menú de prometIO, el inicio de sesión, la hoja membretada automática y el
+  formulario web. El de fondos oscuros, en la franja de la cotización, la portada del documento de alcance, el formulario
+  web con tema oscuro y el panel de TV. Si no hay, se usa el claro.
+- Colores: el primario pinta los documentos y el botón del formulario; el secundario, una línea de acento del documento
+  de alcance (y el acento del formulario si no hay terciario); el terciario, el acento del formulario; el cuaternario, el
+  fondo del formulario con tema oscuro.
 
 - **Tipografía de los documentos:** la predeterminada, Inter, Poppins, Outfit o DM Sans, para la cotización y el
   documento de alcance en PDF. Es aparte de la del formulario web.
 - **Hoja membretada:** sin hoja, automática (con logo, color y datos de contacto) o propia (PDF, PNG o JPG de hasta
   5 MB, vertical, A4 o carta). Los márgenes de arriba y abajo solo aplican a la propia. Subir el archivo no lo pone en
   uso: hay que guardar. Reemplazar una hoja que ya está en uso sí cambia los documentos de inmediato.
-- **Vista previa:** el PDF de una cotización inventada con los cambios sin guardar. Se pide con un botón (hasta 20 por
+- **Vista previa:** el PDF de una cotización inventada con los cambios sin guardar, incluidos nombre y contacto. Se pide con un botón (hasta 20 por
   minuto) y en teléfonos y tabletas se abre aparte.
 - Con un backend anterior a la migración 0112 que no manda estos campos, la pantalla queda sin esas secciones.
 
