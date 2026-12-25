@@ -44,7 +44,7 @@ export function DashboardRankingVendedores({
       <div>
         <h2 className="text-section">Ranking de vendedores</h2>
         <p className="mt-1 text-kicker text-muted-foreground">
-          Ganado en {mes} según el CRM (fecha de cierre), sin {impuesto}. El avance usa el período de la
+          Ventas ganadas en {mes} según el CRM (fecha de cierre), sin {impuesto}. El avance usa el período de la
           meta de cada vendedor.
         </p>
       </div>

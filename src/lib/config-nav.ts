@@ -116,7 +116,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
       {
         to: "/configuracion/causas-perdida",
         label: "Causas de pérdida",
-        body: "Catálogo usado en Cierre Perdido.",
+        body: "Catálogo que se usa al perder una oportunidad.",
         icon: CircleOff,
       },
     ],

@@ -59,7 +59,7 @@ export function CierrePerdidoDialog({
     >
       <DialogContent className="rounded-2xl shadow-modal">
         <DialogHeader>
-          <DialogTitle>Cierre Perdido</DialogTitle>
+          <DialogTitle>Marcar como perdida</DialogTitle>
           <DialogDescription>
             La tarjeta no se mueve hasta que confirmes la causa principal.
           </DialogDescription>

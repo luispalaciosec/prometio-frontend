@@ -107,8 +107,8 @@ export function OportunidadRecorridoEtapas({
             const aproximado = cambio.origen === "carga_inicial" && !reorganizado
             // Una reorganización cuenta desde la última entrada de verdad: esos días van en ella, no en la anterior.
             const contadoDespues = estado.cambios[index + 1]?.reorganizacion === true
-            const entrada = estado.cambios.slice(0, index + 1).findLast((row) => !row.reorganizacion)
-            const dias = formatDiasEnEtapa(cambio.dias_en_etapa, entrada?.origen === "carga_inicial")
+            // Un backend anterior no manda `dias_minimo`: ahí solo la carga inicial es un mínimo.
+            const dias = formatDiasEnEtapa(cambio.dias_en_etapa, cambio.dias_minimo ?? cambio.origen === "carga_inicial")
             return (
               <li key={`${cambio.created_at}-${index}`} className="relative pb-4 pl-5 last:pb-0">
                 <span

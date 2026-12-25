@@ -14,6 +14,8 @@ export type CambioEtapa = {
   es_actual: boolean
   /** true: no se movió la venta, la empresa quitó la etapa en la que estaba. Sus días cuentan desde la última entrada de verdad. */
   reorganizacion?: boolean
+  /** true: cuenta desde la carga inicial, así que son «al menos» esos días. */
+  dias_minimo?: boolean
   /** Nombre de `etapa_nueva`, también si está archivada. */
   nombre_etapa?: string | null
 }

@@ -85,7 +85,7 @@ export function CausasPerdidaPage() {
         <EmptyState
           icon={CircleOff}
           title="Sin causas"
-          body="Cierre Perdido pide causa principal. Arma el catálogo aquí."
+          body="Al perder una oportunidad se pide la causa principal. Arma el catálogo aquí."
           action={
             <Button
               type="button"

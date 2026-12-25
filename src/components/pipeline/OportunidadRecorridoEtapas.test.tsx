@@ -102,11 +102,22 @@ describe("OportunidadRecorridoEtapas", () => {
   it("tras una carga inicial, los días de la reorganización siguen siendo un mínimo", async () => {
     vi.mocked(listHistorialEtapas).mockResolvedValue([
       paso({ origen: "carga_inicial", dias_en_etapa: 4 }),
-      paso({ etapa_nueva: "propuesta", reorganizacion: true, dias_en_etapa: 12.5, es_actual: true }),
+      paso({ etapa_nueva: "propuesta", reorganizacion: true, dias_minimo: true, dias_en_etapa: 12.5, es_actual: true }),
     ])
     render(<OportunidadRecorridoEtapas oportunidadId="o1" etapaActual="propuesta" etapas={etapas} />)
     expect((await screen.findByText(/Se reorganizó/)).textContent).toContain("al menos 12 días")
     expect(screen.getByText(/al cargar los datos/).textContent).not.toContain("al menos")
+  })
+
+  it("`dias_minimo` del servidor manda; sin el campo, solo la carga inicial es un mínimo", async () => {
+    vi.mocked(listHistorialEtapas).mockResolvedValue([
+      paso({ dias_minimo: true, dias_en_etapa: 3.5 }),
+      paso({ etapa_nueva: "propuesta", dias_en_etapa: 5.5, es_actual: true }),
+    ])
+    render(<OportunidadRecorridoEtapas oportunidadId="o1" etapaActual="propuesta" etapas={etapas} />)
+    const [primera, segunda] = await screen.findAllByRole("listitem")
+    expect(primera.textContent).toContain("al menos 3 días")
+    expect(segunda.textContent).not.toContain("al menos")
   })
 
   it("sin nombre ni catálogo no muestra el código interno", async () => {
