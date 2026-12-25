@@ -29,6 +29,7 @@ import { formatMoney } from "@/lib/regional"
 import { calcularForecast, type FilaPipelinePonderado } from "@/lib/dashboard-comercial"
 import { cn } from "@/lib/utils"
 import type { CotizacionConLineas } from "@/types/cotizacion"
+import { nombreEtapa } from "@/lib/etapa-tono"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { Oportunidad } from "@/types/oportunidad"
 
@@ -143,7 +144,6 @@ export function DashboardForecastDetalle({
   const { comprometido, forecast } = calcularForecast(montos, incluidoEnCerrado)
   const brecha = montos.meta - forecast
   const oppPorId = new Map(oportunidades.map((row) => [row.id, row]))
-  const nombreEtapa = (codigo: string) => etapas.find((row) => row.codigo === codigo)?.nombre ?? codigo
 
   return (
     <Dialog
@@ -264,7 +264,7 @@ export function DashboardForecastDetalle({
                             </p>
                           </Link>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{nombreEtapa(fila.oportunidad.etapa)}</TableCell>
+                        <TableCell className="text-muted-foreground">{etapas.length > 0 ? nombreEtapa(etapas, fila.oportunidad.etapa) : "—"}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatMoney(fila.valor)}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground">
                           {Math.round(fila.probabilidad * 100)}%

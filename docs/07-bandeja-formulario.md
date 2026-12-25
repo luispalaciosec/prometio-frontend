@@ -4,8 +4,8 @@
 
 Son las dos puertas de entrada de leads que no pasan por un vendedor: lo que escribe alguien por un
 canal de mensajería (Bandeja) y lo que llena alguien en una landing (formulario web). Las dos terminan
-en el mismo lugar: un **contacto**, y si hay empresa, una **oportunidad en Clasificación asignada
-automáticamente**. Pero llegan ahí por caminos distintos, y la diferencia es a propósito:
+en el mismo lugar: un **contacto**, y si hay empresa, una **oportunidad en la primera etapa abierta,
+asignada automáticamente**. Pero llegan ahí por caminos distintos, y la diferencia es a propósito:
 
 | | Bandeja | Formulario web |
 |---|---|---|
@@ -63,7 +63,7 @@ El diálogo ofrece dos caminos:
    nuevo queda con `fuente = bandeja`.
 2. **Vincular a un contacto existente.** Búsqueda por nombre, email o teléfono (mínimo 2 caracteres).
 
-**Empresa (opcional).** Si se elige una empresa, además se crea una oportunidad en **Clasificación**
+**Empresa (opcional).** Si se elige una empresa, además se crea una oportunidad en la primera etapa abierta,
 asignada automáticamente a un vendedor (ver [Asignación automática](#asignacion-automatica)). Sin
 empresa no se puede crear oportunidad, porque toda oportunidad necesita empresa; el contacto queda
 creado igual.
@@ -182,7 +182,7 @@ flowchart TD
   D -- ok --> E[Validar campos]
   E --> F[Crear contacto<br/>fuente = formulario_web]
   F --> G{Trae empresa?}
-  G -- sí --> H[Buscar o crear empresa por nombre<br/>+ oportunidad en Clasificación<br/>+ asignación automática]
+  G -- sí --> H[Buscar o crear empresa por nombre<br/>+ oportunidad en la primera etapa abierta<br/>+ asignación automática]
   G -- no --> I[Solo contacto]
   H --> J[En segundo plano]
   I --> J

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api-client"
 import { listHistorialEtapas } from "@/lib/api/oportunidad"
 import { formatDateOnly } from "@/lib/datetime-local"
+import { nombreEtapa } from "@/lib/etapa-tono"
 import { formatDiasEnEtapa } from "@/lib/historial-etapas"
 import { cn } from "@/lib/utils"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
@@ -62,7 +63,17 @@ export function OportunidadRecorridoEtapas({
     }
   }, [oportunidadId, etapaActual, intento])
 
-  const nombre = (codigo: string) => etapas.find((etapa) => etapa.codigo === codigo)?.nombre ?? codigo
+  // Una etapa quitada puede no estar en `etapas`; el propio recorrido trae su nombre.
+  const nombre = (codigo: string) => {
+    const conocidas = estado.status === "ok" ? estado.cambios : []
+    return nombreEtapa(
+      [
+        ...etapas,
+        ...conocidas.flatMap((row) => (row.nombre_etapa ? { codigo: row.etapa_nueva, nombre: row.nombre_etapa } : [])),
+      ],
+      codigo,
+    )
+  }
 
   return (
     <section aria-labelledby="recorrido-etapas-titulo" className="surface-card p-4">
@@ -92,7 +103,12 @@ export function OportunidadRecorridoEtapas({
       ) : (
         <ol className="ml-1.5 border-l border-border">
           {estado.cambios.map((cambio, index) => {
-            const aproximado = cambio.origen === "carga_inicial"
+            const reorganizado = cambio.reorganizacion === true
+            const aproximado = cambio.origen === "carga_inicial" && !reorganizado
+            // Una reorganización cuenta desde la última entrada de verdad: esos días van en ella, no en la anterior.
+            const contadoDespues = estado.cambios[index + 1]?.reorganizacion === true
+            // Un backend anterior no manda `dias_minimo`: ahí solo la carga inicial es un mínimo.
+            const dias = formatDiasEnEtapa(cambio.dias_en_etapa, cambio.dias_minimo ?? cambio.origen === "carga_inicial")
             return (
               <li key={`${cambio.created_at}-${index}`} className="relative pb-4 pl-5 last:pb-0">
                 <span
@@ -101,19 +117,24 @@ export function OportunidadRecorridoEtapas({
                     "absolute top-1.5 -left-[5px] size-2.5 rounded-full ring-2 ring-card",
                     cambio.es_actual
                       ? "bg-primary"
-                      : aproximado
+                      : aproximado || reorganizado
                         ? "border border-dashed border-muted-foreground bg-card"
                         : "bg-muted-foreground/50",
                   )}
                 />
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span className={cn("text-ui", cambio.es_actual && "text-ui-medium")}>
-                    {nombre(cambio.etapa_nueva)}
+                    {cambio.nombre_etapa ?? nombre(cambio.etapa_nueva)}
                   </span>
                   {cambio.es_actual ? <span className="text-micro text-primary">Actual</span> : null}
                 </div>
                 <p className="text-micro text-muted-foreground">
-                  {aproximado ? (
+                  {reorganizado ? (
+                    <>
+                      Se reorganizó el proceso el {formatDateOnly(cambio.created_at)}; venía de{" "}
+                      {cambio.etapa_anterior ? nombre(cambio.etapa_anterior) : "otra etapa"}
+                    </>
+                  ) : aproximado ? (
                     <>
                       Ya estaba en esta etapa al cargar los datos ({formatDateOnly(cambio.created_at)}); no se sabe
                       cuándo entró.
@@ -126,11 +147,16 @@ export function OportunidadRecorridoEtapas({
                       {formatDateOnly(cambio.created_at)}
                     </>
                   )}
-                  {" · "}
-                  <span className="tabular-nums">
-                    {cambio.es_actual ? "lleva " : ""}
-                    {formatDiasEnEtapa(cambio.dias_en_etapa, aproximado)}
-                  </span>
+                  {contadoDespues ? null : (
+                    <>
+                      {" · "}
+                      <span className="tabular-nums">
+                        {cambio.es_actual ? "lleva " : ""}
+                        {dias}
+                        {reorganizado ? " sin cambiar de etapa" : ""}
+                      </span>
+                    </>
+                  )}
                 </p>
               </li>
             )

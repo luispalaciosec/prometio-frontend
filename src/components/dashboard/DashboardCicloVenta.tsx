@@ -107,7 +107,7 @@ export function DashboardCicloVenta({ oportunidades }: { oportunidades: Oportuni
             </DialogDescription>
           </DialogHeader>
           {ganadas == null || ganadas.length === 0 ? (
-            <EmptyState icon={Trophy} title="Sin ventas ganadas" body="Nada pasó a cierre ganado en los últimos 12 meses." />
+            <EmptyState icon={Trophy} title="Sin ventas ganadas" body="No se ganó ninguna oportunidad en los últimos 12 meses." />
           ) : (
             <Table>
               <TableHeader>

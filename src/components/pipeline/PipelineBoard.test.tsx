@@ -1,0 +1,136 @@
+import { act, render, screen, within } from "@testing-library/react"
+import type { ReactNode } from "react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { PipelineBoard } from "@/components/pipeline/PipelineBoard"
+import type { EtapaPipeline } from "@/types/etapa-pipeline"
+import type { OportunidadKanban } from "@/types/oportunidad"
+
+type Soltar = (event: { active: { id: string }; over: { id: string } | null }) => void
+const dnd = vi.hoisted(() => ({ soltar: null as unknown }))
+
+// jsdom no mide cajas: se captura `onDragEnd` y se le pasa el destino a mano.
+vi.mock("@dnd-kit/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@dnd-kit/core")>()),
+  DndContext: ({ children, onDragEnd }: { children: ReactNode; onDragEnd: Soltar }) => {
+    dnd.soltar = onDragEnd
+    return <>{children}</>
+  },
+}))
+
+const soltar = (id: string, sobre: string) =>
+  act(() => (dnd.soltar as Soltar)({ active: { id }, over: { id: sobre } }))
+
+const etapa = (codigo: string, nombre: string, orden: number, extra: Partial<EtapaPipeline> = {}) =>
+  ({ id: codigo, codigo, nombre, orden, ...extra }) as EtapaPipeline
+
+const oportunidad = (id: string, codigo: string) =>
+  ({
+    id,
+    nombre: `Deal ${id}`,
+    etapa: codigo,
+    valor_referencial: 100,
+    valor_cotizado: null,
+    lead_score: 0,
+    contacto: { id: "c", nombre_completo: "Contacto" },
+    empresa: { id: "e", nombre: "Empresa" },
+    ejecutivo: { id: "p", nombre_completo: "Ejecutivo" },
+    created_at: "2026-01-01T00:00:00Z",
+    fecha_ultima_actividad: null,
+  }) as unknown as OportunidadKanban
+
+const onMover = vi.fn()
+const onPedirCierrePerdido = vi.fn()
+
+function montar(etapas: EtapaPipeline[], items: OportunidadKanban[]) {
+  render(
+    <PipelineBoard
+      etapas={etapas}
+      items={items}
+      onMover={onMover}
+      onPedirCierrePerdido={onPedirCierrePerdido}
+      onAbrir={vi.fn()}
+      mostrarEjecutivo={false}
+      onVerCerradas={vi.fn()}
+    />,
+  )
+}
+
+const titulos = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
+const columna = (nombre: string) => screen.getByRole("heading", { name: nombre }).closest("section")!
+
+describe("PipelineBoard con etapas de la empresa", () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const propias = [
+    etapa("detectado", "Detectado", 1),
+    etapa("demo_hecha", "Demo hecha", 2),
+    etapa("cierre_perdido", "Perdido", 3),
+  ]
+
+  it("mueve a una etapa propia", () => {
+    montar(propias, [oportunidad("o1", "detectado"), oportunidad("o2", "demo_hecha")])
+    soltar("o1", "demo_hecha")
+    soltar("o1", "o2")
+    expect(onMover.mock.calls).toEqual([
+      ["o1", "demo_hecha"],
+      ["o1", "demo_hecha"],
+    ])
+    soltar("o1", "cierre_perdido")
+    expect(onPedirCierrePerdido).toHaveBeenCalledWith("o1")
+  })
+
+  it("no mueve a un destino que no está entre las etapas recibidas", () => {
+    montar(propias, [oportunidad("o1", "detectado")])
+    soltar("o1", "propuesta")
+    expect(onMover).not.toHaveBeenCalled()
+  })
+
+  it("muestra Sin etapa: se puede sacar de ahí, no soltar ahí", () => {
+    montar(propias, [oportunidad("o1", "detectado"), oportunidad("h1", "quitada"), oportunidad("h2", "otra")])
+    expect(titulos()).toEqual(["Sin etapa", "Detectado", "Demo hecha", "Perdido"])
+    expect(within(columna("Sin etapa")).getByText("Deal h1")).toBeTruthy()
+    expect(within(columna("Sin etapa")).getByText("Deal h2")).toBeTruthy()
+
+    soltar("o1", "__sin_etapa__")
+    soltar("o1", "h1")
+    soltar("h1", "h2")
+    soltar("h1", "__sin_etapa__")
+    expect(onMover).not.toHaveBeenCalled()
+
+    soltar("h1", "demo_hecha")
+    expect(onMover).toHaveBeenCalledWith("h1", "demo_hecha")
+  })
+
+  it("sin etapas cargadas no inventa la columna Sin etapa", () => {
+    montar([], [oportunidad("o1", "detectado")])
+    expect(screen.queryByText("Sin etapa")).toBeNull()
+  })
+
+  it("las 9 de Geeks se ven igual (backend sin tono)", () => {
+    const geeks = [
+      ["clasificacion", "Clasificación", "text-primary"],
+      ["descubrimiento", "Descubrimiento", "text-primary"],
+      ["presentacion_inicial", "Presentación inicial", "text-primary"],
+      ["propuesta", "Propuesta", "text-warning"],
+      ["evaluacion", "Evaluación", "text-warning"],
+      ["negociacion", "Negociación", "text-warning"],
+      ["contratacion", "Contratación", "text-warning"],
+      ["cierre_ganado", "Ganado", "text-success"],
+      ["cierre_perdido", "Perdido", "text-destructive"],
+    ]
+    montar(
+      geeks.map(([codigo, nombre], i) => etapa(codigo, nombre, i + 1)),
+      geeks.map(([codigo], i) => oportunidad(`g${i}`, codigo)),
+    )
+    expect(titulos()).toEqual(geeks.map(([, nombre]) => nombre))
+    for (const [, nombre, clase] of geeks) {
+      expect(screen.getByRole("heading", { name: nombre }).className).toContain(clase)
+    }
+  })
+
+  it("tono del servidor: manda sobre el código", () => {
+    montar([etapa("demo_hecha", "Demo hecha", 1, { tono: "media" })], [])
+    expect(screen.getByRole("heading", { name: "Demo hecha" }).className).toContain("text-warning")
+  })
+})

@@ -152,11 +152,12 @@ export function OportunidadAltaDialog({
             </Select>
             {contactos.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Primero crea un contacto. La oportunidad entra en Clasificación.
+                Primero crea un contacto. La oportunidad entra en la primera etapa de tu proceso.
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Entra en Clasificación, a tu nombre. El valor es estimado hasta que haya cotización.
+                Entra en la primera etapa de tu proceso, a tu nombre. El valor es estimado hasta que haya
+                cotización.
               </p>
             )}
           </div>

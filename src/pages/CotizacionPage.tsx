@@ -34,6 +34,7 @@ import { subtotalCotizacionSinIva } from "@/lib/cotizacion-montos-ui"
 import { formatMoney } from "@/lib/regional"
 import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
 import { compareTextoLocale } from "@/lib/lista-filtros"
+import { nombreEtapa } from "@/lib/etapa-tono"
 import { useAuthStore } from "@/store/auth-store"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import { admiteNuevaVersion, type CotizacionConLineas } from "@/types/cotizacion"
@@ -146,8 +147,7 @@ export function CotizacionPage() {
       listDocumentosAlcance(id),
       getOportunidad(cotizacion.oportunidad_id, perfil),
     ])
-    const etapaNombre =
-      etapasRef.current.find((etapa) => etapa.codigo === oportunidad.etapa)?.nombre ?? oportunidad.etapa
+    const etapaNombre = nombreEtapa(etapasRef.current, oportunidad.etapa)
     setState((prev) =>
       prev.status === "ok" ? { ...prev, cotizacion, documentos, oportunidad, etapaNombre } : prev,
     )
@@ -176,7 +176,7 @@ export function CotizacionPage() {
         const [oportunidad, etapas, servicios, proveedores, categorias, config, documentos] =
           await Promise.all([
             getOportunidad(cotizacion.oportunidad_id, perfil),
-            listEtapasPipeline(),
+            listEtapasPipeline({ archivadas: true }),
             listServicios(),
             proveedoresPedidos,
             listCategoriasServicio(),
@@ -187,9 +187,7 @@ export function CotizacionPage() {
           return
         }
         etapasRef.current = etapas
-        const etapaNombre =
-          etapas.find((etapa) => etapa.codigo === oportunidad.etapa)?.nombre ??
-          oportunidad.etapa
+        const etapaNombre = nombreEtapa(etapas, oportunidad.etapa)
         setState({
           status: "ok",
           cotizacion,

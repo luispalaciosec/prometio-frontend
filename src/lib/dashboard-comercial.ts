@@ -21,13 +21,13 @@ function esAbierta(oportunidad: Oportunidad): boolean {
   )
 }
 
-/** Probabilidad 0–1: la de la oportunidad o, si no tiene, la default de su etapa. */
+/** Probabilidad 0–1: la de la oportunidad o, si no tiene, la default de su etapa. El servidor guarda las dos de 0 a 100. */
 function probabilidad(oportunidad: Oportunidad, etapas: EtapaPipeline[]): number {
   const pct =
     oportunidad.probabilidad_cierre ??
     etapas.find((etapa) => etapa.codigo === oportunidad.etapa)?.probabilidad_cierre_default_pct ??
     0
-  return pct > 1 ? pct / 100 : pct
+  return pct / 100
 }
 
 export type FilaPipelinePonderado = {

@@ -69,7 +69,6 @@ export type {
   EtapaPipeline,
   EtapaPipelineCodigo,
 } from "./etapa-pipeline"
-export { ETAPA_PIPELINE_CODIGOS } from "./etapa-pipeline"
 export type {
   EstimacionInterna,
   EstimacionInternaPorRol,

@@ -3,7 +3,7 @@
 > Revisado contra el código el 13/10/2026.
 
 Una **oportunidad** es un negocio posible con una empresa: un contacto, una empresa, un ejecutivo responsable y un
-valor. El pipeline es el tablero donde viven todas las oportunidades activas, ordenadas en 9 etapas fijas.
+valor. El pipeline es el tablero donde viven todas las oportunidades activas, ordenadas en las etapas de la empresa.
 
 Esta página explica cómo se mueve una oportunidad, de dónde sale cada número de la tarjeta (valor, probabilidad,
 lead score, alerta) y quién puede hacer qué.
@@ -26,7 +26,7 @@ lead score, alerta) y quién puede hacer qué.
 El alta es liviana a propósito: nombre, contacto, empresa, valor estimado e interés comercial. No pide servicios ni
 costos. El servicio concreto se elige al cotizar (ver [Cotizaciones](./03-cotizaciones.md)).
 
-Además del alta manual, una oportunidad nace sola en estos casos, siempre en Clasificación:
+Además del alta manual, una oportunidad nace sola en estos casos, siempre en la primera etapa abierta:
 
 - Al convertir una conversación de la Bandeja en contacto, si se indica la empresa (ver
   [Bandeja y formulario web](./07-bandeja-formulario.md)).
@@ -38,10 +38,14 @@ Además del alta manual, una oportunidad nace sola en estos casos, siempre en Cl
 Al crear una oportunidad, si la empresa todavía no tiene datos enriquecidos, el backend lanza el enriquecimiento en
 segundo plano (sector, tamaño estimado, LinkedIn). No bloquea el alta.
 
-## Las 9 etapas
+## Las etapas
 
-Hay un solo pipeline. Las etapas son fijas: su código, nombre y orden no se editan. Lo que sí se edita, desde
-Configuración → Etapas y alertas, es la probabilidad por defecto y el umbral de alerta de cada una.
+Hay un solo pipeline, con las etapas que define cada empresa: de 2 a 12 abiertas, más las dos de cierre. Se editan en
+Configuración → Tu proceso de venta (solo administrativo): agregar, quitar, ordenar y cambiar nombre, textos, avisos y
+probabilidad. De las de cierre solo cambia el nombre. El código no cambia al renombrar. Una etapa que ya se usó no se
+borra: queda archivada y sus oportunidades pasan a la que se elija.
+
+Un ejemplo, el de Geeks:
 
 | Orden | Etapa | Código | Acción clave | Prob. default | Umbral de alerta default |
 |---|---|---|---|---|---|
@@ -55,7 +59,7 @@ Configuración → Etapas y alertas, es la probabilidad por defecto y el umbral 
 | 8 | Cierre Ganado | `cierre_ganado` | Negocio ganado | 100% | Sin alerta |
 | 9 | Cierre Perdido | `cierre_perdido` | Documentar la causa | 0% | Sin alerta |
 
-Los valores son los de la siembra inicial. Los vigentes son los que estén en Configuración.
+Los vigentes son siempre los de Configuración.
 
 **Por qué un solo pipeline.** Una agencia full-service vende muchos servicios distintos, pero el proceso comercial es
 el mismo. Tener un pipeline por servicio partiría la misma oportunidad en varios tableros y haría imposible sumar el
@@ -205,7 +209,7 @@ Una oportunidad se estanca cuando pasa demasiado tiempo sin actividad en su etap
 - Si las horas transcurridas superan el **umbral** de la etapa, la oportunidad queda en estado **alerta**.
 - Si superan el umbral × el **multiplicador de escalamiento**, queda **escalada** (al supervisor).
 
-El multiplicador es global, no por etapa, y vale 2 por defecto. Se edita en Configuración → Etapas y alertas o en
+El multiplicador es global, no por etapa, y vale 2 por defecto. Se edita en Configuración → Tu proceso de venta o en
 Márgenes e impuestos (es el mismo valor).
 
 | Etapa | Umbral | Alerta a partir de | Escalada a partir de (×2) |
@@ -274,7 +278,7 @@ su historia queda. Se puede reactivar.
 | Método | Ruta | Quién |
 |---|---|---|
 | `GET` | `/oportunidades` | Ventas y admin (el vendedor recibe solo las suyas) |
-| `POST` | `/oportunidades` | Ventas y admin. Nace en Clasificación, con el creador como ejecutivo |
+| `POST` | `/oportunidades` | Ventas y admin. Nace en la primera etapa abierta, con el creador como ejecutivo |
 | `GET` | `/oportunidades/{id}` | Dueño, supervisor o admin |
 | `PATCH` | `/oportunidades/{id}` | Dueño, supervisor o admin. Mover de etapa es un `PATCH` con `etapa` |
 | `POST` | `/oportunidades/{id}/reasignar` | Supervisor o admin |

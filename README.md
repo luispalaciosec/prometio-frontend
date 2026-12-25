@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/luispalaciosec/prometio-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/luispalaciosec/prometio-frontend/actions/workflows/ci.yml)
 
-CRM comercial interno de **Geeks Ecuador**: contactos y empresas, pipeline de 9 etapas, cotizaciones con motor de
+CRM comercial interno de **Geeks Ecuador**: contactos y empresas, pipeline con etapas propias, cotizaciones con motor de
 márgenes, documentos de alcance, contratos de fee recurrente, facturación (Contífico), dashboard con forecast y panel
 TV.
 

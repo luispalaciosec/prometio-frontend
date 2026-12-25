@@ -197,7 +197,7 @@ de venta y bajaría el promedio artificialmente. Debajo, la lista de esas ganada
 
 ### 10. Pipeline por etapa
 
-Barras y tabla con las 9 etapas: cantidad de oportunidades y valor en juego (Σ valor efectivo) de cada
+Barras y tabla con las etapas de la empresa: cantidad de oportunidades y valor en juego (Σ valor efectivo) de cada
 una. Incluye las etapas de cierre.
 
 ### 11. Cotizaciones por estado

@@ -155,7 +155,7 @@ cargo, la empresa y el post quedan también en `propiedades_custom`.
   avisa quién es. Sumar un segundo contacto de la misma cuenta es normal en B2B; duplicar a la misma
   persona no.
 - **Crear empresa desde la actual** (opcional): busca o crea la empresa por nombre y crea una oportunidad
-  en **Clasificación** con asignación automática de vendedor (mismo mecanismo que la Bandeja y el
+  en la primera etapa abierta con asignación automática de vendedor (mismo mecanismo que la Bandeja y el
   formulario, ver [Asignación automática](./07-bandeja-formulario.md#asignacion-automatica)).
 
 El lead queda en Convertidos, enlazado al contacto.

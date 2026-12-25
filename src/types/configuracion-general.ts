@@ -70,6 +70,7 @@ export const METODO_ASIGNACION_LEADS_LABELS: Record<MetodoAsignacionLeads, strin
 export type ParametrosGeneralesUpdate = Partial<
   Pick<
     ConfiguracionGeneral,
+    | "multiplicador_escalamiento_supervisor"
     | "dias_validez_cotizacion"
     | "condiciones_comerciales_texto"
     | "requiere_documento_alcance"

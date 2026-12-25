@@ -25,6 +25,7 @@ import {
   textoDiasSinActividad,
 } from "@/lib/oportunidad-presentacion"
 import type { EstadoAlerta } from "@/types/alerta"
+import { nombreEtapa } from "@/lib/etapa-tono"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { OportunidadKanban } from "@/types/oportunidad"
 
@@ -46,7 +47,6 @@ export function PipelineLista({
   onReasignar?: (id: string) => void
   onAbrir: (id: string) => void
 }) {
-  const nombreEtapa = new Map(etapas.map((etapa) => [etapa.codigo, etapa.nombre]))
   // Hora de referencia fija mientras la tabla está montada: el render queda puro y los días no saltan entre renders.
   const [ahora] = useState(() => Date.now())
 
@@ -100,7 +100,7 @@ export function PipelineLista({
                 </span>
               </TableCell>
               {mostrarEtapa ? (
-                <TableCell className="text-ui">{nombreEtapa.get(row.etapa) ?? row.etapa}</TableCell>
+                <TableCell className="text-ui">{nombreEtapa(etapas, row.etapa)}</TableCell>
               ) : null}
               {mostrarEjecutivo ? (
                 <TableCell className="text-muted-foreground">{row.ejecutivo.nombre_completo}</TableCell>

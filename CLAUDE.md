@@ -58,7 +58,7 @@ Dónde no: timestamps, labels de form, cada celda de una tabla, badges de estado
 
 ## Reglas de negocio que la UI respeta (no las reinventes en el frontend)
 
-- El pipeline de Oportunidad tiene 9 etapas fijas, en Kanban arrastrable. La "vista por servicio" es un filtro sobre el mismo pipeline, no otra pantalla.
+- El pipeline de Oportunidad es un Kanban arrastrable con las etapas de cada empresa: de 2 a 12 abiertas más las dos de cierre, que se editan en Configuración → Tu proceso de venta. Nunca escribas el código ni el nombre de una etapa abierta: salen de `GET /config/etapas-pipeline`. Los únicos códigos fijos son `cierre_ganado` y `cierre_perdido`. La "vista por servicio" es un filtro sobre el mismo pipeline, no otra pantalla.
 - El valor de una Oportunidad se muestra siempre etiquetado: "estimado" (`valor_referencial`) hasta que exista `valor_cotizado` en firme.
 - Montos de cotización en UI: sin IVA, derivados de `subtotal_con_comision` (no de campos con impuestos).
 - El PDF de cotización lo genera el backend. La vista para cliente **nunca** muestra desglose de costo/margen; la interna depende de permisos del usuario, no de un toggle libre.

@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/lib/api-client"
-import { getConfiguracionGeneral } from "@/lib/config-api"
+import { getConfiguracionGeneral, listEtapasPipeline } from "@/lib/config-api"
 import {
   crearNuevaVersionCotizacion,
   getCotizacion,
@@ -115,6 +115,8 @@ describe("CotizacionPage: versiones", () => {
     vi.mocked(listVersionesCotizacion).mockResolvedValue([version("1", 1, "borrador")])
     montar("1")
     expect(await screen.findByText(/Es la única versión/)).toBeTruthy()
+    // La etapa de la oportunidad puede estar quitada: se nombra con las archivadas.
+    expect(listEtapasPipeline).toHaveBeenCalledWith({ archivadas: true })
     expect(screen.queryByRole("button", { name: /Nueva versión/ })).toBeNull()
   })
 

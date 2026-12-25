@@ -99,7 +99,8 @@ export function AlertaLista({
   }, [alertas, etapaId, estado, ejecutivoId, busqueda])
 
   const hayFiltro = Boolean(busqueda.trim() || etapaId || estado || ejecutivoId)
-  const etapasOrdenadas = [...etapas].sort((a, b) => a.orden - b.orden)
+  // Las archivadas sirven para nombrar; no se ofrecen en el filtro.
+  const etapasOrdenadas = etapas.filter((etapa) => etapa.activa !== false).sort((a, b) => a.orden - b.orden)
 
   if (alertas.length === 0) {
     return (

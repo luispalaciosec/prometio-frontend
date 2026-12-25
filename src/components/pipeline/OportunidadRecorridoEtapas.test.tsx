@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api-client"
 import { listHistorialEtapas } from "@/lib/api/oportunidad"
 import { formatDiasEnEtapa } from "@/lib/historial-etapas"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
+import type { CambioEtapa } from "@/types/historial-etapas"
 
 vi.mock("@/lib/api/oportunidad", () => ({ listHistorialEtapas: vi.fn() }))
 
@@ -64,6 +65,66 @@ describe("OportunidadRecorridoEtapas", () => {
     const detalle = await screen.findByText(/al cargar los datos/)
     expect(detalle.textContent).toContain("no se sabe cuándo entró")
     expect(detalle.textContent).toContain("al menos 45 días")
+  })
+
+  const paso = (extra: Partial<CambioEtapa>): CambioEtapa => ({
+    etapa_anterior: null,
+    etapa_nueva: "clasificacion",
+    ejecutivo_id: "p1",
+    origen: "cambio",
+    created_at: "2026-11-01T10:00:00-05:00",
+    dias_en_etapa: 1,
+    es_actual: false,
+    ...extra,
+  })
+
+  it("un proceso reorganizado no se lee como avance ni cuenta los días dos veces", async () => {
+    vi.mocked(listHistorialEtapas).mockResolvedValue([
+      paso({ etapa_nueva: "vieja", nombre_etapa: "Demo vieja", origen: "creacion", dias_en_etapa: 4 }),
+      paso({
+        etapa_anterior: "vieja",
+        etapa_nueva: "propuesta",
+        nombre_etapa: "Propuesta",
+        reorganizacion: true,
+        dias_en_etapa: 12,
+        es_actual: true,
+      }),
+    ])
+    render(<OportunidadRecorridoEtapas oportunidadId="o1" etapaActual="propuesta" etapas={etapas} />)
+
+    const detalle = await screen.findByText(/Se reorganizó el proceso/)
+    expect(detalle.textContent).toContain("venía de Demo vieja")
+    expect(detalle.textContent).toContain("lleva 12 días sin cambiar de etapa")
+    expect(screen.queryByText(/Desde Demo vieja/)).toBeNull()
+    expect(screen.getByText(/Creada en esta etapa/).textContent).not.toContain("días")
+  })
+
+  it("tras una carga inicial, los días de la reorganización siguen siendo un mínimo", async () => {
+    vi.mocked(listHistorialEtapas).mockResolvedValue([
+      paso({ origen: "carga_inicial", dias_en_etapa: 4 }),
+      paso({ etapa_nueva: "propuesta", reorganizacion: true, dias_minimo: true, dias_en_etapa: 12.5, es_actual: true }),
+    ])
+    render(<OportunidadRecorridoEtapas oportunidadId="o1" etapaActual="propuesta" etapas={etapas} />)
+    expect((await screen.findByText(/Se reorganizó/)).textContent).toContain("al menos 12 días")
+    expect(screen.getByText(/al cargar los datos/).textContent).not.toContain("al menos")
+  })
+
+  it("`dias_minimo` del servidor manda; sin el campo, solo la carga inicial es un mínimo", async () => {
+    vi.mocked(listHistorialEtapas).mockResolvedValue([
+      paso({ dias_minimo: true, dias_en_etapa: 3.5 }),
+      paso({ etapa_nueva: "propuesta", dias_en_etapa: 5.5, es_actual: true }),
+    ])
+    render(<OportunidadRecorridoEtapas oportunidadId="o1" etapaActual="propuesta" etapas={etapas} />)
+    const [primera, segunda] = await screen.findAllByRole("listitem")
+    expect(primera.textContent).toContain("al menos 3 días")
+    expect(segunda.textContent).not.toContain("al menos")
+  })
+
+  it("sin nombre ni catálogo no muestra el código interno", async () => {
+    vi.mocked(listHistorialEtapas).mockResolvedValue([paso({ etapa_nueva: "codigo_raro" })])
+    render(<OportunidadRecorridoEtapas oportunidadId="o1" etapaActual="propuesta" etapas={etapas} />)
+    expect(await screen.findByText("Sin etapa")).toBeTruthy()
+    expect(screen.queryByText("codigo_raro")).toBeNull()
   })
 
   it("sin recorrido muestra el estado vacío", async () => {

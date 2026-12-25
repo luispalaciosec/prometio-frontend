@@ -1,7 +1,6 @@
 import { formatMoney } from "@/lib/regional"
-import { tonoEtapa } from "@/lib/etapa-tono"
+import { esCierre, tonoEtapa } from "@/lib/etapa-tono"
 import { cn } from "@/lib/utils"
-import type { EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { PipelinePorEtapa } from "@/types/dashboard"
 
 const FILL_TONO = {
@@ -13,7 +12,7 @@ const FILL_TONO = {
 
 export function TvPipelineBarras({ etapas }: { etapas: PipelinePorEtapa[] }) {
   const abiertas = etapas
-    .filter((row) => row.etapa !== "cierre_ganado" && row.etapa !== "cierre_perdido")
+    .filter((row) => !esCierre(row.etapa))
     .sort((a, b) => b.valor_en_juego - a.valor_en_juego)
     .slice(0, 5)
 
@@ -27,7 +26,7 @@ export function TvPipelineBarras({ etapas }: { etapas: PipelinePorEtapa[] }) {
     <ul className="space-y-3">
       {abiertas.map((row) => {
         const pct = Math.round((row.valor_en_juego / max) * 100)
-        const tono = FILL_TONO[tonoEtapa(row.etapa as EtapaPipelineCodigo)]
+        const tono = FILL_TONO[tonoEtapa({ codigo: row.etapa, tono: row.tono })]
         return (
           <li key={row.etapa}>
             <div className="mb-1 flex items-baseline justify-between gap-2">

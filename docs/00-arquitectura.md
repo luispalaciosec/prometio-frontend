@@ -97,7 +97,7 @@ Vienen del diseño original y se sostienen en el código. Antes de cambiar una, 
    hay una cotización aprobada; desde ahí manda el valor cotizado.
 9. **Una conversación no es un contacto hasta que alguien hace clic.** Un mensaje entrante no crea un contacto. El
    usuario decide cuándo convertirla con «Convertir a contacto».
-10. **Un solo pipeline de nueve etapas.** La vista por servicio es un filtro sobre el mismo tablero, no otro pipeline.
+10. **Un solo pipeline, con las etapas de cada empresa.** La vista por servicio es un filtro sobre el mismo tablero, no otro pipeline.
 11. **Los números de documento salen de una secuencia de Postgres**, no de contar filas: contar falla cuando dos
     cotizaciones se crean a la vez.
 

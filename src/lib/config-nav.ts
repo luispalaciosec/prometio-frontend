@@ -83,8 +83,8 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
     items: [
       {
         to: "/configuracion/etapas",
-        label: "Etapas y alertas",
-        body: "Probabilidad de cierre, umbral de alerta en horas y multiplicador de escalamiento al supervisor.",
+        label: "Tu proceso de venta",
+        body: "Las etapas de tus ventas: cuándo se avanza, quién responde, cuándo avisar y la probabilidad de cierre.",
         icon: ListOrdered,
       },
       {
@@ -116,7 +116,7 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
       {
         to: "/configuracion/causas-perdida",
         label: "Causas de pérdida",
-        body: "Catálogo usado en Cierre Perdido.",
+        body: "Catálogo que se usa al perder una oportunidad.",
         icon: CircleOff,
       },
     ],

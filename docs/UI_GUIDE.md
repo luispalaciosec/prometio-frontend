@@ -11,7 +11,7 @@
 Previews de cotización/documento en UI: envolver con `BrandSurface` (`className="brand-surface"`). PDFs los genera el backend con los mismos colores de org.
 
 ## Pipeline de Ventas (Fase 1)
-- Vista Kanban arrastrable, 9 columnas (etapas fijas, ver `DATA_MODEL.md` del backend)
+- Vista Kanban arrastrable, una columna por etapa de la empresa (de 2 a 12 abiertas y las dos de cierre)
 - Cada tarjeta de oportunidad muestra: contacto, empresa, ejecutivo, valor (etiquetado estimado/cotizado), días en la etapa actual
 - Filtro por servicio sobre el mismo tablero (no una pantalla separada)
 - Indicador visual cuando una oportunidad supera el umbral de alerta de su etapa (color/badge), con acciones sugeridas al hacer clic (evaluar descuento, agendar visita, ofrecer otro servicio)

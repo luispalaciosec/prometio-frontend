@@ -1,8 +1,15 @@
-import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
+
+import { MemoryRouter } from "react-router-dom"
 
 import { DashboardForecast } from "@/components/dashboard/DashboardForecast"
 import type { MetasComerciales } from "@/types/dashboard"
+
+vi.mock("@/lib/api/cotizacion", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/cotizacion")>()),
+  listCotizaciones: vi.fn().mockResolvedValue([]),
+}))
 
 const metas = (extra: Partial<MetasComerciales> = {}): MetasComerciales => ({
   periodo_tipo: "mensual",
@@ -104,5 +111,28 @@ describe("DashboardForecast", () => {
       montarConDatos(metas({ valor_cerrado_total: 10_000 }), 10_000, true)
       expect(montoEnKpi("Comprometido")).toContain("20.000,00")
     })
+  })
+})
+
+describe("DashboardForecast: etapas sin cargar", () => {
+  it("en el detalle muestra «—», no «Sin etapa»", async () => {
+    render(
+      <MemoryRouter>
+        <DashboardForecast
+          metas={metas()}
+          pendiente={{ monto: 0, cantidad: 0 }}
+          oportunidades={[
+            { id: "o1", nombre: "Deal", etapa: "demo", activo: true, valor_referencial: 100, valor_cotizado: null, probabilidad_cierre: 50 } as never,
+          ]}
+          todasOportunidades={[]}
+          etapas={[]}
+          proyeccion={[]}
+          soloLoPropio={false}
+        />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByText("Forecast").closest("button")!)
+    expect(await screen.findByRole("cell", { name: "—" })).toBeTruthy()
+    expect(screen.queryByText("Sin etapa")).toBeNull()
   })
 })

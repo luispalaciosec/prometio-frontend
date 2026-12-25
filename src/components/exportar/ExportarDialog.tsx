@@ -41,6 +41,7 @@ import {
 } from "@/lib/exportar-preferencias"
 import type {
   Direccion,
+  FiltroExportacion,
   FormatoArchivo,
   OpcionesExportacion,
   RecursoExportable,
@@ -95,6 +96,8 @@ export function ExportarDialog({
   const [opciones, setOpciones] = useState<OpcionesExportacion | null>(null)
   const [errorOpciones, setErrorOpciones] = useState<string | null>(null)
   const [filtros, setFiltros] = useState<Record<string, string>>({})
+  /** Filtros de la pantalla cuyo valor ya no existe (una etapa que quitaron). */
+  const [descartados, setDescartados] = useState<FiltroExportacion[]>([])
   const [preferencias, setPreferencias] = useState<PreferenciasExportacion | null>(null)
   const [opcionesUuid, setOpcionesUuid] = useState<Record<string, SearchComboboxOption[] | undefined>>({})
   const [vista, setVista] = useState<VistaPreviaExportacion | null>(null)
@@ -109,7 +112,7 @@ export function ExportarDialog({
 
   const entidad = opciones?.entidades[recurso] ?? null
 
-  // Al abrir: opciones (cacheadas), filtros de la pantalla y última selección guardada.
+  // Al abrir: opciones (siempre recientes), filtros de la pantalla y última selección guardada.
   useEffect(() => {
     if (!open) {
       return
@@ -124,11 +127,18 @@ export function ExportarDialog({
           return
         }
         const definicion = data.entidades[recurso]
-        const permitidos = new Set(definicion.filtros.map((filtro) => filtro.nombre))
+        const ofrecidos = definicion.filtros.filter((filtro) => filtrosAlAbrir[filtro.nombre])
+        const yaNoExiste = (filtro: FiltroExportacion) =>
+          filtro.tipo === "enum" &&
+          filtro.opciones != null &&
+          !filtro.opciones.some((opcion) => opcion.valor === filtrosAlAbrir[filtro.nombre])
         setOpciones(data)
         setFiltros(
-          Object.fromEntries(Object.entries(filtrosAlAbrir).filter(([nombre, valor]) => permitidos.has(nombre) && valor !== "")),
+          Object.fromEntries(
+            ofrecidos.filter((filtro) => !yaNoExiste(filtro)).map((filtro) => [filtro.nombre, filtrosAlAbrir[filtro.nombre]]),
+          ),
         )
+        setDescartados(ofrecidos.filter(yaNoExiste))
         setPreferencias(leerPreferencias(recurso, definicion))
         for (const filtro of definicion.filtros) {
           const cargar = filtro.tipo === "uuid" ? CARGAR_UUID[filtro.nombre] : undefined
@@ -299,6 +309,13 @@ export function ExportarDialog({
                   }
                   opcionesUuid={opcionesUuid}
                 />
+                {descartados
+                  .filter((filtro) => !filtros[filtro.nombre])
+                  .map((filtro) => (
+                    <p key={filtro.nombre} role="status" className="text-kicker text-warning">
+                      Lo que tenías elegido en «{filtro.titulo}» ya no existe. Se exporta sin ese filtro.
+                    </p>
+                  ))}
               </section>
 
               <section className="space-y-3">

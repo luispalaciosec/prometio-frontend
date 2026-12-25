@@ -85,7 +85,7 @@ que cuelga de ellas); el filtro se aplica dentro del handler. Ver [Roles y permi
 
 | Método | Ruta | Quién | Para qué |
 |---|---|---|---|
-| POST | `/oportunidades` | Ventas | Crear. Nace en Clasificación con el creador como ejecutivo; enriquece la empresa en segundo plano |
+| POST | `/oportunidades` | Ventas | Crear. Nace en la primera etapa abierta con el creador como ejecutivo; enriquece la empresa en segundo plano |
 | GET | `/oportunidades` | Ventas | Listar (vendedor: solo las suyas). Incluye lead score |
 | GET | `/oportunidades/{id}` | Ventas | Detalle |
 | PATCH | `/oportunidades/{id}` | Ventas | Editar, mover de etapa, cerrar, ajustar `probabilidad_cierre` (0–100; `null` explícito da 422) |
@@ -412,7 +412,7 @@ Lectura: Usuario. Escritura: Admin. Salvo donde se indica, cada catálogo tiene 
 | Mapeo producto Contífico → pilar | `/config/contifico-producto-pilar` | |
 | Clientes "Medios" | `/config/clientes-medios` | Solo `GET`, `POST`, `DELETE /{id}` |
 | Asignación geográfica | `/config/asignacion-geografica` | Heredado: responde sobre las reglas de tipo provincia. La pantalla usa `/config/asignacion-leads` |
-| Etapas del pipeline | `/config/etapas-pipeline` | Solo `GET` y `PATCH /{id}` (las 9 etapas son fijas) |
+| Etapas del pipeline | `/config/etapas-pipeline` | `GET`, `POST`, `PATCH /{id}`, `PUT /orden`, `GET /{id}/uso`, `POST /{id}/quitar` y `POST /metodo`. Escribir es solo de administrativo |
 | Configuración general | `/config/general` | `GET` (404 si no existe), `POST` (409 si ya existe), `PATCH` |
 
 Solo admin, también para leer:

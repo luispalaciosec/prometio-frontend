@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ProveedoresRoute } from "@/components/auth-routes"
 import { getConfiguracionGeneral } from "@/lib/config-api"
@@ -12,6 +12,14 @@ import type { Perfil } from "@/types/perfil"
 vi.mock("@/lib/config-api", () => ({ getConfiguracionGeneral: vi.fn() }))
 
 const AVISO = "El módulo de proveedores está apagado. Pide a un administrador que lo encienda."
+
+beforeAll(() => {
+  window.matchMedia ??= (() => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as never
+})
 
 function montar(ruta: string) {
   render(

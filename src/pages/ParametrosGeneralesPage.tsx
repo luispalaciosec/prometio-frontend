@@ -474,7 +474,7 @@ export function ParametrosGeneralesPage() {
           >
             {campoEntero(
               "lead_sla_minutos",
-              `Pasada la meta, se avisa al vendedor. Al superarla ${original?.multiplicador_escalamiento_supervisor ?? 2} veces (multiplicador de Etapas y alertas), se escala al supervisor.`,
+              `Pasada la meta, se avisa al vendedor. Al superarla ${original?.multiplicador_escalamiento_supervisor ?? 2} veces (multiplicador de Tu proceso de venta), se escala al supervisor.`,
             )}
             <div className="grid gap-4 sm:grid-cols-2">
               {campoEntero("lead_horario_inicio", "De 0 a 23. Un lead que entra antes empieza a contar a esta hora.")}

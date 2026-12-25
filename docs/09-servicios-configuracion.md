@@ -21,7 +21,7 @@ las necesitan.
 | Catálogo y precios | Servicios | Catálogo de servicios, categorías y pilares, wizard de alta |
 | | Tarifas internas | Costo interno por rol |
 | | Tipos de documento | Catálogo de documentos que un servicio puede requerir |
-| Reglas de negocio | Etapas y alertas | Probabilidad por etapa, umbral de alerta, multiplicador de escalamiento |
+| Reglas de negocio | Tu proceso de venta | Etapas: nombre, orden, textos, avisos y probabilidad. Multiplicador de escalamiento |
 | | Márgenes e impuestos | Margen y comisión por defecto, umbral de aprobación, tasa de impuesto, horas laborales del mes |
 | | Parámetros generales | Validez de cotizaciones, documento de alcance, aviso de renovación, LinkedIn, cumpleaños y reloj de respuesta |
 | | Asignación de leads | Quién recibe leads, reglas por producto, provincia, campaña u origen, método base, respaldo y simulador (ver [Bandeja y formulario web](./07-bandeja-formulario.md#asignacion-automatica)) |
@@ -189,17 +189,25 @@ La misma fila guarda otros parámetros, que se editan en Configuración → **Pa
 | Contratos de fee | Días de aviso de renovación |
 | Prospección en LinkedIn | Horas entre búsquedas, criterios y perfiles por búsqueda |
 | Leads y agenda | Días de anticipación de cumpleaños (el reparto de leads está en Asignación de leads) |
-| Reloj de respuesta a leads | Meta de primer contacto en minutos hábiles (30) y horario laboral (8 a 18). La hora de inicio tiene que ser anterior a la de fin. El escalamiento usa el multiplicador de Etapas y alertas |
+| Reloj de respuesta a leads | Meta de primer contacto en minutos hábiles (30) y horario laboral (8 a 18). La hora de inicio tiene que ser anterior a la de fin. El escalamiento usa el multiplicador de Tu proceso de venta |
 
-## Etapas y alertas
+## Tu proceso de venta
 
-Las 9 etapas del pipeline son fijas: código, nombre y orden no se editan. En Configuración → Etapas y alertas se edita,
-por etapa:
+Cada empresa define sus etapas: de 2 a 12 abiertas, más las dos de cierre, de las que solo se edita el nombre. Cada
+etapa abierta se despliega en cuatro grupos:
 
-- **Probabilidad de cierre por defecto (%).** Se aplica a la oportunidad cada vez que entra a la etapa.
-- **Umbral de alerta en horas.** Si queda vacío, la etapa no genera alerta (es el caso de los cierres).
+- **Define.** Nombre y cuándo se entra, se avanza y se pierde (textos de ayuda, opcionales).
+- **Obliga.** Quién responde.
+- **Controla.** Aviso tras tantas horas sin actividad, máximo de días en la etapa y si pide una próxima actividad.
+  Vacío es sin aviso.
+- **Mide.** Probabilidad de cierre, que se aplica a la oportunidad cada vez que entra a la etapa.
 
-Y el multiplicador de escalamiento global. Cómo se usan estos valores está en [Pipeline](./02-pipeline.md).
+El orden se guarda al momento con Subir y Bajar; lo demás, con Guardar, que envía solo lo que cambió. Al quitar una
+etapa que ya se usó hay que elegir a cuál pasan sus oportunidades y su historial. «Usar el método recomendado»
+reemplaza todas las etapas abiertas y solo aparece si la empresa no tiene ninguna oportunidad. Con un backend sin
+`activa` ni `tono`, la pantalla solo edita probabilidad y avisos.
+
+Aquí también está el multiplicador de escalamiento global. Cómo se usan estos valores está en [Pipeline](./02-pipeline.md).
 
 ## Causas de pérdida
 

@@ -92,9 +92,8 @@ públicos (sector, tamaño, LinkedIn) en segundo plano.
 firme.
 
 **Etapa** (`oportunidad.etapa`, catálogo `etapa_pipeline`). La columna del pipeline en la que está una oportunidad.
-Son nueve, fijas: Clasificación, Descubrimiento, Presentación Inicial, Propuesta, Evaluación, Negociación,
-Contratación, Cierre Ganado y Cierre Perdido. La probabilidad y el umbral de alerta de cada una se editan en
-Configuración; las etapas en sí no.
+Cada empresa define las suyas en Configuración → Tu proceso de venta: de 2 a 12 abiertas, más las dos de cierre, que
+son fijas y solo cambian de nombre.
 
 **Etapa de ciclo de vida** (`contacto.etapa_ciclo_vida`). Si un contacto es `contacto`, `lead` o `cliente`. Todo
 contacto nace como `contacto` y la etapa se edita en su ficha.
@@ -156,7 +155,7 @@ recurrente. No hay una tabla de periodos: cada periodo es una cotización.
 **Pilar** (`categoria_servicio.pilar`). La agrupación mayor de las categorías: `marca`, `crecimiento`,
 `transformacion` o `transversal`. Las categorías antiguas pueden no tenerlo y se muestran como «Sin pilar».
 
-**Pipeline.** El tablero Kanban con las nueve etapas de las oportunidades. Hay un solo pipeline; la «vista por
+**Pipeline.** El tablero Kanban con las oportunidades en las etapas de la empresa. Hay un solo pipeline; la «vista por
 servicio» es un filtro sobre él.
 
 **Piso contratado.** En la proyección de contratos, lo que ya está comprometido por contratos de fee para un mes. Se

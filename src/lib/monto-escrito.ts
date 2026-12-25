@@ -72,9 +72,9 @@ const decimalDe = (reg: Regional) => (reg.formato_numeros === "coma" ? "," : "."
 
 /**
  * Lo que se le dice a la persona cuando el monto no se puede leer: cómo escribirlo en el formato de la empresa.
- * `null` si el campo está vacío o se leyó bien.
+ * `null` si el campo está vacío o se leyó bien. `que`: cómo se llama lo escrito si no es dinero («número»).
  */
-export function mensajeMonto(texto: string, reg: Regional = leerRegional()): string | null {
+export function mensajeMonto(texto: string, reg: Regional = leerRegional(), que = "monto"): string | null {
   const { valor, ambiguo } = leerMonto(texto, reg)
   const decimal = decimalDe(reg)
   if (ambiguo) {
@@ -84,12 +84,12 @@ export function mensajeMonto(texto: string, reg: Regional = leerRegional()): str
       decimales += "0" // 999,999 sería ambiguo otra vez: 999,9990 no
     }
     return (
-      `El monto «${texto.trim()}» se puede leer de dos formas. ` +
+      `El ${que} «${texto.trim()}» se puede leer de dos formas. ` +
       `Si son miles, escribe ${entero} o ${entero}${decimal}00; si son decimales, escribe ${decimales}.`
     )
   }
   if (valor === null && texto.trim() !== "") {
-    return `No se entiende el monto «${texto.trim()}». Escribe solo números, por ejemplo 1500${decimal}50.`
+    return `No se entiende el ${que} «${texto.trim()}». Escribe solo números, por ejemplo 1500${decimal}50.`
   }
   return null
 }

@@ -45,7 +45,7 @@ pantalla de Resumen, la auditoría, la salud del sistema, los cumpleaños y el r
 |---|---|---|
 | Inicio | Bienvenida con sugerencias de IA, Resumen con series diarias, Cumpleaños | [Dashboard](./06-dashboard.md) |
 | CRM | Contactos, empresas con enriquecimiento automático | [Pipeline](./02-pipeline.md) |
-| Pipeline | Kanban de nueve etapas, lead score, alertas, reasignación | [Pipeline](./02-pipeline.md) |
+| Pipeline | Kanban con las etapas de la empresa, lead score, alertas, reasignación | [Pipeline](./02-pipeline.md) |
 | Cotizaciones | Motor de márgenes, versiones, aprobación, PDF interno y de cliente, estados por facturar y facturado | [Cotizaciones](./03-cotizaciones.md) |
 | Documento de alcance | Borrador con IA, aprobación, PDF | [Documento de alcance](./04-documento-alcance.md) |
 | Contratos | Contratos de fee recurrente, renovaciones, proyección, generación mensual | [Contratos y facturación](./05-contratos-facturacion.md) |
