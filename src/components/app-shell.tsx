@@ -90,6 +90,8 @@ export function AppShell() {
       <main
         className={cn(
           "min-h-0 min-w-0 flex-1 bg-background",
+          // Una página con barra fija abajo: al enfocar un campo, se desplaza hasta quedar por encima de ella.
+          "has-data-[barra-inferior]:scroll-pb-32",
           isBandeja ? "flex flex-col overflow-hidden" : "overflow-y-auto overscroll-contain",
         )}
       >

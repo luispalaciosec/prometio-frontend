@@ -45,7 +45,7 @@ export function PrometioLogo({
       <span
         className={
           onDark
-            ? "font-heading text-base font-semibold tracking-tight text-sidebar-foreground"
+            ? "font-heading text-base font-semibold tracking-tight text-white"
             : "font-heading text-base font-semibold tracking-tight text-foreground"
         }
       >

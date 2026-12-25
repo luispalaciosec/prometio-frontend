@@ -45,7 +45,8 @@ del backend.
 | `style-src` | `'self' 'unsafe-inline'` | Tiptap y Sonner inyectan estilos al correr. No aplica a scripts |
 | `connect-src` | El propio sitio, el backend, Supabase y el ingest de Sentry | Un script inyectado no puede mandar datos a otro host |
 | `img-src` | `'self' data: blob: https:` | Logos de dominios variables; `blob:` es para el PDF |
-| `frame-src`, `object-src` | `'none'` | La app no usa frames ni plugins |
+| `frame-src` | `blob:` | Solo el PDF de ejemplo de Configuración → Marca, que la propia app arma en memoria. Ningún sitio externo |
+| `object-src` | `'none'` | La app no usa plugins |
 | `frame-ancestors` | `'none'` | Nadie puede meter prometIO en un iframe |
 | `base-uri`, `form-action` | `'self'` | |
 | `upgrade-insecure-requests` | | Todo por https |
