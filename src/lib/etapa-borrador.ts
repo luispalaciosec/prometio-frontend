@@ -309,12 +309,8 @@ export function mismoIntercambio(
   return ids
 }
 
-/** Solo los campos que no coinciden con lo guardado. Lo de una opción apagada no se ve y no cuenta. */
+/** Solo los campos que no coinciden con lo guardado. */
 export function soloCambios(etapa: EtapaPipeline, borrador: BorradorEtapa): BorradorEtapa {
-  const ocultos: CampoEtapa[] = [
-    ...(nivelDe(etapa, borrador, "nivel_datos") === "no" ? (["datos_obligatorios"] as const) : []),
-    ...(tareaActiva(etapa, borrador) ? [] : (["tarea_tipo", "tarea_texto", "tarea_plazo_horas"] as const)),
-  ]
   const guardado = (campo: CampoEtapa) =>
     campo === "exige_proxima_actividad" || campo === "tarea_activa"
       ? Boolean(etapa[campo])
@@ -322,10 +318,17 @@ export function soloCambios(etapa: EtapaPipeline, borrador: BorradorEtapa): Borr
         ? (etapa.datos_obligatorios ?? [])
         : textoGuardado(etapa, campo)
   return Object.fromEntries(
-    Object.entries(borrador).filter(
-      ([campo, valor]) => !ocultos.includes(campo as CampoEtapa) && !igual(valor, guardado(campo as CampoEtapa)),
-    ),
+    Object.entries(borrador).filter(([campo, valor]) => !igual(valor, guardado(campo as CampoEtapa))),
   ) as BorradorEtapa
+}
+
+/** Lo escrito dentro de una opción apagada se conserva por si la vuelven a encender, pero no es un cambio. */
+export function hayCambiosEn(etapa: EtapaPipeline, borrador: BorradorEtapa | undefined): boolean {
+  const ocultos: string[] = [
+    ...(nivelDe(etapa, borrador, "nivel_datos") === "no" ? ["datos_obligatorios"] : []),
+    ...(tareaActiva(etapa, borrador) ? [] : ["tarea_tipo", "tarea_texto", "tarea_plazo_horas"]),
+  ]
+  return Object.keys(borrador ?? {}).some((campo) => !ocultos.includes(campo))
 }
 
 /** Quita del borrador lo que ya se guardó; lo que se siguió escribiendo mientras tanto se queda. */

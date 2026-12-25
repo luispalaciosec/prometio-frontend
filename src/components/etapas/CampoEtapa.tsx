@@ -78,10 +78,13 @@ export function OpcionesConAyuda<T extends string>({
   etiqueta,
   opciones,
   valor,
+  nota,
   onCambiar,
 }: {
   id: string
   etiqueta: string
+  /** Lo que cambia según lo elegido. */
+  nota?: string | false
   opciones: { valor: T; titulo: string; detalle: string }[]
   valor: T
   onCambiar: (valor: T) => void
@@ -111,6 +114,9 @@ export function OpcionesConAyuda<T extends string>({
           </div>
         ))}
       </RadioGroup>
+      <p role="status" className={nota ? "mt-2 text-ui" : undefined}>
+        {nota || null}
+      </p>
     </div>
   )
 }

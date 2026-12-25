@@ -600,3 +600,162 @@ it("el grupo Automatiza va entre Controla y Mide", async () => {
   expect(within(screen.getByRole("region", { name: "Potencial" })).getAllByRole("heading", { level: 4 }).map((h) => h.textContent))
     .toEqual(["Define", "Obliga", "Controla", "Automatiza", "Mide"])
 })
+
+describe("correcciones de la ronda 1", () => {
+  it("«Bloquea» dice que un supervisor o administrativo puede continuar con un motivo", async () => {
+    await montar()
+    abrirEtapa("Potencial")
+    fireEvent.click(seccion("Al perder una venta"))
+    for (const nombre of [DATOS, PROXIMA, "Intentos de contacto"]) {
+      expect(descripcion(opciones(nombre).getByRole("radio", { name: "Bloquea" }))).toMatch(
+        /salvo que un supervisor o administrativo escriba el motivo/,
+      )
+    }
+  })
+
+  it("con horas hábiles, el aviso sin actividad lo dice en la fila y en el campo", async () => {
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue({ ...GENERAL, horas_habiles: true })
+    vi.mocked(listEtapasPipeline).mockResolvedValue([etapa("a", "Potencial", 1, { umbral_alerta_horas: 24 }), B, ...CIERRES])
+    await montar()
+    expect(screen.getByRole("button", { name: /^\d+\D*Potencial/ }).textContent).toContain("Avisa a las 24 horas hábiles sin actividad")
+    abrirEtapa("Potencial")
+    expect(valor("Aviso sin actividad (horas hábiles)")).toBe("24")
+    fireEvent.click(seccion("Cómo se cuentan las horas"))
+    expect(screen.getByText(/plazo de las tareas y el máximo de días.*siempre corridos/)).toBeTruthy()
+    marcar("Horas sin actividad", "Horas corridas")
+    expect(valor("Aviso sin actividad (horas)")).toBe("24")
+  })
+
+  it("próxima actividad en «Bloquea» con tarea al entrar: avisa que ahí no bloquea", async () => {
+    await montar()
+    abrirEtapa("Potencial")
+    marcar(PROXIMA, "Bloquea")
+    expect(screen.queryByText(/Aquí no bloquea/)).toBeNull()
+    fireEvent.click(screen.getByRole("checkbox", { name: "Crear una tarea al entrar" }))
+    expect(screen.getByText(/Aquí no bloquea.*cuenta como próxima actividad/)).toBeTruthy()
+  })
+
+  it("apagar una opción conserva lo escrito sin contarlo como cambio, y guardar lo descarta", async () => {
+    await montar()
+    abrirEtapa("Potencial")
+    fireEvent.click(seccion("Al perder una venta"))
+    marcar(DATOS, "Avisa")
+    fireEvent.click(screen.getByRole("checkbox", { name: "Correo" }))
+    const tarea = () => screen.getByRole("checkbox", { name: "Crear una tarea al entrar" })
+    fireEvent.click(tarea())
+    escribir("Qué hay que hacer", "Llamar")
+    marcar("Intentos de contacto", "Avisa")
+    escribir("Llamadas", "7")
+
+    marcar(DATOS, "No")
+    fireEvent.click(tarea())
+    marcar("Intentos de contacto", "No")
+    expect(screen.queryByText("Tienes cambios sin guardar.")).toBeNull()
+    expect(screen.queryByText("Sin guardar")).toBeNull()
+
+    marcar(DATOS, "Avisa")
+    fireEvent.click(tarea())
+    marcar("Intentos de contacto", "Avisa")
+    expect(screen.getByRole("checkbox", { name: "Correo" }).getAttribute("aria-checked")).toBe("true")
+    expect(valor("Qué hay que hacer")).toBe("Llamar")
+    expect(valor("Llamadas")).toBe("7")
+
+    marcar(DATOS, "No")
+    fireEvent.click(tarea())
+    marcar("Intentos de contacto", "No")
+    await pulsar("Guardar")
+    expect(updateEtapaPipeline).not.toHaveBeenCalled()
+    expect(updateParametrosGenerales).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith("No hay cambios que guardar.")
+    marcar(DATOS, "Avisa")
+    fireEvent.click(tarea())
+    marcar("Intentos de contacto", "Avisa")
+    expect(screen.getByRole("checkbox", { name: "Correo" }).getAttribute("aria-checked")).toBe("false")
+    expect(valor("Qué hay que hacer")).toBe("")
+    expect(valor("Llamadas")).toBe("1")
+  })
+
+  it("al elegir «No» con datos guardados dice que la lista se borra al guardar", async () => {
+    vi.mocked(listEtapasPipeline).mockResolvedValue([
+      etapa("a", "Potencial", 1, { nivel_datos: "avisa", datos_obligatorios: ["correo"] }), B, ...CIERRES,
+    ])
+    await montar()
+    abrirEtapa("Potencial")
+    marcar(DATOS, "No")
+    expect(screen.getByText("Al guardar se borra la lista de datos.")).toBeTruthy()
+    await pulsar("Guardar")
+    expect(screen.queryByText("Al guardar se borra la lista de datos.")).toBeNull()
+  })
+
+  it("un solo día de seguimiento va en singular", async () => {
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue({ ...GENERAL, seguimiento_dias: [1] })
+    await montar()
+    expect(seccion("Al ganar una venta").textContent).toContain("Seguimiento a 1 día")
+  })
+
+  it("una regla sin guardar sigue a la etapa que reemplaza a la quitada", async () => {
+    vi.mocked(quitarEtapaPipeline).mockResolvedValue({ movidas: 3 })
+    await montar()
+    fireEvent.click(seccion("Mover de etapa sola"))
+    await elegir("Cuando se agenda una reunión", "Contactado")
+    abrirEtapa("Contactado")
+    await pulsar("Quitar Contactado")
+    await elegir("Pasan a", "Propuesta")
+    vi.mocked(listEtapasPipeline).mockResolvedValue([A, C, ...CIERRES])
+    await pulsar("Quitar etapa")
+    expect(screen.getByRole("combobox", { name: "Cuando se agenda una reunión" }).textContent).toBe("Propuesta")
+    await pulsar("Guardar")
+    expect(guardarReglaEtapa).toHaveBeenCalledWith("reunion_agendada", "c")
+  })
+
+  it("si la persona del traspaso se desactivó, el error va a su campo y se releen las personas", async () => {
+    const texto = "Elige una persona activa de ventas o administrativo."
+    vi.mocked(updateEtapaPipeline).mockRejectedValue(new ApiError(422, texto))
+    await montar()
+    abrirEtapa("Potencial")
+    await elegir("Pasar la venta a", "Ana Vera")
+    vi.mocked(listPerfilesAdmin).mockResolvedValue([persona("p1", "Ana Vera", { activo: false }), persona("p2", "Beto Mora")])
+    await pulsar("Guardar")
+    const combo = screen.getByRole("combobox", { name: "Pasar la venta a" })
+    expect(descripcion(combo)).toContain(texto)
+    expect(combo.textContent).toBe("Ana Vera (no disponible)")
+    expect(document.activeElement).toBe(combo)
+  })
+
+  it("si un dato pedido se desactivó, el error va a la lista y se releen los campos", async () => {
+    vi.mocked(updateEtapaPipeline).mockRejectedValue(
+      new ApiError(422, "Ese dato no existe o el campo está desactivado. Actualiza la pantalla."),
+    )
+    await montar()
+    abrirEtapa("Potencial")
+    marcar(DATOS, "Avisa")
+    fireEvent.click(screen.getByRole("checkbox", { name: "Urgencia" }))
+    vi.mocked(listCamposOportunidad).mockResolvedValue([{ ...URGENCIA, activo: false }, VIEJO])
+    await pulsar("Guardar")
+    expect(screen.getByText(/ya no existe o está desactivado: quítalo de la lista/)).toBeTruthy()
+    expect(screen.getByRole("checkbox", { name: "Urgencia (campo desactivado)" }).getAttribute("aria-checked")).toBe("true")
+  })
+
+  it("borrar un campo recién desmarcado pide guardar primero la etapa", async () => {
+    vi.mocked(listEtapasPipeline).mockResolvedValue([
+      etapa("a", "Potencial", 1, { nivel_datos: "avisa", datos_obligatorios: ["correo", "campo:urgencia"] }), B, ...CIERRES,
+    ])
+    vi.mocked(eliminarCampoOportunidad).mockRejectedValue(
+      new ApiError(409, "Una etapa pide este campo: quítalo de ahí primero."),
+    )
+    await montar()
+    abrirEtapa("Potencial")
+    fireEvent.click(screen.getByRole("checkbox", { name: "Urgencia" }))
+    fireEvent.click(seccion("Campos propios"))
+    await pulsar("Borrar Urgencia")
+    await pulsar("Borrar campo")
+    expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toMatch(/Guarda primero los cambios de la etapa/)
+  })
+
+  it("el diálogo del método dice qué pasa con «Mover de etapa sola»", async () => {
+    vi.mocked(usoEtapaPipeline).mockResolvedValue({ oportunidades: 0, usada: false })
+    await montar()
+    await pulsar("Usar el método recomendado")
+    expect(screen.getByRole("dialog").textContent).toMatch(/«Mover de etapa sola» se apaga donde la etapa elegida no esté en el método/)
+  })
+})

@@ -25,6 +25,7 @@ import {
   eliminarCampoOportunidad,
   type CampoOportunidadCambios,
 } from "@/lib/api/requisitos"
+import { ApiError } from "@/lib/api-client"
 import { INACTIVO } from "@/lib/etapa-borrador"
 import type { CampoOportunidad } from "@/types/requisitos"
 
@@ -41,11 +42,14 @@ const mensaje = (error: unknown) => (error instanceof Error ? error.message : "N
 export function CamposPropiosConfig({
   campos,
   onCampos,
+  porGuardar,
   abierta,
   onAlternar,
 }: {
   campos: CampoOportunidad[]
   onCampos: (campos: CampoOportunidad[]) => void
+  /** Ya nadie lo pide en pantalla, pero la etapa que lo pedía no se ha guardado. */
+  porGuardar: (campo: CampoOportunidad) => boolean
   abierta: boolean
   onAlternar: () => void
 }) {
@@ -158,6 +162,7 @@ export function CamposPropiosConfig({
       <DialogoCampo
         abierto={dialogo}
         campo={elegido}
+        porGuardar={elegido != null && porGuardar(elegido)}
         onCerrar={() => setDialogo(null)}
         onGuardado={(nuevo) =>
           onCampos(elegido ? campos.map((c) => (c.id === nuevo.id ? nuevo : c)) : [...campos, nuevo])
@@ -171,12 +176,14 @@ export function CamposPropiosConfig({
 function DialogoCampo({
   abierto,
   campo,
+  porGuardar,
   onCerrar,
   onGuardado,
   onBorrado,
 }: {
   abierto: "editar" | "borrar" | null
   campo: CampoOportunidad | null
+  porGuardar: boolean
   onCerrar: () => void
   onGuardado: (campo: CampoOportunidad) => void
   onBorrado: (id: string) => void
@@ -210,6 +217,7 @@ function DialogoCampo({
           {campo ? (
             <BorrarCampo
               campo={campo}
+              porGuardar={porGuardar}
               {...comunes}
               onBorrado={() => {
                 onBorrado(campo.id)
@@ -361,11 +369,12 @@ function FormularioCampo({
 
 function BorrarCampo({
   campo,
+  porGuardar,
   ocupado,
   setOcupado,
   onCancelar,
   onBorrado,
-}: Comunes & { campo: CampoOportunidad; onBorrado: () => void }) {
+}: Comunes & { campo: CampoOportunidad; porGuardar: boolean; onBorrado: () => void }) {
   const [error, setError] = useState<string | null>(null)
 
   async function borrar() {
@@ -378,7 +387,8 @@ function BorrarCampo({
       await eliminarCampoOportunidad(campo.id)
       onBorrado()
     } catch (err) {
-      setError(mensaje(err))
+      const pedido = porGuardar && err instanceof ApiError && err.status === 409
+      setError(mensaje(err) + (pedido ? " Ya lo desmarcaste. Guarda primero los cambios de la etapa." : ""))
     }
     setOcupado(false)
   }

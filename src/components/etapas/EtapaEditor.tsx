@@ -38,6 +38,7 @@ export function EtapaEditor({
   conTextos,
   conReglas,
   automatismos,
+  horasHabiles,
   onCambiar,
   pie,
 }: {
@@ -50,6 +51,7 @@ export function EtapaEditor({
   conReglas: boolean
   /** El servidor tiene niveles, tarea y traspaso; si no, no se ofrecen. */
   automatismos?: { campos: CampoOportunidad[]; perfiles: PerfilListado[] }
+  horasHabiles: boolean
   onCambiar: (cambio: BorradorEtapa) => void
   pie?: ReactNode
 }) {
@@ -102,7 +104,7 @@ export function EtapaEditor({
         </>
       ) : null}
       <Grupo titulo="Controla" detalle="Cuándo avisar si una venta se queda quieta.">
-        {numero("umbral_alerta_horas", "Aviso sin actividad (horas)", "Vacío: no avisa.")}
+        {numero("umbral_alerta_horas", `Aviso sin actividad (horas${horasHabiles ? " hábiles" : ""})`, "Vacío: no avisa.")}
         {reglas ? (
           <>
             {numero("max_dias_en_etapa", "Máximo de días en la etapa", "Vacío: sin límite.")}

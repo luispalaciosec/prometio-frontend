@@ -38,16 +38,20 @@ export function guardadoEmpresa(general: ConfiguracionGeneral): FormularioEmpres
   }
 }
 
-/** Solo lo que no coincide con lo guardado. Con los intentos apagados, sus números no se ven y no cuentan. */
+/** Solo lo que no coincide con lo guardado. */
 export function soloCambiosEmpresa(general: ConfiguracionGeneral, borrador: BorradorEmpresa): BorradorEmpresa {
   const guardado = guardadoEmpresa(general)
-  const sinIntentos = (borrador.intentos_nivel ?? guardado.intentos_nivel) === "no"
   return Object.fromEntries(
-    Object.entries(borrador).filter(
-      ([campo, valor]) =>
-        valor !== guardado[campo as CampoEmpresa] && !(sinIntentos && INTENTOS.includes(campo as CampoIntentos)),
-    ),
+    Object.entries(borrador).filter(([campo, valor]) => valor !== guardado[campo as CampoEmpresa]),
   ) as BorradorEmpresa
+}
+
+/** Los campos cambiados. Con los intentos apagados sus números se conservan, pero no son un cambio. */
+export function cambiadosEmpresa(general: ConfiguracionGeneral, borrador: BorradorEmpresa): CampoEmpresa[] {
+  const sinIntentos = (borrador.intentos_nivel ?? general.intentos_nivel ?? "no") === "no"
+  return (Object.keys(borrador) as CampoEmpresa[]).filter(
+    (campo) => !(sinIntentos && INTENTOS.includes(campo as CampoIntentos)),
+  )
 }
 
 function leerDias(texto: string): { dias: number[]; error?: string } {

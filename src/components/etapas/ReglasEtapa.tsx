@@ -3,7 +3,7 @@ import { useId } from "react"
 import { OpcionesConAyuda } from "@/components/etapas/CampoEtapa"
 import { MensajeError } from "@/components/marca/MensajeError"
 import { Checkbox } from "@/components/ui/checkbox"
-import { datosDe, idCampo, nivelDe, niveles, type BorradorEtapa, type ErroresEtapa } from "@/lib/etapa-borrador"
+import { datosDe, idCampo, nivelDe, niveles, tareaActiva, type BorradorEtapa, type ErroresEtapa } from "@/lib/etapa-borrador"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { CampoOportunidad } from "@/types/requisitos"
 
@@ -41,8 +41,8 @@ export function ReglasEtapa({
   const inactivos = [...new Set([...(etapa.datos_obligatorios ?? []), ...pedidos])]
     .filter((clave) => !conocidos.some(([conocida]) => conocida === clave))
     .map((clave) => {
-      const etiqueta = campos.find((c) => `campo:${c.clave}` === clave)?.etiqueta ?? "Dato que ya no existe"
-      return [clave, `${etiqueta} (campo desactivado)`]
+      const campo = campos.find((c) => `campo:${c.clave}` === clave)
+      return [clave, campo ? `${campo.etiqueta} (campo desactivado)` : "Dato que ya no existe"]
     })
 
   return (
@@ -54,9 +54,14 @@ export function ReglasEtapa({
         opciones={niveles(
           "No se pide.",
           "Si falta, la venta aparece en Alertas; no interrumpe a quien la mueve.",
-          "No deja entrar a esta etapa sin ella. Ganar una venta nunca se bloquea.",
+          "No deja entrar sin ella, salvo que un supervisor o administrativo escriba el motivo. Ganar una venta nunca se bloquea.",
         )}
         valor={nivelDe(etapa, borrador, "nivel_proxima_actividad")}
+        nota={
+          nivelDe(etapa, borrador, "nivel_proxima_actividad") === "bloquea" &&
+          tareaActiva(etapa, borrador) &&
+          "Aquí no bloquea: la tarea que se crea al entrar cuenta como próxima actividad."
+        }
         onCambiar={(nivel_proxima_actividad) => onCambiar({ nivel_proxima_actividad })}
       />
       <OpcionesConAyuda
@@ -65,9 +70,14 @@ export function ReglasEtapa({
         opciones={niveles(
           "Se avanza sin revisar nada.",
           "Muestra lo que falta y deja avanzar.",
-          "No deja avanzar hasta completarlos. Ganar una venta nunca se bloquea.",
+          "No deja avanzar sin ellos, salvo que un supervisor o administrativo escriba el motivo. Ganar una venta nunca se bloquea.",
         )}
         valor={nivelDe(etapa, borrador, "nivel_datos")}
+        nota={
+          borrador?.nivel_datos === "no" &&
+          Boolean(etapa.datos_obligatorios?.length) &&
+          "Al guardar se borra la lista de datos."
+        }
         onCambiar={(nivel_datos) => onCambiar({ nivel_datos })}
       />
       {nivelDe(etapa, borrador, "nivel_datos") !== "no" ? (

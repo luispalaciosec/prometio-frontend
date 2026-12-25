@@ -3,6 +3,7 @@ import { SeccionPlegable } from "@/components/etapas/SeccionPlegable"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
+  cambiadosEmpresa,
   guardadoEmpresa,
   idEmpresa,
   INTENTOS,
@@ -65,11 +66,12 @@ export function AutomatismosEmpresa({
   const existe = (codigo: string | null | undefined) => etapas.some((e) => e.codigo === codigo)
   const activas = reglas.filter((r) => existe(r.etapa_destino)).length
 
+  const cambiados = general ? cambiadosEmpresa(general, borrador) : []
   const seccion = (id: SeccionEmpresa, campos: CampoEmpresa[] = []) => ({
     id,
     abierta: estaAbierta(id),
     onAlternar: () => onAlternar(id),
-    conCambios: campos.some((campo) => borrador[campo] !== undefined),
+    conCambios: cambiados.some((campo) => campos.includes(campo)),
   })
 
   const mover = (
@@ -149,7 +151,7 @@ export function AutomatismosEmpresa({
   )
   const alGanar = [
     guardado.contrato_al_ganar && "Cliente y contrato",
-    guardado.seguimiento_dias && `Seguimiento a los ${guardado.seguimiento_dias} días`,
+    guardado.seguimiento_dias && `Seguimiento a ${guardado.seguimiento_dias === "1" ? "1 día" : `los ${guardado.seguimiento_dias} días`}`,
   ].filter(Boolean)
   const finDeAtencion = general.lead_horario_fin ?? 18
   const noSaldria = finDeAtencion <= 8
@@ -167,7 +169,7 @@ export function AutomatismosEmpresa({
           opciones={niveles(
             "Se puede perder sin haber insistido.",
             "Muestra cuántos intentos faltan y deja perderla.",
-            "No deja perderla hasta cumplir los intentos.",
+            "No deja perderla sin ellos, salvo que un supervisor o administrativo escriba el motivo.",
           )}
           valor={valores.intentos_nivel}
           onCambiar={(intentos_nivel) => onCambiar({ intentos_nivel })}
@@ -248,7 +250,7 @@ export function AutomatismosEmpresa({
         />
         <p className="text-ui">
           Si lo cambias, los límites de cada etapa no se convierten: 24 horas hábiles son varios días. Revisa «Aviso sin
-          actividad» en tus etapas.
+          actividad» en tus etapas. El plazo de las tareas y el máximo de días son siempre corridos.
         </p>
       </SeccionPlegable>
     </>

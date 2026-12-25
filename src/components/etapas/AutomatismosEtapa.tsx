@@ -78,7 +78,7 @@ export function AutomatismosEtapa({
           <CampoConError
             id={id("tarea_plazo_horas")}
             etiqueta="Plazo (horas)"
-            ayuda="Desde que entra a la etapa. 24 = un día."
+            ayuda="Horas corridas desde que entra. 24 = un día."
             error={errores?.tarea_plazo_horas}
           >
             {(atributos) => (
@@ -109,7 +109,7 @@ export function AutomatismosEtapa({
         </>
       ) : null}
       <div className="sm:col-span-2">
-        <CampoConError id={id("pasar_a_perfil_id")} etiqueta="Pasar la venta a" ayuda={ayudaTraspaso}>
+        <CampoConError id={id("pasar_a_perfil_id")} etiqueta="Pasar la venta a" ayuda={ayudaTraspaso} error={errores?.pasar_a_perfil_id}>
           {(atributos) => (
             <Select
               value={elegido || NADIE}

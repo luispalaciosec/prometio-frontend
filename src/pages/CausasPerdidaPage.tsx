@@ -27,22 +27,27 @@ import {
 import {
   MOCK_ORGANIZACION_ID,
   deleteCausaPerdida,
+  getConfiguracionGeneral,
   listCausasPerdida,
   upsertCausaPerdida,
 } from "@/lib/config-api"
 import { useAuthStore } from "@/store/auth-store"
 import type { CausaPerdida } from "@/types/causa-perdida"
+import type { NivelRequisito } from "@/types/requisitos"
 
 type Draft = { id?: string; nombre: string; exige_intentos?: boolean }
 
 export function CausasPerdidaPage() {
   const perfil = useAuthStore((state) => state.perfil)
   const [rows, setRows] = useState<CausaPerdida[] | null>(null)
+  /** Si se piden intentos al perder; `undefined`: el servidor no lo sabe decir o no se pudo leer. */
+  const [nivel, setNivel] = useState<NivelRequisito>()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>({ nombre: "" })
 
   // Un servidor anterior a la 0114 no manda `exige_intentos`: ni se muestra ni se envía.
-  const conIntentos = rows?.some((row) => row.exige_intentos !== undefined) ?? false
+  const conIntentos = nivel !== undefined || (rows?.some((row) => row.exige_intentos !== undefined) ?? false)
+  const apagados = nivel === "no"
   const nueva: Draft = { nombre: "", exige_intentos: conIntentos ? true : undefined }
 
   async function reload() {
@@ -50,7 +55,11 @@ export function CausasPerdidaPage() {
   }
 
   useEffect(() => {
-    void reload()
+    // Primero la configuración, para no decir «Se piden» y corregirlo enseguida. Si falla, la lista se ve igual.
+    void getConfiguracionGeneral()
+      .then((config) => setNivel(config?.intentos_nivel))
+      .catch(() => {})
+      .then(reload)
   }, [])
 
   async function save() {
@@ -124,7 +133,7 @@ export function CausasPerdidaPage() {
           {rows.map((row) => (
             <TableRow key={row.id}>
               <TableCell className="text-ui-medium">{row.nombre}</TableCell>
-              {conIntentos ? <TableCell>{row.exige_intentos ? "Se piden" : "No se piden"}</TableCell> : null}
+              {conIntentos ? <TableCell>{!row.exige_intentos ? "No se piden" : apagados ? "Apagado" : "Se piden"}</TableCell> : null}
               <TableCell className="text-right">
                 <Button
                   variant="ghost"
@@ -174,7 +183,11 @@ export function CausasPerdidaPage() {
             <CasillaConAyuda
               id="exige_intentos"
               etiqueta="Pedir los intentos mínimos"
-              ayuda="Al perder por este motivo se revisan los intentos de contacto que definiste en Tu proceso de venta."
+              ayuda={
+                apagados
+                  ? "Solo cuenta si activas los intentos en Tu proceso de venta › Al perder una venta."
+                  : "Al perder por este motivo se revisan los intentos de contacto que definiste en Tu proceso de venta."
+              }
               marcada={draft.exige_intentos}
               onCambiar={(exige_intentos) => setDraft((prev) => ({ ...prev, exige_intentos }))}
             />
