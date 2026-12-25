@@ -3,7 +3,6 @@
  * previa (formato=vista) o el archivo (xlsx | pdf). La descarga va por fetch con el JWT: un <a href> no manda el header.
  */
 import { apiFetch, apiFetchBlob } from "@/lib/api-client"
-import { useAuthStore } from "@/store/auth-store"
 import type {
   FormatoArchivo,
   OpcionesExportacion,
@@ -13,21 +12,9 @@ import type {
 } from "@/types/exportar"
 import { hoyEmpresa } from "@/lib/regional"
 
-let opcionesCache: { perfilId: string; promesa: Promise<OpcionesExportacion> } | null = null
-
-/** Se pide una vez por sesión de usuario: los filtros dependen del rol, así que la caché va atada al perfil. */
+/** Se piden cada vez que se abre el panel: las etapas (y los filtros, según el rol) pueden haber cambiado. */
 export function getOpcionesExportacion(): Promise<OpcionesExportacion> {
-  const perfilId = useAuthStore.getState().perfil?.id ?? ""
-  if (opcionesCache?.perfilId !== perfilId) {
-    const promesa = apiFetch<OpcionesExportacion>("/exportar/opciones")
-    promesa.catch(() => {
-      if (opcionesCache?.promesa === promesa) {
-        opcionesCache = null
-      }
-    })
-    opcionesCache = { perfilId, promesa }
-  }
-  return opcionesCache.promesa
+  return apiFetch("/exportar/opciones", { cache: "no-store" })
 }
 
 /** Querystring sin vacíos: el backend no recibe `null` ni cadenas vacías. */

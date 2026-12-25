@@ -160,8 +160,8 @@ export function ConvertirContactoDialog({
             </SelectContent>
           </Select>
           <p className="text-kicker">
-            Opcional. Si la eliges, se crea una oportunidad en Clasificación y se asigna sola al
-            ejecutivo.
+            Opcional. Si la eliges, se crea una oportunidad en la primera etapa de tu proceso y se
+            asigna sola al ejecutivo.
           </p>
         </div>
         <RadioGroup

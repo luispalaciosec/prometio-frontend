@@ -82,11 +82,12 @@ export function errorDeNombre(nombre: string, otros: string[]): string | undefin
   }
 }
 
+/** «1.000» no se explica como en los demás números: ni 1000 vale aquí. */
 export function errorDeProbabilidad(texto: string): string | undefined {
   const valor = leerNumero(texto)
   return valor != null && valor >= 0 && valor <= 100
     ? undefined
-    : errorDeNumero(texto, "Escribe un número entre 0 y 100.")
+    : "Escribe un número entre 0 y 100."
 }
 
 /** Lo que hay que mandar de esta etapa y lo que está mal escrito. `otros`: los nombres de las demás. */
@@ -189,6 +190,22 @@ export function ordenarPorNombre<T extends { etapa: EtapaPipeline; cambios: Etap
     return siguiente === envio
   })
   return { enOrden, enCirculo }
+}
+
+/** Las etapas que se intercambian el nombre con esta, ella incluida: cada una escribió el nombre guardado de la siguiente. */
+export function mismoIntercambio(
+  etapa: EtapaPipeline,
+  etapas: EtapaPipeline[],
+  borradores: Record<string, BorradorEtapa | undefined>,
+): string[] {
+  const ids: string[] = []
+  let actual: EtapaPipeline | undefined = etapa
+  while (actual && !ids.includes(actual.id)) {
+    ids.push(actual.id)
+    const escrito: string = normalizado(textoCampo(actual, borradores[actual.id], "nombre"))
+    actual = etapas.find((otra) => normalizado(otra.nombre) === escrito)
+  }
+  return ids
 }
 
 /** Solo los campos que no coinciden con lo guardado. */

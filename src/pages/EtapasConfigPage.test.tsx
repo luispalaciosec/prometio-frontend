@@ -667,4 +667,41 @@ describe("Tu proceso de venta", () => {
     }
     expect(document.activeElement).toBe(campos[0])
   })
+  it("al corregir un nombre del intercambio se va el error de la otra, y solo de las de ese intercambio", async () => {
+    const [d, e, f] = [etapa("d", "Piloto", 4), etapa("e", "Prueba", 5), etapa("f", "Firma", 6)]
+    vi.mocked(listEtapasPipeline).mockResolvedValue([A, B, C, d, e, f, GANADO, PERDIDO])
+    await montar()
+    const nombres: [string, string][] = [
+      ["Potencial", "Contactado"],
+      ["Contactado", "Potencial"],
+      ["Propuesta", "Piloto"],
+      ["Piloto", "Propuesta"],
+      ["Prueba", "Firma"],
+    ]
+    for (const [actual, nuevo] of nombres) {
+      abrir(actual)
+      escribir("Nombre de la etapa", nuevo)
+      abrir(actual)
+    }
+    await pulsar("Guardar")
+    const errores = () =>
+      screen
+        .getAllByLabelText("Nombre de la etapa")
+        .map((campo) => document.getElementById(campo.getAttribute("aria-describedby") ?? "")?.textContent ?? "")
+    expect(errores()).toEqual([
+      expect.stringMatching(/dos pasos/),
+      expect.stringMatching(/dos pasos/),
+      expect.stringMatching(/dos pasos/),
+      expect.stringMatching(/dos pasos/),
+      "Ya existe una etapa con ese nombre.",
+    ])
+    fireEvent.change(screen.getAllByLabelText("Nombre de la etapa")[1], { target: { value: "Contacto hecho" } })
+    expect(errores()).toEqual([
+      "",
+      "",
+      expect.stringMatching(/dos pasos/),
+      expect.stringMatching(/dos pasos/),
+      "Ya existe una etapa con ese nombre.",
+    ])
+  })
 })

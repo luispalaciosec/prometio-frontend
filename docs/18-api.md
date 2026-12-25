@@ -85,7 +85,7 @@ que cuelga de ellas); el filtro se aplica dentro del handler. Ver [Roles y permi
 
 | Método | Ruta | Quién | Para qué |
 |---|---|---|---|
-| POST | `/oportunidades` | Ventas | Crear. Nace en Clasificación con el creador como ejecutivo; enriquece la empresa en segundo plano |
+| POST | `/oportunidades` | Ventas | Crear. Nace en la primera etapa abierta con el creador como ejecutivo; enriquece la empresa en segundo plano |
 | GET | `/oportunidades` | Ventas | Listar (vendedor: solo las suyas). Incluye lead score |
 | GET | `/oportunidades/{id}` | Ventas | Detalle |
 | PATCH | `/oportunidades/{id}` | Ventas | Editar, mover de etapa, cerrar, ajustar `probabilidad_cierre` (0–100; `null` explícito da 422) |

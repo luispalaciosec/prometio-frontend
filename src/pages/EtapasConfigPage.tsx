@@ -42,6 +42,7 @@ import {
   idCampo,
   INACTIVO,
   leerNumero,
+  mismoIntercambio,
   ordenarPorNombre,
   revisarBorrador,
   sinLoGuardado,
@@ -58,6 +59,8 @@ import type { EtapaPipeline } from "@/types/etapa-pipeline"
 const MIN_ABIERTAS = 2
 const MAX_ABIERTAS = 12
 const ID_MULTIPLICADOR = "multiplicador_escalamiento_supervisor"
+const ERROR_INTERCAMBIO =
+  "Ese nombre todavía lo tiene otra etapa. Para intercambiarlos hazlo en dos pasos: ponle a una un nombre distinto, guarda y vuelve a cambiarlos."
 
 type Borradores = Record<string, BorradorEtapa>
 
@@ -170,6 +173,7 @@ export function EtapasConfigPage() {
 
   function cambiar(etapa: EtapaPipeline, cambio: BorradorEtapa) {
     const campo = Object.keys(cambio)[0] as CampoEtapa
+    const intercambio = campo === "nombre" ? mismoIntercambio(etapa, etapas, borradoresRef.current) : []
     let borrador: BorradorEtapa = { ...borradoresRef.current[etapa.id], ...cambio }
     // Mientras se guarda, lo guardado está por cambiar: volver al valor anterior también es un cambio. Se compara al final.
     if (ocupado !== "guardar") {
@@ -177,7 +181,16 @@ export function EtapasConfigPage() {
     }
     const { [etapa.id]: _, ...resto } = borradoresRef.current
     ponerBorradores(Object.keys(borrador).length > 0 ? { ...resto, [etapa.id]: borrador } : resto)
-    setErrores((prev) => ({ ...prev, [etapa.id]: { ...prev[etapa.id], [campo]: undefined } }))
+    setErrores((prev) => {
+      const siguiente = { ...prev, [etapa.id]: { ...prev[etapa.id], [campo]: undefined } }
+      // Corregido uno de los nombres, ya no hay intercambio: el error de los otros sobra.
+      for (const id of intercambio) {
+        if (siguiente[id]?.nombre === ERROR_INTERCAMBIO) {
+          siguiente[id] = { ...siguiente[id], nombre: undefined }
+        }
+      }
+      return siguiente
+    })
   }
 
   function alternar(id: string, abrir?: boolean) {
@@ -335,8 +348,7 @@ export function EtapasConfigPage() {
     }
     const { enOrden, enCirculo } = ordenarPorNombre(envios)
     for (const { etapa } of enCirculo) {
-      revisados[etapa.id].nombre =
-        "Ese nombre todavía lo tiene otra etapa. Para intercambiarlos hazlo en dos pasos: ponle a una un nombre distinto, guarda y vuelve a cambiarlos."
+      revisados[etapa.id].nombre = ERROR_INTERCAMBIO
     }
     for (const { etapa } of envios) {
       const campo = CAMPOS_ETAPA.find((c) => revisados[etapa.id][c])
