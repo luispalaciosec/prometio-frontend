@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CotizacionPage } from "@/pages/CotizacionPage"
 import { OportunidadPage } from "@/pages/OportunidadPage"
 import { useAuthStore } from "@/store/auth-store"
-import { COTIZACION_GANADA, ETAPAS, OPORTUNIDAD, pulsar, servidor, SERVICIOS, VENDEDOR } from "@/test/mover"
+import { COTIZACION_GANADA, enEspera, ETAPAS, OPORTUNIDAD, pulsar, servidor, SERVICIOS, VENDEDOR } from "@/test/mover"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
@@ -21,7 +21,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe("ficha de una venta sin contrato", () => {
-  function ficha(guardada: object, pagoUnico?: () => { status?: number; json: unknown }) {
+  function ficha(
+    guardada: object,
+    pagoUnico?: () => { status?: number; json: unknown },
+    rutas: Parameters<typeof servidor>[0] = {},
+  ) {
     let actual = guardada
     const s = servidor({
       "GET /oportunidades/o1": () => ({ json: actual }),
@@ -29,6 +33,7 @@ describe("ficha de una venta sin contrato", () => {
       "GET /servicios": () => ({ json: SERVICIOS }),
       "POST /oportunidades/o1/sin-contrato":
         pagoUnico ?? (() => ({ json: (actual = { ...PENDIENTE, contrato_pendiente: false }) })),
+      ...rutas,
     })
     render(
       <MemoryRouter initialEntries={["/pipeline/o1"]}>
@@ -45,6 +50,30 @@ describe("ficha de una venta sin contrato", () => {
     expect(await screen.findByText(AVISO)).toBeTruthy()
     await pulsar("Crear contrato")
     expect(await screen.findByRole("dialog", { name: TITULO })).toBeTruthy()
+  })
+
+  it("mientras se preparan los datos bloquea los dos botones", async () => {
+    const cotizaciones = enEspera()
+    ficha(PENDIENTE, undefined, { "GET /cotizaciones": () => cotizaciones.respuesta })
+    await screen.findByText(AVISO)
+    await pulsar("Crear contrato")
+    for (const name of ["Crear contrato", "Es un pago único"]) {
+      expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true)
+    }
+    await cotizaciones.llega({ json: [] })
+    expect(await screen.findByRole("dialog", { name: TITULO })).toBeTruthy()
+  })
+
+  it("si otra persona ya creó el contrato, no abre el diálogo y quita el aviso", async () => {
+    let pendiente = true
+    ficha(PENDIENTE, undefined, {
+      "GET /oportunidades/o1": () => ({ json: { ...PENDIENTE, contrato_pendiente: pendiente } }),
+    })
+    await screen.findByText(AVISO)
+    pendiente = false
+    await pulsar("Crear contrato")
+    await waitFor(() => expect(screen.queryByText(AVISO)).toBeNull())
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("«Es un pago único» quita el aviso", async () => {
@@ -71,12 +100,12 @@ describe("ficha de una venta sin contrato", () => {
 })
 
 describe("aprobar una cotización", () => {
-  async function aprobar(contrato_pendiente?: boolean) {
+  async function aprobar(contrato_pendiente?: boolean, otras: object[] = []) {
     let cotizacion: object = { ...COTIZACION_GANADA, estado: "enviada" }
     servidor({
       "GET /cotizaciones/q1": () => ({ json: cotizacion }),
-      "GET /cotizaciones": () => ({ json: [cotizacion] }),
-      "GET /oportunidades/o1": () => ({ json: OPORTUNIDAD }),
+      "GET /cotizaciones": () => ({ json: [cotizacion, ...otras] }),
+      "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, contrato_pendiente } }),
       "GET /servicios": () => ({ json: SERVICIOS }),
       "GET /config/general": () => ({ json: null }),
       "POST /cotizaciones/q1/marcar-aprobada": () => {
@@ -101,6 +130,22 @@ describe("aprobar una cotización", () => {
     await aprobar(true)
     expect(await screen.findByRole("dialog", { name: TITULO })).toBeTruthy()
     expect((screen.getByLabelText("Subtotal mensual") as HTMLInputElement).value).toBe("301")
+  })
+
+  it("rellena con la recién aprobada aunque haya otra más nueva", async () => {
+    const [linea] = COTIZACION_GANADA.lineas
+    await aprobar(true, [
+      {
+        ...COTIZACION_GANADA,
+        id: "q2",
+        numero: "COT-2",
+        created_at: "2026-05-01T00:00:00Z",
+        lineas: [{ ...linea, cantidad: 1, subtotal_con_comision: 99 }],
+      },
+    ])
+    await screen.findByRole("dialog", { name: TITULO })
+    expect((screen.getByLabelText("Subtotal mensual") as HTMLInputElement).value).toBe("301")
+    expect(screen.getByText(/^COT-2 también tiene servicios recurrentes/)).toBeTruthy()
   })
 
   it("con un servidor anterior no pregunta", async () => {

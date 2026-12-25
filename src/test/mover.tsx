@@ -89,6 +89,9 @@ export const falta = (clave: string, etiqueta: string, extra: Partial<Faltante> 
   ...extra,
 })
 
+// jsdom no lo tiene.
+Element.prototype.scrollIntoView ??= () => {}
+
 /** Uno se cobra cada mes; el otro, una vez. */
 export const SERVICIOS = [
   { id: "s1", nombre: "Soporte", modelo_cobro: "fee_recurrente", estado: "activo" },
@@ -188,7 +191,6 @@ export async function elegirEtapa(nombre: string, disparador = "Mover") {
 
 /** Radix Select en jsdom: se abre y se elige con el teclado. */
 export async function elegirOpcion(campo: string, opcion: string) {
-  Element.prototype.scrollIntoView ??= () => {}
   fireEvent.keyDown(screen.getByRole("combobox", { name: campo }), { key: "Enter" })
   const item = await screen.findByRole("option", { name: opcion })
   await act(async () => void fireEvent.keyDown(item, { key: "Enter" }))

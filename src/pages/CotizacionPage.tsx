@@ -345,7 +345,7 @@ export function CotizacionPage() {
             documentoIdInicial={documentoQuery}
             documentos={documentos}
             onChange={reloadCotizacion}
-            onContratoPendiente={() => void ofrecerContrato(oportunidad)}
+            onContratoPendiente={() => void ofrecerContrato(oportunidad, cotizacion.id)}
             onDocumentosChange={(rows) =>
               setState((prev) =>
                 prev.status === "ok" ? { ...prev, documentos: rows } : prev,

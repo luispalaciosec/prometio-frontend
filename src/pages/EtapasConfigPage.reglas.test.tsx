@@ -736,12 +736,15 @@ describe("correcciones de la ronda 1", () => {
     expect(screen.getByRole("checkbox", { name: "Urgencia (campo desactivado)" }).getAttribute("aria-checked")).toBe("true")
   })
 
-  it("borrar un campo recién desmarcado pide guardar primero la etapa", async () => {
+  it.each([
+    ["Una etapa pide este campo: quítalo de ahí primero.", true],
+    ["Ya hay ventas con este dato.", false],
+  ])("borrar un campo recién desmarcado pide guardar la etapa solo si ella lo impide: %s", async (texto, pide) => {
     vi.mocked(listEtapasPipeline).mockResolvedValue([
       etapa("a", "Potencial", 1, { nivel_datos: "avisa", datos_obligatorios: ["correo", "campo:urgencia"] }), B, ...CIERRES,
     ])
     vi.mocked(eliminarCampoOportunidad).mockRejectedValue(
-      new ApiError(409, "Una etapa pide este campo: quítalo de ahí primero."),
+      new ApiError(409, texto),
     )
     await montar()
     abrirEtapa("Potencial")
@@ -749,7 +752,7 @@ describe("correcciones de la ronda 1", () => {
     fireEvent.click(seccion("Campos propios"))
     await pulsar("Borrar Urgencia")
     await pulsar("Borrar campo")
-    expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toMatch(/Guarda primero los cambios de la etapa/)
+    expect(within(screen.getByRole("dialog")).getByRole("alert").textContent!.includes("Guarda primero")).toBe(pide)
   })
 
   it("el diálogo del método dice qué pasa con «Mover de etapa sola»", async () => {

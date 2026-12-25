@@ -123,3 +123,10 @@ describe("Exportar: las etapas son las de ahora", () => {
     expect(vistas[0]).toContain("etapa=potencial")
   })
 })
+
+it("avisa del filtro de la pantalla que no se puede exportar", async () => {
+  render(<ExportarBoton recurso="oportunidades" filtrosIniciales={{}} filtroSinExportar="Sin contrato" />)
+  abrir()
+  await responder(0, "Potencial")
+  expect(screen.getByText("Se exporta sin el filtro «Sin contrato».")).toBeTruthy()
+})

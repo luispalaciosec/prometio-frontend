@@ -17,6 +17,7 @@ function cierreReciente(row: OportunidadKanban, desde: number): boolean {
 export function PipelineBoard({
   etapas,
   items,
+  sinCorte = false,
   alertasPorId,
   enCurso,
   onMover,
@@ -27,6 +28,8 @@ export function PipelineBoard({
 }: {
   etapas: EtapaPipeline[]
   items: OportunidadKanban[]
+  /** Muestra las cerradas de cualquier fecha, no solo las recientes. */
+  sinCorte?: boolean
   alertasPorId?: Map<string, EstadoAlerta>
   /** Las que se están moviendo, por id. */
   enCurso?: Record<string, EtapaPipelineCodigo>
@@ -112,8 +115,8 @@ export function PipelineBoard({
         ) : null}
         {ordered.map((etapa) => {
           const deEtapa = items.filter((row) => row.etapa === etapa.codigo)
-          const cerrada = esCierre(etapa.codigo)
-          const visibles = cerrada ? deEtapa.filter((row) => cierreReciente(row, desde)) : deEtapa
+          const recortada = esCierre(etapa.codigo) && !sinCorte
+          const visibles = recortada ? deEtapa.filter((row) => cierreReciente(row, desde)) : deEtapa
           return (
             <PipelineColumn
               key={etapa.id}
@@ -122,12 +125,13 @@ export function PipelineBoard({
               etapas={etapas}
               enCurso={enCurso}
               onMover={onMover}
+              recortada={recortada}
               ocultas={deEtapa.length - visibles.length}
               alertasPorId={alertasPorId}
               mostrarEjecutivo={mostrarEjecutivo}
               onReasignar={onReasignar}
               onAbrir={handleAbrir}
-              onVerTodas={cerrada ? () => onVerCerradas(etapa.codigo) : undefined}
+              onVerTodas={recortada ? () => onVerCerradas(etapa.codigo) : undefined}
             />
           )
         })}

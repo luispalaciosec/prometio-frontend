@@ -86,12 +86,14 @@ export function ExportarDialog({
   open,
   onOpenChange,
   filtrosIniciales,
+  filtroSinExportar,
 }: {
   recurso: RecursoExportable
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Filtros activos en la pantalla de origen. Los que el backend no ofrece se descartan. */
   filtrosIniciales: Record<string, string>
+  filtroSinExportar?: string
 }) {
   const [opciones, setOpciones] = useState<OpcionesExportacion | null>(null)
   const [errorOpciones, setErrorOpciones] = useState<string | null>(null)
@@ -316,6 +318,11 @@ export function ExportarDialog({
                       Lo que tenías elegido en «{filtro.titulo}» ya no existe. Se exporta sin ese filtro.
                     </p>
                   ))}
+                {filtroSinExportar ? (
+                  <p role="status" className="text-kicker text-warning">
+                    Se exporta sin el filtro «{filtroSinExportar}».
+                  </p>
+                ) : null}
               </section>
 
               <section className="space-y-3">

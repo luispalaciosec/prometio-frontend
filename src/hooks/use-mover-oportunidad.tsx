@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
-import { ContratoNuevoDialog } from "@/components/contratos/ContratoNuevoDialog"
+import { ContratoNuevoDialog, type FalloContrato } from "@/components/contratos/ContratoNuevoDialog"
 import { CierrePerdidoDialog, type CierrePerdidoInput } from "@/components/pipeline/CierrePerdidoDialog"
 import { RequisitosDialog } from "@/components/pipeline/RequisitosDialog"
 import { ApiError, esConflicto } from "@/lib/api-client"
-import { marcarSinContrato, moverOportunidad, puedeVerEquipo, type MoverOportunidadInput } from "@/lib/api/oportunidad"
+import { listContratos } from "@/lib/api/contrato-recurrente"
+import {
+  getOportunidad,
+  marcarSinContrato,
+  moverOportunidad,
+  OportunidadFueraDeAlcanceError,
+  OportunidadNotFoundError,
+  puedeVerEquipo,
+  type MoverOportunidadInput,
+} from "@/lib/api/oportunidad"
 import { getRequisitos, listCamposOportunidad } from "@/lib/api/requisitos"
 import { lineasDeVenta } from "@/lib/contrato-de-venta"
 import type { ContratoLineaBorrador } from "@/lib/contrato-lineas-borrador"
@@ -36,7 +45,18 @@ type Pendiente = Movimiento & {
 }
 
 /** La venta ya está ganada: crear su contrato, decir que es un pago único o dejarlo para después. */
-type SinContrato = { tipo: "contrato"; oportunidad: OportunidadKanban; lineas: ContratoLineaBorrador[] }
+type SinContrato = {
+  tipo: "contrato"
+  oportunidad: OportunidadKanban
+  lineas: ContratoLineaBorrador[]
+  aviso: string | null
+  fallo: FalloContrato | null
+}
+
+const SIN_CONFIRMAR: FalloContrato = {
+  mensaje: "No pudimos confirmar si se guardó. Revisa Contratos antes de intentarlo de nuevo.",
+  sinConfirmar: true,
+}
 
 /** Lo que espera respuesta de la persona: completar datos, elegir la causa de la pérdida o el contrato. */
 type Dialogo = Pendiente | (Movimiento & { tipo: "perder" }) | SinContrato
@@ -133,26 +153,70 @@ export function useMoverOportunidad({
     quitarDialogo(m.oportunidad.id)
     const recarga = avisos.current.onMovida(movida)
     soltar(m.oportunidad.id)
-    if (m.anunciar) {
-      toast.success(`«${nombreDe(m.oportunidad)}» ahora está en ${nombreEtapa(etapas, m.etapa)}.`)
+    const anunciar = () => {
+      if (m.anunciar) {
+        toast.success(`«${nombreDe(m.oportunidad)}» ahora está en ${nombreEtapa(etapas, m.etapa)}.`)
+      }
     }
     if (movida.contrato_pendiente) {
-      void ofrecerContrato(movida)
+      // El diálogo ya dice que la venta está ganada, y el aviso taparía su pie en pantallas chicas.
+      void ofrecerContrato(movida).then((ofrecido) => ofrecido || anunciar())
+    } else {
+      anunciar()
     }
     await recarga
   }
 
-  /** Va a la cola: nunca encima de otro diálogo. */
-  async function ofrecerContrato(oportunidad: OportunidadKanban) {
+  /**
+   * Si la venta ya tiene contrato o dejó de esperarlo, el aviso que lo dice; `""` si se comprobó que sigue pendiente y
+   * `null` si no se pudo comprobar.
+   */
+  async function comprobarContrato(oportunidad: OportunidadKanban): Promise<string | null> {
+    const [venta, contratos] = await Promise.allSettled([
+      getOportunidad(oportunidad.id, perfil!),
+      listContratos({ empresa_id: oportunidad.empresa_id, activo: true }),
+    ])
+    if (contratos.status === "fulfilled" && contratos.value.some((row) => row.oportunidad_id === oportunidad.id)) {
+      return `«${nombreDe(oportunidad)}» ya tiene un contrato activo.`
+    }
+    if (venta.status === "fulfilled" && !venta.value.contrato_pendiente) {
+      return `«${nombreDe(oportunidad)}» ya no espera un contrato.`
+    }
+    return venta.status === "fulfilled" && contratos.status === "fulfilled" ? "" : null
+  }
+
+  function yaResuelto(oportunidad: OportunidadKanban, aviso: string) {
+    cerrar(oportunidad.id)
+    toast.success(aviso)
+    void avisos.current.onRecargar()
+  }
+
+  /** Va a la cola: nunca encima de otro diálogo. Devuelve si lo ofreció. */
+  async function ofrecerContrato(oportunidad: OportunidadKanban, recienAprobadaId?: string): Promise<boolean> {
     if (!perfil || !puedeCrearContrato(perfil, oportunidad.ejecutivo_id)) {
-      return
+      return false
     }
-    const lineas = await lineasDeVenta(oportunidad, servicios)
-    if (montada.current) {
-      setCola((prev) =>
-        prev.some((d) => d.oportunidad.id === oportunidad.id) ? prev : [...prev, { tipo: "contrato", oportunidad, lineas }],
-      )
+    const [relleno, resuelto] = await Promise.all([
+      lineasDeVenta(oportunidad, servicios, recienAprobadaId),
+      comprobarContrato(oportunidad),
+    ])
+    if (!montada.current) {
+      return false
     }
+    if (resuelto) {
+      yaResuelto(oportunidad, resuelto)
+      return false
+    }
+    const fallo =
+      resuelto === null
+        ? { mensaje: "No pudimos comprobar si esta venta ya tiene contrato.", sinConfirmar: true }
+        : null
+    setCola((prev) =>
+      prev.some((d) => d.oportunidad.id === oportunidad.id)
+        ? prev
+        : [...prev, { tipo: "contrato", oportunidad, ...relleno, fallo }],
+    )
+    return true
   }
 
   async function contratoResuelto(oportunidad: OportunidadKanban, aviso: string) {
@@ -161,17 +225,46 @@ export function useMoverOportunidad({
     await avisos.current.onMovida(oportunidad)
   }
 
-  /** Lo que se muestra donde se pidió; `null` si ya se cerró. */
-  function falloDeContrato(error: unknown): string | null {
-    const mensaje = `No se guardó. La venta sigue ganada, sin contrato. ${mensajeDe(error)}`
-    if (montada.current) {
-      return mensaje
+  /**
+   * Lo que se muestra donde se pidió; `null` si ya se cerró. Un 5xx o un corte de red pueden llegar con lo pedido ya
+   * guardado, y repetirlo crearía otro contrato: antes de decir que no se guardó se comprueba.
+   */
+  async function falloDeContrato(oportunidad: OportunidadKanban, error: unknown): Promise<FalloContrato | null> {
+    const rechazado =
+      (error instanceof ApiError && error.status < 500) ||
+      error instanceof OportunidadFueraDeAlcanceError ||
+      error instanceof OportunidadNotFoundError
+    const resuelto = rechazado ? "" : await comprobarContrato(oportunidad)
+    if (resuelto) {
+      yaResuelto(oportunidad, resuelto)
+      return null
     }
-    toast.error(mensaje)
+    const fallo =
+      resuelto === null
+        ? SIN_CONFIRMAR
+        : { mensaje: `No se guardó. La venta sigue ganada, sin contrato. ${mensajeDe(error)}`, sinConfirmar: false }
+    if (montada.current) {
+      return fallo
+    }
+    toast.error(fallo.mensaje)
     return null
   }
 
-  async function marcarPagoUnico({ id }: OportunidadKanban): Promise<string | null> {
+  async function comprobarOtraVez(oportunidad: OportunidadKanban, actual: FalloContrato): Promise<FalloContrato | null> {
+    const resuelto = await comprobarContrato(oportunidad)
+    if (resuelto === null) {
+      return actual
+    }
+    if (resuelto) {
+      yaResuelto(oportunidad, resuelto)
+    } else {
+      toast.success("Esta venta todavía no tiene contrato. Ya puedes crearlo.")
+    }
+    return null
+  }
+
+  async function marcarPagoUnico(oportunidad: OportunidadKanban): Promise<FalloContrato | null> {
+    const { id } = oportunidad
     try {
       const guardada = await marcarSinContrato(id, perfil!)
       void contratoResuelto(guardada, `«${nombreDe(guardada)}» quedó como pago único.`)
@@ -184,7 +277,7 @@ export function useMoverOportunidad({
         void avisos.current.onRecargar()
         return null
       }
-      return falloDeContrato(error)
+      return falloDeContrato(oportunidad, error)
     }
   }
 
@@ -331,8 +424,11 @@ export function useMoverOportunidad({
         venta={{
           oportunidad: abierto.oportunidad,
           lineas: abierto.lineas,
+          aviso: abierto.aviso,
+          fallo: abierto.fallo,
           onPagoUnico: () => marcarPagoUnico(abierto.oportunidad),
-          onFallo: falloDeContrato,
+          onFallo: (error) => falloDeContrato(abierto.oportunidad, error),
+          onComprobar: (actual) => comprobarOtraVez(abierto.oportunidad, actual),
         }}
         onCreated={() =>
           void contratoResuelto({ ...abierto.oportunidad, contrato_pendiente: false }, "Contrato creado.")

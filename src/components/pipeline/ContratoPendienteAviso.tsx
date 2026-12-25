@@ -9,10 +9,15 @@ export function ContratoPendienteAviso({
   onPagoUnico,
 }: {
   puedeResolver: boolean
-  onCrear: () => void
-  onPagoUnico: () => Promise<void>
+  onCrear: () => Promise<unknown>
+  onPagoUnico: () => Promise<unknown>
 }) {
   const [enviando, setEnviando] = useState(false)
+
+  function correr(accion: () => Promise<unknown>) {
+    setEnviando(true)
+    void accion().finally(() => setEnviando(false))
+  }
 
   return (
     <section
@@ -27,18 +32,10 @@ export function ContratoPendienteAviso({
       </div>
       {puedeResolver ? (
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={enviando}
-            onClick={() => {
-              setEnviando(true)
-              void onPagoUnico().finally(() => setEnviando(false))
-            }}
-          >
+          <Button type="button" variant="outline" disabled={enviando} onClick={() => correr(onPagoUnico)}>
             Es un pago único
           </Button>
-          <Button type="button" disabled={enviando} onClick={onCrear}>
+          <Button type="button" disabled={enviando} onClick={() => correr(onCrear)}>
             Crear contrato
           </Button>
         </div>

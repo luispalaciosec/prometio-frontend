@@ -319,11 +319,11 @@ export function OportunidadPage() {
       {state.oportunidad.contrato_pendiente ? (
         <ContratoPendienteAviso
           puedeResolver={perfil != null && puedeCrearContrato(perfil, state.oportunidad.ejecutivo_id)}
-          onCrear={() => void ofrecerContrato(state.oportunidad)}
+          onCrear={() => ofrecerContrato(state.oportunidad)}
           onPagoUnico={async () => {
             const fallo = await marcarPagoUnico(state.oportunidad)
             if (fallo) {
-              toast.error(fallo)
+              toast.error(fallo.mensaje)
             }
           }}
         />

@@ -387,7 +387,9 @@ function BorrarCampo({
       await eliminarCampoOportunidad(campo.id)
       onBorrado()
     } catch (err) {
-      const pedido = porGuardar && err instanceof ApiError && err.status === 409
+      // Hay otros 409 (alguna venta lo tiene lleno): guardar la etapa no los arregla.
+      const pedido =
+        porGuardar && err instanceof ApiError && err.status === 409 && err.message.startsWith("Una etapa pide este campo")
       setError(mensaje(err) + (pedido ? " Ya lo desmarcaste. Guarda primero los cambios de la etapa." : ""))
     }
     setOcupado(false)

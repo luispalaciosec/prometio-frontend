@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { cn } from "@/lib/utils"
 import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { PipelineScope } from "@/types/oportunidad"
 import type { Servicio } from "@/types/servicio"
@@ -63,13 +64,14 @@ export function PipelineToolbar({
 
   return (
     <div className="filter-bar mb-0">
-      <div className="filter-field sm:min-w-56 sm:flex-1">
+      <div className={cn("filter-field sm:min-w-56 sm:flex-1", mostrarSinContrato && "sm:min-w-36!")}>
         <Label htmlFor="filtro-busqueda">Buscar</Label>
         <Input
           id="filtro-busqueda"
           value={busqueda}
           onChange={(event) => onBusqueda(event.target.value)}
           placeholder="Contacto o empresa"
+          className={mostrarSinContrato ? "sm:px-2" : undefined}
         />
       </div>
       <div className="filter-field">

@@ -10,6 +10,8 @@ export type ContratoLineaBorrador = {
   monto: string
   /** El número guardado del que salió el texto. Mientras el texto no cambie, se envía este (un monto con tres decimales no se relee). */
   original?: number
+  /** De dónde sale el monto propuesto, o por qué quedó vacío. */
+  origen?: string
 }
 
 let siguienteKey = 0

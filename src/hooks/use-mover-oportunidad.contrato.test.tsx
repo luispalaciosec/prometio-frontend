@@ -10,11 +10,12 @@ import {
   falta,
   montarMover,
   onMovida,
+  onRecargar,
   OPORTUNIDAD,
   OTRA,
   pulsar,
   requisitos,
-  servidor,
+  servidor as servidorBase,
   VENDEDOR,
 } from "@/test/mover"
 import { sinRegional } from "@/test/regional"
@@ -24,6 +25,10 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 const TITULO = "Crear el contrato de la venta"
 const GANADA = { ...OPORTUNIDAD, etapa: "cierre_ganado", contrato_pendiente: true }
 const ganar = () => ({ json: GANADA })
+/** La venta sigue pendiente mientras una prueba no diga otra cosa. */
+const servidor = (rutas: Parameters<typeof servidorBase>[0]) => servidorBase({ "GET /oportunidades/o1": ganar, ...rutas })
+const error500 = () => ({ status: 500, json: { detail: "Error interno." } })
+const boton = (name: string) => screen.queryByRole("button", { name }) as HTMLButtonElement | null
 const dialogo = () => screen.findByRole("dialog", { name: TITULO })
 const valor = (campo: string) => (screen.getByLabelText(campo) as HTMLInputElement).value
 
@@ -151,13 +156,11 @@ describe("al ganar con un contrato pendiente", () => {
     expect(toast.error).toHaveBeenCalledWith("Esta venta no tiene un contrato pendiente.")
   })
 
-  it("si crear el contrato falla lo dice, conserva lo escrito y deja reintentar", async () => {
-    let falla = true
+  async function intentarCrear(rutas: Parameters<typeof servidorBase>[0]) {
     const s = servidor({
       "PATCH /oportunidades/o1": ganar,
       "GET /cotizaciones": () => ({ json: [COTIZACION_GANADA] }),
-      "POST /contratos-recurrentes": () =>
-        falla ? { status: 500, json: { detail: "Error interno." } } : { json: { id: "k1" } },
+      ...rutas,
     })
     montarMover()
     await elegirEtapa("Cliente")
@@ -165,9 +168,23 @@ describe("al ganar con un contrato pendiente", () => {
     llenarFechas()
     escribir("Nombre del contrato", "Soporte 2027")
     await pulsar("Crear contrato")
+    return s
+  }
+
+  it.each([
+    ["un 4xx, sin comprobar nada", { status: 422, json: { detail: "La fecha no vale." } }, "La fecha no vale.", 1],
+    ["un 500, tras comprobar que no existe", error500(), "Error interno.", 2],
+  ])("si crear falla con %s, lo dice, conserva lo escrito y deja reintentar", async (_, respuesta, texto, consultas) => {
+    let falla = true
+    const s = await intentarCrear({
+      "POST /contratos-recurrentes": () => (falla ? respuesta : { json: { id: "k1" } }),
+      // Los de otra venta no cuentan.
+      "GET /contratos-recurrentes": () => ({ json: [{ id: "k0", oportunidad_id: "o9", activo: true }] }),
+    })
     const alerta = await screen.findByRole("alert")
     expect(alerta.textContent).toContain("La venta sigue ganada")
-    expect(alerta.textContent).toContain("Error interno.")
+    expect(alerta.textContent).toContain(texto)
+    expect(s.de("GET", "/contratos-recurrentes")).toHaveLength(consultas)
     expect(valor("Nombre del contrato")).toBe("Soporte 2027")
     expect(valor("Inicio")).toBe("2027-01-01")
 
@@ -181,6 +198,143 @@ describe("al ganar con un contrato pendiente", () => {
       lineas: [{ servicio_id: "s1", descripcion: "Soporte de prueba", monto_mensual: 301 }],
     })
     expect(onMovida).toHaveBeenLastCalledWith(expect.objectContaining({ id: "o1", contrato_pendiente: false }))
+  })
+
+  it.each([
+    ["hay un contrato activo de esa venta", true, [{ id: "k1", oportunidad_id: "o1", activo: true }], "ya tiene un contrato activo"],
+    ["la venta ya no está pendiente", false, [], "ya no espera un contrato"],
+  ])("si un 500 llegó con el contrato creado (%s), cierra, avisa y recarga", async (_, contrato_pendiente, contratos, aviso) => {
+    let intentado = false
+    const s = await intentarCrear({
+      "POST /contratos-recurrentes": () => {
+        intentado = true
+        return error500()
+      },
+      "GET /oportunidades/o1": () => ({ json: { ...GANADA, contrato_pendiente: intentado ? contrato_pendiente : true } }),
+      "GET /contratos-recurrentes": () => ({ json: intentado ? contratos : [] }),
+    })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(toast.success).toHaveBeenLastCalledWith(expect.stringContaining(aviso))
+    expect(onRecargar).toHaveBeenCalled()
+    expect(s.de("POST", "/contratos-recurrentes")).toHaveLength(1)
+  })
+
+  it("tras un corte de red sin poder comprobar, no deja crear otro hasta aclararlo", async () => {
+    let caida = false
+    const s = await intentarCrear({
+      "POST /contratos-recurrentes": () => {
+        caida = true
+        throw new TypeError("Failed to fetch")
+      },
+      "GET /contratos-recurrentes": () => (caida ? error500() : { json: [] }),
+    })
+    const alerta = await screen.findByRole("alert")
+    expect(alerta.textContent).toContain(
+      "No pudimos confirmar si se guardó. Revisa Contratos antes de intentarlo de nuevo.",
+    )
+    expect(boton("Crear contrato")!.disabled).toBe(true)
+    // Enter en un campo tampoco lo envía.
+    await act(async () => void fireEvent.submit(screen.getByLabelText("Inicio").closest("form")!))
+    expect(s.de("POST", "/contratos-recurrentes")).toHaveLength(1)
+
+    await pulsar("Comprobar otra vez")
+    expect(boton("Crear contrato")!.disabled).toBe(true)
+    caida = false
+    await pulsar("Comprobar otra vez")
+    await waitFor(() => expect(boton("Crear contrato")!.disabled).toBe(false))
+    expect(boton("Comprobar otra vez")).toBeNull()
+    expect(valor("Nombre del contrato")).toBe("Soporte 2027")
+  })
+
+  it("al abrirlo de nuevo sin poder comprobar tampoco deja crear", async () => {
+    servidor({ "PATCH /oportunidades/o1": ganar, "GET /contratos-recurrentes": error500 })
+    montarMover()
+    await elegirEtapa("Cliente")
+    await dialogo()
+    expect(screen.getByRole("alert").textContent).toContain("No pudimos comprobar si esta venta ya tiene contrato.")
+    expect(boton("Crear contrato")!.disabled).toBe(true)
+  })
+
+  it("sin poder comprobar, un pago único rechazado no desbloquea «Crear contrato»", async () => {
+    servidor({
+      "PATCH /oportunidades/o1": ganar,
+      "GET /contratos-recurrentes": error500,
+      "POST /oportunidades/o1/sin-contrato": () => ({ status: 403, json: { detail: "No tienes permiso." } }),
+    })
+    montarMover()
+    await elegirEtapa("Cliente")
+    await dialogo()
+    await pulsar("Es un pago único")
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("No tienes permiso."))
+    expect(boton("Crear contrato")!.disabled).toBe(true)
+    expect(boton("Comprobar otra vez")).toBeTruthy()
+  })
+
+  it("un pago único que falla con 500 pero quedó guardado cierra y avisa", async () => {
+    let guardado = false
+    servidor({
+      "PATCH /oportunidades/o1": ganar,
+      "GET /oportunidades/o1": () => ({ json: { ...GANADA, contrato_pendiente: !guardado } }),
+      "POST /oportunidades/o1/sin-contrato": () => {
+        guardado = true
+        return error500()
+      },
+    })
+    montarMover()
+    await elegirEtapa("Cliente")
+    await dialogo()
+    await pulsar("Es un pago único")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(toast.success).toHaveBeenLastCalledWith("«Venta de prueba» ya no espera un contrato.")
+  })
+
+  it("no ofrece nada si la venta ya no está pendiente", async () => {
+    servidor({
+      "PATCH /oportunidades/o1": ganar,
+      "GET /oportunidades/o1": () => ({ json: { ...GANADA, contrato_pendiente: false } }),
+    })
+    montarMover()
+    await elegirEtapa("Cliente")
+    await waitFor(() => expect(onRecargar).toHaveBeenCalled())
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("no dice «ahora está en…» si ofrece el contrato; si no lo ofrece, sí", async () => {
+    let contrato_pendiente = true
+    servidor({ "PATCH /oportunidades/o1": () => ({ json: { ...GANADA, contrato_pendiente } }) })
+    montarMover()
+    await elegirEtapa("Cliente")
+    await dialogo()
+    expect(toast.success).not.toHaveBeenCalled()
+    await pulsar("Después")
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mover" })))
+    contrato_pendiente = false
+    await elegirEtapa("Cliente")
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("«Venta de prueba» ahora está en Cliente."))
+  })
+
+  it("al aparecer el error, el pie queda a la vista", async () => {
+    const ver = vi.spyOn(Element.prototype, "scrollIntoView")
+    await intentarCrear({ "POST /contratos-recurrentes": error500 })
+    await screen.findByRole("alert")
+    expect(ver.mock.contexts.some((el) => (el as Element).textContent?.includes("Es un pago único"))).toBe(true)
+    ver.mockRestore()
+  })
+
+  it("dice de dónde sale el monto y avisa de otra cotización aprobada con servicios recurrentes", async () => {
+    servidor({
+      "PATCH /oportunidades/o1": ganar,
+      "GET /cotizaciones": () => ({
+        json: [COTIZACION_GANADA, { ...COTIZACION_GANADA, id: "q2", numero: "COT-2", created_at: "2026-01-01T00:00:00Z" }],
+      }),
+    })
+    montarMover()
+    await elegirEtapa("Cliente")
+    const abierto = await dialogo()
+    const campo = screen.getByLabelText("Subtotal mensual")
+    const origen = "2 × $150,50 en COT-1. Revisa que sea lo que se cobra cada mes."
+    expect(within(abierto).getByText(origen).id).toBe(campo.getAttribute("aria-describedby"))
+    expect(within(abierto).getByText(/^COT-2 también tiene servicios recurrentes/)).toBeTruthy()
   })
 
   it("espera a que se cierre el diálogo de otra venta: nunca hay dos", async () => {

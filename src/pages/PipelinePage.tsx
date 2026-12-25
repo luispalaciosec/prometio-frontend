@@ -322,7 +322,7 @@ export function PipelinePage() {
   const filtrosExportacion: Record<string, string> = {
     q: busqueda.trim(),
     servicio_id: servicioId ?? "",
-    etapa: etapaId ?? "",
+    etapa: etapaId ?? (sinContrato ? "cierre_ganado" : ""),
     ejecutivo_id: ejecutivoId ?? (mostrarAlcance && scope === "mio" ? (perfil?.id ?? "") : ""),
   }
 
@@ -373,7 +373,11 @@ export function PipelinePage() {
         description="El valor cotizado manda; si no hay, se muestra el referencial como estimado."
         action={
           <div className="flex flex-wrap gap-2">
-          <ExportarBoton recurso="oportunidades" filtrosIniciales={filtrosExportacion} />
+          <ExportarBoton
+            recurso="oportunidades"
+            filtrosIniciales={filtrosExportacion}
+            filtroSinExportar={sinContrato ? "Sin contrato" : undefined}
+          />
           <Button
             type="button"
             onClick={() => {
@@ -450,6 +454,7 @@ export function PipelinePage() {
         <PipelineBoard
           etapas={etapas}
           items={filtradas}
+          sinCorte={sinContrato}
           alertasPorId={alertasPorId}
           enCurso={enCurso}
           onMover={(id, etapa, desdeMenu) => {

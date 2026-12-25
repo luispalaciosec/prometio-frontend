@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { useRegional } from "@/hooks/use-regional"
@@ -44,13 +44,20 @@ import type { Servicio } from "@/types/servicio"
 
 const NUEVA_OPORTUNIDAD = "__nueva__"
 
+/** `sinConfirmar`: puede que el contrato ya exista. No se crea otro hasta comprobarlo. */
+export type FalloContrato = { mensaje: string; sinConfirmar: boolean }
+
 /** El contrato de una venta ya ganada: empresa y oportunidad quedan fijas y hay salidas sin crear nada. */
 export type VentaSinContrato = {
   oportunidad: OportunidadKanban
   lineas: ContratoLineaBorrador[]
-  /** Los dos devuelven lo que se muestra en el diálogo; `null` si ya no está abierto. */
-  onPagoUnico: () => Promise<string | null>
-  onFallo: (error: unknown) => string | null
+  aviso: string | null
+  /** Con lo que se abre: no se pudo comprobar si ya tiene contrato. */
+  fallo: FalloContrato | null
+  /** Los tres devuelven lo que se muestra en el diálogo; `null` si no hay nada que mostrar o ya no está abierto. */
+  onPagoUnico: () => Promise<FalloContrato | null>
+  onFallo: (error: unknown) => Promise<FalloContrato | null>
+  onComprobar: (actual: FalloContrato) => Promise<FalloContrato | null>
 }
 
 export function ContratoNuevoDialog({
@@ -84,7 +91,8 @@ export function ContratoNuevoDialog({
   const [lineas, setLineas] = useState<ContratoLineaBorrador[]>(() => venta?.lineas ?? [lineaBorradorVacia()])
   const [enviando, setEnviando] = useState(false)
   const [errorMonto, setErrorMonto] = useState<ErrorMontoLinea | null>(null)
-  const [fallo, setFallo] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<FalloContrato | null>(venta?.fallo ?? null)
+  const pie = useRef<HTMLDivElement>(null)
   const deVenta = venta !== undefined
 
   useEffect(() => {
@@ -131,6 +139,12 @@ export function ContratoNuevoDialog({
     }
   }, [empresaId])
 
+  useEffect(() => {
+    if (fallo) {
+      pie.current?.scrollIntoView({ block: "nearest" })
+    }
+  }, [fallo])
+
   // El contacto de la venta puede no estar asociado a la empresa.
   const contactosVisibles =
     venta && !contactos.some((row) => row.id === venta.oportunidad.contacto_id)
@@ -169,14 +183,22 @@ export function ContratoNuevoDialog({
     onCancel()
   }
 
-  async function pagoUnico(deLaVenta: VentaSinContrato) {
-    setFallo(null)
+  async function resolver(accion: () => Promise<FalloContrato | null>) {
     setEnviando(true)
-    setFallo(await deLaVenta.onPagoUnico())
+    setFallo(await accion())
     setEnviando(false)
   }
 
+  async function pagoUnico(deLaVenta: VentaSinContrato) {
+    const nuevo = await deLaVenta.onPagoUnico()
+    // Que esto falle no aclara si el contrato ya existe: sigue bloqueado hasta comprobarlo.
+    return nuevo && { ...nuevo, sinConfirmar: nuevo.sinConfirmar || Boolean(fallo?.sinConfirmar) }
+  }
+
   async function guardar() {
+    if (fallo?.sinConfirmar) {
+      return
+    }
     if (!empresaId || !contactoId) {
       toast.error("Elige la empresa y el contacto.")
       return
@@ -222,7 +244,7 @@ export function ContratoNuevoDialog({
       onCreated(contrato)
     } catch (error) {
       if (venta) {
-        setFallo(venta.onFallo(error))
+        setFallo(await venta.onFallo(error))
         return
       }
       toast.error(error instanceof Error ? error.message : "No se pudo crear el contrato.")
@@ -361,6 +383,7 @@ export function ContratoNuevoDialog({
           </div>
           <div className="space-y-2">
             <p className="text-ui-medium">Líneas</p>
+            {venta?.aviso ? <p className="text-kicker text-warning">{venta.aviso}</p> : null}
             <ContratoLineasEditor
               lineas={lineas}
               onChange={(siguientes) => {
@@ -373,24 +396,44 @@ export function ContratoNuevoDialog({
               disabled={enviando}
             />
           </div>
-          {fallo ? (
-            <p role="alert" className="text-kicker text-destructive">
-              {fallo}
-            </p>
-          ) : null}
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={deVenta && enviando} onClick={cerrar}>
-              {venta ? "Después" : "Cancelar"}
-            </Button>
-            {venta ? (
-              <Button type="button" variant="outline" disabled={enviando} onClick={() => void pagoUnico(venta)}>
-                Es un pago único
-              </Button>
+          <div ref={pie} className="grid scroll-mb-4 gap-4">
+            {fallo ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p role="alert" className="text-kicker text-destructive">
+                  {fallo.mensaje}
+                </p>
+                {venta && fallo.sinConfirmar ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={enviando}
+                    onClick={() => void resolver(() => venta.onComprobar(fallo))}
+                  >
+                    Comprobar otra vez
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
-            <Button type="submit" disabled={enviando}>
-              Crear contrato
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={deVenta && enviando} onClick={cerrar}>
+                {venta ? "Después" : "Cancelar"}
+              </Button>
+              {venta ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={enviando}
+                  onClick={() => void resolver(() => pagoUnico(venta))}
+                >
+                  Es un pago único
+                </Button>
+              ) : null}
+              <Button type="submit" disabled={enviando || fallo?.sinConfirmar}>
+                Crear contrato
+              </Button>
+            </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

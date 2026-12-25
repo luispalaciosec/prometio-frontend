@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { listOportunidades, reasignarOportunidad } from "@/lib/api/oportunidad"
 import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
-import { getConfiguracionGeneral } from "@/lib/config-api"
+import { getConfiguracionGeneral, listEtapasPipeline } from "@/lib/config-api"
 import { PipelinePage } from "@/pages/PipelinePage"
 import { useAuthStore } from "@/store/auth-store"
 import { elegirOpcion } from "@/test/mover"
@@ -36,6 +36,13 @@ vi.mock("@/lib/api/oportunidad", async (importOriginal) => ({
     oportunidad("o2", "Contacto de Beto", "p-beto", "Beto Vendedor"),
   ]),
   reasignarOportunidad: vi.fn(),
+}))
+const exportar = vi.hoisted(() => ({ props: null as unknown }))
+vi.mock("@/components/exportar/ExportarBoton", () => ({
+  ExportarBoton: (props: unknown) => {
+    exportar.props = props
+    return null
+  },
 }))
 vi.mock("@/lib/api/alerta", () => ({ listAlertas: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/lib/api/perfiles", () => ({ listPerfilesElegiblesEjecutivo: vi.fn().mockResolvedValue([]) }))
@@ -129,6 +136,39 @@ describe("PipelinePage: filtro «Sin contrato»", () => {
     fireEvent.click(filtro()!)
     expect(screen.getByText("Nada coincide")).toBeTruthy()
     expect(filtro()).not.toBeNull()
+  })
+})
+
+describe("PipelinePage: «Sin contrato» en el tablero y al exportar", () => {
+  beforeEach(comoAdmin)
+
+  it("el tablero muestra también las ganadas antiguas", async () => {
+    localStorage.setItem("prometio-pipeline-vista", "tablero")
+    vi.mocked(listEtapasPipeline).mockResolvedValueOnce([
+      { id: "g", codigo: "cierre_ganado", nombre: "Cliente", orden: 90 },
+    ] as never)
+    vi.mocked(listOportunidades).mockResolvedValueOnce([
+      {
+        ...oportunidad("o1", "Contacto de Ana", "p-ana", "Ana Vendedora"),
+        etapa: "cierre_ganado",
+        fecha_cierre: "2020-01-01T00:00:00Z",
+        contrato_pendiente: true,
+      },
+    ])
+    montar("/pipeline")
+    fireEvent.click(await screen.findByRole("button", { name: "Sin contrato" }))
+    expect(screen.getByText("Contacto de Ana")).toBeTruthy()
+    expect(screen.queryByText(/últimos/)).toBeNull()
+  })
+
+  it("exporta las ganadas y avisa que va sin ese filtro", async () => {
+    vi.mocked(getConfiguracionGeneral).mockResolvedValueOnce({ contrato_al_ganar: true } as never)
+    montar("/pipeline")
+    fireEvent.click(await screen.findByRole("button", { name: "Sin contrato" }))
+    expect(exportar.props).toMatchObject({
+      filtrosIniciales: { etapa: "cierre_ganado" },
+      filtroSinExportar: "Sin contrato",
+    })
   })
 })
 
