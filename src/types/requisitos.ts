@@ -30,5 +30,10 @@ export type CampoOportunidad = {
   activo: boolean
 }
 
+export type EventoRegla = "reunion_agendada" | "reunion_realizada" | "cotizacion_creada" | "cotizacion_enviada"
+
+/** A qué etapa avanza sola la venta cuando pasa algo; `null` = no se mueve. */
+export type ReglaEtapa = { evento: EventoRegla; etapa_destino: string | null }
+
 /** Valores de los campos propios por clave; `null` borra. */
 export type PropiedadesCustom = Record<string, string | number | null>

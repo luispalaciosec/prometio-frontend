@@ -1,6 +1,6 @@
 import { ApiError, apiFetch } from "@/lib/api-client"
 import type { EtapaPipelineCodigo } from "@/types/etapa-pipeline"
-import type { CampoOportunidad, Requisitos } from "@/types/requisitos"
+import type { CampoOportunidad, EventoRegla, ReglaEtapa, Requisitos } from "@/types/requisitos"
 
 /** Un servidor anterior a las reglas por etapa responde 404. */
 function sinRuta<T>(valor: T) {
@@ -28,4 +28,30 @@ export function getRequisitos(
 /** Todos, en orden, también los desactivados. */
 export function listCamposOportunidad(): Promise<CampoOportunidad[]> {
   return apiFetch<CampoOportunidad[]>("/config/campos-oportunidad").catch(sinRuta([]))
+}
+
+export type CampoOportunidadAlta = Pick<CampoOportunidad, "etiqueta" | "tipo"> & { opciones?: string[] }
+
+/** El tipo no se puede cambiar. */
+export type CampoOportunidadCambios = Partial<Pick<CampoOportunidad, "etiqueta" | "opciones" | "activo">>
+
+/** Escribir campos y reglas es solo de administrativo; los 409 y 422 traen el motivo en `detail`. */
+export function crearCampoOportunidad(alta: CampoOportunidadAlta): Promise<CampoOportunidad> {
+  return apiFetch("/config/campos-oportunidad", { method: "POST", body: JSON.stringify(alta) })
+}
+
+export function actualizarCampoOportunidad(id: string, cambios: CampoOportunidadCambios): Promise<CampoOportunidad> {
+  return apiFetch(`/config/campos-oportunidad/${id}`, { method: "PATCH", body: JSON.stringify(cambios) })
+}
+
+export function eliminarCampoOportunidad(id: string): Promise<void> {
+  return apiFetch(`/config/campos-oportunidad/${id}`, { method: "DELETE" })
+}
+
+export function listReglasEtapa(): Promise<ReglaEtapa[]> {
+  return apiFetch<ReglaEtapa[]>("/config/reglas-etapa").catch(sinRuta([]))
+}
+
+export function guardarReglaEtapa(evento: EventoRegla, etapa_destino: string | null): Promise<ReglaEtapa> {
+  return apiFetch(`/config/reglas-etapa/${evento}`, { method: "PUT", body: JSON.stringify({ etapa_destino }) })
 }

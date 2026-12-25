@@ -44,6 +44,14 @@ export type EtapaPipelineCambios = Partial<
     | "se_avanza_cuando"
     | "se_pierde_cuando"
     | "quien_responde"
+    | "nivel_proxima_actividad"
+    | "nivel_datos"
+    | "datos_obligatorios"
+    | "tarea_activa"
+    | "tarea_tipo"
+    | "tarea_texto"
+    | "tarea_plazo_horas"
+    | "pasar_a_perfil_id"
   >
 >
 
@@ -203,16 +211,12 @@ export function listCausasPerdida(): Promise<CausaPerdida[]> {
 export function upsertCausaPerdida(
   input: Omit<CausaPerdida, "id"> & { id?: string },
 ): Promise<CausaPerdida> {
+  // Sin `exige_intentos` (backend anterior a la 0114) la clave no viaja.
+  const body = JSON.stringify({ nombre: input.nombre, exige_intentos: input.exige_intentos })
   if (input.id) {
-    return apiFetch(`/config/causas-perdida/${input.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ nombre: input.nombre }),
-    })
+    return apiFetch(`/config/causas-perdida/${input.id}`, { method: "PATCH", body })
   }
-  return apiFetch("/config/causas-perdida", {
-    method: "POST",
-    body: JSON.stringify({ nombre: input.nombre }),
-  })
+  return apiFetch("/config/causas-perdida", { method: "POST", body })
 }
 
 export function deleteCausaPerdida(id: string): Promise<void> {

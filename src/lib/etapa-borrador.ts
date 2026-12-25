@@ -1,6 +1,8 @@
 import type { EtapaPipelineCambios } from "@/lib/config-api"
 import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
+import type { TipoActividad } from "@/types/actividad"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
+import type { NivelRequisito } from "@/types/requisitos"
 
 /** Lo escrito y sin guardar de una etapa. Solo tiene los campos que ya no coinciden con lo guardado. */
 export type BorradorEtapa = {
@@ -13,9 +15,19 @@ export type BorradorEtapa = {
   max_dias_en_etapa?: string
   probabilidad_cierre_default_pct?: string
   exige_proxima_actividad?: boolean
+  nivel_datos?: NivelRequisito
+  datos_obligatorios?: string[]
+  nivel_proxima_actividad?: NivelRequisito
+  tarea_activa?: boolean
+  /** Vacío: sin elegir. */
+  tarea_tipo?: TipoActividad | ""
+  tarea_texto?: string
+  tarea_plazo_horas?: string
+  /** Vacío: nadie. */
+  pasar_a_perfil_id?: string
 }
 export type CampoEtapa = keyof BorradorEtapa
-export type CampoTexto = Exclude<CampoEtapa, "exige_proxima_actividad">
+export type CampoTexto = Exclude<CampoEtapa, "exige_proxima_actividad" | "tarea_activa" | "datos_obligatorios">
 export type ErroresEtapa = Partial<Record<CampoEtapa, string>>
 
 export const MAX_NOMBRE = 40
@@ -28,11 +40,22 @@ export const CAMPOS_ETAPA: CampoEtapa[] = [
   "se_avanza_cuando",
   "se_pierde_cuando",
   "quien_responde",
+  "nivel_proxima_actividad",
+  "nivel_datos",
+  "datos_obligatorios",
   "umbral_alerta_horas",
   "max_dias_en_etapa",
   "exige_proxima_actividad",
+  "tarea_activa",
+  "tarea_tipo",
+  "tarea_plazo_horas",
+  "tarea_texto",
+  "pasar_a_perfil_id",
   "probabilidad_cierre_default_pct",
 ]
+
+/** Lo que solo se ve con la tarea encendida, y ella misma. */
+const TAREA = ["tarea_activa", "tarea_tipo", "tarea_texto", "tarea_plazo_horas"] as const
 
 export const idCampo = (etapaId: string, campo: CampoEtapa) => `etapa-${etapaId}-${campo}`
 
@@ -47,6 +70,33 @@ export function textoGuardado(etapa: EtapaPipeline, campo: CampoTexto): string {
 
 export function textoCampo(etapa: EtapaPipeline, borrador: BorradorEtapa | undefined, campo: CampoTexto): string {
   return borrador?.[campo] ?? textoGuardado(etapa, campo)
+}
+
+/** Lo que se ve de una etapa: lo guardado con lo escrito encima. */
+export const nivelDe = (
+  etapa: EtapaPipeline,
+  borrador: BorradorEtapa | undefined,
+  campo: "nivel_datos" | "nivel_proxima_actividad",
+): NivelRequisito => borrador?.[campo] ?? etapa[campo] ?? "no"
+export const datosDe = (etapa: EtapaPipeline, borrador: BorradorEtapa | undefined): string[] =>
+  borrador?.datos_obligatorios ?? etapa.datos_obligatorios ?? []
+export const tareaActiva = (etapa: EtapaPipeline, borrador: BorradorEtapa | undefined): boolean =>
+  borrador?.tarea_activa ?? Boolean(etapa.tarea_activa)
+
+/** Las tres opciones de un nivel, con lo que pasa en cada una. */
+export const niveles = (
+  no: string,
+  avisa: string,
+  bloquea: string,
+): { valor: NivelRequisito; titulo: string; detalle: string }[] => [
+  { valor: "no", titulo: "No", detalle: no },
+  { valor: "avisa", titulo: "Avisa", detalle: avisa },
+  { valor: "bloquea", titulo: "Bloquea", detalle: bloquea },
+]
+
+/** Los datos pedidos son un conjunto: el orden no cuenta. */
+function igual(a: unknown, b: unknown): boolean {
+  return Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x) => b.includes(x)) : a === b
 }
 
 /** Con las reglas de los montos de toda la app. `null` si está vacío, `NaN` si no es un número o es ambiguo («1.000»). */
@@ -143,6 +193,7 @@ export function revisarBorrador(
   if (borrador.exige_proxima_actividad !== undefined) {
     cambios.exige_proxima_actividad = borrador.exige_proxima_actividad
   }
+  revisarReglas(etapa, borrador, cambios, errores)
   if (borrador.probabilidad_cierre_default_pct !== undefined) {
     const valor = leerNumero(borrador.probabilidad_cierre_default_pct)
     const error = errorDeProbabilidad(borrador.probabilidad_cierre_default_pct)
@@ -153,6 +204,56 @@ export function revisarBorrador(
     }
   }
   return { cambios, errores }
+}
+
+function revisarReglas(etapa: EtapaPipeline, borrador: BorradorEtapa, cambios: EtapaPipelineCambios, errores: ErroresEtapa) {
+  if (borrador.nivel_proxima_actividad !== undefined) {
+    cambios.nivel_proxima_actividad = borrador.nivel_proxima_actividad
+  }
+  if (borrador.nivel_datos !== undefined || borrador.datos_obligatorios !== undefined) {
+    const nivel = nivelDe(etapa, borrador, "nivel_datos")
+    // Sin nivel no se guarda la lista: un campo que siguiera en ella no se podría borrar.
+    const datos = nivel === "no" ? [] : datosDe(etapa, borrador)
+    if (nivel !== "no" && datos.length === 0) {
+      errores.datos_obligatorios = "Elige al menos un dato o marca «No»."
+    }
+    if (nivel !== (etapa.nivel_datos ?? "no")) {
+      cambios.nivel_datos = nivel
+    }
+    if (!igual(datos, etapa.datos_obligatorios ?? [])) {
+      cambios.datos_obligatorios = datos
+    }
+  }
+  const activa = tareaActiva(etapa, borrador)
+  if (activa !== Boolean(etapa.tarea_activa)) {
+    cambios.tarea_activa = activa
+  }
+  if (activa && TAREA.some((campo) => borrador[campo] !== undefined)) {
+    const tipo = textoCampo(etapa, borrador, "tarea_tipo") as TipoActividad | ""
+    const texto = textoCampo(etapa, borrador, "tarea_texto").trim()
+    const plazo = textoCampo(etapa, borrador, "tarea_plazo_horas")
+    const horas = leerNumero(plazo)
+    if (!tipo) {
+      errores.tarea_tipo = "Elige el tipo de tarea."
+    } else if (tipo !== etapa.tarea_tipo) {
+      cambios.tarea_tipo = tipo
+    }
+    if (!texto) {
+      errores.tarea_texto = "Escribe qué hay que hacer."
+    } else if (texto.length > MAX_TEXTO) {
+      errores.tarea_texto = `Usa ${MAX_TEXTO} caracteres como máximo (tienes ${texto.length}).`
+    } else if (texto !== etapa.tarea_texto) {
+      cambios.tarea_texto = texto
+    }
+    if (horas == null || !(Number.isInteger(horas) && horas >= 1 && horas <= 2160)) {
+      errores.tarea_plazo_horas = errorDeNumero(plazo, "Escribe un número entero de horas, de 1 a 2160.")
+    } else if (horas !== etapa.tarea_plazo_horas) {
+      cambios.tarea_plazo_horas = horas
+    }
+  }
+  if (borrador.pasar_a_perfil_id !== undefined) {
+    cambios.pasar_a_perfil_id = borrador.pasar_a_perfil_id || null
+  }
 }
 
 /**
@@ -208,20 +309,28 @@ export function mismoIntercambio(
   return ids
 }
 
-/** Solo los campos que no coinciden con lo guardado. */
+/** Solo los campos que no coinciden con lo guardado. Lo de una opción apagada no se ve y no cuenta. */
 export function soloCambios(etapa: EtapaPipeline, borrador: BorradorEtapa): BorradorEtapa {
+  const ocultos: CampoEtapa[] = [
+    ...(nivelDe(etapa, borrador, "nivel_datos") === "no" ? (["datos_obligatorios"] as const) : []),
+    ...(tareaActiva(etapa, borrador) ? [] : (["tarea_tipo", "tarea_texto", "tarea_plazo_horas"] as const)),
+  ]
+  const guardado = (campo: CampoEtapa) =>
+    campo === "exige_proxima_actividad" || campo === "tarea_activa"
+      ? Boolean(etapa[campo])
+      : campo === "datos_obligatorios"
+        ? (etapa.datos_obligatorios ?? [])
+        : textoGuardado(etapa, campo)
   return Object.fromEntries(
-    Object.entries(borrador).filter(([campo, valor]) =>
-      campo === "exige_proxima_actividad"
-        ? valor !== Boolean(etapa.exige_proxima_actividad)
-        : valor !== textoGuardado(etapa, campo as CampoTexto),
+    Object.entries(borrador).filter(
+      ([campo, valor]) => !ocultos.includes(campo as CampoEtapa) && !igual(valor, guardado(campo as CampoEtapa)),
     ),
   ) as BorradorEtapa
 }
 
 /** Quita del borrador lo que ya se guardó; lo que se siguió escribiendo mientras tanto se queda. */
-export function sinLoGuardado(actual: BorradorEtapa, enviado: BorradorEtapa): BorradorEtapa {
+export function sinLoGuardado<T extends object>(actual: T, enviado: T): T {
   return Object.fromEntries(
-    Object.entries(actual).filter(([campo, valor]) => enviado[campo as CampoEtapa] !== valor),
-  ) as BorradorEtapa
+    Object.entries(actual).filter(([campo, valor]) => !igual(enviado[campo as keyof T], valor)),
+  ) as T
 }

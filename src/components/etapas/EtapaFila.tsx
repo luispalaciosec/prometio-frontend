@@ -13,7 +13,11 @@ function resumenReglas(etapa: EtapaPipeline): string[] {
     etapa.umbral_alerta_horas != null && `Avisa a las ${formatNumero(etapa.umbral_alerta_horas)} h sin actividad`,
     etapa.max_dias_en_etapa != null &&
       `Máximo ${etapa.max_dias_en_etapa} ${etapa.max_dias_en_etapa === 1 ? "día" : "días"}`,
-    etapa.exige_proxima_actividad && "Pide próxima actividad",
+    (etapa.nivel_proxima_actividad ? etapa.nivel_proxima_actividad !== "no" : etapa.exige_proxima_actividad) &&
+      "Pide próxima actividad",
+    (etapa.nivel_datos ?? "no") !== "no" && "Pide datos",
+    etapa.tarea_activa && "Crea una tarea",
+    etapa.pasar_a_perfil_id && "Pasa a otra persona",
   ].filter((regla) => typeof regla === "string")
   return reglas.length > 0 ? reglas : ["Sin avisos"]
 }

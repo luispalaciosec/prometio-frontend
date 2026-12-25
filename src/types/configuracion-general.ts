@@ -1,3 +1,5 @@
+import type { NivelRequisito } from "@/types/requisitos"
+
 export type ConfiguracionGeneral = {
   id: string
   organizacion_id: string
@@ -54,6 +56,16 @@ export type ConfiguracionGeneral = {
   /** Montos «mediano» y «grande» del puntaje de leads; los dos `null` = los de fábrica. */
   score_monto_medio?: number | null
   score_monto_alto?: number | null
+  /** Migración 0114. Ausentes (backend sin ella) = la pantalla no los ofrece. */
+  horas_habiles?: boolean
+  resumen_diario?: boolean
+  contrato_al_ganar?: boolean
+  seguimiento_dias?: number[]
+  intentos_nivel?: NivelRequisito
+  intentos_whatsapp?: number
+  intentos_llamada?: number
+  intentos_email?: number
+  intentos_dias?: number
 }
 
 /** Desde la migración 0102, "geografia" ya no es un método: las provincias son reglas de Asignación de leads. */
@@ -98,5 +110,14 @@ export type ParametrosGeneralesUpdate = Partial<
     | "modulo_proveedores"
     | "score_monto_medio"
     | "score_monto_alto"
+    | "horas_habiles"
+    | "resumen_diario"
+    | "contrato_al_ganar"
+    | "seguimiento_dias"
+    | "intentos_nivel"
+    | "intentos_whatsapp"
+    | "intentos_llamada"
+    | "intentos_email"
+    | "intentos_dias"
   >
 >
