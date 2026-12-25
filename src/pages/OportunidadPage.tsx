@@ -80,7 +80,7 @@ export function OportunidadPage() {
   // Sube al mover: la ficha, el recorrido y las actividades se piden de nuevo.
   const [version, setVersion] = useState(0)
   const ficha = state.status === "ok" ? state : null
-  const { mover, dialogos } = useMoverOportunidad({
+  const { mover, dialogos, enCurso } = useMoverOportunidad({
     perfil,
     etapas: ficha?.etapas ?? [],
     causas: ficha?.causas ?? [],
@@ -289,6 +289,7 @@ export function OportunidadPage() {
                 id={state.oportunidad.id}
                 etapaActual={state.oportunidad.etapa}
                 etapas={state.etapas}
+                ocupada={state.oportunidad.id in enCurso}
                 onMover={(etapa) => void mover(state.oportunidad, etapa, true)}
                 trigger={
                   <Button type="button" variant="outline">

@@ -14,6 +14,13 @@ export function textoEditableCampo(valor: string | number | null | undefined): s
   return typeof valor === "number" ? textoEditableMonto(valor) : (valor ?? "")
 }
 
+export const FECHA_A_MEDIAS = "La fecha está a medias: complétala o bórrala."
+
+/** Una fecha sin terminar llega con el valor vacío: solo el propio campo sabe que hay algo escrito. */
+export function fechaAMedias(id: string): boolean {
+  return (document.getElementById(id) as HTMLInputElement | null)?.validity?.badInput ?? false
+}
+
 /** Lo escrito como lo espera el servidor; vacío es `null` (borrar). */
 export function leerCampo(
   campo: CampoOportunidad,

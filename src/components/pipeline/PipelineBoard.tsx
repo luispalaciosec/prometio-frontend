@@ -18,6 +18,7 @@ export function PipelineBoard({
   etapas,
   items,
   alertasPorId,
+  enCurso,
   onMover,
   onReasignar,
   onAbrir,
@@ -27,6 +28,8 @@ export function PipelineBoard({
   etapas: EtapaPipeline[]
   items: OportunidadKanban[]
   alertasPorId?: Map<string, EstadoAlerta>
+  /** Las que se están moviendo, por id. */
+  enCurso?: Record<string, EtapaPipelineCodigo>
   onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
   onReasignar?: (id: string) => void
   onAbrir: (id: string) => void
@@ -99,6 +102,7 @@ export function PipelineBoard({
             etapa={{ codigo: ID_SIN_ETAPA, nombre: "Sin etapa" }}
             items={sinEtapa}
             etapas={etapas}
+            enCurso={enCurso}
             onMover={onMover}
             alertasPorId={alertasPorId}
             mostrarEjecutivo={mostrarEjecutivo}
@@ -116,6 +120,7 @@ export function PipelineBoard({
               etapa={etapa}
               items={visibles}
               etapas={etapas}
+              enCurso={enCurso}
               onMover={onMover}
               ocultas={deEtapa.length - visibles.length}
               alertasPorId={alertasPorId}

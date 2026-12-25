@@ -141,11 +141,15 @@ export function PipelinePage() {
     return peticion
   }, [])
 
+  const peticionRef = useRef(0)
   /** `silencioso`: sin quitar el tablero mientras llega (se perderían el foco y el desplazamiento). */
   const reload = useCallback(async (silencioso = false) => {
     if (!perfil) {
       return
     }
+    // Vale solo la última lista pedida: una vieja devolvería lo ya movido o traería otro alcance.
+    const peticion = ++peticionRef.current
+    const vigente = () => peticionRef.current === peticion
     if (!silencioso) {
       setCargandoLista(true)
     }
@@ -164,6 +168,9 @@ export function PipelinePage() {
         esperada = peticionEtapasRef.current
         await esperada.catch(() => {})
       } while (esperada !== peticionEtapasRef.current)
+      if (!vigente()) {
+        return
+      }
       const codigos = codigosRef.current
       // Alguien creó una etapa después de cargar esta pantalla: se piden de nuevo, una vez, antes de mostrar.
       if (codigos && rows.some((row) => !codigos.has(row.etapa))) {
@@ -171,12 +178,19 @@ export function PipelinePage() {
       } else if (codigos) {
         setErrorEtapas(null)
       }
+      if (!vigente()) {
+        return
+      }
       setCargadas(rows)
       setAlertasPorId(new Map(alertas.map((row) => [row.oportunidad_id, row.estado_alerta])))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo cargar el pipeline.")
+      if (vigente()) {
+        toast.error(error instanceof Error ? error.message : "No se pudo cargar el pipeline.")
+      }
     } finally {
-      setCargandoLista(false)
+      if (vigente()) {
+        setCargandoLista(false)
+      }
     }
   }, [perfil, scope, servicioId, cargarEtapas])
 
@@ -413,6 +427,7 @@ export function PipelinePage() {
           etapas={etapas}
           items={filtradas}
           alertasPorId={alertasPorId}
+          enCurso={enCurso}
           onMover={(id, etapa, desdeMenu) => {
             const oportunidad = cargadas.find((row) => row.id === id)
             if (oportunidad) {

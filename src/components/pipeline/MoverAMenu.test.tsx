@@ -75,6 +75,11 @@ describe("«Mover a…» en cada tarjeta", () => {
 
     await elegirEtapa("Demo", MENU)
     expect(enColumna("Demo")).toBe(true)
+    // Mientras tanto no se arrastra ni se mueve otra vez.
+    const tarjeta = screen.getByText("Venta de prueba").closest("article")!
+    expect(tarjeta.getAttribute("aria-busy")).toBe("true")
+    expect(tarjeta.querySelector("[aria-roledescription]")?.getAttribute("aria-disabled")).toBe("true")
+    expect(screen.getByRole("button", { name: MENU }).getAttribute("aria-disabled")).toBe("true")
 
     await act(async () => responder())
     await waitFor(() => expect(enColumna("Inicio")).toBe(true))

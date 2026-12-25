@@ -14,8 +14,10 @@ import type { Faltante } from "@/types/requisitos"
 type Respuesta = { status?: number; json: unknown }
 type Llamada = { metodo: string; ruta: string; cuerpo: Record<string, unknown> | null }
 
+type Ruta = (cuerpo: Llamada["cuerpo"], busqueda: URLSearchParams) => Respuesta | Promise<Respuesta>
+
 /** `fetch` de mentira: `rutas["PATCH /oportunidades/o1"]` da la respuesta; lo que no está responde `[]`. */
-export function servidor(rutas: Record<string, (cuerpo: Llamada["cuerpo"], busqueda: URLSearchParams) => Respuesta>) {
+export function servidor(rutas: Record<string, Ruta>) {
   const llamadas: Llamada[] = []
   vi.stubGlobal(
     "fetch",
@@ -25,7 +27,7 @@ export function servidor(rutas: Record<string, (cuerpo: Llamada["cuerpo"], busqu
       const metodo = init.method ?? "GET"
       const cuerpo = init.body ? JSON.parse(String(init.body)) : null
       llamadas.push({ metodo, ruta, cuerpo })
-      const { status = 200, json } = rutas[`${metodo} ${ruta}`]?.(cuerpo, searchParams) ?? { json: [] }
+      const { status = 200, json } = (await rutas[`${metodo} ${ruta}`]?.(cuerpo, searchParams)) ?? { json: [] }
       return new Response(JSON.stringify(json), { status })
     }),
   )
@@ -99,9 +101,23 @@ export const movida = (cuerpo: Llamada["cuerpo"]) => ({ json: { ...OPORTUNIDAD, 
 export const onMovida = vi.fn(async () => {})
 export const onRecargar = vi.fn(async () => {})
 
-export function montarMover({ oportunidad = OPORTUNIDAD, perfil = VENDEDOR } = {}) {
+/** Una respuesta del servidor que llega cuando la prueba quiere. */
+export function enEspera() {
+  let llegar!: (respuesta: Respuesta) => void
+  const respuesta = new Promise<Respuesta>((resolve) => (llegar = resolve))
+  return { respuesta, llega: (r: Respuesta) => act(async () => llegar(r)) }
+}
+
+export const OTRA = { ...OPORTUNIDAD, id: "o2", nombre: "Otra venta", contacto_id: "c2" } as OportunidadKanban
+
+export function montarMover({
+  oportunidad = OPORTUNIDAD,
+  otras = [] as OportunidadKanban[],
+  perfil = VENDEDOR,
+  ruta = "/",
+} = {}) {
   function Arnes() {
-    const { mover, dialogos } = useMoverOportunidad({
+    const { mover, dialogos, enCurso } = useMoverOportunidad({
       perfil,
       etapas: ETAPAS,
       causas: [
@@ -114,19 +130,23 @@ export function montarMover({ oportunidad = OPORTUNIDAD, perfil = VENDEDOR } = {
     })
     return (
       <>
-        <MoverAMenu
-          id={oportunidad.id}
-          etapaActual={oportunidad.etapa}
-          etapas={ETAPAS}
-          onMover={(destino) => mover(oportunidad, destino, true)}
-          trigger={<button type="button">Mover</button>}
-        />
+        {[oportunidad, ...otras].map((row, i) => (
+          <MoverAMenu
+            key={row.id}
+            id={row.id}
+            etapaActual={row.etapa}
+            etapas={ETAPAS}
+            ocupada={row.id in enCurso}
+            onMover={(destino) => mover(row, destino, true)}
+            trigger={<button type="button">{i ? `Mover ${row.nombre}` : "Mover"}</button>}
+          />
+        ))}
         {dialogos}
       </>
     )
   }
-  render(
-    <MemoryRouter>
+  return render(
+    <MemoryRouter initialEntries={[ruta]}>
       <Arnes />
     </MemoryRouter>,
   )
@@ -139,6 +159,8 @@ export async function elegirEtapa(nombre: string, disparador = "Mover") {
   fireEvent.keyDown(boton, { key: "Enter" })
   const item = await screen.findByRole("menuitemradio", { name: nombre })
   await act(async () => void fireEvent.keyDown(item, { key: "Enter" }))
+  // Al cerrarse, el menú devuelve el foco un instante después: abrir otro antes lo cerraría.
+  await act(async () => new Promise((resolve) => setTimeout(resolve)))
 }
 
 /** Radix Select en jsdom: se abre y se elige con el teclado. */

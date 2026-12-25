@@ -83,6 +83,15 @@ describe("campos propios en la ficha", () => {
     expect(onConfirm.mock.calls[0][0]).not.toHaveProperty("propiedades_custom")
   })
 
+  it("una fecha a medio escribir no borra la guardada", () => {
+    const onConfirm = editar()
+    escribir("Fecha límite", "")
+    Object.defineProperty(screen.getByLabelText("Fecha límite"), "validity", { value: { badInput: true } })
+    guardar()
+    expect(onConfirm).not.toHaveBeenCalled()
+    expect(screen.getByLabelText("Fecha límite").getAttribute("aria-invalid")).toBe("true")
+  })
+
   it("un número que no se entiende no se guarda", () => {
     const onConfirm = editar()
     escribir("Cupo", "muchos")

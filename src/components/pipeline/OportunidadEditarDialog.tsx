@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { leerCampo, textoEditableCampo } from "@/lib/campos-propios"
+import { FECHA_A_MEDIAS, fechaAMedias, leerCampo, textoEditableCampo } from "@/lib/campos-propios"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
@@ -149,6 +149,10 @@ export function OportunidadEditarDialog({
     const propios: PropiedadesCustom = {}
     const errores: Record<string, string> = {}
     for (const campo of activos) {
+      if (fechaAMedias(`opp-edit-campo-${campo.clave}`)) {
+        errores[campo.clave] = FECHA_A_MEDIAS
+        continue
+      }
       const escrito = draft.propios[campo.clave] ?? ""
       if (escrito === (originales[campo.clave] ?? "")) {
         continue

@@ -24,13 +24,35 @@ type Movimiento = {
 }
 
 type Pendiente = Movimiento & {
+  tipo: "requisitos"
   faltantes: Faltante[]
   puedeExceptuar: boolean
   campos: CampoOportunidad[]
 }
 
+/** Lo que espera respuesta de la persona: completar datos o elegir la causa de la pérdida. */
+type Dialogo = Pendiente | (Movimiento & { tipo: "perder" })
+
+/** Sin permiso o sin sesión no se mueve; con cualquier otro fallo sí: al mover, el servidor revisa lo mismo. */
+function sinConsulta(error: unknown): null {
+  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+    throw error
+  }
+  return null
+}
+
 const mensajeDe = (error: unknown) => (error instanceof Error ? error.message : "No se pudo mover.")
 const faltantesDe = (error: unknown) => (error instanceof ApiError ? error.faltantes : undefined)
+
+const nombreDe = ({ nombre, contacto }: OportunidadKanban) => oportunidadNombreLibre(nombre) ?? contacto.nombre_completo
+
+/** Las definiciones que nombran los faltantes. Sin ellas, los campos propios se nombran y se llenan en la ficha. */
+async function camposPara(faltantes: Faltante[], cargados: CampoOportunidad[] = []) {
+  const falta = faltantes.some(
+    ({ clave }) => clave.startsWith("campo:") && !cargados.some((c) => c.activo && `campo:${c.clave}` === clave),
+  )
+  return falta ? listCamposOportunidad().catch(() => cargados) : cargados
+}
 
 function enfocar(id: string) {
   document.querySelector<HTMLElement>(`[data-mover="${CSS.escape(id)}"]`)?.focus()
@@ -59,8 +81,23 @@ export function useMoverOportunidad({
 }) {
   /** Etapa a la que va cada oportunidad mientras responde el servidor; si falla se quita y vuelve a donde estaba. */
   const [enCurso, setEnCurso] = useState<Record<string, EtapaPipelineCodigo>>({})
-  const [pendiente, setPendiente] = useState<Pendiente | null>(null)
-  const [perder, setPerder] = useState<Movimiento | null>(null)
+  // El estado llega con el render: el ref frena un segundo movimiento de la misma oportunidad desde ya.
+  const ocupadas = useRef(new Set<string>())
+  /** Se atienden de a uno: el siguiente espera a que se cierre el que está abierto. */
+  const [cola, setCola] = useState<Dialogo[]>([])
+
+  // Un movimiento puede terminar después de cambiar de filtros o de salir de la pantalla.
+  const avisos = useRef({ onMovida, onRecargar })
+  useEffect(() => {
+    avisos.current = { onMovida, onRecargar }
+  })
+  const montada = useRef(false)
+  useEffect(() => {
+    montada.current = true
+    return () => {
+      montada.current = false
+    }
+  }, [])
 
   // Al cambiar de columna la tarjeta se monta de nuevo y se pierde el foco: se devuelve a su menú.
   const enfocada = useRef<string | null>(null)
@@ -70,55 +107,55 @@ export function useMoverOportunidad({
     }
   })
 
-  function soltar({ oportunidad, etapa }: Movimiento) {
+  function soltar(id: string) {
+    ocupadas.current.delete(id)
     setEnCurso((prev) => {
-      if (prev[oportunidad.id] !== etapa) {
-        return prev
-      }
-      const { [oportunidad.id]: _, ...resto } = prev
+      const { [id]: _, ...resto } = prev
       return resto
     })
   }
 
+  const quitarDialogo = (id: string) => setCola((prev) => prev.filter((d) => d.oportunidad.id !== id))
+
   async function enviar(m: Movimiento, extra: Omit<MoverOportunidadInput, "perfil" | "id" | "etapa"> = {}) {
     const movida = await moverOportunidad({ perfil: perfil!, id: m.oportunidad.id, etapa: m.etapa, ...extra })
-    setPendiente(null)
-    setPerder(null)
-    const recarga = onMovida(movida)
-    soltar(m)
+    quitarDialogo(m.oportunidad.id)
+    const recarga = avisos.current.onMovida(movida)
+    soltar(m.oportunidad.id)
     if (m.anunciar) {
-      const nombre = oportunidadNombreLibre(m.oportunidad.nombre) ?? m.oportunidad.contacto.nombre_completo
-      toast.success(`«${nombre}» ahora está en ${nombreEtapa(etapas, m.etapa)}.`)
+      toast.success(`«${nombreDe(m.oportunidad)}» ahora está en ${nombreEtapa(etapas, m.etapa)}.`)
     }
     await recarga
   }
 
   async function pedir(m: Movimiento, faltantes: Faltante[], puedeExceptuar: boolean) {
-    // Sin las definiciones, los campos propios se nombran y se llenan en la ficha.
-    const campos = faltantes.some((f) => f.clave.startsWith("campo:"))
-      ? await listCamposOportunidad().catch(() => [])
-      : []
-    soltar(m)
-    setPendiente({ ...m, anunciar: true, faltantes, puedeExceptuar, campos })
+    const campos = await camposPara(faltantes)
+    soltar(m.oportunidad.id)
+    if (!montada.current) {
+      toast.error(`«${nombreDe(m.oportunidad)}» no se movió. Falta: ${faltantes.map((f) => f.etiqueta).join(", ")}.`)
+      return
+    }
+    setCola((prev) => [...prev, { ...m, tipo: "requisitos", anunciar: true, faltantes, puedeExceptuar, campos }])
   }
 
   async function mover(oportunidad: OportunidadKanban, etapa: EtapaPipelineCodigo, desdeMenu = false) {
-    if (!perfil || etapa === oportunidad.etapa) {
+    if (!perfil || etapa === oportunidad.etapa || ocupadas.current.has(oportunidad.id)) {
       return
     }
     const m = { oportunidad, etapa, anunciar: desdeMenu }
     if (etapa === "cierre_perdido") {
-      setPerder({ ...m, anunciar: true })
+      setCola((prev) => [...prev, { ...m, tipo: "perder", anunciar: true }])
       return
     }
     if (desdeMenu) {
       enfocada.current = oportunidad.id
     }
+    ocupadas.current.add(oportunidad.id)
     setEnCurso((prev) => ({ ...prev, [oportunidad.id]: etapa }))
     try {
       const orden = (codigo: string) => etapas.find((row) => row.codigo === codigo)?.orden ?? 0
       const avanza = !esCierre(etapa) && !esCierre(oportunidad.etapa) && orden(etapa) > orden(oportunidad.etapa)
-      const requisitos = avanza ? await getRequisitos(oportunidad.id, etapa) : null
+      const requisitos = avanza ? await getRequisitos(oportunidad.id, etapa).catch(sinConsulta) : null
       // De la próxima actividad que solo avisa se encarga Alertas: por sí sola no interrumpe.
       if (requisitos?.faltantes.some((f) => f.clave !== "proxima_actividad" || f.nivel === "bloquea")) {
         await pedir(m, requisitos.faltantes, requisitos.puede_exceptuar)
@@ -131,9 +168,9 @@ export function useMoverOportunidad({
         await pedir(m, faltantes, puedeVerEquipo(perfil))
         return
       }
-      soltar(m)
+      soltar(oportunidad.id)
       toast.error(mensajeDe(error))
-      await onRecargar()
+      await avisos.current.onRecargar()
     } finally {
       // Después del último render del movimiento.
       window.setTimeout(() => {
@@ -145,15 +182,22 @@ export function useMoverOportunidad({
   }
 
   function cerrar(id: string) {
-    setPendiente(null)
-    setPerder(null)
-    // El diálogo todavía está montado y retiene el foco.
-    window.setTimeout(() => enfocar(id))
+    quitarDialogo(id)
+    // El diálogo todavía está montado y retiene el foco. Si detrás había otro, el foco es suyo.
+    window.setTimeout(() => {
+      if (!document.querySelector('[role="dialog"]')) {
+        enfocar(id)
+      }
+    })
   }
 
   /** Lo que se muestra en el diálogo que sigue abierto; `null` si ya se cerró. */
   async function resolverFallo(id: string, error: unknown, guardado = ""): Promise<string | null> {
     const mensaje = conLoGuardado(guardado, mensajeDe(error))
+    if (!montada.current) {
+      toast.error(mensaje)
+      return null
+    }
     if (faltantesDe(error)) {
       return mensaje
     }
@@ -161,10 +205,10 @@ export function useMoverOportunidad({
     if (esConflicto(error)) {
       cerrar(id)
       toast.error(mensaje)
-      await onRecargar()
+      await avisos.current.onRecargar()
       return null
     }
-    void onRecargar()
+    void avisos.current.onRecargar()
     return mensaje
   }
 
@@ -176,7 +220,9 @@ export function useMoverOportunidad({
     } catch (error) {
       const faltantes = faltantesDe(error)
       if (faltantes) {
-        setPendiente({ ...m, faltantes, puedeExceptuar: puedeVerEquipo(perfil!) })
+        const campos = await camposPara(faltantes, m.campos)
+        const siguiente = { ...m, faltantes, puedeExceptuar: puedeVerEquipo(perfil!), campos }
+        setCola((prev) => prev.map((d) => (d.oportunidad.id === m.oportunidad.id ? siguiente : d)))
       }
       return resolverFallo(m.oportunidad.id, error, guardado)
     } finally {
@@ -196,37 +242,36 @@ export function useMoverOportunidad({
     }
   }
 
-  const dialogos = (
-    <>
-      {pendiente && perfil ? (
-        <RequisitosDialog
-          oportunidad={pendiente.oportunidad}
-          etapaNombre={nombreEtapa(etapas, pendiente.etapa)}
-          faltantes={pendiente.faltantes}
-          puedeExceptuar={pendiente.puedeExceptuar}
-          campos={pendiente.campos}
-          categorias={categorias}
-          perfil={perfil}
-          onAvanzar={(cambios, guardado) => avanzar(pendiente, cambios, guardado)}
-          onCancel={(guardoAlgo) => {
-            cerrar(pendiente.oportunidad.id)
-            if (guardoAlgo) {
-              void onRecargar()
-            }
-          }}
-        />
-      ) : null}
-      {perder && perfil ? (
-        <CierrePerdidoDialog
-          causas={causas}
-          puedeExceptuar={puedeVerEquipo(perfil)}
-          consultar={(causaId) => getRequisitos(perder.oportunidad.id, "cierre_perdido", causaId)}
-          onConfirm={(input) => confirmarPerdida(perder, input)}
-          onCancel={() => cerrar(perder.oportunidad.id)}
-        />
-      ) : null}
-    </>
-  )
+  const abierto = cola[0]
+  const dialogos =
+    !abierto || !perfil ? null : abierto.tipo === "requisitos" ? (
+      <RequisitosDialog
+        key={abierto.oportunidad.id}
+        oportunidad={abierto.oportunidad}
+        etapaNombre={nombreEtapa(etapas, abierto.etapa)}
+        faltantes={abierto.faltantes}
+        puedeExceptuar={abierto.puedeExceptuar}
+        campos={abierto.campos}
+        categorias={categorias}
+        perfil={perfil}
+        onAvanzar={(cambios, guardado) => avanzar(abierto, cambios, guardado)}
+        onCancel={(guardoAlgo) => {
+          cerrar(abierto.oportunidad.id)
+          if (guardoAlgo) {
+            void onRecargar()
+          }
+        }}
+      />
+    ) : (
+      <CierrePerdidoDialog
+        key={abierto.oportunidad.id}
+        causas={causas}
+        puedeExceptuar={puedeVerEquipo(perfil)}
+        consultar={(causaId) => getRequisitos(abierto.oportunidad.id, "cierre_perdido", causaId)}
+        onConfirm={(input) => confirmarPerdida(abierto, input)}
+        onCancel={() => cerrar(abierto.oportunidad.id)}
+      />
+    )
 
   return { mover, dialogos, enCurso }
 }

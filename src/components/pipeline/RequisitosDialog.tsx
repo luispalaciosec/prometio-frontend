@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
+import { toast } from "sonner"
 
 import { CampoMontoTexto } from "@/components/campo-monto-texto"
 import { CampoPropioInput } from "@/components/pipeline/CamposPropios"
@@ -20,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { createActividad } from "@/lib/api/actividad"
 import { updateContacto } from "@/lib/api/contacto"
 import type { CambiosAlMover } from "@/lib/api/oportunidad"
-import { leerCampo } from "@/lib/campos-propios"
+import { FECHA_A_MEDIAS, fechaAMedias, leerCampo } from "@/lib/campos-propios"
 import { fromDatetimeLocalValue } from "@/lib/datetime-local"
 import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
 import { conLoGuardado } from "@/lib/mover-oportunidad"
@@ -51,7 +52,7 @@ function esProxima(iso: string): boolean {
 export function RequisitosDialog({
   oportunidad,
   etapaNombre,
-  faltantes,
+  faltantes: vigentes,
   puedeExceptuar,
   campos,
   categorias,
@@ -71,6 +72,9 @@ export function RequisitosDialog({
   onCancel: (guardoAlgo: boolean) => void
 }) {
   const [textos, setTextos] = useState<Record<string, string>>({})
+  // Lo ya escrito sigue a la vista y se vuelve a mandar aunque el servidor pida ahora otra cosa.
+  const [escritos, setEscritos] = useState<Faltante[]>([])
+  const faltantes = [...escritos.filter((e) => !vigentes.some((f) => f.clave === e.clave)), ...vigentes]
   const [tipoActividad, setTipoActividad] = useState<TipoActividad>("llamada")
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [motivo, setMotivo] = useState<string | null>(null)
@@ -80,6 +84,9 @@ export function RequisitosDialog({
   // Lo que ya se guardó en un intento anterior: repetir no lo manda otra vez.
   const contactoGuardado = useRef<ContactoUpdate>({})
   const [actividadGuardada, setActividadGuardada] = useState(false)
+
+  const formulario = useRef<HTMLFormElement>(null)
+  const enLaFicha = useLocation().pathname === `/pipeline/${oportunidad.id}`
 
   const campoDe = (clave: string) => campos.find((campo) => campo.activo && `campo:${campo.clave}` === clave)
   const seLlenaAqui = (f: Faltante) => DATOS.includes(f.clave) || campoDe(f.clave) !== undefined
@@ -91,7 +98,9 @@ export function RequisitosDialog({
 
   const cancelar = () => onCancel(actividadGuardada || Object.keys(contactoGuardado.current).length > 0)
 
-  function escribir(clave: string, texto: string) {
+  function escribir(f: Faltante, texto: string) {
+    const { clave } = f
+    setEscritos((prev) => (prev.some((e) => e.clave === clave) ? prev : [...prev, f]))
     setTextos((prev) => ({ ...prev, [clave]: texto }))
     setErrores((prev) => ({ ...prev, [clave]: "" }))
   }
@@ -107,6 +116,10 @@ export function RequisitosDialog({
       const texto = (textos[f.clave] ?? "").trim()
       if (f.clave === "proxima_actividad" && actividadGuardada) {
         algo = true
+        continue
+      }
+      if (fechaAMedias(idDe(f.clave))) {
+        mal[f.clave] = FECHA_A_MEDIAS
         continue
       }
       if (texto === "") {
@@ -188,7 +201,13 @@ export function RequisitosDialog({
       }
       setError(await onAvanzar({ ...leido.cambios, ...extra }, guardado()))
     } catch (e) {
-      setError(conLoGuardado(guardado(), e instanceof Error ? e.message : "No se pudo guardar."))
+      const mensaje = conLoGuardado(guardado(), e instanceof Error ? e.message : "No se pudo guardar.")
+      if (formulario.current) {
+        setError(mensaje)
+      } else {
+        // Salieron de la pantalla mientras se guardaba.
+        toast.error(mensaje)
+      }
     } finally {
       setEnviando(false)
     }
@@ -226,7 +245,7 @@ export function RequisitosDialog({
     const id = idDe(f.clave)
     const valor = textos[f.clave] ?? ""
     const mensaje = errores[f.clave] || null
-    const cambiar = (texto: string) => escribir(f.clave, texto)
+    const cambiar = (texto: string) => escribir(f, texto)
     const campo = campoDe(f.clave)
     if (campo) {
       return (
@@ -369,6 +388,7 @@ export function RequisitosDialog({
           </DialogDescription>
         </DialogHeader>
         <form
+          ref={formulario}
           noValidate
           className="grid min-w-0 gap-4"
           onSubmit={(event) => {
@@ -377,7 +397,7 @@ export function RequisitosDialog({
           }}
         >
           {faltantes.map(fila)}
-          {faltantes.some((f) => !seLlenaAqui(f) || !conCampos) ? (
+          {!enLaFicha && faltantes.some((f) => !seLlenaAqui(f) || !conCampos) ? (
             <Link
               to={`/pipeline/${oportunidad.id}`}
               className="w-fit text-ui underline underline-offset-4"

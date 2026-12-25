@@ -22,6 +22,7 @@ import type { OportunidadKanban } from "@/types/oportunidad"
 export function OportunidadCard({
   oportunidad,
   etapas,
+  ocupada = false,
   onMover,
   estadoAlerta,
   mostrarEjecutivo,
@@ -30,6 +31,8 @@ export function OportunidadCard({
 }: {
   oportunidad: OportunidadKanban
   etapas: EtapaPipeline[]
+  /** Se está moviendo: hasta que termine no se arrastra, no se mueve otra vez ni se abre. */
+  ocupada?: boolean
   onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
   estadoAlerta?: EstadoAlerta
   /** Solo con «Todo el equipo»: un vendedor ve únicamente lo suyo. */
@@ -40,6 +43,7 @@ export function OportunidadCard({
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: oportunidad.id,
     data: { etapa: oportunidad.etapa, oportunidad },
+    disabled: ocupada,
   })
   const nombreLibre = oportunidadNombreLibre(oportunidad.nombre)
   const cerrada = oportunidad.etapa === "cierre_ganado" || oportunidad.etapa === "cierre_perdido"
@@ -49,13 +53,14 @@ export function OportunidadCard({
     <article
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform) }}
-      className={cn("surface-interactive relative p-3", isDragging && "z-10 opacity-70")}
+      aria-busy={ocupada || undefined}
+      className={cn("surface-interactive relative p-3", isDragging && "z-10 opacity-70", ocupada && "opacity-70")}
     >
       <div
-        className="cursor-grab space-y-1.5 active:cursor-grabbing"
+        className={cn("space-y-1.5", ocupada ? "cursor-progress select-none" : "cursor-grab active:cursor-grabbing")}
         {...listeners}
         {...attributes}
-        onClick={() => onAbrir(oportunidad.id)}
+        onClick={ocupada ? undefined : () => onAbrir(oportunidad.id)}
       >
         <div className="flex items-start justify-between gap-2 pr-6">
           <p className="line-clamp-2 break-words text-ui-medium">
@@ -92,6 +97,7 @@ export function OportunidadCard({
           id={oportunidad.id}
           etapaActual={oportunidad.etapa}
           etapas={etapas}
+          ocupada={ocupada}
           onMover={(etapa) => onMover(oportunidad.id, etapa, true)}
           trigger={
             <Button

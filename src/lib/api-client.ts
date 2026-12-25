@@ -105,6 +105,9 @@ export function apiBase(): string {
   throw new Error("Falta VITE_API_URL.")
 }
 
+/** Mensaje cuando el servidor no manda ninguno. */
+export const SIN_DETALLE = "No se pudo completar la petición."
+
 function leerDetail(body: unknown): string {
   if (body && typeof body === "object" && "detail" in body) {
     const detail = (body as { detail: unknown }).detail
@@ -124,7 +127,7 @@ function leerDetail(body: unknown): string {
       return detail.mensaje
     }
   }
-  return "No se pudo completar la petición."
+  return SIN_DETALLE
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {

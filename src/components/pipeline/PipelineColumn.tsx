@@ -19,6 +19,7 @@ export function PipelineColumn({
   etapa,
   items,
   etapas,
+  enCurso,
   onMover,
   ocultas = 0,
   alertasPorId,
@@ -31,6 +32,8 @@ export function PipelineColumn({
   items: OportunidadKanban[]
   /** Destinos de «Mover a…». */
   etapas: EtapaPipeline[]
+  /** Las que se están moviendo, por id. */
+  enCurso?: Record<string, EtapaPipelineCodigo>
   onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
   /** Cerradas fuera de la ventana reciente (solo Ganado y Perdido). */
   ocultas?: number
@@ -76,6 +79,7 @@ export function PipelineColumn({
             key={item.id}
             oportunidad={item}
             etapas={etapas}
+            ocupada={enCurso !== undefined && item.id in enCurso}
             onMover={onMover}
             estadoAlerta={alertasPorId?.get(item.id)}
             mostrarEjecutivo={mostrarEjecutivo}

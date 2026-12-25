@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -55,12 +55,30 @@ describe("mover hacia adelante", () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
-  it("si no se pudo consultar, no se mueve y se dice", async () => {
-    const s = servidor({ [REQ]: () => ({ status: 503, json: { detail: "Intenta de nuevo." } }), [PATCH]: movida })
+  it.each([500, 503, 422])("si la consulta falla (%i) mueve igual: el servidor vuelve a validar", async (status) => {
+    servidor({ [REQ]: () => ({ status, json: { detail: "Intenta de nuevo." } }), [PATCH]: movida })
     montarMover()
     await elegirEtapa("Demo")
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Intenta de nuevo."))
+    await waitFor(() => expect(onMovida).toHaveBeenCalled())
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it.each([401, 403])("si la consulta falla por permiso o sesión (%i), no se mueve y se dice", async (status) => {
+    const s = servidor({ [REQ]: () => ({ status, json: { detail: "No tienes acceso." } }), [PATCH]: movida })
+    montarMover()
+    await elegirEtapa("Demo")
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No tienes acceso."))
     expect(s.de("PATCH", "/oportunidades/o1")).toHaveLength(0)
+  })
+
+  it.each([
+    [{ detail: "Solo un supervisor puede hacer esto." }, "Solo un supervisor puede hacer esto."],
+    [{}, "No tienes acceso a esta oportunidad."],
+  ])("un 403 al mover muestra el texto del servidor, o uno claro (%j)", async (json, texto) => {
+    servidor({ [REQ]: requisitos([]), [PATCH]: () => ({ status: 403, json }) })
+    montarMover()
+    await elegirEtapa("Demo")
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(texto))
   })
 
   it.each([
@@ -173,6 +191,19 @@ describe("diálogo que avisa", () => {
     expect(s.de("POST", "/actividades")).toHaveLength(0)
   })
 
+  it("una fecha a medio escribir es un error: no avanza sin agendar", async () => {
+    const s = servidor({ [REQ]: requisitos([VALOR, ACTIVIDAD]), [PATCH]: movida })
+    montarMover()
+    await elegirEtapa("Demo")
+    await screen.findByRole("dialog")
+    escribir("Valor estimado", "900")
+    // jsdom no tiene fechas a medias: el navegador deja el valor vacío y marca `badInput`.
+    Object.defineProperty(screen.getByLabelText(/^Fecha y hora/), "validity", { value: { badInput: true } })
+    await pulsar("Guardar y avanzar")
+    expect(screen.getByLabelText(/^Fecha y hora/).getAttribute("aria-invalid")).toBe("true")
+    expect(s.de("PATCH", "/oportunidades/o1")).toHaveLength(0)
+  })
+
   it("una clave desconocida se muestra con el texto del servidor, sin romper", async () => {
     servidor({ [REQ]: requisitos([falta("contrato_firmado", "Contrato firmado", { tipo: "otro" })]), [PATCH]: movida })
     montarMover()
@@ -222,6 +253,14 @@ describe("diálogo que bloquea", () => {
     expect(d.getByText(/Envía una cotización/)).toBeTruthy()
     expect(d.getByRole("link", { name: "Abrir la ficha" }).getAttribute("href")).toBe("/pipeline/o1")
     expect(d.queryByRole("button", { name: "Guardar y avanzar" })).toBeNull()
+  })
+
+  it("en la propia ficha no ofrece abrirla", async () => {
+    servidor({ [REQ]: requisitos([bloquea(falta("reunion_realizada", "Reunión realizada"))]) })
+    montarMover({ ruta: "/pipeline/o1" })
+    await elegirEtapa("Demo")
+    await screen.findByText(/visita o una videollamada/)
+    expect(screen.queryByRole("link", { name: "Abrir la ficha" })).toBeNull()
   })
 
   it("supervisor o administrativo: «Avanzar de todos modos» exige un motivo", async () => {
@@ -325,6 +364,44 @@ describe("cuando mover falla", () => {
       "Quedó guardado: el correo. La oportunidad no se movió: Otra persona la movió.",
     )
     expect(onRecargar).toHaveBeenCalled()
+  })
+
+  it("un 422 con faltantes nuevos conserva y reenvía lo escrito, y pide el campo propio que no conocía", async () => {
+    let definiciones = 0
+    let intentos = 0
+    const s = servidor({
+      [REQ]: requisitos([VALOR]),
+      "GET /config/campos-oportunidad": () => {
+        definiciones += 1
+        return {
+          json: [{ id: "f", clave: "dolor", etiqueta: "Qué le duele", tipo: "texto", opciones: [], orden: 1, activo: true }],
+        }
+      },
+      [PATCH]: (cuerpo) => {
+        intentos += 1
+        return intentos === 1
+          ? {
+              status: 422,
+              json: { detail: { mensaje: "Falta completar.", faltantes: [bloquea(falta("campo:dolor", "Qué le duele"))] } },
+            }
+          : movida(cuerpo)
+      },
+    })
+    montarMover()
+    await elegirEtapa("Demo")
+    await screen.findByRole("dialog")
+    escribir("Valor estimado", "900")
+    await pulsar("Guardar y avanzar")
+    fireEvent.change(await screen.findByLabelText("Qué le duele"), { target: { value: "Pierde tiempo" } })
+    expect(definiciones).toBe(1)
+    expect(screen.getByLabelText(/^Valor estimado/)).toHaveProperty("value", "900")
+    await pulsar("Guardar y avanzar")
+    await waitFor(() => expect(onMovida).toHaveBeenCalled())
+    expect(s.de("PATCH", "/oportunidades/o1")[1].cuerpo).toEqual({
+      etapa: "demo",
+      valor_referencial: 900,
+      propiedades_custom: { dolor: "Pierde tiempo" },
+    })
   })
 
   it("al cancelar devuelve el foco a «Mover a…»", async () => {

@@ -5,7 +5,7 @@ import type { CambioEtapa } from "@/types/historial-etapas"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
 import { listPerfiles } from "@/lib/api/perfiles"
-import { ApiError, apiFetch } from "@/lib/api-client"
+import { ApiError, apiFetch, SIN_DETALLE } from "@/lib/api-client"
 import { puedeVerEquipo, scopeEfectivo } from "@/lib/pipeline-acceso"
 import type { EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type {
@@ -35,8 +35,8 @@ export class OportunidadNotFoundError extends Error {
 }
 
 export class OportunidadFueraDeAlcanceError extends Error {
-  constructor() {
-    super("oportunidad fuera de alcance")
+  constructor(mensaje = "No tienes acceso a esta oportunidad.") {
+    super(mensaje)
     this.name = "OportunidadFueraDeAlcanceError"
   }
 }
@@ -72,7 +72,7 @@ function mapearError(error: unknown): never {
     throw new OportunidadNotFoundError()
   }
   if (error instanceof ApiError && error.status === 403) {
-    throw new OportunidadFueraDeAlcanceError()
+    throw new OportunidadFueraDeAlcanceError(error.message === SIN_DETALLE ? undefined : error.message)
   }
   throw error
 }

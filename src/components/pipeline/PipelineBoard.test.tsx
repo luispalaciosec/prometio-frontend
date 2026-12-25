@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -40,14 +40,16 @@ const oportunidad = (id: string, codigo: string) =>
   }) as unknown as OportunidadKanban
 
 const onMover = vi.fn()
+const onAbrir = vi.fn()
 
-function montar(etapas: EtapaPipeline[], items: OportunidadKanban[]) {
+function montar(etapas: EtapaPipeline[], items: OportunidadKanban[], enCurso?: Record<string, string>) {
   render(
     <PipelineBoard
       etapas={etapas}
       items={items}
       onMover={onMover}
-      onAbrir={vi.fn()}
+      enCurso={enCurso}
+      onAbrir={onAbrir}
       mostrarEjecutivo={false}
       onVerCerradas={vi.fn()}
     />,
@@ -76,6 +78,14 @@ describe("PipelineBoard con etapas de la empresa", () => {
       ["o1", "demo_hecha"],
       ["o1", "cierre_perdido"],
     ])
+  })
+
+  it("intentar arrastrar la que se está moviendo no abre su ficha", () => {
+    montar(propias, [oportunidad("o1", "detectado"), oportunidad("o2", "detectado")], { o1: "detectado" })
+    fireEvent.click(screen.getByText("Deal o1"))
+    expect(onAbrir).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText("Deal o2"))
+    expect(onAbrir).toHaveBeenCalledWith("o2")
   })
 
   it("no mueve a un destino que no está entre las etapas recibidas", () => {
