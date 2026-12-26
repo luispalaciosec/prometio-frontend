@@ -93,6 +93,9 @@ const DATO_CADUCO = "Un dato elegido ya no existe o está desactivado: quítalo 
 
 type Borradores = Record<string, BorradorEtapa>
 
+/** De los dos cierres solo Ganado lleva meta semanal (ventas), y solo si el servidor la manda. */
+const conMetaDeVentas = (etapa: EtapaPipeline) => etapa.codigo === "cierre_ganado" && etapa.meta_semanal !== undefined
+
 const mensaje = (error: unknown, otro: string) => (error instanceof Error ? error.message : otro)
 
 /** Las reglas y automatismos llegaron juntos (migración 0114): si el servidor no los manda, no se ofrecen. */
@@ -838,27 +841,51 @@ export function EtapasConfigPage() {
                     Cómo termina una venta
                   </h2>
                   <p className="mt-1 text-kicker">
-                    Toda venta termina de una de estas dos formas. Solo puedes cambiar cómo se llaman.
+                    Toda venta termina de una de estas dos formas.{" "}
+                    {cierres.some(conMetaDeVentas)
+                      ? "Puedes cambiar cómo se llaman y ponerle meta a las ganadas."
+                      : "Solo puedes cambiar cómo se llaman."}
                   </p>
                 </div>
                 <div className="grid gap-4 surface-card p-4 sm:grid-cols-2 sm:p-5">
                   {cierres.map((etapa) => (
-                    <CampoConError
-                      key={etapa.id}
-                      id={idCampo(etapa.id, "nombre")}
-                      etiqueta={etapa.codigo === "cierre_ganado" ? "Cuando la venta se gana" : "Cuando la venta se pierde"}
-                      error={errores[etapa.id]?.nombre}
-                    >
-                      {(atributos) => (
-                        <Input
-                          {...atributos}
-                          className="h-9"
-                          autoComplete="off"
-                          value={textoCampo(etapa, borradores[etapa.id], "nombre")}
-                          onChange={(event) => cambiar(etapa, { nombre: event.target.value })}
-                        />
-                      )}
-                    </CampoConError>
+                    <div key={etapa.id} className="flex min-w-0 flex-col gap-4">
+                      <CampoConError
+                        id={idCampo(etapa.id, "nombre")}
+                        etiqueta={etapa.codigo === "cierre_ganado" ? "Cuando la venta se gana" : "Cuando la venta se pierde"}
+                        error={errores[etapa.id]?.nombre}
+                      >
+                        {(atributos) => (
+                          <Input
+                            {...atributos}
+                            className="h-9"
+                            autoComplete="off"
+                            value={textoCampo(etapa, borradores[etapa.id], "nombre")}
+                            onChange={(event) => cambiar(etapa, { nombre: event.target.value })}
+                          />
+                        )}
+                      </CampoConError>
+                      {conMetaDeVentas(etapa) ? (
+                        <CampoConError
+                          id={idCampo(etapa.id, "meta_semanal")}
+                          etiqueta="Meta por semana"
+                          ayuda="Cuántas ventas quieres ganar cada semana"
+                          error={errores[etapa.id]?.meta_semanal}
+                        >
+                          {(atributos) => (
+                            <Input
+                              {...atributos}
+                              className="h-9"
+                              inputMode="numeric"
+                              autoComplete="off"
+                              placeholder="Sin meta"
+                              value={textoCampo(etapa, borradores[etapa.id], "meta_semanal")}
+                              onChange={(event) => cambiar(etapa, { meta_semanal: event.target.value })}
+                            />
+                          )}
+                        </CampoConError>
+                      ) : null}
+                    </div>
                   ))}
                 </div>
               </section>

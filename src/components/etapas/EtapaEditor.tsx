@@ -56,8 +56,12 @@ export function EtapaEditor({
   pie?: ReactNode
 }) {
   const reglas = conReglas && !esCierre(etapa.codigo)
+  // Un servidor anterior a las metas no manda estas claves: no se ofrecen.
+  const conConversion = !esCierre(etapa.codigo) && etapa.conversion_esperada_pct !== undefined
+  const conMeta = !esCierre(etapa.codigo) && etapa.meta_semanal !== undefined
+  const conMetas = conConversion || conMeta
 
-  function campo(nombre: CampoTexto, etiqueta: string, extra: { ayuda?: string; ejemplo?: string; largo?: boolean } = {}) {
+  function campo(nombre: CampoTexto, etiqueta: string, extra: { ayuda?: string; ejemplo?: string; largo?: boolean; teclado?: "numeric" | "decimal" } = {}) {
     return (
       <CampoConError
         id={idCampo(etapa.id, nombre)}
@@ -70,6 +74,7 @@ export function EtapaEditor({
             ...atributos,
             value: textoCampo(etapa, borrador, nombre),
             placeholder: extra.ejemplo,
+            inputMode: extra.teclado,
             onChange: (event: { target: { value: string } }) => onCambiar({ [nombre]: event.target.value }),
           }
           return extra.largo ? <Textarea rows={2} {...props} /> : <Input className="h-9" autoComplete="off" {...props} />
@@ -133,8 +138,25 @@ export function EtapaEditor({
           />
         </Grupo>
       ) : null}
-      <Grupo titulo="Mide" detalle="Qué tan cerca está de ganarse.">
+      <Grupo
+        titulo="Mide"
+        detalle={conMetas ? "Qué tan cerca está de ganarse y qué esperas de ella." : "Qué tan cerca está de ganarse."}
+      >
         {numero("probabilidad_cierre_default_pct", "Probabilidad de cierre (%)", "Se aplica al entrar a la etapa.")}
+        {conConversion
+          ? campo("conversion_esperada_pct", "Cuántas deberían pasar a la siguiente (%)", {
+              ayuda: "Para compararla con las que sí pasan.",
+              ejemplo: "Sin meta",
+              teclado: "decimal",
+            })
+          : null}
+        {conMeta
+          ? campo("meta_semanal", "Meta por semana", {
+              ayuda: "Cuántas oportunidades quieres que entren cada semana",
+              ejemplo: "Sin meta",
+              teclado: "numeric",
+            })
+          : null}
       </Grupo>
       {pie ? <div className="border-t border-border py-4">{pie}</div> : null}
     </div>

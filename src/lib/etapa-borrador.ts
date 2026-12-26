@@ -1,5 +1,5 @@
 import type { EtapaPipelineCambios } from "@/lib/config-api"
-import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
+import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import type { TipoActividad } from "@/types/actividad"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { NivelRequisito } from "@/types/requisitos"
@@ -14,6 +14,8 @@ export type BorradorEtapa = {
   umbral_alerta_horas?: string
   max_dias_en_etapa?: string
   probabilidad_cierre_default_pct?: string
+  conversion_esperada_pct?: string
+  meta_semanal?: string
   exige_proxima_actividad?: boolean
   nivel_datos?: NivelRequisito
   datos_obligatorios?: string[]
@@ -52,6 +54,8 @@ export const CAMPOS_ETAPA: CampoEtapa[] = [
   "tarea_texto",
   "pasar_a_perfil_id",
   "probabilidad_cierre_default_pct",
+  "conversion_esperada_pct",
+  "meta_semanal",
 ]
 
 /** Lo que solo se ve con la tarea encendida, y ella misma. */
@@ -64,8 +68,14 @@ export const idBoton = (etapaId: string, cual: "abrir" | "quitar" | -1 | 1) => `
 /** Los botones quedan enfocables mientras no se pueden usar, para no perder el foco del teclado. */
 export const INACTIVO = "aria-disabled:cursor-default aria-disabled:opacity-50"
 
+/** Un número, con el decimal de la empresa y de forma que `leerNumero` lo lea igual. */
 export function textoGuardado(etapa: EtapaPipeline, campo: CampoTexto): string {
-  return String(etapa[campo] ?? "")
+  const valor = etapa[campo]
+  if (typeof valor !== "number") {
+    return String(valor ?? "")
+  }
+  const texto = textoEditableMonto(valor)
+  return leerMonto(texto).ambiguo ? `${texto}0` : texto // 33,333 podría ser miles; 33,3330 no
 }
 
 export function textoCampo(etapa: EtapaPipeline, borrador: BorradorEtapa | undefined, campo: CampoTexto): string {
@@ -201,6 +211,26 @@ export function revisarBorrador(
       errores.probabilidad_cierre_default_pct = error
     } else if (valor !== etapa.probabilidad_cierre_default_pct) {
       cambios.probabilidad_cierre_default_pct = valor!
+    }
+  }
+  if (borrador.conversion_esperada_pct !== undefined) {
+    const valor = leerNumero(borrador.conversion_esperada_pct)
+    if (valor !== (etapa.conversion_esperada_pct ?? null)) {
+      if (valor != null && !(valor > 0 && valor <= 100 && Number(valor.toFixed(2)) === valor)) {
+        // Como en la probabilidad: ante «1.000» no se sugiere 1000, que tampoco vale.
+        errores.conversion_esperada_pct =
+          "Escribe un número mayor que 0 y hasta 100, con dos decimales como máximo, o déjalo vacío."
+      } else {
+        cambios.conversion_esperada_pct = valor
+      }
+    }
+  }
+  if (borrador.meta_semanal !== undefined) {
+    const meta = leerNumero(borrador.meta_semanal)
+    if (meta != null && !(Number.isInteger(meta) && meta >= 1 && meta <= 9999)) {
+      errores.meta_semanal = errorDeNumero(borrador.meta_semanal, "Escribe un número entero de 1 a 9999, o déjalo vacío.")
+    } else if (meta !== (etapa.meta_semanal ?? null)) {
+      cambios.meta_semanal = meta
     }
   }
   return { cambios, errores }

@@ -11,6 +11,7 @@ export function KpiCard({
   icon,
   tone,
   density = "default",
+  children,
 }: {
   title: string
   value: ReactNode
@@ -19,6 +20,8 @@ export function KpiCard({
   tone: string
   /** TV / kiosko: más compacto para columnas estrechas. */
   density?: "default" | "tv"
+  /** Más líneas bajo la pista (meta, comparación). */
+  children?: ReactNode
 }) {
   const tv = density === "tv"
   // Cuántos caracteres tiene el valor (si es texto o número): el CSS lo usa para que quepa en la tarjeta.
@@ -42,6 +45,7 @@ export function KpiCard({
           {hint ? (
             <p className={cn("mt-1", tv ? "line-clamp-2 text-micro" : "text-kicker")}>{hint}</p>
           ) : null}
+          {children}
         </div>
       </div>
     </div>

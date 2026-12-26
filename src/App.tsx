@@ -48,6 +48,7 @@ import { ContactosPage } from "@/pages/ContactosPage"
 import { CotizacionPage } from "@/pages/CotizacionPage"
 import { CotizacionesPage } from "@/pages/CotizacionesPage"
 import { DashboardPage } from "@/pages/DashboardPage"
+import { EmbudoPage } from "@/pages/EmbudoPage"
 import { EmpresaPage } from "@/pages/EmpresaPage"
 import { EmpresasPage } from "@/pages/EmpresasPage"
 import { EtapasConfigPage } from "@/pages/EtapasConfigPage"
@@ -280,6 +281,14 @@ export function AppRoutes() {
           element={
             <VentasRoute>
               <DashboardPage />
+            </VentasRoute>
+          }
+        />
+        <Route
+          path="/embudo"
+          element={
+            <VentasRoute>
+              <EmbudoPage />
             </VentasRoute>
           }
         />
