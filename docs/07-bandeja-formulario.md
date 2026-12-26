@@ -4,7 +4,7 @@
 
 Son las dos puertas de entrada de leads que no pasan por un vendedor: lo que escribe alguien por un
 canal de mensajería (Bandeja) y lo que llena alguien en una landing (formulario web). Las dos terminan
-en el mismo lugar: un **contacto**, y si hay empresa, una **oportunidad en la primera etapa abierta,
+en el mismo lugar: un **contacto**, y si hay empresa (o se vende a personas), una **oportunidad en la primera etapa abierta,
 asignada automáticamente**. Pero llegan ahí por caminos distintos, y la diferencia es a propósito:
 
 | | Bandeja | Formulario web |
@@ -65,8 +65,9 @@ El diálogo ofrece dos caminos:
 
 **Empresa (opcional).** Si se elige una empresa, además se crea una oportunidad en la primera etapa abierta,
 asignada automáticamente a un vendedor (ver [Asignación automática](#asignacion-automatica)). Sin
-empresa no se puede crear oportunidad, porque toda oportunidad necesita empresa; el contacto queda
-creado igual.
+empresa solo queda el contacto, salvo que esté encendido «También vendemos a personas» (Configuración → Parámetros
+generales): entonces se usa la oportunidad abierta que ya tenga el contacto o se crea una, con la empresa del
+contacto si tiene o a su nombre. Si no hay a quién asignarla, queda solo el contacto.
 
 Una conversación ya convertida no se puede convertir de nuevo (409). La conversión deja un evento
 `lead_convertido` en el [Timeline](./10-agenda.md#timeline).
@@ -181,8 +182,8 @@ flowchart TD
   D -- inválido --> V[422]
   D -- ok --> E[Validar campos]
   E --> F[Crear contacto<br/>fuente = formulario_web]
-  F --> G{Trae empresa?}
-  G -- sí --> H[Buscar o crear empresa por nombre<br/>+ oportunidad en la primera etapa abierta<br/>+ asignación automática]
+  F --> G{Trae empresa o<br/>se vende a personas?}
+  G -- sí --> H[Buscar o crear empresa por nombre, si la trae<br/>+ oportunidad en la primera etapa abierta<br/>+ asignación automática]
   G -- no --> I[Solo contacto]
   H --> J[En segundo plano]
   I --> J
@@ -194,6 +195,8 @@ flowchart TD
 En orden real del código, el límite de tasa se evalúa antes que el honeypot (es una dependencia del
 endpoint).
 
+- **Sin empresa:** con «También vendemos a personas» encendido, también se crea la oportunidad, a nombre de la
+  persona, si no tiene ya una abierta.
 - **Empresa:** se busca por nombre exacto sin distinguir mayúsculas; si no existe, se crea. Si la
   asignación falla (por ejemplo, sin vendedores activos), el contacto queda creado y el visitante ve
   éxito igual.

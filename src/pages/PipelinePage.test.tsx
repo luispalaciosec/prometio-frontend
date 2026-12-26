@@ -192,3 +192,23 @@ describe("PipelinePage: reasignar", () => {
     expect(vi.mocked(listOportunidades).mock.lastCall![0].scope).toBe("mio")
   })
 })
+
+describe("PipelinePage: buscar con ventas a personas", () => {
+  beforeEach(comoAdmin)
+  const buscar = (texto: string) => fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: texto } })
+
+  it("no falla sin empresa ni nombre, y encuentra por la persona y por la empresa", async () => {
+    vi.mocked(listOportunidades).mockResolvedValueOnce([
+      { ...oportunidad("o1", "Ana Ruiz", "p-ana", "Ana Vendedora"), empresa_id: null, empresa: null },
+      oportunidad("o2", "Beto Paz", "p-beto", "Beto Vendedor"),
+    ])
+    montar("/pipeline")
+    await screen.findByText("Ana Ruiz")
+    buscar("empresa o2")
+    expect(screen.getByText("Beto Paz")).toBeTruthy()
+    expect(screen.queryByText("Ana Ruiz")).toBeNull()
+    buscar("ruiz")
+    expect(screen.getByText("Ana Ruiz")).toBeTruthy()
+    expect(screen.queryByText("Beto Paz")).toBeNull()
+  })
+})

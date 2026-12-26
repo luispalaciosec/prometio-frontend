@@ -11,6 +11,7 @@ function vacio(value: string | null | undefined): string | null {
 }
 
 function serializarAlta(input: ContactoCreate): ContactoCreate {
+  const identificacion = vacio(input.identificacion_fiscal)
   return {
     nombre_completo: input.nombre_completo.trim(),
     email_trabajo: vacio(input.email_trabajo),
@@ -25,6 +26,8 @@ function serializarAlta(input: ContactoCreate): ContactoCreate {
     etapa_ciclo_vida: input.etapa_ciclo_vida ?? "contacto",
     elegible_marketing: input.elegible_marketing ?? true,
     fuente: input.fuente ?? "manual",
+    // Solo si se escribió: un servidor anterior rechaza la clave.
+    ...(identificacion ? { identificacion_fiscal: identificacion } : {}),
   }
 }
 
@@ -91,6 +94,9 @@ export function updateContacto(id: string, input: ContactoUpdate): Promise<Conta
   }
   if (input.cargo !== undefined) {
     body.cargo = vacio(input.cargo)
+  }
+  if (input.identificacion_fiscal !== undefined) {
+    body.identificacion_fiscal = vacio(input.identificacion_fiscal)
   }
   if (input.etapa_ciclo_vida !== undefined) {
     body.etapa_ciclo_vida = input.etapa_ciclo_vida

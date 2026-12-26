@@ -15,7 +15,9 @@ export type Alerta = {
   etapa: EtapaPipelineCodigo
   ejecutivo_id: string
   contacto_id: string
-  empresa_id: string
+  empresa_id: string | null
+  /** La empresa o, si no hay, la persona. Un servidor anterior no lo trae. */
+  cliente_nombre?: string | null
   fecha_ultima_actividad: string
   horas_transcurridas: number
   umbral_alerta_horas: number | null

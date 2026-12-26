@@ -9,6 +9,7 @@ import { reiniciarModulos } from "@/lib/modulos-store"
 import { reiniciarPilares } from "@/lib/pilares-store"
 import { reiniciarRegional } from "@/lib/regional-store"
 import { reiniciarUsaPilares } from "@/lib/usa-pilares-store"
+import { reiniciarVendeAPersonas } from "@/lib/vende-a-personas-store"
 import { useOrgStore } from "@/store/org-store"
 import type { Perfil } from "@/types/perfil"
 
@@ -32,6 +33,7 @@ export function limpiarSesion() {
   clearOrganizationTheme()
   sentryUsuario(null)
   reiniciarUsaPilares()
+  reiniciarVendeAPersonas()
   reiniciarPilares()
   reiniciarModulos()
   reiniciarRegional()

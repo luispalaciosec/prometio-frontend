@@ -2,8 +2,9 @@
 
 > Revisado contra el código el 13/10/2026.
 
-Una **oportunidad** es un negocio posible con una empresa: un contacto, una empresa, un ejecutivo responsable y un
-valor. El pipeline es el tablero donde viven todas las oportunidades activas, ordenadas en las etapas de la empresa.
+Una **oportunidad** es un negocio posible con una empresa o, si la empresa lo activa, con una persona: un contacto,
+una empresa (opcional en ese caso), un ejecutivo responsable y un valor. El pipeline es el tablero donde viven todas
+las oportunidades activas, ordenadas en las etapas de la empresa.
 
 Esta página explica cómo se mueve una oportunidad, de dónde sale cada número de la tarjeta (valor, probabilidad,
 lead score, alerta) y quién puede hacer qué.
@@ -23,12 +24,18 @@ lead score, alerta) y quién puede hacer qué.
 | `fecha_ultima_actividad` | Último contacto real | El sistema, al reportar una actividad |
 | `activo` | Si cuenta o no | Supervisor o admin (Desactivar / Reactivar) |
 
+**Ventas a personas.** Con «También vendemos a personas» encendido (Configuración → Parámetros generales, apagado por
+defecto), la empresa es opcional al crear y al editar, y se puede quitar. Sin empresa, `empresa_id` es `null` y el
+cliente es el contacto: su nombre sale una sola vez en la tarjeta, la lista y la ficha. Si después se le agrega una
+empresa, todo vuelve a mostrar la empresa. Apagar el interruptor no toca las que ya existen sin empresa: se editan y se
+mueven igual; solo deja de permitir crear nuevas o quitarle la empresa a otra.
+
 El alta es liviana a propósito: nombre, contacto, empresa, valor estimado e interés comercial. No pide servicios ni
 costos. El servicio concreto se elige al cotizar (ver [Cotizaciones](./03-cotizaciones.md)).
 
 Además del alta manual, una oportunidad nace sola en estos casos, siempre en la primera etapa abierta:
 
-- Al convertir una conversación de la Bandeja en contacto, si se indica la empresa (ver
+- Al convertir una conversación de la Bandeja en contacto, si se indica la empresa o se vende a personas (ver
   [Bandeja y formulario web](./07-bandeja-formulario.md)).
 - Desde el formulario web y desde la prospección en LinkedIn (ver
   [Prospección en LinkedIn](./08-prospeccion-linkedin.md)).
@@ -75,7 +82,7 @@ columna. En móvil y en pantallas angostas el tablero hace scroll horizontal; ta
 la preferencia queda guardada en el navegador.
 
 **Qué muestra.** Cada columna lleva la cantidad de oportunidades y la suma de su valor (cotizado o, si no hay,
-estimado). Cada tarjeta muestra el nombre de la oportunidad, el contacto, la empresa, el lead score, los días sin
+estimado). Cada tarjeta muestra el nombre de la oportunidad, el contacto, la empresa (si tiene), el lead score, los días sin
 actividad con su alerta y el valor si lo tiene; el ejecutivo aparece solo al ver «Todo el equipo». Abrir y reasignar
 están en el menú «⋯» de la tarjeta.
 
@@ -175,10 +182,10 @@ la pantalla de la oportunidad muestra el desglose por componente.
 | Seguimiento | 25 | Actividades reportadas sobre la oportunidad: 0 = 0, 1-2 = 10, 3-5 = 20, 6 o más = 25 |
 | Primera respuesta | 20 | Solo si el contacto entró por la Bandeja: minutos entre el primer mensaje entrante y la primera respuesta. Menos de 15 min = 20, menos de 1 h = 15, menos de 4 h = 8, más = 3 |
 | Tamaño del deal | 15 | Valor cotizado (o el estimado si no hay): sin valor = 0, menos de 500 = 5, menos de 2.000 = 10, más = 15 |
-| Fit de empresa | 5 | Tamaño estimado de la empresa (del enriquecimiento): 10 personas o más = 5, menos = 2, sin dato = 0 |
+| Fit de empresa | 5 | Tamaño estimado de la empresa (del enriquecimiento): 10 personas o más = 5, menos = 2, sin dato = 0. En una venta a una persona no aplica |
 
-El score final es `puntos obtenidos / peso aplicable × 100`, redondeado. El peso aplicable es 80, o 100 si aplica
-primera respuesta.
+El score final es `puntos obtenidos / peso aplicable × 100`, redondeado. El peso aplicable es 100
+menos el de los componentes que no aplican: primera respuesta (20) sin Bandeja y fit de empresa (5) sin empresa.
 
 **Por qué el peso aplicable cambia.** Un lead que nunca pasó por la Bandeja no tiene "primera respuesta" que medir.
 Contarlo como cero lo castigaría por un dato que no pudo tener. Por eso ese componente se saca del denominador.

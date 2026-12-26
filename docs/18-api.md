@@ -85,10 +85,10 @@ que cuelga de ellas); el filtro se aplica dentro del handler. Ver [Roles y permi
 
 | Método | Ruta | Quién | Para qué |
 |---|---|---|---|
-| POST | `/oportunidades` | Ventas | Crear. Nace en la primera etapa abierta con el creador como ejecutivo; enriquece la empresa en segundo plano |
+| POST | `/oportunidades` | Ventas | Crear. Nace en la primera etapa abierta con el creador como ejecutivo; enriquece la empresa en segundo plano. `empresa_id` puede ser `null` si `vende_a_personas` está encendido; si no, 422 |
 | GET | `/oportunidades` | Ventas | Listar (vendedor: solo las suyas). Incluye lead score |
 | GET | `/oportunidades/{id}` | Ventas | Detalle |
-| PATCH | `/oportunidades/{id}` | Ventas | Editar, mover de etapa, cerrar, ajustar `probabilidad_cierre` (0–100; `null` explícito da 422) |
+| PATCH | `/oportunidades/{id}` | Ventas | Editar, mover de etapa, cerrar, ajustar `probabilidad_cierre` (0–100; `null` explícito da 422). `empresa_id: null` quita la empresa, con la misma condición |
 | POST | `/oportunidades/{id}/reasignar` | Sup/Admin | Cambiar el ejecutivo |
 | POST | `/oportunidades/{id}/desactivar` | Sup/Admin | Baja lógica |
 | POST | `/oportunidades/{id}/reactivar` | Sup/Admin | Revertir la baja |
@@ -97,7 +97,7 @@ que cuelga de ellas); el filtro se aplica dentro del handler. Ver [Roles y permi
 
 | Método | Ruta | Quién | Para qué |
 |---|---|---|---|
-| GET | `/alertas` | Ventas | Oportunidades que superaron el umbral de su etapa (y las que escalan al supervisor), calculadas al vuelo |
+| GET | `/alertas` | Ventas | Oportunidades que superaron el umbral de su etapa (y las que escalan al supervisor), calculadas al vuelo. `cliente_nombre` es la empresa o, si no hay (`empresa_id` null), la persona |
 | GET | `/timeline` | Ventas | Eventos comerciales. Filtros: `entidad_id`, `perfil_id`, `tipo_evento`, `limit` (hasta 200) |
 
 ### Exportación
@@ -252,7 +252,7 @@ Ver [Documento de alcance](./04-documento-alcance.md).
 | POST | `/contactos` | Usuario | Crear |
 | GET | `/contactos` | Usuario | Listar y buscar |
 | GET | `/contactos/{id}` | Usuario | Detalle |
-| PATCH | `/contactos/{id}` | Usuario | Editar |
+| PATCH | `/contactos/{id}` | Usuario | Editar. `identificacion_fiscal`: hasta 40 caracteres, vacío la borra; 409 sin la migración 0116 |
 | POST | `/contactos/{id}/enriquecer` | Ventas | Enriquecer con datos públicos (Apify) |
 | POST | `/contactos/{id}/desactivar` | Admin | Baja lógica |
 | POST | `/contactos/{id}/reactivar` | Admin | Revertir |
@@ -301,7 +301,7 @@ Ver [Documento de alcance](./04-documento-alcance.md).
 | POST | `/conversaciones/{id}/reasignar` | Usuario (admin o supervisor) | Reasignar |
 | POST | `/conversaciones/{id}/cerrar` | Usuario | Cerrar |
 | POST | `/conversaciones/{id}/reabrir` | Usuario | Reabrir |
-| POST | `/conversaciones/{id}/convertir` | Usuario | Convertir a contacto (acción explícita, nunca automática) |
+| POST | `/conversaciones/{id}/convertir` | Usuario | Convertir a contacto (acción explícita, nunca automática). Sin empresa crea o reutiliza la oportunidad si `vende_a_personas` está encendido |
 
 ### Formulario web (widget)
 

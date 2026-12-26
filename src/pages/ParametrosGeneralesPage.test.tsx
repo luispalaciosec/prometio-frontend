@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
+import { leerVendeAPersonas, reiniciarVendeAPersonas } from "@/lib/vende-a-personas-store"
 import { ParametrosGeneralesPage } from "@/pages/ParametrosGeneralesPage"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 
@@ -133,5 +134,44 @@ describe("ParametrosGeneralesPage: dónde se definen los pilares", () => {
     await montar(fila({ usa_pilares: true }))
     fireEvent.click(screen.getByRole("checkbox", { name: /Usar pilares/ }))
     expect(screen.queryByRole("link", { name: "Servicios → Categorías" })).toBeNull()
+  })
+})
+
+describe("ParametrosGeneralesPage: «También vendemos a personas»", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    reiniciarVendeAPersonas()
+  })
+  const casilla = () => screen.getByRole("checkbox", { name: /^También vendemos a personas/ })
+  const AYUDA = "Podrás crear oportunidades solo con el contacto, sin una empresa."
+  const AL_APAGAR = "Las que ya existen sin empresa siguen funcionando."
+
+  it("apagada: explica qué permite; al guardarla, las demás pantallas se enteran", async () => {
+    await montar()
+    expect(casilla().getAttribute("aria-checked")).toBe("false")
+    expect(screen.getByText(AYUDA)).toBeTruthy()
+    fireEvent.click(casilla())
+    vi.mocked(updateParametrosGenerales).mockResolvedValue(fila({ vende_a_personas: true }))
+    guardar()
+    await waitFor(() => expect(leerVendeAPersonas()).toBe(true))
+    expect(updateParametrosGenerales).toHaveBeenCalledWith({ vende_a_personas: true })
+  })
+
+  it("al apagarla dice qué pasa con las que ya existen", async () => {
+    await montar(fila({ vende_a_personas: true }))
+    expect(screen.queryByText(AL_APAGAR)).toBeNull()
+    fireEvent.click(casilla())
+    expect(screen.getByText(AL_APAGAR)).toBeTruthy()
+    guardar()
+    await waitFor(() => expect(updateParametrosGenerales).toHaveBeenCalledWith({ vende_a_personas: false }))
+  })
+
+  it("sin la migración muestra el mensaje del servidor y sigue apagada para los demás", async () => {
+    await montar()
+    vi.mocked(updateParametrosGenerales).mockRejectedValue(new Error("Falta aplicar la migración 0116."))
+    fireEvent.click(casilla())
+    guardar()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Falta aplicar la migración 0116."))
+    expect(leerVendeAPersonas()).toBe(false)
   })
 })

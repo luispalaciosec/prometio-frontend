@@ -17,7 +17,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { IdentificacionCampo } from "@/components/contactos/IdentificacionCampo"
 import { useRegional } from "@/hooks/use-regional"
+import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { etiquetaProvincia } from "@/lib/asignacion-leads"
 import {
   ETAPAS_CICLO_VIDA,
@@ -37,6 +39,7 @@ const VACIO: ContactoCreate = {
   linkedin_url: "",
   fecha_nacimiento: "",
   cargo: "",
+  identificacion_fiscal: "",
   etapa_ciclo_vida: "contacto",
 }
 
@@ -54,6 +57,7 @@ export function ContactoAltaDialog({
   onCancel: () => void
 }) {
   const regional = useRegional()
+  const vendeAPersonas = useVendeAPersonas()
   const [draft, setDraft] = useState<ContactoCreate>(VACIO)
 
   useEffect(() => {
@@ -75,7 +79,7 @@ export function ContactoAltaDialog({
         }
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Nuevo contacto</DialogTitle>
         </DialogHeader>
@@ -111,6 +115,13 @@ export function ContactoAltaDialog({
               }
             />
           </div>
+          {vendeAPersonas ? (
+            <IdentificacionCampo
+              id="ct-identificacion"
+              value={draft.identificacion_fiscal ?? ""}
+              onChange={(identificacion_fiscal) => setDraft((prev) => ({ ...prev, identificacion_fiscal }))}
+            />
+          ) : null}
           <div className="flex flex-col gap-2">
             <Label htmlFor="ct-empresa">Empresa</Label>
             <Select

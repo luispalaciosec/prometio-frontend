@@ -310,7 +310,7 @@ export function PipelinePage() {
         busqueda,
         row.nombre,
         row.contacto.nombre_completo,
-        row.empresa.nombre,
+        row.empresa?.nombre,
       )
     })
   }, [items, etapaId, ejecutivoId, sinContrato, busqueda])

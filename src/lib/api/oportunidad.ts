@@ -106,10 +106,9 @@ function toKanban(item: Oportunidad, perfil: Perfil): OportunidadKanban {
       id: row.contacto_id,
       nombre_completo: nombresContacto.get(row.contacto_id) ?? "Contacto",
     },
-    empresa: {
-      id: row.empresa_id,
-      nombre: nombresEmpresa.get(row.empresa_id) ?? "Empresa",
-    },
+    empresa: row.empresa_id
+      ? { id: row.empresa_id, nombre: nombresEmpresa.get(row.empresa_id) ?? "Empresa" }
+      : null,
     ejecutivo: {
       id: row.ejecutivo_id,
       nombre_completo:
@@ -124,7 +123,10 @@ export function etiquetaContacto(id: string): string {
   return nombresContacto.get(id) ?? id
 }
 
-export function etiquetaEmpresa(id: string): string {
+export function etiquetaEmpresa(id: string | null): string {
+  if (!id) {
+    return "—"
+  }
   return nombresEmpresa.get(id) ?? id
 }
 

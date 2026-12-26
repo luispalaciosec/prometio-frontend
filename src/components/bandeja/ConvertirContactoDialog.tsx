@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { listContactos, listEmpresasParaContacto } from "@/lib/api/contacto"
 import type { Contacto } from "@/types/contacto"
 import type { Conversacion, ConvertirConversacionInput } from "@/types/conversacion"
@@ -47,6 +48,7 @@ export function ConvertirContactoDialog({
   onSubmit: (body: ConvertirConversacionInput) => void
   onCancel: () => void
 }) {
+  const vendeAPersonas = useVendeAPersonas()
   // El estado nace de la conversación: el padre remonta el diálogo (key) en cada apertura.
   const [camino, setCamino] = useState<Camino>("nuevo")
   const [nombre, setNombre] = useState(conversacion?.remitente_nombre ?? "")
@@ -160,8 +162,9 @@ export function ConvertirContactoDialog({
             </SelectContent>
           </Select>
           <p className="text-kicker">
-            Opcional. Si la eliges, se crea una oportunidad en la primera etapa de tu proceso y se
-            asigna sola al ejecutivo.
+            {vendeAPersonas
+              ? "Opcional. Con o sin empresa, se crea una oportunidad en la primera etapa de tu proceso y se asigna sola al ejecutivo. Si no la eliges y el contacto ya tiene una oportunidad abierta, se usa esa."
+              : "Opcional. Si la eliges, se crea una oportunidad en la primera etapa de tu proceso y se asigna sola al ejecutivo."}
           </p>
         </div>
         <RadioGroup

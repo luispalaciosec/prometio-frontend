@@ -4,9 +4,11 @@ import { toast } from "sonner"
 
 import { useModulo } from "@/hooks/use-modulos"
 import { useRegional } from "@/hooks/use-regional"
+import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { etiquetaProvincia } from "@/lib/asignacion-leads"
 import { ContactoRecorrido } from "@/components/contactos/ContactoRecorrido"
 import { EliminarDatosContacto } from "@/components/contactos/EliminarDatosContacto"
+import { IdentificacionCampo } from "@/components/contactos/IdentificacionCampo"
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
 import { DetailSkeleton } from "@/components/skeleton"
 import { EntityAvatar } from "@/components/entity-avatar"
@@ -47,6 +49,7 @@ export function ContactoPage() {
   const perfil = useAuthStore((state) => state.perfil)
   const conLinkedin = useModulo("linkedin")
   const regional = useRegional()
+  const vendeAPersonas = useVendeAPersonas()
   const esAdmin = perfil?.equipo === "administrativo"
   const [contacto, setContacto] = useState<Contacto | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -61,6 +64,7 @@ export function ContactoPage() {
   const [linkedin, setLinkedin] = useState("")
   const [fechaNacimiento, setFechaNacimiento] = useState("")
   const [cargo, setCargo] = useState("")
+  const [identificacion, setIdentificacion] = useState("")
   const [etapa, setEtapa] = useState<EtapaCicloVida>("contacto")
   const [elegible, setElegible] = useState(true)
   const [guardando, setGuardando] = useState(false)
@@ -93,6 +97,7 @@ export function ContactoPage() {
     setLinkedin(row.linkedin_url ?? "")
     setFechaNacimiento(row.fecha_nacimiento ?? "")
     setCargo(row.cargo ?? "")
+    setIdentificacion(row.identificacion_fiscal ?? "")
     setEtapa(row.etapa_ciclo_vida)
     setElegible(row.elegible_marketing)
     setError(null)
@@ -130,6 +135,10 @@ export function ContactoPage() {
         cargo,
         etapa_ciclo_vida: etapa,
         elegible_marketing: elegible,
+        // Solo si cambió: un servidor anterior rechaza la clave.
+        ...(identificacion.trim() !== (contacto?.identificacion_fiscal ?? "")
+          ? { identificacion_fiscal: identificacion }
+          : {}),
       })
       aplicar(row)
       toast.success("Contacto actualizado.")
@@ -302,6 +311,9 @@ export function ContactoPage() {
             <Label htmlFor="det-tel">Teléfono móvil</Label>
             <Input id="det-tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} />
           </div>
+          {vendeAPersonas || contacto.identificacion_fiscal ? (
+            <IdentificacionCampo id="det-identificacion" value={identificacion} onChange={setIdentificacion} />
+          ) : null}
           <div className="flex flex-col gap-2">
             <Label htmlFor="det-empresa">Empresa</Label>
             <Select

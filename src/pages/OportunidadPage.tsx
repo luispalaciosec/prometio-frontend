@@ -274,25 +274,21 @@ export function OportunidadPage() {
   const nombreCausa = (causaId: string | null) =>
     state.causas.find((causa) => causa.id === causaId)?.nombre ?? null
   const nombreLibre = oportunidadNombreLibre(state.oportunidad.nombre)
+  const { contacto, empresa } = state.oportunidad
+  // Sin nombre propio, el título ya es el contacto.
+  const cliente = nombreLibre ? subtituloContactoEmpresa(contacto.nombre_completo, empresa?.nombre) : empresa?.nombre
 
   return (
     <>
       <PageHeader
         title={nombreLibre ?? tituloOportunidadLegacyContacto(state.oportunidad)}
         description={
-          <>
-            {nombreLibre ? (
-              <span>
-                {subtituloContactoEmpresa(
-                  state.oportunidad.contacto.nombre_completo,
-                  state.oportunidad.empresa.nombre,
-                )}
-              </span>
-            ) : (
-              <span>{state.oportunidad.empresa.nombre}</span>
-            )}
-            {!state.oportunidad.activo ? <span>Inactiva</span> : null}
-          </>
+          cliente || !state.oportunidad.activo ? (
+            <>
+              {cliente ? <span>{cliente}</span> : null}
+              {!state.oportunidad.activo ? <span>Inactiva</span> : null}
+            </>
+          ) : undefined
         }
         action={
           <div className="flex flex-wrap gap-2">

@@ -5,12 +5,12 @@ export function normalizarParaBusqueda(value: string): string {
     .toLowerCase()
 }
 
-export function coincideTexto(q: string, ...campos: string[]): boolean {
+export function coincideTexto(q: string, ...campos: (string | null | undefined)[]): boolean {
   const needle = normalizarParaBusqueda(q.trim())
   if (!needle) {
     return true
   }
-  return campos.some((campo) => normalizarParaBusqueda(campo).includes(needle))
+  return campos.some((campo) => campo != null && normalizarParaBusqueda(campo).includes(needle))
 }
 
 export function compareTextoLocale(a: string, b: string): number {

@@ -23,7 +23,7 @@ las necesitan.
 | | Tipos de documento | Catálogo de documentos que un servicio puede requerir |
 | Reglas de negocio | Tu proceso de venta | Etapas: nombre, orden, textos, avisos y probabilidad. Multiplicador de escalamiento |
 | | Márgenes e impuestos | Margen y comisión por defecto, umbral de aprobación, tasa de impuesto, horas laborales del mes |
-| | Parámetros generales | Validez de cotizaciones, documento de alcance, aviso de renovación, LinkedIn, cumpleaños y reloj de respuesta |
+| | Parámetros generales | Vender también a personas, validez de cotizaciones, documento de alcance, aviso de renovación, LinkedIn, cumpleaños y reloj de respuesta |
 | | Asignación de leads | Quién recibe leads, reglas por producto, provincia, campaña u origen, método base, respaldo y simulador (ver [Bandeja y formulario web](./07-bandeja-formulario.md#asignacion-automatica)) |
 | | Meta comercial | Meta de la agencia y por vendedor (también supervisor de ventas) |
 | | Causas de pérdida | Catálogo para Cierre Perdido |
@@ -184,6 +184,7 @@ La misma fila guarda otros parámetros, que se editan en Configuración → **Pa
 
 | Sección | Parámetros |
 |---|---|
+| A quién le vendes | «También vendemos a personas»: permite oportunidades solo con el contacto, sin empresa. Apagado por defecto; apagarlo no toca las que ya existen. Con él encendido, el contacto tiene además «Identificación», que sale en sus cotizaciones. Necesita la migración 0116 (sin ella, guardar responde 409) |
 | Cotizaciones | Días de validez de la oferta y condiciones comerciales del PDF |
 | Documento de alcance | Interruptor de documento obligatorio y los textos por defecto (exclusiones, consideraciones, «por qué Geeks») |
 | Contratos de fee | Días de aviso de renovación |

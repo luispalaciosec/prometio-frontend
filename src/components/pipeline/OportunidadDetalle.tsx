@@ -34,7 +34,7 @@ export function OportunidadDetalle({
     <dl className="grid gap-4 sm:grid-cols-2">
       <Field label="Nombre" value={oportunidad.nombre?.trim() || "Sin nombre"} />
       <Field label="Contacto" value={oportunidad.contacto.nombre_completo} />
-      <Field label="Empresa" value={oportunidad.empresa.nombre} />
+      {oportunidad.empresa ? <Field label="Empresa" value={oportunidad.empresa.nombre} /> : null}
       <Field label="Ejecutivo" value={oportunidad.ejecutivo.nombre_completo} />
       <Field label="Etapa" value={etapaNombre} />
       <ProbabilidadCierreCampo

@@ -7,7 +7,8 @@ export type LeadScoreDesglose = {
   primera_respuesta: number | null
   /** `null` = no aplica: la empresa no definió los montos. */
   tamano_deal: number | null
-  fit_empresa: number
+  /** `null` = no aplica: se le vende a una persona. */
+  fit_empresa: number | null
 }
 
 export type Oportunidad = {
@@ -16,7 +17,8 @@ export type Oportunidad = {
   /** Etiqueta libre para distinguir deals del mismo contacto/empresa. */
   nombre: string | null
   contacto_id: string
-  empresa_id: string
+  /** `null` = se le vende a la persona, sin empresa. */
+  empresa_id: string | null
   ejecutivo_id: string
   etapa: EtapaPipelineCodigo
   valor_referencial: number | null
@@ -44,7 +46,7 @@ export type Oportunidad = {
 /** Fila de tablero: mismos campos de `oportunidad` más nombres ya resueltos. */
 export type OportunidadKanban = Oportunidad & {
   contacto: { id: string; nombre_completo: string }
-  empresa: { id: string; nombre: string }
+  empresa: { id: string; nombre: string } | null
   ejecutivo: { id: string; nombre_completo: string }
 }
 
@@ -53,7 +55,7 @@ export type PipelineScope = "mio" | "equipo"
 export type OportunidadCreate = {
   nombre?: string | null
   contacto_id: string
-  empresa_id: string
+  empresa_id: string | null
   valor_referencial?: number | null
   servicios_ids?: string[] | null
   categoria_interes_id?: string | null
@@ -62,7 +64,7 @@ export type OportunidadCreate = {
 export type OportunidadUpdate = {
   nombre?: string | null
   contacto_id?: string
-  empresa_id?: string
+  empresa_id?: string | null
   valor_referencial?: number | null
   servicios_ids?: string[] | null
   categoria_interes_id?: string | null

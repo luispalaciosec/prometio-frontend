@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import { CategoriaInteresPicker } from "@/components/pipeline/CategoriaInteresPicker"
+import { EmpresaCampo } from "@/components/pipeline/EmpresaCampo"
 import { CampoMontoTexto } from "@/components/campo-monto-texto"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
@@ -58,6 +60,7 @@ export function OportunidadAltaDialog({
   onConfirm: (input: OportunidadCreate) => void
   onCancel: () => void
 }) {
+  const sinEmpresa = useVendeAPersonas()
   const [draft, setDraft] = useState<Draft>(VACIO)
   const [errorValor, setErrorValor] = useState<string | null>(null)
 
@@ -69,16 +72,20 @@ export function OportunidadAltaDialog({
   }, [open])
 
   function elegirContacto(contactoId: string) {
-    const contacto = contactos.find((row) => row.id === contactoId)
-    setDraft((prev) => ({
-      ...prev,
-      contacto_id: contactoId,
-      empresa_id: contacto?.empresa_id ?? prev.empresa_id,
-    }))
+    const empresaDe = (id: string) => contactos.find((row) => row.id === id)?.empresa_id ?? null
+    setDraft((prev) => {
+      // Vendiendo a personas, la empresa que trajo el contacto anterior no se le queda al nuevo; la elegida a mano, sí.
+      const heredada = sinEmpresa && prev.empresa_id === empresaDe(prev.contacto_id)
+      return {
+        ...prev,
+        contacto_id: contactoId,
+        empresa_id: empresaDe(contactoId) ?? (heredada ? "" : prev.empresa_id),
+      }
+    })
   }
 
   const puedeCrear =
-    draft.contacto_id !== "" && draft.empresa_id !== "" && !enviando
+    draft.contacto_id !== "" && (sinEmpresa || draft.empresa_id !== "") && !enviando
 
   function confirmar() {
     if (!puedeCrear) {
@@ -99,7 +106,7 @@ export function OportunidadAltaDialog({
     onConfirm({
       nombre: draft.nombre.trim() ? draft.nombre.trim() : null,
       contacto_id: draft.contacto_id,
-      empresa_id: draft.empresa_id,
+      empresa_id: draft.empresa_id || null,
       valor_referencial: valor,
       categoria_interes_id: draft.categoria_interes_id,
     })
@@ -161,24 +168,13 @@ export function OportunidadAltaDialog({
               </p>
             )}
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="opp-empresa">Empresa</Label>
-            <Select
-              value={draft.empresa_id || undefined}
-              onValueChange={(value) => setDraft((prev) => ({ ...prev, empresa_id: value }))}
-            >
-              <SelectTrigger id="opp-empresa">
-                <SelectValue placeholder="Elige una empresa" />
-              </SelectTrigger>
-              <SelectContent>
-                {empresas.map((row) => (
-                  <SelectItem key={row.id} value={row.id}>
-                    {row.nombre}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <EmpresaCampo
+            id="opp-empresa"
+            value={draft.empresa_id}
+            empresas={empresas}
+            opcional={sinEmpresa}
+            onChange={(empresa_id) => setDraft((prev) => ({ ...prev, empresa_id }))}
+          />
           <div className="flex flex-col gap-2">
             <Label htmlFor="opp-valor">Valor estimado</Label>
             <CampoMontoTexto

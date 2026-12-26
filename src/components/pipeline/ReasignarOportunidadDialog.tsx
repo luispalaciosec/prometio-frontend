@@ -59,7 +59,7 @@ export function ReasignarOportunidadDialog({
                   const nombre = oportunidadNombreLibre(oportunidad.nombre)
                   const contactoEmpresa = subtituloContactoEmpresa(
                     oportunidad.contacto.nombre_completo,
-                    oportunidad.empresa.nombre,
+                    oportunidad.empresa?.nombre,
                   )
                   return nombre ? `${nombre} — ${contactoEmpresa}` : contactoEmpresa
                 })()

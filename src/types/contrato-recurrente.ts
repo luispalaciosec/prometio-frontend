@@ -19,7 +19,9 @@ export type ContratoLinea = ContratoLineaInput & { id: string }
 export type ContratoRecurrente = {
   id: string
   organizacion_id: string
-  empresa_id: string
+  /** `null` = contrato con una persona. */
+  empresa_id: string | null
+  /** La empresa o, si no hay, la persona. */
   empresa_nombre: string | null
   contacto_id: string
   contacto_nombre: string | null
@@ -54,7 +56,7 @@ export type ContratoRecurrenteDetalle = ContratoRecurrente & {
 }
 
 export type ContratoRecurrenteCreate = {
-  empresa_id: string
+  empresa_id: string | null
   contacto_id: string
   oportunidad_id?: string | null
   nombre: string
