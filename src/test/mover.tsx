@@ -52,6 +52,7 @@ export const OPORTUNIDAD = {
   id: "o1",
   nombre: "Venta de prueba",
   contacto_id: "c1",
+  contacto_nombre: "Contacto de prueba",
   empresa_id: "e1",
   ejecutivo_id: "p1",
   etapa: "inicio",
