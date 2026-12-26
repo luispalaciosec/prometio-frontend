@@ -150,6 +150,8 @@ export function SearchCombobox({
     [filteredPinned, filteredOptions],
   )
 
+  const ofreceCrear = flatList.length === 0 && query.trim() !== "" && onCreateNew != null
+
   useEffect(() => {
     setActiveIndex(0)
   }, [query, open])
@@ -193,9 +195,11 @@ export function SearchCombobox({
       return
     }
     if (event.key === "Tab") {
-      // El foco pasa a otro campo: abierta, la lista lo taparía.
-      setOpen(false)
-      setQuery("")
+      // El foco pasa a otro campo: abierta, la lista lo taparía. Con «Crear…» a la vista, Tab va a ese botón.
+      if (!ofreceCrear) {
+        setOpen(false)
+        setQuery("")
+      }
       return
     }
     if (event.key === "ArrowDown") {
@@ -230,7 +234,19 @@ export function SearchCombobox({
   }
 
   return (
-    <div ref={rootRef} className="relative flex flex-col gap-2">
+    <div
+      ref={rootRef}
+      className="relative flex flex-col gap-2"
+      onBlur={(event) => {
+        if (ofreceCrear && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          // Después de que el foco llegue: quitar antes el botón que lo tenía lo haría caer al diálogo.
+          setTimeout(() => {
+            setOpen(false)
+            setQuery("")
+          })
+        }
+      }}
+    >
       {label ? (
         <label htmlFor={id} className="text-kicker font-medium leading-none">
           {label}
@@ -349,7 +365,7 @@ export function SearchCombobox({
               )
             })
           )}
-          {flatList.length === 0 && query.trim() && onCreateNew ? (
+          {ofreceCrear ? (
             <li className="border-t border-border px-2 py-2" role="presentation">
               <Button
                 type="button"

@@ -51,7 +51,7 @@ Desde **Nuevo contrato** se carga:
 | Campo | Regla |
 |---|---|
 | Empresa | Obligatoria. Con «También vendemos a personas» encendido, opcional |
-| Contacto | Obligatorio. Con empresa, uno de los suyos; sin ella, cualquiera |
+| Contacto | Obligatorio. Con empresa, uno de los suyos; sin ella, cualquiera: si tiene empresa, se propone y se puede quitar |
 | Oportunidad | Una oportunidad existente de esa empresa (sin empresa, una de ese contacto que tampoco la tenga), o **Crear una oportunidad ganada** |
 | Nombre del contrato | Obligatorio (ej. "Fee de marketing digital 2027") |
 | Inicio y fin | Obligatorias. El fin no puede ser anterior al inicio |

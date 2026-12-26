@@ -46,6 +46,8 @@ import type { Servicio } from "@/types/servicio"
 
 const NUEVA_OPORTUNIDAD = "__nueva__"
 
+type ContactoElegible = Pick<Contacto, "id" | "nombre_completo"> & Partial<Pick<Contacto, "empresa_id">>
+
 /** `sinConfirmar`: puede que el contrato ya exista. No se crea otro hasta comprobarlo. */
 export type FalloContrato = { mensaje: string; sinConfirmar: boolean }
 
@@ -82,7 +84,7 @@ export function ContratoNuevoDialog({
     venta?.oportunidad.empresa ? [venta.oportunidad.empresa] : [],
   )
   const [oportunidades, setOportunidades] = useState<Oportunidad[]>(venta ? [venta.oportunidad] : [])
-  const [contactos, setContactos] = useState<Pick<Contacto, "id" | "nombre_completo">[]>([])
+  const [contactos, setContactos] = useState<ContactoElegible[]>([])
   const [empresaId, setEmpresaId] = useState(venta?.oportunidad.empresa_id ?? "")
   const [contactoId, setContactoId] = useState(venta?.oportunidad.contacto_id ?? "")
   const [oportunidadId, setOportunidadId] = useState(venta?.oportunidad.id ?? NUEVA_OPORTUNIDAD)
@@ -165,8 +167,11 @@ export function ContratoNuevoDialog({
   function elegirEmpresa(id: string) {
     if (id !== empresaId) {
       setEmpresaId(id)
-      setContactos([])
-      setContactoId("")
+      // Al quitarla vendiendo a personas, se le vende a quien ya estaba elegido.
+      if (id || !empresaOpcional) {
+        setContactos([])
+        setContactoId("")
+      }
       setOportunidadId(NUEVA_OPORTUNIDAD)
     }
   }
@@ -176,6 +181,12 @@ export function ContratoNuevoDialog({
     if (sinEmpresa) {
       // Las oportunidades que se ofrecen son las de la persona.
       setOportunidadId(NUEVA_OPORTUNIDAD)
+      // Se propone la empresa del contacto, a la vista: quien le vende a la persona la quita.
+      const contacto = contactos.find((row) => row.id === id)
+      if (contacto && empresas.some((row) => row.id === contacto.empresa_id)) {
+        setEmpresaId(contacto.empresa_id!)
+        setContactos([contacto])
+      }
     }
   }
 

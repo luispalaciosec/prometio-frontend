@@ -111,15 +111,35 @@ describe("contrato nuevo vendiendo también a personas", () => {
     expect(combo("Empresa (opcional)")).toBeTruthy()
     expect(combo("Oportunidad").disabled).toBe(true)
     expect(await opciones("Contacto")).toEqual(["Ana Ruiz", "Marta Vera"])
-    await elegirOpcion("Contacto", "Marta Vera")
-    expect(await opciones("Oportunidad")).toEqual(["Crear una oportunidad ganada", "De Marta sin empresa"])
     await elegirOpcion("Contacto", "Ana Ruiz")
+    expect(await opciones("Oportunidad")).toEqual(["Crear una oportunidad ganada", "De Ana"])
     await elegirOpcion("Oportunidad", "De Ana")
     await completarYCrear()
     await waitFor(() => expect(s.de("POST", "/contratos-recurrentes")).toHaveLength(1))
     expect(s.de("POST", "/contratos-recurrentes")[0].cuerpo).toMatchObject({
       empresa_id: null, contacto_id: "c1", oportunidad_id: "o1",
     })
+  })
+
+  it("si el contacto tiene empresa, la propone; al quitarla se le vende a la persona", async () => {
+    const s = await nuevo()
+    await elegirOpcion("Contacto", "Marta Vera")
+    await act(async () => {})
+    expect(screen.getByRole("button", { name: "Empresa: Acme" })).toBeTruthy()
+    expect(combo("Contacto").textContent).toBe("Marta Vera")
+    expect(await opciones("Contacto")).toEqual(["Marta Vera"])
+    expect(await opciones("Oportunidad")).toEqual(["Crear una oportunidad ganada", "De Acme"])
+    await elegirOpcion("Oportunidad", "De Acme")
+    await pulsar("Quitar selección")
+    await act(async () => {})
+    expect(combo("Empresa (opcional)")).toBeTruthy()
+    expect(combo("Contacto").textContent).toBe("Marta Vera")
+    expect(combo("Oportunidad").textContent).toBe("Crear una oportunidad ganada")
+    expect(await opciones("Oportunidad")).toEqual(["Crear una oportunidad ganada", "De Marta sin empresa"])
+    expect(await opciones("Contacto")).toEqual(["Ana Ruiz", "Marta Vera"])
+    await completarYCrear()
+    await waitFor(() => expect(s.de("POST", "/contratos-recurrentes")).toHaveLength(1))
+    expect(s.de("POST", "/contratos-recurrentes")[0].cuerpo).toMatchObject({ empresa_id: null, contacto_id: "c2" })
   })
 
   it("cambiar de persona suelta la oportunidad de la anterior", async () => {
