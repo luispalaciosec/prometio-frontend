@@ -26,6 +26,8 @@ export type EmbudoSemana = {
   desde: string
   hasta: string
   en_curso: boolean
+  /** Día del primer movimiento registrado; null: aún no hay ninguno. Falta si el servidor todavía no lo manda. */
+  historial_desde?: string | null
   etapas: EtapaSemana[]
   ganadas: {
     cantidad: number

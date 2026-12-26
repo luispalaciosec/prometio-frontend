@@ -94,8 +94,8 @@ function Diagnostico({ datos }: { datos: EmbudoConversion }) {
       (debil.conversion_pct == null ? "" : ` (${porcentaje(debil.conversion_pct)})`)
     texto =
       datos.mas_debil?.motivo === "bajo_lo_esperado" && debil.conversion_esperada_pct != null
-        ? `Es la que más se aleja de lo que esperabas. ${paso} y esperabas ${porcentaje(debil.conversion_esperada_pct)}.`
-        : `Es la etapa que menos oportunidades deja pasar. ${paso}.`
+        ? `De las etapas con datos suficientes, es la que más se aleja de lo que esperabas. ${paso} y esperabas ${porcentaje(debil.conversion_esperada_pct)}.`
+        : `De las etapas con datos suficientes, es la que menos oportunidades deja pasar. ${paso}.`
   } else if (datos.estado_debil === "segun_lo_esperado") {
     icono = CircleCheck
     tono = "bg-success/15 text-success"
@@ -122,7 +122,10 @@ function Diagnostico({ datos }: { datos: EmbudoConversion }) {
 
 function Fila({ etapa, esDebil }: { etapa: EtapaConversion; esDebil: boolean }) {
   const { base, llegaron, conversion_pct: pct, conversion_esperada_pct: esperada } = etapa
-  const cuentaDesde = etapa.desde ? `Cuenta desde el ${formatDateOnly(diaEmpresa(etapa.desde))}` : null
+  const cuentaDesde =
+    etapa.desde && base < llegaron
+      ? `Cuenta desde el ${formatDateOnly(diaEmpresa(etapa.desde))}: ${formatNumero(base)} de las ${formatNumero(llegaron)} que llegaron`
+      : null
   return (
     <FilaEtapa
       {...etapa}
@@ -130,13 +133,8 @@ function Fila({ etapa, esDebil }: { etapa: EtapaConversion; esDebil: boolean }) 
       detalle={
         esDebil || cuentaDesde ? (
           <>
-            {esDebil ? <Badge variant="warning">Empieza aquí</Badge> : null}
-            {cuentaDesde ? (
-              <p className="max-w-56 text-kicker">
-                {cuentaDesde}
-                {base < llegaron ? `: ${formatNumero(base)} de las ${formatNumero(llegaron)} que llegaron` : ""}
-              </p>
-            ) : null}
+            {esDebil ? <Badge variant="warning" className="text-foreground">Empieza aquí</Badge> : null}
+            {cuentaDesde ? <p className="max-w-56 text-kicker">{cuentaDesde}</p> : null}
           </>
         ) : undefined
       }
@@ -186,8 +184,7 @@ function Avisos({ datos }: { datos: EmbudoConversion }) {
       <ul className="mt-2 max-w-[75ch] list-disc space-y-1 pl-5 text-kicker">
         {datos.historial_desde ? (
           <li>
-            Hay historial desde el {formatDateOnly(datos.historial_desde)}. Solo se cuentan las creadas desde entonces, así
-            que al principio serán pocas.
+            Hay historial desde el {formatDateOnly(datos.historial_desde)}. Solo se cuentan las creadas desde entonces.
           </li>
         ) : null}
         {anteriores > 0 ? (

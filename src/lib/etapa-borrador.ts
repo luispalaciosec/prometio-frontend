@@ -1,5 +1,5 @@
 import type { EtapaPipelineCambios } from "@/lib/config-api"
-import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
+import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import type { TipoActividad } from "@/types/actividad"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { NivelRequisito } from "@/types/requisitos"
@@ -68,8 +68,14 @@ export const idBoton = (etapaId: string, cual: "abrir" | "quitar" | -1 | 1) => `
 /** Los botones quedan enfocables mientras no se pueden usar, para no perder el foco del teclado. */
 export const INACTIVO = "aria-disabled:cursor-default aria-disabled:opacity-50"
 
+/** Un número, con el decimal de la empresa y de forma que `leerNumero` lo lea igual. */
 export function textoGuardado(etapa: EtapaPipeline, campo: CampoTexto): string {
-  return String(etapa[campo] ?? "")
+  const valor = etapa[campo]
+  if (typeof valor !== "number") {
+    return String(valor ?? "")
+  }
+  const texto = textoEditableMonto(valor)
+  return leerMonto(texto).ambiguo ? `${texto}0` : texto // 33,333 podría ser miles; 33,3330 no
 }
 
 export function textoCampo(etapa: EtapaPipeline, borrador: BorradorEtapa | undefined, campo: CampoTexto): string {
@@ -209,11 +215,14 @@ export function revisarBorrador(
   }
   if (borrador.conversion_esperada_pct !== undefined) {
     const valor = leerNumero(borrador.conversion_esperada_pct)
-    if (valor != null && !(valor > 0 && valor <= 100)) {
-      // Como en la probabilidad: ante «1.000» no se sugiere 1000, que tampoco vale.
-      errores.conversion_esperada_pct = "Escribe un número mayor que 0 y hasta 100, o déjalo vacío."
-    } else if (valor !== (etapa.conversion_esperada_pct ?? null)) {
-      cambios.conversion_esperada_pct = valor
+    if (valor !== (etapa.conversion_esperada_pct ?? null)) {
+      if (valor != null && !(valor > 0 && valor <= 100 && Number(valor.toFixed(2)) === valor)) {
+        // Como en la probabilidad: ante «1.000» no se sugiere 1000, que tampoco vale.
+        errores.conversion_esperada_pct =
+          "Escribe un número mayor que 0 y hasta 100, con dos decimales como máximo, o déjalo vacío."
+      } else {
+        cambios.conversion_esperada_pct = valor
+      }
     }
   }
   if (borrador.meta_semanal !== undefined) {

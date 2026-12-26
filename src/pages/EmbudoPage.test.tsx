@@ -128,7 +128,8 @@ const irA = (pestana: string) => fireEvent.keyDown(screen.getByRole("tab", { nam
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] })
-  vi.setSystemTime(new Date("2026-12-16T15:00:00Z"))
+  // 03:00 UTC del 17: en Ecuador todavía es el 16.
+  vi.setSystemTime(new Date("2026-12-17T03:00:00Z"))
   sinRegional()
   semana = SEMANA
   conversion = CONVERSION
@@ -194,6 +195,66 @@ describe("Embudo: la semana", () => {
     expect(screen.queryByText("Semana en curso")).toBeNull()
     expect(screen.queryByText(/aún no termina/)).toBeNull()
     expect(screen.queryByText(/Alertas/)).toBeNull()
+  })
+
+  describe("según desde cuándo hay historial", () => {
+    const entradas = () => seccion("Oportunidades que entraron a cada etapa")
+
+    it("una semana entera anterior: sin entradas ni ceros, con las ganadas y las perdidas", async () => {
+      semana = { ...PASADA, historial_desde: "2026-12-14", etapas: SIN_MOVIMIENTO.etapas }
+      montar("/embudo?dia=2026-12-09")
+      expect(await screen.findByText("Sin datos: hay historial desde el 14 dic 2026.")).toBeTruthy()
+      expect(screen.queryByRole("table")).toBeNull()
+      expect(seccion("Ventas de la semana").textContent).toContain("Faltaron 2 para la meta de 4")
+      expect(seccion("Por qué se perdieron").textContent).toContain("Se perdieron 3")
+    })
+
+    it("sin ganadas ni perdidas tampoco dice que no hubo movimiento", async () => {
+      semana = { ...SIN_MOVIMIENTO, en_curso: false, desde: "2026-12-07", hasta: "2026-12-13", historial_desde: "2026-12-14" }
+      montar("/embudo?dia=2026-12-09")
+      expect(await screen.findByText(/Sin datos: hay historial/)).toBeTruthy()
+      expect(screen.queryByText(/movimiento/)).toBeNull()
+    })
+
+    it.each(["2026-12-15", "2026-12-20"])("si empezó durante la semana (%s): avisa y no compara", async (historial_desde) => {
+      semana = { ...SEMANA, historial_desde }
+      montar()
+      await cargada()
+      expect(entradas().textContent).toMatch(/Están incompletas: hay historial desde el (15|20) dic 2026/)
+      expect(fila("Primera").textContent).toContain("9")
+      expect(entradas().textContent).not.toMatch(/meta|Meta|semana anterior|menos/)
+      expect(screen.queryByText(/la anterior está completa/)).toBeNull()
+    })
+
+    it.each(["2026-12-08", "2026-12-14"])("si la que falta es la anterior (%s): meta sí, diferencia no", async (historial_desde) => {
+      semana = { ...SEMANA, historial_desde }
+      montar()
+      await cargada()
+      expect(fila("Primera").textContent).toContain("Falta 1 para la meta de 10")
+      expect(entradas().textContent).not.toMatch(/Frente a|menos|incompletas/)
+    })
+
+    it("con las dos completas compara como siempre", async () => {
+      semana = { ...SEMANA, historial_desde: "2026-12-07" }
+      montar()
+      await cargada()
+      expect(fila("Primera").textContent).toContain("3 menos (entraron 12)")
+    })
+
+    it("null: todavía no hay movimientos registrados", async () => {
+      semana = { ...SIN_MOVIMIENTO, historial_desde: null }
+      montar()
+      expect(await screen.findByText("Todavía no hay movimientos registrados.")).toBeTruthy()
+      expect(screen.queryByRole("table")).toBeNull()
+      expect(screen.queryByText("Aún no hay movimiento")).toBeNull()
+    })
+  })
+
+  it("si solo Ganado tiene meta, no pregunta si quieres comparar con una", async () => {
+    semana = { ...SEMANA, etapas: SEMANA.etapas.map((e) => ({ ...e, meta_semanal: null })) }
+    montar()
+    await cargada()
+    expect(screen.queryByText(/¿Quieres comparar/)).toBeNull()
   })
 
   it("sin ninguna meta no hay columna; solo quien puede entrar a la configuración ve el enlace", async () => {
@@ -285,6 +346,20 @@ describe("Embudo: la semana", () => {
     await cargada()
     pulsar("Ir a la semana en curso")
     expect(ubicacion).toBe("/embudo")
+  })
+
+  it("con un día de la semana actual en la dirección, «Ir a la semana en curso» no sale ni mientras carga", async () => {
+    montar("/embudo?dia=2026-12-14")
+    expect(screen.queryByRole("button", { name: "Ir a la semana en curso" })).toBeNull()
+    await cargada()
+    expect(screen.queryByRole("button", { name: "Ir a la semana en curso" })).toBeNull()
+  })
+
+  it("con una semana pasada, sale desde que empieza a cargar", async () => {
+    semana = PASADA
+    montar("/embudo?dia=2026-12-13")
+    expect(screen.getByRole("button", { name: "Ir a la semana en curso" })).toBeTruthy()
+    await cargada()
   })
 
   it("una respuesta vieja que llega tarde se descarta", async () => {
@@ -390,10 +465,32 @@ describe("Embudo: la conversión", () => {
     montar(ruta)
     await cargada()
     const texto = seccion("Empieza por «Primera»").textContent
-    expect(texto).toContain("la que más se aleja de lo que esperabas")
+    expect(texto).toContain("De las etapas con datos suficientes, es la que más se aleja de lo que esperabas")
+    expect(screen.getByText("Empieza aquí").className).toContain("text-foreground")
     expect(texto).toContain("Pasaron 10 de 21 (47,6%) y esperabas 60%")
     expect(fila("Primera").textContent).toContain("Empieza aquí")
     expect(fila("Segunda").textContent).not.toContain("Empieza aquí")
+  })
+
+  it("no contradice a la tabla si otra etapa está más baja pero tiene pocos datos", async () => {
+    conversion = {
+      ...CONVERSION,
+      etapas: [
+        CONVERSION.etapas[0],
+        etapa("b", "Segunda", { llegaron: 4, base: 4, avanzaron: 0, abiertas: 1, perdidas: 3, conversion_pct: 0, conversion_esperada_pct: 60 }),
+      ],
+    }
+    montar(ruta)
+    await cargada()
+    expect(fila("Segunda").textContent).toContain("0 (0%)")
+    expect(seccion("Empieza por «Primera»").textContent).toContain("De las etapas con datos suficientes")
+  })
+
+  it("«Cuenta desde» solo sale si deja a alguna fuera", async () => {
+    conversion = { ...CONVERSION, etapas: [etapa("a", "Primera", { desde: "2026-12-13T03:00:00+00:00" })] }
+    montar(ruta)
+    await cargada()
+    expect(fila("Primera").textContent).not.toContain("Cuenta desde")
   })
 
   it("sin valores esperados dice que es la que menos deja pasar", async () => {
@@ -405,7 +502,7 @@ describe("Embudo: la conversión", () => {
     montar(ruta)
     await cargada()
     const texto = seccion("Empieza por «Primera»").textContent
-    expect(texto).toContain("la etapa que menos oportunidades deja pasar")
+    expect(texto).toContain("De las etapas con datos suficientes, es la que menos oportunidades deja pasar")
     expect(texto).not.toContain("esperabas")
   })
 
@@ -441,7 +538,8 @@ describe("Embudo: la conversión", () => {
     const donde = seccion("Dónde se pierden").textContent
     expect(donde).toContain("9 se perdieron desde aquí")
     expect(donde).toMatch(/Sin etapa conocida1 se perdió(?! desde)/)
-    expect(donde).toMatch(/Si antes había retrocedido.*«Perdidas sin pasar»/)
+    expect(donde).toContain("Puede no coincidir con «Perdidas sin pasar»")
+    expect(donde).not.toContain("retrocedido")
     expect(donde).not.toMatch(/\d perdidas?/)
   })
 
@@ -456,7 +554,8 @@ describe("Embudo: la conversión", () => {
     montar(ruta)
     await cargada()
     const texto = seccion("Qué cuenta este reporte").textContent
-    expect(texto).toMatch(/Hay historial desde el 8 dic 2026.*Solo se cuentan las creadas desde entonces.*al principio serán pocas/)
+    expect(texto).toMatch(/Hay historial desde el 8 dic 2026.*Solo se cuentan las creadas desde entonces\./)
+    expect(texto).not.toContain("pocas")
     expect(texto).toContain("4 oportunidades son anteriores al historial y no se cuentan: no se sabe por qué etapas pasaron")
     expect(texto).toContain("1 venta entró ya ganada desde un contrato ($300,00) y no se cuenta")
     expect(texto).toMatch(/«Conversión» del Dashboard es otra cosa: las ganadas entre las cerradas/)

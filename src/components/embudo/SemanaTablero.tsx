@@ -18,6 +18,30 @@ import { formatMoney, formatNumero, hoyEmpresa, sumarDias } from "@/lib/regional
 import { useAuthStore } from "@/store/auth-store"
 import type { EmbudoSemana } from "@/types/embudo"
 
+/**
+ * Qué se puede decir de las entradas según desde cuándo hay historial: antes de ese día no hay ceros, hay falta de datos.
+ * - `ninguno`: aún no hay movimientos registrados. `antes`: la semana entera es anterior.
+ * - `parcial`: el historial empezó durante la semana. `sin_anterior`: la que está incompleta es la semana anterior.
+ */
+function coberturaDe({ desde, hasta, historial_desde: historial }: EmbudoSemana) {
+  if (historial === undefined) {
+    return "completa"
+  }
+  if (historial === null) {
+    return "ninguno"
+  }
+  if (hasta < historial) {
+    return "antes"
+  }
+  if (desde < historial) {
+    return "parcial"
+  }
+  return sumarDias(desde, -7) < historial ? "sin_anterior" : "completa"
+}
+
+/** El lunes de la semana de un día `AAAA-MM-DD`. */
+const lunesDe = (dia: string) => sumarDias(dia, -((new Date(`${dia}T00:00:00Z`).getUTCDay() + 6) % 7))
+
 /** La meta es de toda la empresa: a quien ve solo lo suyo no se le dice cuánto le falta. */
 function Meta({ cantidad, meta, enCurso, soloLoMio }: { cantidad: number; meta: number; enCurso: boolean; soloLoMio: boolean }) {
   if (soloLoMio) {
@@ -87,7 +111,26 @@ function Resumen({ semana, vacia, soloLoMio }: { semana: EmbudoSemana; vacia: bo
 
 function Entradas({ semana, soloLoMio }: { semana: EmbudoSemana; soloLoMio: boolean }) {
   const puedeConfigurar = useAuthStore((state) => state.perfil?.equipo === "administrativo")
-  const conMetas = semana.etapas.some((etapa) => etapa.meta_semanal != null)
+  const cobertura = coberturaDe(semana)
+  const sinDatos = cobertura === "ninguno" || cobertura === "antes"
+  const conAnterior = cobertura === "completa"
+  const conMetas = cobertura !== "parcial" && semana.etapas.some((etapa) => etapa.meta_semanal != null)
+  // También cuenta la de las ganadas, que se pone en el mismo sitio.
+  const algunaMeta = semana.ganadas.meta_semanal != null || semana.etapas.some((etapa) => etapa.meta_semanal != null)
+  const desdeCuando = semana.historial_desde ? `hay historial desde el ${formatDateOnly(semana.historial_desde)}` : ""
+
+  if (sinDatos) {
+    return (
+      <section aria-labelledby="embudo-entradas" className="surface-card p-5">
+        <h2 id="embudo-entradas" className="text-section">
+          Oportunidades que entraron a cada etapa
+        </h2>
+        <p className="mt-1 text-kicker">
+          {cobertura === "antes" ? `Sin datos: ${desdeCuando}.` : "Todavía no hay movimientos registrados."}
+        </p>
+      </section>
+    )
+  }
   return (
     <section aria-labelledby="embudo-entradas">
       <h2 id="embudo-entradas" className="text-section">
@@ -95,22 +138,28 @@ function Entradas({ semana, soloLoMio }: { semana: EmbudoSemana; soloLoMio: bool
       </h2>
       <p className="mt-1 mb-3 text-kicker">
         Cuenta la primera vez que una oportunidad entra a la etapa. Volver a ella o saltársela no suma.
+        {cobertura === "sin_anterior" ? ` No se compara con la semana previa: ${desdeCuando}.` : ""}
       </p>
+      {cobertura === "parcial" ? (
+        <p className="mb-3 text-ui">Están incompletas: {desdeCuando}.</p>
+      ) : null}
       <TablaTarjetas
         label="Oportunidades que entraron a cada etapa"
-        titulos={["Etapa", "Entraron", "Frente a la semana anterior", ...(conMetas ? ["Meta"] : [])]}
+        titulos={["Etapa", "Entraron", ...(conAnterior ? ["Frente a la semana anterior"] : []), ...(conMetas ? ["Meta"] : [])]}
       >
         {semana.etapas.map((etapa) => (
           <FilaEtapa key={etapa.codigo} {...etapa}>
             <Celda titulo="Entraron">
               <span className="text-section">{formatNumero(etapa.entradas)}</span>
             </Celda>
-            <Celda titulo="Frente a la semana anterior">
-              {diferencia(etapa.entradas, etapa.entradas_anterior).replace(/^i/, "I")}{" "}
-              <span className="whitespace-nowrap text-muted-foreground">
-                ({etapa.entradas_anterior === 1 ? "entró" : "entraron"} {formatNumero(etapa.entradas_anterior)})
-              </span>
-            </Celda>
+            {conAnterior ? (
+              <Celda titulo="Frente a la semana anterior">
+                {diferencia(etapa.entradas, etapa.entradas_anterior).replace(/^i/, "I")}{" "}
+                <span className="whitespace-nowrap text-muted-foreground">
+                  ({etapa.entradas_anterior === 1 ? "entró" : "entraron"} {formatNumero(etapa.entradas_anterior)})
+                </span>
+              </Celda>
+            ) : null}
             {conMetas ? (
               <Celda titulo="Meta">
                 {etapa.meta_semanal == null ? (
@@ -123,7 +172,7 @@ function Entradas({ semana, soloLoMio }: { semana: EmbudoSemana; soloLoMio: bool
           </FilaEtapa>
         ))}
       </TablaTarjetas>
-      {!conMetas && puedeConfigurar ? (
+      {!algunaMeta && cobertura !== "parcial" && puedeConfigurar ? (
         <p className="mt-3 text-kicker">
           ¿Quieres comparar con una meta? Ponla por etapa en{" "}
           <Link to="/configuracion/etapas" className="text-primary underline underline-offset-4">
@@ -202,8 +251,11 @@ function Alertas({ alertas, soloLoMio }: { alertas: EmbudoSemana["alertas_por_ve
 
 function Contenido({ semana, soloLoMio }: { semana: EmbudoSemana; soloLoMio: boolean }) {
   const { etapas, ganadas, perdidas, en_curso: enCurso } = semana
-  // Sin nada que contar en las dos semanas ni una meta que mirar, una tabla en ceros no dice nada.
+  const cobertura = coberturaDe(semana)
+  // Sin nada que contar en las dos semanas ni una meta que mirar, una tabla en ceros no dice nada. Solo si el historial
+  // cubre la semana: si no, no se sabe si hubo movimiento.
   const vacia =
+    (cobertura === "completa" || cobertura === "sin_anterior") &&
     etapas.every((e) => !e.entradas && !e.entradas_anterior && e.meta_semanal == null) &&
     !ganadas.cantidad &&
     !ganadas.cantidad_anterior &&
@@ -250,6 +302,7 @@ export function SemanaTablero({ dia, onDia }: { dia: string | null; onDia: (dia:
   // La semana la decide el servidor. Mientras responde, basta con un día de la que se pidió.
   const base = datos?.desde ?? dia ?? hoyEmpresa()
   const siguiente = sumarDias(base, 7)
+  const esLaActual = datos ? datos.en_curso : dia === null || lunesDe(dia) === lunesDe(hoyEmpresa())
   const haySiguiente = datos ? !datos.en_curso : dia !== null && siguiente <= hoyEmpresa()
 
   return (
@@ -275,7 +328,7 @@ export function SemanaTablero({ dia, onDia }: { dia: string | null; onDia: (dia:
             {datos ? formatRangoDias(datos.desde, datos.hasta) : dia ? `Semana del ${formatDateOnly(dia)}` : "Esta semana"}
           </h2>
           {datos?.en_curso ? <Badge variant="outline">Semana en curso</Badge> : null}
-          {dia && !datos?.en_curso ? (
+          {dia && !esLaActual ? (
             <Button type="button" variant="link" className="px-1" onClick={() => onDia(null)}>
               Ir a la semana en curso
             </Button>
@@ -283,7 +336,9 @@ export function SemanaTablero({ dia, onDia }: { dia: string | null; onDia: (dia:
         </div>
         {datos?.en_curso ? (
           <p className="mt-2 text-kicker">
-            Esta semana aún no termina y la anterior está completa: es normal ir por debajo hasta el domingo.
+            {coberturaDe(datos) === "completa"
+              ? "Esta semana aún no termina y la anterior está completa: es normal ir por debajo hasta el domingo."
+              : "Esta semana aún no termina: las cifras pueden subir hasta el domingo."}
           </p>
         ) : null}
       </div>

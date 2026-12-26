@@ -11,7 +11,7 @@ export function DondeSePierden({ perdidas }: { perdidas: PerdidasDesde[] }) {
       <p className="mt-1 mb-3 max-w-[75ch] text-kicker">
         {perdidas.length === 0
           ? "De las oportunidades de este período no se ha perdido ninguna."
-          : "La etapa en la que estaba cada oportunidad al perderse, y por qué. Si antes había retrocedido, en la tabla cuenta en la etapa más avanzada a la que llegó: por eso puede no coincidir con «Perdidas sin pasar»."}
+          : "La etapa en la que estaba cada oportunidad al perderse, y por qué. Puede no coincidir con «Perdidas sin pasar», que cuenta en la etapa más avanzada a la que llegó cada una."}
       </p>
       {perdidas.length > 0 ? (
         <ul className="surface-card divide-y divide-border">

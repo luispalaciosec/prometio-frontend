@@ -26,9 +26,13 @@ Dos vistas; la vista, la semana y el período viven en la dirección (`vista`, `
   ganadas entre las cerradas.
 
 Dos cifras de Conversión que no tienen por qué coincidir: «Perdidas sin pasar» (tabla) cuenta en la etapa más avanzada a la
-que llegó la oportunidad; «Dónde se pierden», en la que estaba al perderse. Y las ganadas de Semana (cerradas esa semana)
+que llegó la oportunidad; «Dónde se pierden», en la que estaba al perderse (o «Sin etapa conocida»). Y las ganadas de Semana (cerradas esa semana)
 no cuadran con las de Conversión (creadas en el período). Solo se cuentan las que tienen el recorrido completo; con las
 anteriores al historial y las nacidas ganadas pueden sumar menos que las creadas, así que esa suma no se muestra.
+
+En Semana, las entradas dependen de `historial_desde`: una semana entera anterior dice «Sin datos» en lugar de ceros; si el
+historial empezó durante la semana, avisa que están incompletas y no las compara; si la incompleta es la anterior, solo
+quita la diferencia. Las ganadas y las perdidas se muestran siempre.
 
 Un valor `null` nunca se muestra como cero: o no aplica (se oculta) o dice «Sin datos».
 
