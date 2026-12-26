@@ -33,7 +33,7 @@ abre lo que necesita.
 | Contratos de fee recurrente | Todo | Los de sus oportunidades | Todo el equipo | No | No |
 | Contactos, empresas, Resumen, Cumpleaños | Sí | Sí | Sí | No (en la interfaz) | No |
 | Agenda (actividades, calendario, timeline) | Sí | Sí | Sí | No | No |
-| Dashboard, alertas, facturas | Sí | Sí | Sí | No | No |
+| Dashboard, embudo, alertas, facturas | Sí | Sí | Sí | No | No |
 | Bandeja | Todo | Sin asignar o asignadas a sí | Todo | No (en la interfaz) | No |
 | Prospección LinkedIn | Sí | Sí | Sí | No | No |
 | Desglose de margen y PDF interno | Sí | De lo propio | Sí | No | No |

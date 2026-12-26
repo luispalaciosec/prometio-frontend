@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Banknote, Percent, Plus, Target, TriangleAlert, Trophy, Upload, Users } from "lucide-react"
 
+import { useCarga } from "@/hooks/use-carga"
 import { useRegional } from "@/hooks/use-regional"
 import { GastoCargado } from "@/components/atribucion/GastoCargado"
 import { GastoDialog } from "@/components/atribucion/GastoDialog"
@@ -16,7 +17,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { getReporteAtribucion, listGastoPauta } from "@/lib/api/atribucion"
-import { etiquetaFuente, formatRetorno, mensajeDeError } from "@/lib/atribucion-formato"
+import { etiquetaFuente, formatRetorno } from "@/lib/atribucion-formato"
 import { fechaEmpresa, formatMoney } from "@/lib/regional"
 import type {
   AgruparAtribucion,
@@ -27,29 +28,6 @@ import type {
 } from "@/types/atribucion"
 
 const dinero = (v: number | null) => (v == null ? "—" : formatMoney(v))
-
-type Carga<T> = { clave: string; datos?: T; error?: string }
-
-/** Pide de nuevo cuando cambia `clave`; una respuesta vieja que llega tarde se descarta. */
-function useCarga<T>(clave: string | null, pedir: () => Promise<T>, porDefecto: string) {
-  const [estado, setEstado] = useState<Carga<T>>({ clave: "" })
-  useEffect(() => {
-    if (clave === null) {
-      return
-    }
-    let vigente = true
-    pedir()
-      .then((datos) => vigente && setEstado({ clave, datos }))
-      .catch((err: unknown) => vigente && setEstado({ clave, error: mensajeDeError(err, porDefecto) }))
-    return () => {
-      vigente = false
-    }
-    // `pedir` se arma en cada render; `clave` resume todo lo que usa.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave])
-  const alDia = estado.clave === clave
-  return { datos: alDia ? estado.datos : undefined, error: alDia ? estado.error : undefined }
-}
 
 function CeldasMetricas({ m }: { m: MetricasAtribucion }) {
   const numero = "text-right tabular-nums whitespace-nowrap"

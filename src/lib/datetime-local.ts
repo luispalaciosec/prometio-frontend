@@ -38,6 +38,16 @@ export function formatDateOnly(isoDate: string | null | undefined): string {
   return new Date(year, month - 1, day).toLocaleDateString(localeEmpresa(), { dateStyle: "medium" })
 }
 
+/** «14–20 de diciembre de 2026»: dos días `YYYY-MM-DD`, sin repetir el mes ni el año que comparten. */
+export function formatRangoDias(desde: string, hasta: string): string {
+  return new Intl.DateTimeFormat(localeEmpresa(), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).formatRange(new Date(`${desde}T00:00:00Z`), new Date(`${hasta}T00:00:00Z`))
+}
+
 export function formatDateTime(iso: string | null): string {
   if (!iso) {
     return "—"

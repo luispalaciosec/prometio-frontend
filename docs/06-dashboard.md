@@ -2,16 +2,35 @@
 
 > Revisado contra el código el 13/10/2026.
 
-prometIO tiene tres tableros, cada uno para una pregunta distinta:
+prometIO tiene cuatro tableros, cada uno para una pregunta distinta:
 
 | Tablero | Ruta | Pregunta que responde | Quién |
 |---|---|---|---|
 | Dashboard | `/dashboard` | ¿Cómo va la venta y cuánto vamos a facturar contra la meta? | `administrativo` y `ventas` |
+| Embudo | `/embudo` | ¿Cómo va la semana y en qué etapa se quedan las ventas? | `administrativo` y `ventas` |
 | Resumen | `/resumen` | ¿Cuánto volumen tiene el CRM (contactos, empresas, conversaciones)? | `administrativo` y `ventas` |
 | Panel TV | `/tv` | ¿Qué está pasando ahora? Pensado para una pantalla en la oficina | `administrativo` y `ventas` |
 
 Todos los montos son **sin IVA**. "Valor efectivo" de una oportunidad es siempre el mismo criterio:
 `valor_cotizado` si existe, si no `valor_referencial` (ver [Pipeline](./02-pipeline.md)).
+
+## Embudo
+
+Dos vistas; la vista, la semana y el período viven en la dirección (`vista`, `dia`, `periodo`, `desde`, `hasta`):
+
+- **Semana** (`GET /embudo/semana`): ventas ganadas, ingreso recurrente nuevo del mes, entradas por etapa contra la meta
+  semanal y la semana anterior, motivos de pérdida y, solo en la semana en curso, alertas por vendedor. La semana la
+  decide el servidor. La meta es de toda la empresa: un vendedor la ve, pero no se le dice cuánto le falta a él.
+- **Conversión** (`GET /embudo/conversion`): de las oportunidades creadas en el período, cuántas pasaron de cada etapa a
+  la siguiente, cuál conviene mirar primero y dónde se pierden. **No es la «Conversión» del Dashboard**, que son las
+  ganadas entre las cerradas.
+
+Dos cifras de Conversión que no tienen por qué coincidir: «Perdidas sin pasar» (tabla) cuenta en la etapa más avanzada a la
+que llegó la oportunidad; «Dónde se pierden», en la que estaba al perderse. Y las ganadas de Semana (cerradas esa semana)
+no cuadran con las de Conversión (creadas en el período). Solo se cuentan las que tienen el recorrido completo; con las
+anteriores al historial y las nacidas ganadas pueden sumar menos que las creadas, así que esa suma no se muestra.
+
+Un valor `null` nunca se muestra como cero: o no aplica (se oculta) o dice «Sin datos».
 
 ## Alcance por rol
 

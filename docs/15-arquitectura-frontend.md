@@ -90,7 +90,7 @@ flowchart TD
   C --> P3["ProtectedRoute + AppShell"]
   C --> P4["/tv (KioskRoute, sin AppShell)"]
   P3 --> R1["/ (HomePage) y /cuenta: cualquier sesión"]
-  P3 --> R2["VentasRoute: pipeline, bandeja, contactos, empresas, cotizaciones, contratos, facturas, dashboard, agenda, alertas, cumpleaños, prospección LinkedIn, resumen"]
+  P3 --> R2["VentasRoute: pipeline, bandeja, contactos, empresas, cotizaciones, contratos, facturas, dashboard, embudo, agenda, alertas, cumpleaños, prospección LinkedIn, resumen"]
   P3 --> R3["MarketingRoute: /seo"]
   P3 --> R4["ProveedoresRoute: /proveedores"]
   P3 --> R5["AdminRoute: /configuracion/*, /usuarios, /salud, /auditoria"]

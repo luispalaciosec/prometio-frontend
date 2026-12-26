@@ -337,6 +337,8 @@ Estas tres rutas aceptan cualquier origen (CORS abierto solo para ellas). Ver [B
 | GET | `/resumen/series` | Usuario | Series diarias (30 días por defecto) |
 | GET | `/dashboard/kpis` | Ventas | KPIs comerciales. Si Contífico falla, `metas.valor_cerrado_total` y `metas.avance_total_pct` vienen en `null` con `metas.cerrado_no_disponible: true`; `metas.cerrado_truncado` si lo facturado puede estar incompleto |
 | GET | `/dashboard/detalle/{tarjeta}` | Ventas | Oportunidades detrás de una tarjeta |
+| GET | `/embudo/semana` | Ventas | Tablero de la semana que contiene `dia` (sin él, la actual) |
+| GET | `/embudo/conversion` | Ventas | Conversión por etapa de lo creado entre `desde` y `hasta` (hasta 400 días) |
 | GET | `/dashboard/tv-financiero` | Ventas | Datos financieros para `/tv` (consulta Contífico). `facturacion_truncada` si puede estar incompleto |
 | GET | `/metas-comerciales` | Sup/Admin | Listar metas |
 | POST | `/metas-comerciales` | Sup/Admin | Crear meta |

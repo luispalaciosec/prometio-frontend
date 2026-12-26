@@ -240,7 +240,7 @@ function fechaIso({ anio, mes, dia }: Pick<Partes, "anio" | "mes" | "dia">): str
 }
 
 /** Suma días de calendario a una fecha `AAAA-MM-DD` (sin horario de verano de por medio). */
-function sumarDias(fecha: string, dias: number): string {
+export function sumarDias(fecha: string, dias: number): string {
   const [anio, mes, dia] = fecha.split("-").map(Number)
   const d = new Date(Date.UTC(anio, mes - 1, dia + dias))
   return fechaIso({ anio: d.getUTCFullYear(), mes: d.getUTCMonth() + 1, dia: d.getUTCDate() })
@@ -249,6 +249,11 @@ function sumarDias(fecha: string, dias: number): string {
 /** Hoy en la zona de la empresa como `AAAA-MM-DD`. */
 export function hoyEmpresa(reg: Regional = leerRegional()): string {
   return fechaIso(partesEn(Date.now(), reg.zona_horaria))
+}
+
+/** El día en que cae un instante (ISO con hora) en la zona de la empresa, como `AAAA-MM-DD`. */
+export function diaEmpresa(instante: string, reg: Regional = leerRegional()): string {
+  return fechaIso(partesEn(Date.parse(instante), reg.zona_horaria))
 }
 
 /** El mes en curso en la zona de la empresa como `AAAA-MM` (para `<input type="month">`). */

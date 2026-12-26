@@ -10,6 +10,7 @@ import {
   ChartColumn,
   CircleUser,
   Columns3,
+  Funnel,
   History,
   House,
   Inbox,
@@ -65,6 +66,7 @@ const negociosNav: NavItem[] = [
   { to: "/facturas", label: "Facturas", icon: Receipt, modulo: "contifico" },
   { to: "/alertas", label: "Alertas", icon: Bell },
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/embudo", label: "Embudo", icon: Funnel },
   { to: "/proveedores", label: "Proveedores", icon: Truck, modulo: "proveedores" },
 ]
 
