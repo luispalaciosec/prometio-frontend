@@ -192,6 +192,12 @@ export function SearchCombobox({
       setQuery("")
       return
     }
+    if (event.key === "Tab") {
+      // El foco pasa a otro campo: abierta, la lista lo taparía.
+      setOpen(false)
+      setQuery("")
+      return
+    }
     if (event.key === "ArrowDown") {
       event.preventDefault()
       if (!open) {

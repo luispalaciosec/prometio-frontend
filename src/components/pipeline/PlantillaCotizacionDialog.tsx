@@ -125,7 +125,9 @@ export function PlantillaCotizacionDialog({
                         <div className="min-w-0">
                           <p className="text-ui-medium">
                             {row.numero}
-                            <span className="text-muted-foreground"> · {row.empresa_nombre ?? "Sin empresa"}</span>
+                            {row.empresa_nombre ? (
+                              <span className="text-muted-foreground"> · {row.empresa_nombre}</span>
+                            ) : null}
                           </p>
                           {row.oportunidad_nombre ? (
                             <p className="truncate text-kicker text-muted-foreground">{row.oportunidad_nombre}</p>

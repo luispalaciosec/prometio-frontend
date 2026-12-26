@@ -11,6 +11,7 @@ import {
   listProveedores,
   listVersionesCotizacion,
 } from "@/lib/api/cotizacion"
+import { getOportunidad } from "@/lib/api/oportunidad"
 import { CotizacionPage } from "@/pages/CotizacionPage"
 import { useAuthStore } from "@/store/auth-store"
 import type { CotizacionConLineas, CotizacionEstado, CotizacionVersion } from "@/types/cotizacion"
@@ -91,6 +92,18 @@ function montar(id: string) {
     </MemoryRouter>,
   )
 }
+
+it("de una venta a una persona nombra a la persona y no menciona empresa", async () => {
+  useAuthStore.setState({ perfil: { id: "p1", equipo: "ventas", rol_ventas: "vendedor" } as never })
+  vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "enviada", 1))
+  vi.mocked(listVersionesCotizacion).mockResolvedValue([])
+  const conEmpresa = await getOportunidad("opp-1", {} as never)
+  vi.mocked(getOportunidad).mockResolvedValueOnce({ ...conEmpresa, empresa_id: null, empresa: null })
+  montar("1")
+  expect(await screen.findByRole("link", { name: "Contacto Prueba" })).toBeTruthy()
+  expect(screen.queryByText("Empresa")).toBeNull()
+  expect(document.body.textContent).not.toMatch(/· ·|null/)
+})
 
 describe("CotizacionPage: versiones", () => {
   beforeEach(() => {

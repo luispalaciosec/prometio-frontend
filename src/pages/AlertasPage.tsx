@@ -8,7 +8,7 @@ import { listAlertas } from "@/lib/api/alerta"
 import {
   etiquetaContacto,
   etiquetaEjecutivo,
-  etiquetaEmpresa,
+  etiquetaCliente,
   puedeVerEquipo,
 } from "@/lib/api/oportunidad"
 import { listEtapasPipeline } from "@/lib/config-api"
@@ -36,8 +36,9 @@ export function AlertasPage() {
         setAlertas(
           rows.map((row) => ({
             ...row,
-            contactoNombre: etiquetaContacto(row.contacto_id),
-            empresaNombre: etiquetaEmpresa(row.empresa_id),
+            // Sin empresa, el cliente es la persona: va una sola vez.
+            contactoNombre: row.empresa_id ? etiquetaContacto(row.contacto_id) : null,
+            clienteNombre: row.cliente_nombre ?? etiquetaCliente(row),
             ejecutivoNombre: etiquetaEjecutivo(row.ejecutivo_id, perfil),
             etapaNombre: nombreEtapa(etapas, row.etapa),
           })),

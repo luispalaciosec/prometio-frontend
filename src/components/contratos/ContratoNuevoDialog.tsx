@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { useRegional } from "@/hooks/use-regional"
+import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { ContratoLineasEditor } from "@/components/contratos/ContratoLineasEditor"
 import { Button } from "@/components/ui/button"
 import {
@@ -27,6 +28,7 @@ import { createContrato } from "@/lib/api/contrato-recurrente"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
 import { listOportunidadesLookup } from "@/lib/api/oportunidad"
+import { nombreCliente } from "@/lib/cliente"
 import {
   lineaBorradorVacia,
   enfocarMontoLinea,
@@ -47,7 +49,7 @@ const NUEVA_OPORTUNIDAD = "__nueva__"
 /** `sinConfirmar`: puede que el contrato ya exista. No se crea otro hasta comprobarlo. */
 export type FalloContrato = { mensaje: string; sinConfirmar: boolean }
 
-/** El contrato de una venta ya ganada: empresa y oportunidad quedan fijas y hay salidas sin crear nada. */
+/** El contrato de una venta ya ganada: cliente y oportunidad quedan fijas y hay salidas sin crear nada. */
 export type VentaSinContrato = {
   oportunidad: OportunidadKanban
   lineas: ContratoLineaBorrador[]
@@ -76,14 +78,16 @@ export function ContratoNuevoDialog({
   onCancel: () => void
 }) {
   const { nombre_impuesto: impuesto } = useRegional()
-  const [empresas, setEmpresas] = useState<Pick<Empresa, "id" | "nombre">[]>(venta ? [venta.oportunidad.empresa] : [])
+  const [empresas, setEmpresas] = useState<Pick<Empresa, "id" | "nombre">[]>(
+    venta?.oportunidad.empresa ? [venta.oportunidad.empresa] : [],
+  )
   const [oportunidades, setOportunidades] = useState<Oportunidad[]>(venta ? [venta.oportunidad] : [])
   const [contactos, setContactos] = useState<Pick<Contacto, "id" | "nombre_completo">[]>([])
   const [empresaId, setEmpresaId] = useState(venta?.oportunidad.empresa_id ?? "")
   const [contactoId, setContactoId] = useState(venta?.oportunidad.contacto_id ?? "")
   const [oportunidadId, setOportunidadId] = useState(venta?.oportunidad.id ?? NUEVA_OPORTUNIDAD)
   const [nombre, setNombre] = useState(
-    venta ? (oportunidadNombreLibre(venta.oportunidad.nombre) ?? venta.oportunidad.empresa.nombre) : "",
+    venta ? (oportunidadNombreLibre(venta.oportunidad.nombre) ?? nombreCliente(venta.oportunidad)) : "",
   )
   const [fechaInicio, setFechaInicio] = useState("")
   const [fechaFin, setFechaFin] = useState("")
@@ -94,6 +98,10 @@ export function ContratoNuevoDialog({
   const [fallo, setFallo] = useState<FalloContrato | null>(venta?.fallo ?? null)
   const pie = useRef<HTMLDivElement>(null)
   const deVenta = venta !== undefined
+  const deVentaAPersona = deVenta && !venta.oportunidad.empresa_id
+  const empresaOpcional = useVendeAPersonas() && !deVenta
+  const sinEmpresa = !empresaId
+  const pideContactos = open && !deVentaAPersona && (!sinEmpresa || empresaOpcional)
 
   useEffect(() => {
     if (!open || deVenta) {
@@ -118,12 +126,12 @@ export function ContratoNuevoDialog({
   }, [open, deVenta])
 
   useEffect(() => {
-    if (!empresaId) {
+    if (!pideContactos) {
       setContactos([])
       return
     }
     let cancelled = false
-    void listContactos({ empresa_id: empresaId })
+    void listContactos(empresaId ? { empresa_id: empresaId } : {})
       .then((rows) => {
         if (!cancelled) {
           setContactos(rows)
@@ -137,7 +145,7 @@ export function ContratoNuevoDialog({
     return () => {
       cancelled = true
     }
-  }, [empresaId])
+  }, [empresaId, pideContactos])
 
   useEffect(() => {
     if (fallo) {
@@ -150,12 +158,23 @@ export function ContratoNuevoDialog({
     venta && !contactos.some((row) => row.id === venta.oportunidad.contacto_id)
       ? [venta.oportunidad.contacto, ...contactos]
       : contactos
-  const oportunidadesEmpresa = oportunidades.filter((row) => row.empresa_id === empresaId)
+  const oportunidadesCliente = oportunidades.filter((row) =>
+    sinEmpresa ? !row.empresa_id && row.contacto_id === contactoId : row.empresa_id === empresaId,
+  )
 
   function elegirEmpresa(id: string) {
     if (id !== empresaId) {
       setEmpresaId(id)
+      setContactos([])
       setContactoId("")
+      setOportunidadId(NUEVA_OPORTUNIDAD)
+    }
+  }
+
+  function elegirContacto(id: string) {
+    setContactoId(id)
+    if (sinEmpresa) {
+      // Las oportunidades que se ofrecen son las de la persona.
       setOportunidadId(NUEVA_OPORTUNIDAD)
     }
   }
@@ -199,8 +218,9 @@ export function ContratoNuevoDialog({
     if (fallo?.sinConfirmar) {
       return
     }
-    if (!empresaId || !contactoId) {
-      toast.error("Elige la empresa y el contacto.")
+    const faltaEmpresa = sinEmpresa && !deVentaAPersona && !empresaOpcional
+    if (faltaEmpresa || !contactoId) {
+      toast.error(empresaOpcional ? "Elige el contacto." : "Elige la empresa y el contacto.")
       return
     }
     if (!nombre.trim()) {
@@ -229,7 +249,7 @@ export function ContratoNuevoDialog({
     setEnviando(true)
     try {
       const contrato = await createContrato({
-        empresa_id: empresaId,
+        empresa_id: empresaId || null,
         contacto_id: contactoId,
         oportunidad_id: oportunidadId === NUEVA_OPORTUNIDAD ? null : oportunidadId,
         nombre,
@@ -262,7 +282,22 @@ export function ContratoNuevoDialog({
         }
       }}
     >
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="max-h-[90svh] overflow-y-auto sm:max-w-2xl"
+        onOpenAutoFocus={(event) => {
+          if (empresaOpcional) {
+            // Enfocar «Empresa» abre su lista, que tapa el contacto: lo único obligatorio.
+            event.preventDefault()
+            ;(event.currentTarget as HTMLElement).focus()
+          }
+        }}
+        onEscapeKeyDown={(event) => {
+          // Con la lista de empresas abierta, Escape cierra la lista y no el diálogo.
+          if ((event.target as HTMLElement).matches("#contrato-empresa[aria-expanded=true]")) {
+            event.preventDefault()
+          }
+        }}
+      >
         <form
           className="grid gap-4"
           onSubmit={(event) => {
@@ -281,30 +316,34 @@ export function ContratoNuevoDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <SearchCombobox
-                id="contrato-empresa"
-                label="Empresa"
-                placeholder="Buscar empresa"
-                value={empresaId}
-                onChange={elegirEmpresa}
-                options={empresas.map((row) => ({ value: row.id, label: row.nombre }))}
-                disabled={enviando || deVenta}
-              />
-            </div>
+            {deVentaAPersona ? null : (
+              <div className="sm:col-span-2">
+                <SearchCombobox
+                  id="contrato-empresa"
+                  label={empresaOpcional ? "Empresa (opcional)" : "Empresa"}
+                  placeholder="Buscar empresa"
+                  value={empresaId}
+                  onChange={elegirEmpresa}
+                  options={empresas.map((row) => ({ value: row.id, label: row.nombre }))}
+                  fieldLabel="Empresa"
+                  keepFocusAfterChoose
+                  disabled={enviando || deVenta}
+                />
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               <Label htmlFor="contrato-contacto">Contacto</Label>
               <Select
                 value={contactoId || undefined}
-                onValueChange={setContactoId}
-                disabled={enviando || !empresaId}
+                onValueChange={elegirContacto}
+                disabled={enviando || (sinEmpresa && !empresaOpcional)}
               >
                 <SelectTrigger id="contrato-contacto">
                   <SelectValue
                     placeholder={
-                      !empresaId
+                      sinEmpresa && !empresaOpcional
                         ? "Primero elige la empresa"
-                        : contactosVisibles.length === 0
+                        : !sinEmpresa && contactosVisibles.length === 0
                           ? "La empresa no tiene contactos"
                           : "Elige un contacto"
                     }
@@ -324,14 +363,14 @@ export function ContratoNuevoDialog({
               <Select
                 value={oportunidadId}
                 onValueChange={setOportunidadId}
-                disabled={enviando || deVenta || !empresaId}
+                disabled={enviando || deVenta || (sinEmpresa && !contactoId)}
               >
                 <SelectTrigger id="contrato-oportunidad">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NUEVA_OPORTUNIDAD}>Crear una oportunidad ganada</SelectItem>
-                  {oportunidadesEmpresa.map((row) => (
+                  {oportunidadesCliente.map((row) => (
                     <SelectItem key={row.id} value={row.id}>
                       {row.nombre ?? "Oportunidad sin nombre"}
                     </SelectItem>

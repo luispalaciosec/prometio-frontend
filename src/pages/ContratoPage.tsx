@@ -168,13 +168,17 @@ export function ContratoPage() {
           <>
             <ContratoVigenciaBadge vigencia={contrato.vigencia} />
             {contrato.activo ? null : <Badge variant="outline">Desactivado</Badge>}
-            <Link
-              to={`/empresas/${contrato.empresa_id}`}
-              className="underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {contrato.empresa_nombre ?? "Empresa"}
-            </Link>
-            <span aria-hidden>·</span>
+            {contrato.empresa_id ? (
+              <>
+                <Link
+                  to={`/empresas/${contrato.empresa_id}`}
+                  className="underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  {contrato.empresa_nombre ?? "Empresa"}
+                </Link>
+                <span aria-hidden>·</span>
+              </>
+            ) : null}
             <Link
               to={`/contactos/${contrato.contacto_id}`}
               className="underline-offset-4 hover:text-foreground hover:underline"

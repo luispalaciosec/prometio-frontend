@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   COTIZACION_GANADA,
   elegirEtapa,
+  elegirOpcion,
   enEspera,
   escribir,
   falta,
@@ -353,5 +354,56 @@ describe("al ganar con un contrato pendiente", () => {
     await pulsar("Cancelar")
     expect(await dialogo()).toBeTruthy()
     expect(screen.getAllByRole("dialog", { hidden: true })).toHaveLength(1)
+  })
+
+  describe("de una persona, con el interruptor apagado", () => {
+    const DE_PERSONA = { ...GANADA, nombre: null, empresa_id: null }
+    const guardada = () => ({ json: DE_PERSONA })
+    const contactos = () => ({ json: [{ id: "c1", nombre_completo: "Contacto de prueba" }] })
+    const rutas = { "PATCH /oportunidades/o1": guardada, "GET /oportunidades/o1": guardada, "GET /contactos": contactos }
+
+    it("llega con el contacto y el nombre puestos y se guarda sin empresa", async () => {
+      const s = servidor({ ...rutas, "POST /contratos-recurrentes": () => ({ status: 201, json: { id: "k1" } }) })
+      montarMover()
+      await elegirEtapa("Cliente")
+      await dialogo()
+      expect(screen.queryByLabelText(/Empresa/)).toBeNull()
+      const contacto = screen.getByRole("combobox", { name: "Contacto" }) as HTMLButtonElement
+      expect(contacto.textContent).toBe("Contacto de prueba")
+      expect(contacto.disabled).toBe(true)
+      expect(valor("Nombre del contrato")).toBe("Contacto de prueba")
+      llenarFechas()
+      escribir("Descripción", "Plan mensual")
+      escribir("Subtotal mensual", "100")
+      await elegirOpcion("Categoría", "Categoría de prueba")
+      await pulsar("Crear contrato")
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      expect(s.de("POST", "/contratos-recurrentes")[0].cuerpo).toMatchObject({
+        empresa_id: null,
+        contacto_id: "c1",
+        oportunidad_id: "o1",
+        nombre: "Contacto de prueba",
+      })
+    })
+
+    it("reconoce su contrato entre los de otros clientes, y el de otra venta no cuenta", async () => {
+      let contratos = [{ id: "k9", oportunidad_id: "o9" }]
+      servidor({
+        ...rutas,
+        // Acotado a la persona: nunca los contratos de todos los clientes.
+        "GET /contratos-recurrentes": (_, q) => ({ json: q.get("q") === "Contacto de prueba" ? contratos : [] }),
+      })
+      montarMover()
+      await elegirEtapa("Cliente")
+      await dialogo()
+      await pulsar("Después")
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mover" })))
+      contratos = [...contratos, { id: "k1", oportunidad_id: "o1" }]
+      await elegirEtapa("Cliente")
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("«Contacto de prueba» ya tiene un contrato activo."),
+      )
+      expect(screen.queryByRole("dialog")).toBeNull()
+    })
   })
 })

@@ -227,7 +227,7 @@ Márgenes e impuestos (es el mismo valor).
 Las etapas de cierre no tienen umbral y nunca generan alerta. Tampoco las oportunidades desactivadas.
 
 Dónde se ve: badge en la tarjeta del Kanban, pantalla de Alertas y sugerencias de Inicio (una escalada pesa más que
-una alerta). No hay notificación por correo: el supervisor ve la escalada porque ve las oportunidades de todo el
+una alerta). En la pantalla de Alertas, una venta a una persona lleva su nombre en Empresa y «—» en Contacto. No hay notificación por correo: el supervisor ve la escalada porque ve las oportunidades de todo el
 equipo.
 
 **Qué la apaga.** Reportar una actividad sobre la oportunidad actualiza `fecha_ultima_actividad` y reinicia la

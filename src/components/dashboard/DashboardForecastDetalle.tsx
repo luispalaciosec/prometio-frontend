@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { listCotizaciones } from "@/lib/api/cotizacion"
-import { etiquetaContacto, etiquetaEmpresa } from "@/lib/api/oportunidad"
+import { etiquetaContacto, etiquetaEmpresa, lineasOportunidad } from "@/lib/api/oportunidad"
 import { formatPeriodo } from "@/lib/contrato-recurrente"
 import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
 import { formatMoney } from "@/lib/regional"
@@ -252,26 +252,25 @@ export function DashboardForecastDetalle({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pipeline.map((fila) => (
-                      <TableRow key={fila.oportunidad.id} className="cursor-pointer">
-                        <TableCell className="whitespace-normal">
-                          <Link to={`/pipeline/${fila.oportunidad.id}`} className="block" onClick={onClose}>
-                            <p className="text-ui-medium">
-                              {fila.oportunidad.nombre ?? etiquetaContacto(fila.oportunidad.contacto_id)}
-                            </p>
-                            <p className="text-kicker text-muted-foreground">
-                              {etiquetaEmpresa(fila.oportunidad.empresa_id)}
-                            </p>
-                          </Link>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{etapas.length > 0 ? nombreEtapa(etapas, fila.oportunidad.etapa) : "—"}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatMoney(fila.valor)}</TableCell>
-                        <TableCell className="text-right tabular-nums text-muted-foreground">
-                          {Math.round(fila.probabilidad * 100)}%
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{formatMoney(fila.ponderado)}</TableCell>
-                      </TableRow>
-                    ))}
+                    {pipeline.map((fila) => {
+                      const { titulo, detalle } = lineasOportunidad(fila.oportunidad)
+                      return (
+                        <TableRow key={fila.oportunidad.id} className="cursor-pointer">
+                          <TableCell className="whitespace-normal">
+                            <Link to={`/pipeline/${fila.oportunidad.id}`} className="block" onClick={onClose}>
+                              <p className="text-ui-medium">{titulo}</p>
+                              {detalle ? <p className="text-kicker text-muted-foreground">{detalle}</p> : null}
+                            </Link>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">{etapas.length > 0 ? nombreEtapa(etapas, fila.oportunidad.etapa) : "—"}</TableCell>
+                          <TableCell className="text-right tabular-nums">{formatMoney(fila.valor)}</TableCell>
+                          <TableCell className="text-right tabular-nums text-muted-foreground">
+                            {Math.round(fila.probabilidad * 100)}%
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">{formatMoney(fila.ponderado)}</TableCell>
+                        </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </Table>
               )}
@@ -303,7 +302,9 @@ export function DashboardForecastDetalle({
                           </TableCell>
                           <TableCell className="whitespace-normal">
                             <p className="text-ui">{opp ? etiquetaContacto(opp.contacto_id) : "—"}</p>
-                            <p className="text-kicker text-muted-foreground">{opp ? etiquetaEmpresa(opp.empresa_id) : "—"}</p>
+                            {opp?.empresa_id ? (
+                              <p className="text-kicker text-muted-foreground">{etiquetaEmpresa(opp.empresa_id)}</p>
+                            ) : null}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">{formatMoney(cotizacion.subtotal_cotizacion)}</TableCell>
                         </TableRow>

@@ -4,6 +4,7 @@ import { DocumentoAlcanceEstadoBadge } from "@/components/pipeline/DocumentoAlca
 import { Button } from "@/components/ui/button"
 import { rutaConstructorCotizacion } from "@/lib/cotizacion-rutas"
 import { formatDateTime } from "@/lib/datetime-local"
+import { subtituloContactoEmpresa } from "@/lib/oportunidad-presentacion"
 import type { DocumentoAlcanceParaIndicador } from "@/types/documento-alcance"
 
 export type DocumentoAlcancePendienteFila = {
@@ -13,7 +14,8 @@ export type DocumentoAlcancePendienteFila = {
   cotizacionNumero: string
   oportunidadId: string
   contactoNombre: string
-  empresaNombre: string
+  /** `null` si se le vende a una persona. */
+  empresaNombre: string | null
 }
 
 export function DocumentoAlcancePendientes({ filas }: { filas: DocumentoAlcancePendienteFila[] }) {
@@ -38,7 +40,7 @@ export function DocumentoAlcancePendientes({ filas }: { filas: DocumentoAlcanceP
                 <span className="ml-1.5 text-kicker">v{fila.documento.version}</span>
               </p>
               <p className="text-kicker">
-                {fila.contactoNombre} · {fila.empresaNombre}
+                {subtituloContactoEmpresa(fila.contactoNombre, fila.empresaNombre)}
                 {fila.documento.created_at ? ` · ${formatDateTime(fila.documento.created_at)}` : null}
               </p>
             </div>

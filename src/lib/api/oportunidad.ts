@@ -130,6 +130,21 @@ export function etiquetaEmpresa(id: string | null): string {
   return nombresEmpresa.get(id) ?? id
 }
 
+/** La empresa o, si se le vende a una persona, su nombre. */
+export function etiquetaCliente(op: Pick<Oportunidad, "contacto_id" | "empresa_id">): string {
+  return op.empresa_id ? etiquetaEmpresa(op.empresa_id) : etiquetaContacto(op.contacto_id)
+}
+
+/** Título y segunda línea de una oportunidad en una lista. Sin empresa, el nombre de la persona va una sola vez. */
+export function lineasOportunidad(
+  op: Pick<Oportunidad, "nombre" | "contacto_id" | "empresa_id">,
+): { titulo: string; detalle: string | null } {
+  if (op.nombre) {
+    return { titulo: op.nombre, detalle: etiquetaCliente(op) }
+  }
+  return { titulo: etiquetaContacto(op.contacto_id), detalle: op.empresa_id ? etiquetaEmpresa(op.empresa_id) : null }
+}
+
 export function etiquetaEjecutivo(id: string, perfil: Perfil): string {
   if (id === perfil.id) {
     return perfil.nombre_completo

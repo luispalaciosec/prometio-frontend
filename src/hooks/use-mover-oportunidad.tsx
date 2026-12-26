@@ -174,7 +174,13 @@ export function useMoverOportunidad({
   async function comprobarContrato(oportunidad: OportunidadKanban): Promise<string | null> {
     const [venta, contratos] = await Promise.allSettled([
       getOportunidad(oportunidad.id, perfil!),
-      listContratos({ empresa_id: oportunidad.empresa_id, activo: true }),
+      // Sin empresa se acota por el nombre de la persona: si no, traería los contratos de todos los clientes.
+      listContratos({
+        ...(oportunidad.empresa_id
+          ? { empresa_id: oportunidad.empresa_id }
+          : { q: oportunidad.contacto.nombre_completo }),
+        activo: true,
+      }),
     ])
     if (contratos.status === "fulfilled" && contratos.value.some((row) => row.oportunidad_id === oportunidad.id)) {
       return `«${nombreDe(oportunidad)}» ya tiene un contrato activo.`

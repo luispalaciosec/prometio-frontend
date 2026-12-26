@@ -48,7 +48,7 @@ export function DuplicarCotizacionDialog({
             .filter((row) => row.activo)
             .map((row) => ({
               id: row.id,
-              label: [row.nombre?.trim(), etiquetaContacto(row.contacto_id), etiquetaEmpresa(row.empresa_id)]
+              label: [row.nombre?.trim(), etiquetaContacto(row.contacto_id), row.empresa_id && etiquetaEmpresa(row.empresa_id)]
                 .filter(Boolean)
                 .join(" · "),
             })),

@@ -29,8 +29,9 @@ import type { Alerta, EstadoAlerta } from "@/types/alerta"
 import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 
 export type AlertaVista = Alerta & {
-  contactoNombre: string
-  empresaNombre: string
+  /** `null` si se le vende a una persona: el cliente es ella. */
+  contactoNombre: string | null
+  clienteNombre: string
   ejecutivoNombre: string
   etapaNombre: string
 }
@@ -97,7 +98,7 @@ export function AlertaLista({
       if (ejecutivoId && row.ejecutivo_id !== ejecutivoId) {
         return false
       }
-      return coincideTexto(busqueda, row.contactoNombre, row.empresaNombre)
+      return coincideTexto(busqueda, row.contactoNombre, row.clienteNombre)
     })
   }, [alertas, etapaId, estado, ejecutivoId, busqueda])
 
@@ -231,8 +232,8 @@ export function AlertaLista({
                     <p key={texto}>{texto}</p>
                   ))}
                 </TableCell>
-                <TableCell className="text-ui-medium">{alerta.contactoNombre}</TableCell>
-                <TableCell>{alerta.empresaNombre}</TableCell>
+                <TableCell className="text-ui-medium">{alerta.contactoNombre ?? "—"}</TableCell>
+                <TableCell>{alerta.clienteNombre}</TableCell>
                 <TableCell>{alerta.etapaNombre}</TableCell>
                 <TableCell>{alerta.ejecutivoNombre}</TableCell>
                 <TableCell className="text-muted-foreground">
