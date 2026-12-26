@@ -30,6 +30,10 @@ vi.mock("@/lib/api/oportunidad", async (importOriginal) => ({
   listOportunidades: vi.fn(),
   moverOportunidad: vi.fn(),
 }))
+vi.mock("@/lib/api/requisitos", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/requisitos")>()),
+  getRequisitos: vi.fn(async () => null),
+}))
 vi.mock("@/lib/api/alerta", () => ({ listAlertas: vi.fn() }))
 vi.mock("@/lib/api/perfiles", () => ({ listPerfilesElegiblesEjecutivo: vi.fn() }))
 vi.mock("@/lib/config-api", async (importOriginal) => ({
@@ -75,6 +79,7 @@ describe("PipelinePage con etapas de la empresa", () => {
     vi.mocked(listCausasPerdida).mockResolvedValue([])
     vi.mocked(listPerfilesElegiblesEjecutivo).mockResolvedValue([])
     vi.mocked(listAlertas).mockResolvedValue([])
+    vi.mocked(moverOportunidad).mockResolvedValue(oportunidad)
     localStorage.setItem("prometio-pipeline-vista", "tablero")
     vi.mocked(listOportunidades).mockResolvedValue([oportunidad])
     useAuthStore.setState({
@@ -207,5 +212,56 @@ describe("PipelinePage con etapas de la empresa", () => {
 
     expect(await screen.findByText("Deal o1")).toBeTruthy()
     expect(screen.queryByText("Error interno")).toBeNull()
+  })
+
+  it("una lista vieja que llega tarde no devuelve la tarjeta movida a su etapa anterior", async () => {
+    vi.mocked(listEtapasPipeline).mockResolvedValue([...base, etapa("piloto", "Piloto", 3)])
+    let llegaVieja!: (filas: OportunidadKanban[]) => void
+    vi.mocked(listOportunidades)
+      .mockResolvedValueOnce([oportunidad])
+      .mockReturnValueOnce(new Promise((resolve) => (llegaVieja = resolve)))
+      .mockResolvedValue(enEtapa("piloto"))
+    vi.mocked(moverOportunidad).mockImplementation(async ({ etapa: codigo }) => ({ ...oportunidad, etapa: codigo }))
+    montar()
+    await screen.findByText("Demo")
+    const enPiloto = () =>
+      screen.getByRole("heading", { name: "Piloto" }).closest("section")!.textContent!.includes("Deal o1")
+
+    await mover("demo")
+    await mover("piloto")
+    expect(enPiloto()).toBe(true)
+    await act(async () => llegaVieja(enEtapa("demo")))
+    expect(enPiloto()).toBe(true)
+  })
+
+  it("al cambiar de alcance vale la última lista pedida, aunque la anterior llegue después", async () => {
+    vi.mocked(listEtapasPipeline).mockResolvedValue(base)
+    let llegaEquipo!: (filas: OportunidadKanban[]) => void
+    vi.mocked(listOportunidades)
+      .mockReturnValueOnce(new Promise((resolve) => (llegaEquipo = resolve)))
+      .mockResolvedValue([oportunidad])
+    montar()
+    await act(async () => {})
+    fireEvent.click(screen.getByRole("button", { name: "Lo mío" }))
+    expect(await screen.findByText("Deal o1")).toBeTruthy()
+
+    await act(async () => llegaEquipo([{ ...oportunidad, id: "o9", nombre: "Deal ajeno" }]))
+    expect(screen.getByText("Deal o1")).toBeTruthy()
+    expect(screen.queryByText("Deal ajeno")).toBeNull()
+  })
+
+  it("un movimiento que termina después de cambiar de alcance recarga el alcance nuevo", async () => {
+    vi.mocked(listEtapasPipeline).mockResolvedValue(base)
+    vi.mocked(listOportunidades).mockResolvedValue([oportunidad])
+    let llega!: (movida: OportunidadKanban) => void
+    vi.mocked(moverOportunidad).mockReturnValue(new Promise((resolve) => (llega = resolve)))
+    montar()
+    await screen.findByText("Demo")
+    await mover("demo")
+    fireEvent.click(screen.getByRole("button", { name: "Lo mío" }))
+    await screen.findByText("Deal o1")
+
+    await act(async () => llega({ ...oportunidad, etapa: "demo" }))
+    expect(vi.mocked(listOportunidades).mock.lastCall![0].scope).toBe("mio")
   })
 })

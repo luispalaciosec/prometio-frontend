@@ -20,6 +20,8 @@ export function ActividadesSection({
   contactoId,
   listarPor = "oportunidad",
   reportarInicial,
+  version,
+  onCambio,
 }: {
   /** En la ficha de contacto, la oportunidad a la que atar lo nuevo, si se llegó desde un lead que la tiene. */
   oportunidadId: string | null
@@ -27,6 +29,10 @@ export function ActividadesSection({
   listarPor?: "oportunidad" | "contacto"
   /** Abre el alta en modo reportar; `tipo` la preselecciona. */
   reportarInicial?: { tipo?: TipoActividad }
+  /** Al subir se pide la lista de nuevo, sin cerrar lo que esté abierto. */
+  version?: number
+  /** Se creó, editó o reportó una: el servidor pudo mover la venta. Quien lo pasa sube `version` y así se recarga. */
+  onCambio?: () => void
 }) {
   const perfil = useAuthStore((state) => state.perfil)
   const [actividades, setActividades] = useState<Actividad[] | null>(null)
@@ -45,12 +51,26 @@ export function ActividadesSection({
     setActividades(filtro.contacto_id || filtro.oportunidad_id ? await listActividades({ perfil, ...filtro }) : [])
   }, [perfil, listarPor, oportunidadId, contactoId])
 
+  const recargar = useCallback(
+    () =>
+      reload().catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : "No se pudieron cargar las actividades.")
+        setActividades((prev) => prev ?? [])
+      }),
+    [reload],
+  )
+
   useEffect(() => {
-    void reload().catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : "No se pudieron cargar las actividades.")
-      setActividades([])
-    })
-  }, [reload])
+    void recargar()
+  }, [recargar, version])
+
+  async function guardada() {
+    if (onCambio) {
+      onCambio()
+    } else {
+      await recargar()
+    }
+  }
 
   function resetAcciones() {
     setAlta(null)
@@ -58,6 +78,7 @@ export function ActividadesSection({
     setReportandoId(null)
   }
 
+  // Al terminar se cierra solo lo enviado: mientras respondía el servidor se pudo abrir otra cosa.
   async function crear(modo: "programar" | "reportar", input: ActividadFormValores) {
     if (!perfil) {
       return
@@ -72,8 +93,8 @@ export function ActividadesSection({
         reportada_en: modo === "reportar" ? input.reportada_en : null,
         feedback: modo === "reportar" ? input.feedback : null,
       })
-      resetAcciones()
-      await reload()
+      setAlta((prev) => (prev === modo ? null : prev))
+      await guardada()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo crear la actividad.")
     }
@@ -92,8 +113,8 @@ export function ActividadesSection({
         reportada_en: input.reportada_en,
         feedback: input.feedback,
       })
-      resetAcciones()
-      await reload()
+      setEditandoId((prev) => (prev === id ? null : prev))
+      await guardada()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo guardar la actividad.")
     }
@@ -110,8 +131,8 @@ export function ActividadesSection({
         reportada_en: input.reportada_en,
         feedback: input.feedback,
       })
-      resetAcciones()
-      await reload()
+      setReportandoId((prev) => (prev === id ? null : prev))
+      await guardada()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo reportar la actividad.")
     }

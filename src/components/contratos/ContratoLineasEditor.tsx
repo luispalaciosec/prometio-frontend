@@ -42,7 +42,10 @@ export function ContratoLineasEditor({
 }) {
   const { nombre_impuesto: impuesto, formato_numeros: formato } = useRegional()
   const decimal = formato === "coma" ? "," : "."
-  const serviciosActivos = servicios.filter((row) => row.estado === "activo")
+  // Lo vendido puede haberse archivado después: la línea que ya lo trae lo sigue mostrando.
+  const serviciosActivos = servicios.filter(
+    (row) => row.estado === "activo" || lineas.some((linea) => linea.servicio_id === row.id),
+  )
   // Una línea escrita que no se puede leer (ambigua o mal escrita) deja el total en «—»: no se suma de menos en silencio.
   const montos = lineas.map((linea) => ({ vacia: linea.monto.trim() === "", ...montoDeLinea(linea) }))
   const hayIlegible = montos.some((m) => !m.vacia && m.valor === null)
@@ -80,12 +83,13 @@ export function ContratoLineasEditor({
                   disabled={disabled}
                   onValueChange={(value) => {
                     if (value === A_MEDIDA) {
-                      actualizar(linea.key, { servicio_id: null })
+                      actualizar(linea.key, { servicio_id: null, origen: undefined })
                       return
                     }
                     const servicio = serviciosActivos.find((row) => row.id === value)
                     actualizar(linea.key, {
                       servicio_id: value,
+                      origen: undefined,
                       categoria_servicio_id: null,
                       descripcion: linea.descripcion.trim() ? linea.descripcion : (servicio?.nombre ?? ""),
                     })
@@ -145,13 +149,22 @@ export function ContratoLineasEditor({
                     value={linea.monto}
                     disabled={disabled}
                     aria-invalid={mensajeMonto ? true : undefined}
-                    aria-describedby={mensajeMonto ? `${id}-monto-error` : undefined}
+                    aria-describedby={
+                      [mensajeMonto && `${id}-monto-error`, linea.origen && `${id}-monto-origen`]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
                     onChange={(event) => actualizar(linea.key, { monto: event.target.value })}
                     placeholder={`0${decimal}00`}
                     className="text-right tabular-nums"
                   />
                 </div>
               </div>
+              {linea.origen ? (
+                <p id={`${id}-monto-origen`} className="text-kicker sm:col-span-2 sm:text-right">
+                  {linea.origen}
+                </p>
+              ) : null}
               {mensajeMonto ? (
                 <p id={`${id}-monto-error`} className="text-kicker text-destructive sm:col-span-2">
                   {mensajeMonto}

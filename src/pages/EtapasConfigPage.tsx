@@ -4,7 +4,9 @@ import { toast } from "sonner"
 
 import { AvisoSalida } from "@/components/aviso-salida"
 import { EmptyState } from "@/components/empty-state"
+import { AutomatismosEmpresa } from "@/components/etapas/AutomatismosEmpresa"
 import { CampoConError } from "@/components/etapas/CampoEtapa"
+import { CamposPropiosConfig } from "@/components/etapas/CamposPropiosConfig"
 import { EtapaEditor } from "@/components/etapas/EtapaEditor"
 import { EtapaFila } from "@/components/etapas/EtapaFila"
 import { EtapaNuevaDialog } from "@/components/etapas/EtapaNuevaDialog"
@@ -22,6 +24,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ApiError } from "@/lib/api-client"
+import { listPerfilesAdmin } from "@/lib/api/perfil-admin"
+import { guardarReglaEtapa, listCamposOportunidad, listReglasEtapa } from "@/lib/api/requisitos"
 import {
   aplicarMetodoRecomendado,
   crearEtapaPipeline,
@@ -36,13 +40,28 @@ import {
   type EtapaPipelineCambios,
 } from "@/lib/config-api"
 import {
+  cambiadosEmpresa,
+  ERROR_SIN_INTENTOS,
+  idEmpresa,
+  INTENTOS,
+  revisarEmpresa,
+  soloCambiosEmpresa,
+  type BorradorEmpresa,
+  type BorradorReglas,
+  type CampoEmpresa,
+  type ErroresEmpresa,
+} from "@/lib/empresa-borrador"
+import {
   CAMPOS_ETAPA,
+  datosDe,
   errorDeNumero,
+  hayCambiosEn,
   idBoton,
   idCampo,
   INACTIVO,
   leerNumero,
   mismoIntercambio,
+  nivelDe,
   ordenarPorNombre,
   revisarBorrador,
   sinLoGuardado,
@@ -55,6 +74,8 @@ import {
 import { esCierre } from "@/lib/etapa-tono"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
+import type { PerfilListado } from "@/types/perfil"
+import type { CampoOportunidad, EventoRegla, ReglaEtapa } from "@/types/requisitos"
 
 const MIN_ABIERTAS = 2
 const MAX_ABIERTAS = 12
@@ -62,9 +83,31 @@ const ID_MULTIPLICADOR = "multiplicador_escalamiento_supervisor"
 const ERROR_INTERCAMBIO =
   "Ese nombre todavía lo tiene otra etapa. Para intercambiarlos hazlo en dos pasos: ponle a una un nombre distinto, guarda y vuelve a cambiarlos."
 
+/** Al apagar una opción, el error de lo que dependía de ella sobra. */
+const DEPENDIENTES: Partial<Record<CampoEtapa, CampoEtapa[]>> = {
+  nivel_datos: ["datos_obligatorios"],
+  tarea_activa: ["tarea_tipo", "tarea_texto", "tarea_plazo_horas"],
+}
+
+const DATO_CADUCO = "Un dato elegido ya no existe o está desactivado: quítalo de la lista."
+
 type Borradores = Record<string, BorradorEtapa>
 
 const mensaje = (error: unknown, otro: string) => (error instanceof Error ? error.message : otro)
+
+/** Las reglas y automatismos llegaron juntos (migración 0114): si el servidor no los manda, no se ofrecen. */
+const conAutomatismos = (etapas: EtapaPipeline[]) => etapas.length > 0 && etapas.every((e) => e.nivel_datos !== undefined)
+
+/** Lo escrito de las reglas que todavía es un cambio; una etapa que ya no existe no se puede mandar. */
+function soloReglas(borrador: BorradorReglas, reglas: ReglaEtapa[], etapas: EtapaPipeline[]): BorradorReglas {
+  return Object.fromEntries(
+    Object.entries(borrador).filter(
+      ([evento, destino]) =>
+        destino !== (reglas.find((r) => r.evento === evento)?.etapa_destino ?? "") &&
+        (destino === "" || etapas.some((e) => e.codigo === destino)),
+    ),
+  )
+}
 
 /** Las desactivadas también cuentan y toda oportunidad está en una etapa activa: si en todas hay 0, no hay ninguna. */
 async function sinOportunidades(etapas: EtapaPipeline[], vigente: () => boolean): Promise<boolean> {
@@ -88,6 +131,13 @@ export function EtapasConfigPage() {
   const [general, setGeneral] = useState<ConfiguracionGeneral | null>(null)
   const [multiplicador, setMultiplicador] = useState("2")
   const [errorMultiplicador, setErrorMultiplicador] = useState<string>()
+
+  const [campos, setCampos] = useState<CampoOportunidad[]>([])
+  const [perfiles, setPerfiles] = useState<PerfilListado[]>([])
+  const [reglas, setReglas] = useState<ReglaEtapa[]>([])
+  const [borradorReglas, setBorradorReglas] = useState<BorradorReglas>({})
+  const [empresa, setEmpresa] = useState<BorradorEmpresa>({})
+  const [erroresEmpresa, setErroresEmpresa] = useState<ErroresEmpresa>({})
 
   const [falloCarga, setFalloCarga] = useState<string | null>(null)
   /** La lista en pantalla puede no ser la guardada: no se deja reordenar, agregar ni quitar hasta volver a leerla. */
@@ -115,6 +165,16 @@ export function EtapasConfigPage() {
     setFalloCarga(null)
     try {
       const [filas, config] = await Promise.all([listEtapasPipeline(), getConfiguracionGeneral()])
+      if (conAutomatismos(filas)) {
+        const [camposLeidos, reglasLeidas, personas] = await Promise.all([
+          listCamposOportunidad(),
+          listReglasEtapa(),
+          listPerfilesAdmin(),
+        ])
+        setCampos(camposLeidos)
+        setReglas(reglasLeidas)
+        setPerfiles(personas)
+      }
       ponerEtapas(filas)
       setGeneral(config)
       if (config) {
@@ -132,6 +192,7 @@ export function EtapasConfigPage() {
   // Un servidor anterior a las etapas propias no manda `activa` ni `tono`: solo probabilidades y avisos, como siempre.
   const propias = etapas?.every((e) => e.activa !== undefined && e.tono !== undefined) ?? false
   const conReglas = etapas?.some((e) => e.exige_proxima_actividad != null) ?? false
+  const automatismos = etapas != null && conAutomatismos(etapas)
   const abiertas = etapas?.filter((e) => !esCierre(e.codigo)) ?? []
   const cierres = etapas?.filter((e) => esCierre(e.codigo)) ?? []
 
@@ -158,7 +219,7 @@ export function EtapasConfigPage() {
     if (destino instanceof HTMLElement && destino !== document.activeElement) {
       destino.focus()
     }
-  }, [etapas, errores, errorMultiplicador])
+  }, [etapas, errores, errorMultiplicador, erroresEmpresa])
 
   /** Lleva el foco a `id`, salvo que la persona ya se haya ido de `origen` a otro lado: entonces se queda ahí. */
   function pedirFoco(id: string, origen: Element | null) {
@@ -168,7 +229,12 @@ export function EtapasConfigPage() {
 
   const hayMultiplicador =
     general != null && multiplicador !== String(general.multiplicador_escalamiento_supervisor)
-  const hayCambios = Object.keys(borradores).length > 0 || hayMultiplicador
+  const conCambios = (etapa: EtapaPipeline) => hayCambiosEn(etapa, borradores[etapa.id])
+  const hayCambios =
+    (etapas ?? []).some(conCambios) ||
+    (general != null && cambiadosEmpresa(general, empresa).length > 0) ||
+    Object.keys(borradorReglas).length > 0 ||
+    hayMultiplicador
   const bloqueada = ocupado != null || desactualizada
 
   function cambiar(etapa: EtapaPipeline, cambio: BorradorEtapa) {
@@ -183,6 +249,9 @@ export function EtapasConfigPage() {
     ponerBorradores(Object.keys(borrador).length > 0 ? { ...resto, [etapa.id]: borrador } : resto)
     setErrores((prev) => {
       const siguiente = { ...prev, [etapa.id]: { ...prev[etapa.id], [campo]: undefined } }
+      for (const dependiente of DEPENDIENTES[campo] ?? []) {
+        siguiente[etapa.id][dependiente] = undefined
+      }
       // Corregido uno de los nombres, ya no hay intercambio: el error de los otros sobra.
       for (const id of intercambio) {
         if (siguiente[id]?.nombre === ERROR_INTERCAMBIO) {
@@ -191,6 +260,84 @@ export function EtapasConfigPage() {
       }
       return siguiente
     })
+  }
+
+  function cambiarEmpresa(cambio: BorradorEmpresa) {
+    const campo = Object.keys(cambio)[0] as CampoEmpresa
+    setEmpresa((prev) => {
+      const siguiente = { ...prev, ...cambio }
+      return general && ocupado !== "guardar" ? soloCambiosEmpresa(general, siguiente) : siguiente
+    })
+    setErroresEmpresa((prev) => {
+      const siguiente = { ...prev, [campo]: undefined }
+      if (campo === "intentos_nivel") {
+        INTENTOS.forEach((intento) => (siguiente[intento] = undefined))
+      } else if (campo.startsWith("intentos_") && prev.intentos_whatsapp === ERROR_SIN_INTENTOS) {
+        siguiente.intentos_whatsapp = undefined
+      }
+      return siguiente
+    })
+  }
+
+  function cambiarRegla(evento: EventoRegla, destino: string) {
+    setBorradorReglas((prev) => {
+      const siguiente = { ...prev, [evento]: destino }
+      return ocupado !== "guardar" ? soloReglas(siguiente, reglas, abiertas) : siguiente
+    })
+  }
+
+  /** Un campo borrado o recién desactivado ya no se puede pedir: sale de lo escrito y sin guardar. */
+  function cambiarCampos(filas: CampoOportunidad[]) {
+    setCampos(filas)
+    const pedible = (etapa: EtapaPipeline, clave: string) =>
+      !clave.startsWith("campo:") ||
+      Boolean(etapa.datos_obligatorios?.includes(clave)) ||
+      filas.some((c) => c.activo && `campo:${c.clave}` === clave)
+    const alDia = etapasRef.current.map((etapa) => {
+      const borrador = borradoresRef.current[etapa.id] ?? {}
+      const datos = borrador.datos_obligatorios?.filter((clave) => pedible(etapa, clave))
+      return [etapa.id, datos ? soloCambios(etapa, { ...borrador, datos_obligatorios: datos }) : borrador] as const
+    })
+    ponerBorradores(Object.fromEntries(alDia.filter(([, borrador]) => Object.keys(borrador).length > 0)))
+  }
+
+  /** Las personas y los campos que se ofrecen. Lo elegido no se toca: se ve que ya no vale y se puede cambiar. */
+  async function releerOpciones() {
+    try {
+      const [camposLeidos, personas] = await Promise.all([listCamposOportunidad(), listPerfilesAdmin()])
+      setCampos(camposLeidos)
+      setPerfiles(personas)
+    } catch {
+      // El error del campo ya dice qué corregir.
+    }
+  }
+
+  /** La etapa guardada lo pide y en pantalla ya no: el servidor no deja borrarlo hasta guardar. */
+  const porGuardar = (campo: CampoOportunidad) => {
+    const clave = `campo:${campo.clave}`
+    const enPantalla = (e: EtapaPipeline) =>
+      nivelDe(e, borradores[e.id], "nivel_datos") !== "no" && datosDe(e, borradores[e.id]).includes(clave)
+    return abiertas.some((e) => e.datos_obligatorios?.includes(clave)) && !abiertas.some(enPantalla)
+  }
+
+  /** Un método trae sus campos y su forma de contar las horas, y puede dejar reglas sin etapa. */
+  async function releerEmpresa() {
+    try {
+      const [config, camposLeidos, reglasLeidas] = await Promise.all([
+        getConfiguracionGeneral(),
+        listCamposOportunidad(),
+        listReglasEtapa(),
+      ])
+      setCampos(camposLeidos)
+      setReglas(reglasLeidas)
+      setGeneral((prev) => (prev && config ? { ...prev, horas_habiles: config.horas_habiles } : config))
+      if (config) {
+        setEmpresa((prev) => soloCambiosEmpresa(config, prev))
+      }
+      setBorradorReglas((prev) => soloReglas(prev, reglasLeidas, etapasRef.current))
+    } catch {
+      toast.warning("No se pudieron actualizar los campos propios, las reglas y las horas. Vuelve a cargar la página para verlos.")
+    }
   }
 
   function alternar(id: string, abrir?: boolean) {
@@ -208,9 +355,11 @@ export function EtapasConfigPage() {
   /** Pone la lista del servidor. Lo escrito se conserva; si su etapa ya no existe, se dice cuál se perdió. */
   function recibir(filas: EtapaPipeline[]) {
     const ids = new Set(filas.map((e) => e.id))
-    const perdidas = etapasRef.current.filter((e) => borradoresRef.current[e.id] && !ids.has(e.id))
+    const perdidas = etapasRef.current.filter((e) => hayCambiosEn(e, borradoresRef.current[e.id]) && !ids.has(e.id))
     ponerBorradores(Object.fromEntries(Object.entries(borradoresRef.current).filter(([id]) => ids.has(id))))
     ponerEtapas(filas)
+    const existe = (codigo: string) => codigo === "" || filas.some((e) => e.codigo === codigo)
+    setBorradorReglas((prev) => Object.fromEntries(Object.entries(prev).filter(([, destino]) => existe(destino))))
     setDesactualizada(false)
     if (perdidas.length > 0) {
       const nombres = perdidas.map((e) => `«${e.nombre}»`).join(", ")
@@ -286,6 +435,16 @@ export function EtapasConfigPage() {
       const { movidas } = await quitarEtapaPipeline(etapa.id, moverA)
       // Lo de esta etapa se descarta, como decía el diálogo; si además desapareció otra con cambios, se avisa.
       descartar([etapa])
+      if (moverA) {
+        // El servidor pasa a la que la reemplaza las reglas que llevaban a esta. Sin reemplazo quedan en «No mover».
+        const seguir = <T,>(destino: T) => (destino === etapa.codigo ? moverA : destino)
+        const siguientes = reglas.map((r) => ({ ...r, etapa_destino: seguir(r.etapa_destino) }))
+        setReglas(siguientes)
+        setBorradorReglas((prev) => {
+          const escritas = Object.entries(prev).map(([evento, destino]) => [evento, seguir(destino)])
+          return soloReglas(Object.fromEntries(escritas), siguientes, abiertas)
+        })
+      }
       await recargar()
       focoAlCerrar.current = vecina ? idBoton(vecina.id, "abrir") : null
       setDialogo(null)
@@ -309,6 +468,9 @@ export function EtapasConfigPage() {
       const filas = await aplicarMetodoRecomendado()
       descartar(abiertas)
       recibir(filas)
+      if (automatismos) {
+        await releerEmpresa()
+      }
       toast.success("Listo: tu proceso usa el método recomendado. Ajusta lo que necesites.")
     } catch (error) {
       toast.error(mensaje(error, "No se pudo aplicar el método."))
@@ -358,6 +520,14 @@ export function EtapasConfigPage() {
       }
     }
     setErrores(revisados)
+    const revision = general ? revisarEmpresa(general, empresa) : { cambios: {}, errores: {} }
+    setErroresEmpresa(revision.errores)
+    const malo = ([...INTENTOS, "seguimiento_dias"] as const).find((campo) => revision.errores[campo])
+    if (malo) {
+      primero ??= idEmpresa(malo)
+      alternar("perder", INTENTOS.some((campo) => revision.errores[campo]) || abiertasEnPantalla.has("perder"))
+      alternar("ganar", revision.errores.seguimiento_dias != null || abiertasEnPantalla.has("ganar"))
+    }
     if (primero) {
       foco.current = primero
       return
@@ -387,9 +557,27 @@ export function EtapasConfigPage() {
             enfocado = true
           }
         }
+        // Algo de lo elegido dejó de valer mientras se configuraba.
+        const caduco =
+          error instanceof ApiError && error.status === 422
+            ? cambios.pasar_a_perfil_id && /persona activa/.test(error.detail)
+              ? { campo: "pasar_a_perfil_id" as const, texto }
+              : cambios.datos_obligatorios && /^Ese dato no existe/.test(error.detail)
+                ? { campo: "datos_obligatorios" as const, texto: DATO_CADUCO }
+                : null
+            : null
+        if (caduco) {
+          await releerOpciones()
+          setErrores((prev) => ({ ...prev, [etapa.id]: { [caduco.campo]: caduco.texto } }))
+          alternar(etapa.id, true)
+          if (!enfocado) {
+            pedirFoco(idCampo(etapa.id, caduco.campo), origen)
+            enfocado = true
+          }
+        }
         // Otra persona pudo quitarla o renombrar una: la lista de esta pantalla quedó vieja.
         releer ||= error instanceof ApiError && (error.status === 404 || error.status === 409)
-        fallos.push(`«${etapa.nombre}»: ${texto}`)
+        fallos.push(`«${etapa.nombre}»: ${caduco?.texto ?? texto}`)
       }
     }
     if (hayMultiplicador) {
@@ -401,16 +589,47 @@ export function EtapasConfigPage() {
         fallos.push(`Multiplicador: ${mensaje(error, "no se pudo guardar.")}`)
       }
     }
+    let reglasAlDia = reglas
+    for (const { evento } of reglas) {
+      const destino = borradorReglas[evento]
+      if (destino === undefined) {
+        continue
+      }
+      try {
+        await guardarReglaEtapa(evento, destino || null)
+        reglasAlDia = reglasAlDia.map((r) => (r.evento === evento ? { evento, etapa_destino: destino || null } : r))
+      } catch (error) {
+        releer ||= error instanceof ApiError && error.status === 422
+        fallos.push(`Mover de etapa sola: ${mensaje(error, "no se pudo guardar.")}`)
+      }
+    }
+    setReglas(reglasAlDia)
+    if (general) {
+      let alDia = general
+      let guardado = true
+      if (Object.keys(revision.cambios).length > 0) {
+        try {
+          await updateParametrosGenerales(revision.cambios)
+          alDia = { ...general, ...revision.cambios }
+          setGeneral((prev) => prev && { ...prev, ...revision.cambios })
+        } catch (error) {
+          guardado = false
+          fallos.push(`Reglas de la empresa: ${mensaje(error, "no se pudo guardar.")}`)
+        }
+      }
+      setEmpresa((prev) => soloCambiosEmpresa(alDia, guardado ? sinLoGuardado(prev, empresa) : prev))
+    }
     if (releer) {
       await recargar()
     }
+    setBorradorReglas((prev) => soloReglas(prev, reglasAlDia, etapasRef.current))
     // Ahora sí: lo que volvió a coincidir con lo guardado deja de ser un cambio.
     const alDia = etapasRef.current.map((e) => [e.id, soloCambios(e, borradoresRef.current[e.id] ?? {})] as const)
     ponerBorradores(Object.fromEntries(alDia.filter(([, borrador]) => Object.keys(borrador).length > 0)))
     setOcupado(null)
     if (fallos.length > 0) {
       toast.error(`No se guardó todo. ${fallos.join(" ")}`)
-    } else if (envios.length > 0 || hayMultiplicador) {
+    } else if (hayCambios) {
       toast.success("Proceso de venta guardado.")
     } else {
       toast.success("No hay cambios que guardar.")
@@ -434,6 +653,8 @@ export function EtapasConfigPage() {
       errores={errores[etapa.id]}
       conTextos={propias}
       conReglas={conReglas}
+      automatismos={automatismos ? { campos, perfiles } : undefined}
+      horasHabiles={empresa.horas_habiles ?? Boolean(general?.horas_habiles)}
       onCambiar={(cambio) => cambiar(etapa, cambio)}
       pie={pie}
     />
@@ -554,7 +775,8 @@ export function EtapasConfigPage() {
                     puesto={i + 1}
                     total={filas.length}
                     abierta={abiertasEnPantalla.has(etapa.id)}
-                    conCambios={borradores[etapa.id] != null}
+                    conCambios={conCambios(etapa)}
+                    horasHabiles={Boolean(general?.horas_habiles)}
                     ordenable={propias}
                     bloqueada={bloqueada}
                     onAlternar={() => alternar(etapa.id)}
@@ -642,6 +864,40 @@ export function EtapasConfigPage() {
               </section>
             ) : null}
 
+            {automatismos ? (
+              <section aria-labelledby="reglas-titulo" className="space-y-3">
+                <div>
+                  <h2 id="reglas-titulo" className="text-section">
+                    Reglas y automatismos
+                  </h2>
+                  <p className="mt-1 text-kicker">
+                    Opcionales y para todas las etapas. Abre solo lo que quieras usar.
+                  </p>
+                </div>
+                <div className="divide-y divide-border surface-card">
+                  <CamposPropiosConfig
+                    campos={campos}
+                    onCampos={cambiarCampos}
+                    porGuardar={porGuardar}
+                    abierta={abiertasEnPantalla.has("campos")}
+                    onAlternar={() => alternar("campos")}
+                  />
+                  <AutomatismosEmpresa
+                    general={general}
+                    borrador={empresa}
+                    errores={erroresEmpresa}
+                    onCambiar={cambiarEmpresa}
+                    reglas={reglas}
+                    borradorReglas={borradorReglas}
+                    onCambiarRegla={cambiarRegla}
+                    etapas={abiertas}
+                    estaAbierta={(seccion) => abiertasEnPantalla.has(seccion)}
+                    onAlternar={alternar}
+                  />
+                </div>
+              </section>
+            ) : null}
+
             <div
               data-barra-inferior
               className="sticky bottom-0 z-10 -mx-4 -mb-4 flex min-h-16 items-center justify-end gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-8 md:-mb-8 md:px-8"
@@ -667,7 +923,7 @@ export function EtapasConfigPage() {
             open={dialogo === "quitar"}
             etapa={aQuitar}
             destinos={abiertas.filter((e) => e.id !== aQuitar?.id)}
-            conCambios={aQuitar != null && borradores[aQuitar.id] != null}
+            conCambios={aQuitar != null && conCambios(aQuitar)}
             onQuitar={(moverA) => quitar(aQuitar!, moverA)}
             onCancelar={cerrarDialogo}
             onCloseAutoFocus={alCerrarDialogo(aQuitar ? idBoton(aQuitar.id, "quitar") : "etapas-titulo")}
@@ -682,10 +938,12 @@ export function EtapasConfigPage() {
                 <DialogTitle>Usar el método recomendado</DialogTitle>
                 <DialogDescription>
                   Tus {abiertas.length} etapas se borran y entran las del método, con sus textos, avisos y probabilidades.
-                  Los nombres de cómo termina una venta no cambian. No se puede deshacer.
+                  Los nombres de cómo termina una venta no cambian.
+                  {automatismos ? " También agrega sus campos propios y pasa a contar horas hábiles. «Mover de etapa sola» se apaga donde la etapa elegida no esté en el método." : ""} No se puede
+                  deshacer.
                 </DialogDescription>
               </DialogHeader>
-              {abiertas.some((e) => borradores[e.id]) ? (
+              {abiertas.some(conCambios) ? (
                 <p className="text-ui">También se pierden los cambios sin guardar de tus etapas.</p>
               ) : null}
               <DialogFooter>

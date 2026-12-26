@@ -5,7 +5,6 @@ import { toast } from "sonner"
 import { EmptyState } from "@/components/empty-state"
 import { ExportarBoton } from "@/components/exportar/ExportarBoton"
 import { PipelineSkeleton } from "@/components/skeleton"
-import { CierrePerdidoDialog } from "@/components/pipeline/CierrePerdidoDialog"
 import { OportunidadAltaDialog } from "@/components/pipeline/OportunidadAltaDialog"
 import { PipelineBoard } from "@/components/pipeline/PipelineBoard"
 import { PipelineLista } from "@/components/pipeline/PipelineLista"
@@ -16,7 +15,6 @@ import {
 import { ReasignarOportunidadDialog } from "@/components/pipeline/ReasignarOportunidadDialog"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
-import { esConflicto } from "@/lib/api-client"
 import { listAlertas } from "@/lib/api/alerta"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
@@ -24,16 +22,18 @@ import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
 import {
   createOportunidad,
   listOportunidades,
-  moverOportunidad,
   puedeVerEquipo,
   reasignarOportunidad,
 } from "@/lib/api/oportunidad"
+import { useMoverOportunidad } from "@/hooks/use-mover-oportunidad"
 import {
   listCategoriasServicio,
   listCausasPerdida,
   listEtapasPipeline,
   listServicios,
 } from "@/lib/config-api"
+import { leerConfigGeneralCompartida } from "@/lib/config-general-compartida"
+import { esCierre } from "@/lib/etapa-tono"
 import { coincideTexto } from "@/lib/lista-filtros"
 import { useAuthStore } from "@/store/auth-store"
 import type { EstadoAlerta } from "@/types/alerta"
@@ -89,6 +89,8 @@ export function PipelinePage() {
       ),
     [setSearchParams],
   )
+  const [sinContrato, setSinContrato] = useState(false)
+  const [contratoAlGanar, setContratoAlGanar] = useState(false)
   const [vista, setVista] = useState<PipelineVista>(leerVista)
   const [etapas, setEtapas] = useState<EtapaPipeline[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
@@ -100,9 +102,8 @@ export function PipelinePage() {
   }, [servicios])
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
   const [causas, setCausas] = useState<CausaPerdida[]>([])
-  const [items, setItems] = useState<OportunidadKanban[]>([])
+  const [cargadas, setCargadas] = useState<OportunidadKanban[]>([])
   const [alertasPorId, setAlertasPorId] = useState<Map<string, EstadoAlerta>>(new Map())
-  const [pendientePerdido, setPendientePerdido] = useState<string | null>(null)
   const [pendienteReasignar, setPendienteReasignar] = useState<string | null>(null)
   const [perfilesElegibles, setPerfilesElegibles] = useState<Perfil[]>([])
   const [contactosAlta, setContactosAlta] = useState<Contacto[]>([])
@@ -143,11 +144,18 @@ export function PipelinePage() {
     return peticion
   }, [])
 
-  const reload = useCallback(async () => {
+  const peticionRef = useRef(0)
+  /** `silencioso`: sin quitar el tablero mientras llega (se perderían el foco y el desplazamiento). */
+  const reload = useCallback(async (silencioso = false) => {
     if (!perfil) {
       return
     }
-    setCargandoLista(true)
+    // Vale solo la última lista pedida: una vieja devolvería lo ya movido o traería otro alcance.
+    const peticion = ++peticionRef.current
+    const vigente = () => peticionRef.current === peticion
+    if (!silencioso) {
+      setCargandoLista(true)
+    }
     try {
       const [rows, alertas] = await Promise.all([
         listOportunidades({
@@ -163,6 +171,9 @@ export function PipelinePage() {
         esperada = peticionEtapasRef.current
         await esperada.catch(() => {})
       } while (esperada !== peticionEtapasRef.current)
+      if (!vigente()) {
+        return
+      }
       const codigos = codigosRef.current
       // Alguien creó una etapa después de cargar esta pantalla: se piden de nuevo, una vez, antes de mostrar.
       if (codigos && rows.some((row) => !codigos.has(row.etapa))) {
@@ -170,12 +181,19 @@ export function PipelinePage() {
       } else if (codigos) {
         setErrorEtapas(null)
       }
-      setItems(rows)
+      if (!vigente()) {
+        return
+      }
+      setCargadas(rows)
       setAlertasPorId(new Map(alertas.map((row) => [row.oportunidad_id, row.estado_alerta])))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo cargar el pipeline.")
+      if (vigente()) {
+        toast.error(error instanceof Error ? error.message : "No se pudo cargar el pipeline.")
+      }
     } finally {
-      setCargandoLista(false)
+      if (vigente()) {
+        setCargandoLista(false)
+      }
     }
   }, [perfil, scope, servicioId, cargarEtapas])
 
@@ -214,6 +232,20 @@ export function PipelinePage() {
     void reload()
   }, [reload])
 
+  // Solo decide si se ofrece el filtro «Sin contrato» cuando no hay ninguna: si falla, no se ofrece.
+  useEffect(() => {
+    leerConfigGeneralCompartida().then(
+      (general) => setContratoAlGanar(general?.contrato_al_ganar === true),
+      () => {},
+    )
+  }, [])
+
+  // Una acción puede terminar después de cambiar de alcance o de filtro: recarga lo que se ve entonces.
+  const reloadVigente = useRef(reload)
+  useEffect(() => {
+    reloadVigente.current = reload
+  }, [reload])
+
   function cambiarVista(next: PipelineVista) {
     setVista(next)
     try {
@@ -222,6 +254,31 @@ export function PipelinePage() {
       /* ignore */
     }
   }
+
+  const { mover, dialogos, enCurso } = useMoverOportunidad({
+    perfil,
+    etapas,
+    causas,
+    categorias,
+    servicios,
+    onMovida: (movida) => {
+      setCargadas((prev) => prev.map((row) => (row.id === movida.id ? movida : row)))
+      return reload(true)
+    },
+    onRecargar: () => recargarTablero(true),
+  })
+  // Lo que se está moviendo se ve ya en su etapa nueva; si el servidor no lo acepta, vuelve.
+  const items = useMemo(
+    () =>
+      cargadas.map((row) => {
+        const etapa = enCurso[row.id]
+        if (!etapa) {
+          return row
+        }
+        return { ...row, etapa, fecha_cierre: esCierre(etapa) ? new Date().toISOString() : row.fecha_cierre }
+      }),
+    [cargadas, enCurso],
+  )
 
   const ejecutivos = useMemo(() => {
     const seen = new Map<string, string>()
@@ -246,6 +303,9 @@ export function PipelinePage() {
       if (ejecutivoId && row.ejecutivo.id !== ejecutivoId) {
         return false
       }
+      if (sinContrato && !row.contrato_pendiente) {
+        return false
+      }
       return coincideTexto(
         busqueda,
         row.nombre,
@@ -253,16 +313,16 @@ export function PipelinePage() {
         row.empresa.nombre,
       )
     })
-  }, [items, etapaId, ejecutivoId, busqueda])
+  }, [items, etapaId, ejecutivoId, sinContrato, busqueda])
 
-  const hayFiltroLocal = Boolean(busqueda.trim() || etapaId || ejecutivoId)
+  const hayFiltroLocal = Boolean(busqueda.trim() || etapaId || ejecutivoId || sinContrato)
 
   // La exportación arranca con los mismos filtros que la pantalla. «Solo lo mío» de un supervisor o admin es su
   // propio ejecutivo; a un vendedor el backend ya lo limita a lo suyo (y no le ofrece el filtro).
   const filtrosExportacion: Record<string, string> = {
     q: busqueda.trim(),
     servicio_id: servicioId ?? "",
-    etapa: etapaId ?? "",
+    etapa: etapaId ?? (sinContrato ? "cierre_ganado" : ""),
     ejecutivo_id: ejecutivoId ?? (mostrarAlcance && scope === "mio" ? (perfil?.id ?? "") : ""),
   }
 
@@ -283,52 +343,10 @@ export function PipelinePage() {
     }
   }
 
-  async function mover(id: string, etapa: EtapaPipelineCodigo) {
-    if (!perfil) {
-      return
-    }
-    try {
-      await moverOportunidad({ perfil, id, etapa })
-      await reload()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo mover.")
-      await recargarTablero()
-    }
-  }
-
   /** Tras un error al mover (o al reintentar): las etapas o la oportunidad pudieron cambiar desde otro navegador. */
-  async function recargarTablero() {
+  async function recargarTablero(silencioso = false) {
     // Si las etapas no cargan se queda la lista que había; `reload` avisa sus propios errores.
-    await Promise.all([cargarEtapas().catch(() => {}), reload()])
-  }
-
-  async function confirmarPerdido(input: {
-    causa_perdida_principal_id: string
-    causa_perdida_secundaria_id: string | null
-    competidor_mencionado: string | null
-  }) {
-    if (!perfil || !pendientePerdido) {
-      return
-    }
-    try {
-      await moverOportunidad({
-        perfil,
-        id: pendientePerdido,
-        etapa: "cierre_perdido",
-        causa_perdida_principal_id: input.causa_perdida_principal_id,
-        causa_perdida_secundaria_id: input.causa_perdida_secundaria_id ?? "",
-        competidor_mencionado: input.competidor_mencionado,
-      })
-      setPendientePerdido(null)
-      await reload()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo cerrar como perdido.")
-      // Otra persona ya la movió: que decida de nuevo viendo dónde quedó.
-      if (esConflicto(error)) {
-        setPendientePerdido(null)
-      }
-      await recargarTablero()
-    }
+    await Promise.all([cargarEtapas().catch(() => {}), reload(silencioso)])
   }
 
   async function confirmarReasignar(nuevo_ejecutivo_id: string) {
@@ -342,7 +360,7 @@ export function PipelinePage() {
         nuevo_ejecutivo_id,
       })
       setPendienteReasignar(null)
-      await reload()
+      await reloadVigente.current()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo reasignar.")
     }
@@ -355,7 +373,11 @@ export function PipelinePage() {
         description="El valor cotizado manda; si no hay, se muestra el referencial como estimado."
         action={
           <div className="flex flex-wrap gap-2">
-          <ExportarBoton recurso="oportunidades" filtrosIniciales={filtrosExportacion} />
+          <ExportarBoton
+            recurso="oportunidades"
+            filtrosIniciales={filtrosExportacion}
+            filtroSinExportar={sinContrato ? "Sin contrato" : undefined}
+          />
           <Button
             type="button"
             onClick={() => {
@@ -391,6 +413,9 @@ export function PipelinePage() {
           servicios={servicios}
           servicioId={servicioId}
           onServicioId={setServicioId}
+          mostrarSinContrato={sinContrato || contratoAlGanar || items.some((row) => row.contrato_pendiente)}
+          sinContrato={sinContrato}
+          onSinContrato={setSinContrato}
           mostrarAlcance={mostrarAlcance}
           scope={scope}
           onScope={setScope}
@@ -423,15 +448,21 @@ export function PipelinePage() {
         <EmptyState
           icon={Columns3}
           title="Nada coincide"
-          body="Ninguna oportunidad pasa los filtros. Prueba limpiar búsqueda, etapa o ejecutivo."
+          body="Ninguna oportunidad pasa los filtros. Prueba quitar alguno."
         />
       ) : vista === "tablero" ? (
         <PipelineBoard
           etapas={etapas}
           items={filtradas}
+          sinCorte={sinContrato}
           alertasPorId={alertasPorId}
-          onMover={(id, etapa) => void mover(id, etapa)}
-          onPedirCierrePerdido={setPendientePerdido}
+          enCurso={enCurso}
+          onMover={(id, etapa, desdeMenu) => {
+            const oportunidad = cargadas.find((row) => row.id === id)
+            if (oportunidad) {
+              void mover(oportunidad, etapa, desdeMenu)
+            }
+          }}
           onReasignar={mostrarAlcance ? setPendienteReasignar : undefined}
           onAbrir={(id) => navigate(`/pipeline/${id}`)}
           mostrarEjecutivo={mostrarAlcance && scope === "equipo"}
@@ -451,12 +482,7 @@ export function PipelinePage() {
           onAbrir={(id) => navigate(`/pipeline/${id}`)}
         />
       )}
-      <CierrePerdidoDialog
-        open={pendientePerdido !== null}
-        causas={causas}
-        onConfirm={(input) => void confirmarPerdido(input)}
-        onCancel={() => setPendientePerdido(null)}
-      />
+      {dialogos}
       <ReasignarOportunidadDialog
         open={pendienteReasignar !== null}
         oportunidad={items.find((row) => row.id === pendienteReasignar) ?? null}

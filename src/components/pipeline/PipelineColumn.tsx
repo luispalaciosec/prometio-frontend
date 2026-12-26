@@ -2,11 +2,11 @@ import { useDroppable } from "@dnd-kit/core"
 
 import { OportunidadCard } from "@/components/pipeline/OportunidadCard"
 import { formatMoney } from "@/lib/regional"
-import { claseCuerpoEtapa, claseTituloEtapa, esCierre } from "@/lib/etapa-tono"
+import { claseCuerpoEtapa, claseTituloEtapa } from "@/lib/etapa-tono"
 import { valorEfectivoOportunidad } from "@/lib/oportunidad-presentacion"
 import { cn } from "@/lib/utils"
 import type { EstadoAlerta } from "@/types/alerta"
-import type { EtapaPipeline } from "@/types/etapa-pipeline"
+import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { OportunidadKanban } from "@/types/oportunidad"
 
 /** Ganado y Perdido muestran solo lo cerrado en esta ventana; el resto queda en la vista Lista. */
@@ -18,6 +18,10 @@ export const ID_SIN_ETAPA = "__sin_etapa__"
 export function PipelineColumn({
   etapa,
   items,
+  etapas,
+  enCurso,
+  onMover,
+  recortada = false,
   ocultas = 0,
   alertasPorId,
   mostrarEjecutivo,
@@ -27,6 +31,13 @@ export function PipelineColumn({
 }: {
   etapa: Pick<EtapaPipeline, "codigo" | "nombre" | "tono">
   items: OportunidadKanban[]
+  /** Destinos de «Mover a…». */
+  etapas: EtapaPipeline[]
+  /** Las que se están moviendo, por id. */
+  enCurso?: Record<string, EtapaPipelineCodigo>
+  onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
+  /** Solo muestra los cierres recientes. */
+  recortada?: boolean
   /** Cerradas fuera de la ventana reciente (solo Ganado y Perdido). */
   ocultas?: number
   alertasPorId?: Map<string, EstadoAlerta>
@@ -39,7 +50,6 @@ export function PipelineColumn({
     id: etapa.codigo,
     data: { etapa: etapa.codigo },
   })
-  const cerrada = esCierre(etapa.codigo)
   // Sigue siendo «droppable» para que soltar encima no caiga en la columna vecina; el tablero lo ignora.
   const sinEtapa = etapa.codigo === ID_SIN_ETAPA
   const total = items.reduce((suma, row) => suma + valorEfectivoOportunidad(row), 0)
@@ -53,7 +63,7 @@ export function PipelineColumn({
         </div>
         <p className="text-kicker tabular-nums text-muted-foreground">
           {total > 0 ? formatMoney(total) : "Sin valor"}
-          {cerrada ? ` · últimos ${DIAS_CIERRES_RECIENTES} días` : ""}
+          {recortada ? ` · últimos ${DIAS_CIERRES_RECIENTES} días` : ""}
         </p>
         {sinEtapa ? (
           <p className="text-kicker text-muted-foreground">Su etapa ya no existe. Arrástralas a una etapa.</p>
@@ -70,6 +80,9 @@ export function PipelineColumn({
           <OportunidadCard
             key={item.id}
             oportunidad={item}
+            etapas={etapas}
+            ocupada={enCurso !== undefined && item.id in enCurso}
+            onMover={onMover}
             estadoAlerta={alertasPorId?.get(item.id)}
             mostrarEjecutivo={mostrarEjecutivo}
             onReasignar={onReasignar}
@@ -78,10 +91,10 @@ export function PipelineColumn({
         ))}
         {items.length === 0 ? (
           <p className="px-2 py-4 text-center text-kicker text-muted-foreground">
-            {cerrada && ocultas > 0 ? "Nada cerrado en estos días." : "Sin oportunidades. Arrastra una tarjeta aquí."}
+            {recortada && ocultas > 0 ? "Nada cerrado en estos días." : "Sin oportunidades. Arrastra una tarjeta aquí."}
           </p>
         ) : null}
-        {cerrada && ocultas > 0 && onVerTodas ? (
+        {recortada && ocultas > 0 && onVerTodas ? (
           <button
             type="button"
             onClick={onVerTodas}

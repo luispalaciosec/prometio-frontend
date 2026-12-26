@@ -19,6 +19,8 @@ export type Alerta = {
   fecha_ultima_actividad: string
   horas_transcurridas: number
   umbral_alerta_horas: number | null
+  /** Las dos anteriores cuentan solo el horario de atención de la empresa. */
+  horas_habiles?: boolean
   estado_alerta: EstadoAlerta
   motivos?: MotivoAlerta[]
   dias_en_etapa?: number | null

@@ -94,11 +94,13 @@ export function ActividadLista({
                   {[
                     actividad.programada_para ? `Programada: ${formatDateTime(actividad.programada_para)}` : null,
                     actividad.reportada_en ? `Reportada: ${formatDateTime(actividad.reportada_en)}` : null,
+                    actividad.automatica ? "La creó el sistema" : null,
                     actividad.asignado_via ? ASIGNADO_VIA_LABELS[actividad.asignado_via] : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {actividad.automatica ? <p className="text-ui">{actividad.comentario}</p> : null}
                 {actividad.feedback ? (
                   <p className="text-ui">{actividad.feedback}</p>
                 ) : null}

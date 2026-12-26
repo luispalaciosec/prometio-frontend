@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { CampoPropioInput } from "@/components/pipeline/CamposPropios"
 import { CategoriaInteresPicker } from "@/components/pipeline/CategoriaInteresPicker"
 import { CampoMontoTexto } from "@/components/campo-monto-texto"
 import { Button } from "@/components/ui/button"
@@ -19,11 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { FECHA_A_MEDIAS, fechaAMedias, leerCampo, textoEditableCampo } from "@/lib/campos-propios"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
 import type { OportunidadKanban, OportunidadUpdate } from "@/types/oportunidad"
+import type { CampoOportunidad, PropiedadesCustom } from "@/types/requisitos"
 
 type Draft = {
   nombre: string
@@ -31,6 +34,8 @@ type Draft = {
   empresa_id: string
   valor_referencial: string
   categoria_interes_id: string | null
+  /** Texto de los campos propios por clave. */
+  propios: Record<string, string>
 }
 
 function draftDesde(oportunidad: OportunidadKanban): Draft {
@@ -41,7 +46,14 @@ function draftDesde(oportunidad: OportunidadKanban): Draft {
     valor_referencial:
       oportunidad.valor_referencial != null ? textoEditableMonto(oportunidad.valor_referencial) : "",
     categoria_interes_id: oportunidad.categoria_interes_id,
+    propios: textosPropios(oportunidad),
   }
+}
+
+function textosPropios(oportunidad: OportunidadKanban): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(oportunidad.propiedades_custom ?? {}).map(([clave, valor]) => [clave, textoEditableCampo(valor)]),
+  )
 }
 
 export function OportunidadEditarDialog({
@@ -51,6 +63,7 @@ export function OportunidadEditarDialog({
   contactos,
   empresas,
   categorias,
+  campos = [],
   onConfirm,
   onCancel,
 }: {
@@ -60,6 +73,8 @@ export function OportunidadEditarDialog({
   contactos: Contacto[]
   empresas: Empresa[]
   categorias: CategoriaServicio[]
+  /** Campos propios de la empresa: solo se editan los activos. */
+  campos?: CampoOportunidad[]
   onConfirm: (input: OportunidadUpdate) => void
   onCancel: () => void
 }) {
@@ -69,8 +84,11 @@ export function OportunidadEditarDialog({
     empresa_id: "",
     valor_referencial: "",
     categoria_interes_id: null,
+    propios: {},
   })
   const [errorValor, setErrorValor] = useState<string | null>(null)
+  const [erroresPropios, setErroresPropios] = useState<Record<string, string>>({})
+  const activos = campos.filter((campo) => campo.activo)
   const contactosOpciones = useMemo(() => {
     if (!oportunidad || contactos.some((row) => row.id === oportunidad.contacto_id)) {
       return contactos
@@ -87,12 +105,16 @@ export function OportunidadEditarDialog({
     return [{ id: oportunidad.empresa_id, nombre: oportunidad.empresa.nombre }, ...empresas]
   }, [empresas, oportunidad])
 
+  // Si la ficha se recarga con el diálogo abierto, no pisa lo que se está escribiendo.
+  const oportunidadId = oportunidad?.id
   useEffect(() => {
     if (open && oportunidad) {
       setDraft(draftDesde(oportunidad))
       setErrorValor(null)
+      setErroresPropios({})
     }
-  }, [open, oportunidad])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, oportunidadId])
 
   function elegirContacto(contactoId: string) {
     const contacto = contactos.find((row) => row.id === contactoId)
@@ -125,12 +147,38 @@ export function OportunidadEditarDialog({
       }
       valor = leido.valor
     }
+    // Solo lo que cambió: lo que no se tocó no se vuelve a validar, y un servidor anterior no recibe la clave.
+    const originales = oportunidad ? textosPropios(oportunidad) : {}
+    const propios: PropiedadesCustom = {}
+    const errores: Record<string, string> = {}
+    for (const campo of activos) {
+      if (fechaAMedias(`opp-edit-campo-${campo.clave}`)) {
+        errores[campo.clave] = FECHA_A_MEDIAS
+        continue
+      }
+      const escrito = draft.propios[campo.clave] ?? ""
+      if (escrito === (originales[campo.clave] ?? "")) {
+        continue
+      }
+      const leido = leerCampo(campo, escrito)
+      if (leido.error) {
+        errores[campo.clave] = leido.error
+      }
+      propios[campo.clave] = leido.valor
+    }
+    setErroresPropios(errores)
+    const primero = activos.find((campo) => errores[campo.clave])
+    if (primero) {
+      document.getElementById(`opp-edit-campo-${primero.clave}`)?.focus()
+      return
+    }
     onConfirm({
       nombre: draft.nombre.trim() ? draft.nombre.trim() : null,
       contacto_id: draft.contacto_id,
       empresa_id: draft.empresa_id,
       valor_referencial: valor,
       categoria_interes_id: draft.categoria_interes_id,
+      ...(Object.keys(propios).length > 0 ? { propiedades_custom: propios } : {}),
     })
   }
 
@@ -146,7 +194,7 @@ export function OportunidadEditarDialog({
         }
       }}
     >
-      <DialogContent className="rounded-2xl shadow-modal sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto rounded-2xl shadow-modal sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Editar oportunidad</DialogTitle>
         </DialogHeader>
@@ -227,6 +275,22 @@ export function OportunidadEditarDialog({
               disabled={enviando}
             />
           </div>
+          {activos.map((campo) => (
+            <div key={campo.clave} className="flex flex-col gap-2">
+              <Label htmlFor={`opp-edit-campo-${campo.clave}`}>{campo.etiqueta}</Label>
+              <CampoPropioInput
+                campo={campo}
+                id={`opp-edit-campo-${campo.clave}`}
+                value={draft.propios[campo.clave] ?? ""}
+                onChange={(texto) => {
+                  setDraft((prev) => ({ ...prev, propios: { ...prev.propios, [campo.clave]: texto } }))
+                  setErroresPropios((prev) => ({ ...prev, [campo.clave]: "" }))
+                }}
+                error={erroresPropios[campo.clave] || null}
+                disabled={enviando}
+              />
+            </div>
+          ))}
         </div>
         <DialogFooter className="rounded-b-2xl">
           <Button type="button" variant="outline" disabled={enviando} onClick={onCancel}>

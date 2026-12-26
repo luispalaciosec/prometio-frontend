@@ -39,6 +39,11 @@ export function puedeVerDesgloseCotizacion(perfil: Perfil, ejecutivoId: string):
   return puedeVerEquipo(perfil) || perfil.id === ejecutivoId
 }
 
+/** Espejo del permiso de contratos: dueño de la venta, o admin/supervisor. */
+export function puedeCrearContrato(perfil: Perfil, ejecutivoId: string): boolean {
+  return puedeVerModuloVentas(perfil) && (puedeVerEquipo(perfil) || perfil.id === ejecutivoId)
+}
+
 /**
  * RLS del mock: el vendedor siempre queda en «mio», aunque el caller pida «equipo».
  * Supervisor/admin respetan el scope pedido; default «equipo».

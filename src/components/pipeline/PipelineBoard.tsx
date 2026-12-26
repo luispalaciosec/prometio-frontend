@@ -17,9 +17,10 @@ function cierreReciente(row: OportunidadKanban, desde: number): boolean {
 export function PipelineBoard({
   etapas,
   items,
+  sinCorte = false,
   alertasPorId,
+  enCurso,
   onMover,
-  onPedirCierrePerdido,
   onReasignar,
   onAbrir,
   mostrarEjecutivo,
@@ -27,9 +28,12 @@ export function PipelineBoard({
 }: {
   etapas: EtapaPipeline[]
   items: OportunidadKanban[]
+  /** Muestra las cerradas de cualquier fecha, no solo las recientes. */
+  sinCorte?: boolean
   alertasPorId?: Map<string, EstadoAlerta>
-  onMover: (id: string, etapa: EtapaPipelineCodigo) => void
-  onPedirCierrePerdido: (id: string) => void
+  /** Las que se están moviendo, por id. */
+  enCurso?: Record<string, EtapaPipelineCodigo>
+  onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
   onReasignar?: (id: string) => void
   onAbrir: (id: string) => void
   mostrarEjecutivo: boolean
@@ -64,11 +68,7 @@ export function PipelineBoard({
     const from = items.find((row) => row.id === activeId)?.etapa
     const to = etapaDestino(event)
     if (from && to && from !== to) {
-      if (to === "cierre_perdido") {
-        onPedirCierrePerdido(activeId)
-      } else {
-        onMover(activeId, to)
-      }
+      onMover(activeId, to)
     }
     window.setTimeout(() => {
       dragDidActivate.current = false
@@ -104,6 +104,9 @@ export function PipelineBoard({
           <PipelineColumn
             etapa={{ codigo: ID_SIN_ETAPA, nombre: "Sin etapa" }}
             items={sinEtapa}
+            etapas={etapas}
+            enCurso={enCurso}
+            onMover={onMover}
             alertasPorId={alertasPorId}
             mostrarEjecutivo={mostrarEjecutivo}
             onReasignar={onReasignar}
@@ -112,19 +115,23 @@ export function PipelineBoard({
         ) : null}
         {ordered.map((etapa) => {
           const deEtapa = items.filter((row) => row.etapa === etapa.codigo)
-          const cerrada = esCierre(etapa.codigo)
-          const visibles = cerrada ? deEtapa.filter((row) => cierreReciente(row, desde)) : deEtapa
+          const recortada = esCierre(etapa.codigo) && !sinCorte
+          const visibles = recortada ? deEtapa.filter((row) => cierreReciente(row, desde)) : deEtapa
           return (
             <PipelineColumn
               key={etapa.id}
               etapa={etapa}
               items={visibles}
+              etapas={etapas}
+              enCurso={enCurso}
+              onMover={onMover}
+              recortada={recortada}
               ocultas={deEtapa.length - visibles.length}
               alertasPorId={alertasPorId}
               mostrarEjecutivo={mostrarEjecutivo}
               onReasignar={onReasignar}
               onAbrir={handleAbrir}
-              onVerTodas={cerrada ? () => onVerCerradas(etapa.codigo) : undefined}
+              onVerTodas={recortada ? () => onVerCerradas(etapa.codigo) : undefined}
             />
           )
         })}

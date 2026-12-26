@@ -35,8 +35,11 @@ export type AlertaVista = Alerta & {
   etapaNombre: string
 }
 
-function formatHoras(horas: number): string {
+function formatHoras(horas: number, { horas_habiles }: Alerta): string {
   const rounded = horas >= 10 ? Math.round(horas) : Math.round(horas * 10) / 10
+  if (horas_habiles) {
+    return rounded === 1 ? "1 hora hábil" : `${rounded} horas hábiles`
+  }
   return `${rounded} h`
 }
 
@@ -53,7 +56,7 @@ function textoMotivos(alerta: Alerta): string[] {
       default:
         return alerta.umbral_alerta_horas == null
           ? "Sin actividad reciente"
-          : `Sin actividad reciente (umbral ${formatHoras(alerta.umbral_alerta_horas)})`
+          : `Sin actividad reciente (umbral ${formatHoras(alerta.umbral_alerta_horas, alerta)})`
     }
   })
 }
@@ -242,7 +245,7 @@ export function AlertaLista({
                     alerta.estado_alerta === "alerta" && "text-warning",
                   )}
                 >
-                  {formatHoras(alerta.horas_transcurridas)}
+                  {formatHoras(alerta.horas_transcurridas, alerta)}
                 </TableCell>
               </TableRow>
             ))}

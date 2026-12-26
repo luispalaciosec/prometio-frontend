@@ -8,12 +8,16 @@ import { formatNumero } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 
-function resumenReglas(etapa: EtapaPipeline): string[] {
+function resumenReglas(etapa: EtapaPipeline, horasHabiles: boolean): string[] {
   const reglas = [
-    etapa.umbral_alerta_horas != null && `Avisa a las ${formatNumero(etapa.umbral_alerta_horas)} h sin actividad`,
+    etapa.umbral_alerta_horas != null && `Avisa a las ${formatNumero(etapa.umbral_alerta_horas)} ${horasHabiles ? "horas hábiles" : "h"} sin actividad`,
     etapa.max_dias_en_etapa != null &&
       `Máximo ${etapa.max_dias_en_etapa} ${etapa.max_dias_en_etapa === 1 ? "día" : "días"}`,
-    etapa.exige_proxima_actividad && "Pide próxima actividad",
+    (etapa.nivel_proxima_actividad ? etapa.nivel_proxima_actividad !== "no" : etapa.exige_proxima_actividad) &&
+      "Pide próxima actividad",
+    (etapa.nivel_datos ?? "no") !== "no" && "Pide datos",
+    etapa.tarea_activa && "Crea una tarea",
+    etapa.pasar_a_perfil_id && "Pasa a otra persona",
   ].filter((regla) => typeof regla === "string")
   return reglas.length > 0 ? reglas : ["Sin avisos"]
 }
@@ -24,6 +28,7 @@ export function EtapaFila({
   total,
   abierta,
   conCambios,
+  horasHabiles,
   ordenable,
   bloqueada,
   onAlternar,
@@ -35,6 +40,7 @@ export function EtapaFila({
   total: number
   abierta: boolean
   conCambios: boolean
+  horasHabiles: boolean
   ordenable: boolean
   bloqueada: boolean
   onAlternar: () => void
@@ -61,7 +67,7 @@ export function EtapaFila({
                 {conCambios ? <Badge variant="warning">Sin guardar</Badge> : null}
               </span>
               <span className="mt-0.5 block text-kicker">
-                {resumenReglas(etapa).map((regla, i, todas) => (
+                {resumenReglas(etapa, horasHabiles).map((regla, i, todas) => (
                   <Fragment key={regla}>
                     <span className="block sm:inline-block">
                       {regla}

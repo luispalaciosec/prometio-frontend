@@ -5,7 +5,7 @@ import type { CambioEtapa } from "@/types/historial-etapas"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
 import { listPerfiles } from "@/lib/api/perfiles"
-import { ApiError, apiFetch } from "@/lib/api-client"
+import { ApiError, apiFetch, SIN_DETALLE } from "@/lib/api-client"
 import { puedeVerEquipo, scopeEfectivo } from "@/lib/pipeline-acceso"
 import type { EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type {
@@ -35,8 +35,8 @@ export class OportunidadNotFoundError extends Error {
 }
 
 export class OportunidadFueraDeAlcanceError extends Error {
-  constructor() {
-    super("oportunidad fuera de alcance")
+  constructor(mensaje = "No tienes acceso a esta oportunidad.") {
+    super(mensaje)
     this.name = "OportunidadFueraDeAlcanceError"
   }
 }
@@ -63,6 +63,7 @@ function normalizar(row: Oportunidad): Oportunidad {
     activo: row.activo !== false,
     lead_score: row.lead_score ?? 0,
     lead_score_desglose: row.lead_score_desglose ?? DESGLOSE_VACIO,
+    propiedades_custom: row.propiedades_custom ?? {},
   }
 }
 
@@ -71,7 +72,8 @@ function mapearError(error: unknown): never {
     throw new OportunidadNotFoundError()
   }
   if (error instanceof ApiError && error.status === 403) {
-    throw new OportunidadFueraDeAlcanceError()
+    const sinTexto = !error.message.trim() || error.message === SIN_DETALLE
+    throw new OportunidadFueraDeAlcanceError(sinTexto ? undefined : error.message)
   }
   throw error
 }
@@ -221,6 +223,9 @@ export async function updateOportunidad(
   if (input.probabilidad_cierre !== undefined) {
     body.probabilidad_cierre = input.probabilidad_cierre
   }
+  if (input.propiedades_custom !== undefined) {
+    body.propiedades_custom = input.propiedades_custom
+  }
   try {
     const row = await apiFetch<Oportunidad>(`/oportunidades/${id}`, {
       method: "PATCH",
@@ -245,7 +250,16 @@ export async function getOportunidad(id: string, perfil: Perfil): Promise<Oportu
   }
 }
 
-export type MoverOportunidadInput = {
+/** Datos que se completan en el mismo cambio de etapa: o queda todo, o nada. */
+export type CambiosAlMover = Pick<
+  OportunidadUpdate,
+  "valor_referencial" | "categoria_interes_id" | "propiedades_custom"
+> & {
+  /** Administrativo o supervisor: por qué avanza aunque falte algo. */
+  motivo_excepcion?: string
+}
+
+export type MoverOportunidadInput = CambiosAlMover & {
   perfil: Perfil
   id: string
   etapa: EtapaPipelineCodigo
@@ -254,8 +268,16 @@ export type MoverOportunidadInput = {
   competidor_mencionado?: string | null
 }
 
-export async function moverOportunidad(input: MoverOportunidadInput): Promise<OportunidadKanban> {
-  const body: Record<string, string | null> = { etapa: input.etapa }
+export async function moverOportunidad({ perfil, id, ...input }: MoverOportunidadInput): Promise<OportunidadKanban> {
+  const { valor_referencial, categoria_interes_id, propiedades_custom, motivo_excepcion } = input
+  // JSON.stringify quita lo que no se definió: un servidor anterior rechaza claves que no conoce.
+  const body: Record<string, unknown> = {
+    etapa: input.etapa,
+    valor_referencial,
+    categoria_interes_id,
+    propiedades_custom,
+    motivo_excepcion,
+  }
   if (input.etapa === "cierre_perdido") {
     body.causa_perdida_principal_id = input.causa_perdida_principal_id ?? null
     const secundaria = input.causa_perdida_secundaria_id?.trim() ?? ""
@@ -265,12 +287,24 @@ export async function moverOportunidad(input: MoverOportunidadInput): Promise<Op
     }
   }
   try {
-    const row = await apiFetch<Oportunidad>(`/oportunidades/${input.id}`, {
+    const row = await apiFetch<Oportunidad>(`/oportunidades/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
     })
-    await refrescarEtiquetasOportunidad()
-    return toKanban(normalizar(row), input.perfil)
+    // Ya se movió: si fallan los nombres, no se dice que falló el cambio.
+    await refrescarEtiquetasOportunidad().catch(() => {})
+    return toKanban(normalizar(row), perfil)
+  } catch (error) {
+    mapearError(error)
+  }
+}
+
+/** La venta ganada es de un pago único: deja de esperar un contrato. */
+export async function marcarSinContrato(id: string, perfil: Perfil): Promise<OportunidadKanban> {
+  try {
+    const row = await apiFetch<Oportunidad>(`/oportunidades/${id}/sin-contrato`, { method: "POST" })
+    await refrescarEtiquetasOportunidad().catch(() => {})
+    return toKanban(normalizar(row), perfil)
   } catch (error) {
     mapearError(error)
   }

@@ -83,6 +83,7 @@ export function CotizacionConstructor({
   documentoIdInicial,
   documentos,
   onChange,
+  onContratoPendiente,
   onDocumentosChange,
   onProveedorCreated,
 }: {
@@ -98,6 +99,8 @@ export function CotizacionConstructor({
   documentoIdInicial?: string | null
   documentos?: DocumentoAlcance[]
   onChange: () => Promise<void>
+  /** Al aprobarla, la venta quedó ganada y espera su contrato. */
+  onContratoPendiente?: () => void
   onDocumentosChange?: (docs: DocumentoAlcance[]) => void
   onProveedorCreated?: (proveedor: Proveedor) => void
 }) {
@@ -312,7 +315,10 @@ export function CotizacionConstructor({
       if (accion === "enviar") {
         await avisoPrecioBajoAlEnviar()
       }
-      await ejecutarTransicion(cotizacion.id, perfil, accion)
+      const { contrato_pendiente } = await ejecutarTransicion(cotizacion.id, perfil, accion)
+      if (contrato_pendiente) {
+        onContratoPendiente?.()
+      }
       await onChange()
     } catch (error) {
       if (esConflicto(error)) {

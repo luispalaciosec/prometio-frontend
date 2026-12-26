@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { cn } from "@/lib/utils"
 import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { PipelineScope } from "@/types/oportunidad"
 import type { Servicio } from "@/types/servicio"
@@ -28,6 +29,9 @@ export function PipelineToolbar({
   servicios,
   servicioId,
   onServicioId,
+  mostrarSinContrato,
+  sinContrato,
+  onSinContrato,
   mostrarAlcance,
   scope,
   onScope,
@@ -46,6 +50,9 @@ export function PipelineToolbar({
   servicios: Servicio[]
   servicioId: string | null
   onServicioId: (id: string | null) => void
+  mostrarSinContrato: boolean
+  sinContrato: boolean
+  onSinContrato: (value: boolean) => void
   mostrarAlcance: boolean
   scope: PipelineScope
   onScope: (scope: PipelineScope) => void
@@ -57,13 +64,14 @@ export function PipelineToolbar({
 
   return (
     <div className="filter-bar mb-0">
-      <div className="filter-field sm:min-w-56 sm:flex-1">
+      <div className={cn("filter-field sm:min-w-56 sm:flex-1", mostrarSinContrato && "sm:min-w-36!")}>
         <Label htmlFor="filtro-busqueda">Buscar</Label>
         <Input
           id="filtro-busqueda"
           value={busqueda}
           onChange={(event) => onBusqueda(event.target.value)}
           placeholder="Contacto o empresa"
+          className={mostrarSinContrato ? "sm:px-2" : undefined}
         />
       </div>
       <div className="filter-field">
@@ -125,6 +133,21 @@ export function PipelineToolbar({
               ))}
             </SelectContent>
           </Select>
+        </div>
+      ) : null}
+      {mostrarSinContrato ? (
+        <div className="flex flex-col gap-2">
+          <Label>Ventas ganadas</Label>
+          <Button
+            type="button"
+            size="sm"
+            variant={sinContrato ? "default" : "outline"}
+            className="self-start"
+            aria-pressed={sinContrato}
+            onClick={() => onSinContrato(!sinContrato)}
+          >
+            Sin contrato
+          </Button>
         </div>
       ) : null}
       {mostrarAlcance ? (

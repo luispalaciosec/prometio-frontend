@@ -8,9 +8,12 @@ import type { RecursoExportable } from "@/types/exportar"
 export function ExportarBoton({
   recurso,
   filtrosIniciales,
+  filtroSinExportar,
 }: {
   recurso: RecursoExportable
   filtrosIniciales: Record<string, string>
+  /** Nombre de un filtro activo en la pantalla que la exportación no ofrece. */
+  filtroSinExportar?: string
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -24,6 +27,7 @@ export function ExportarBoton({
           open={open}
           onOpenChange={setOpen}
           filtrosIniciales={filtrosIniciales}
+          filtroSinExportar={filtroSinExportar}
         />
       ) : null}
     </>
