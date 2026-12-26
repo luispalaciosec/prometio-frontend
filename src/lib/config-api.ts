@@ -40,6 +40,8 @@ export type EtapaPipelineCambios = Partial<
     | "umbral_alerta_horas"
     | "exige_proxima_actividad"
     | "max_dias_en_etapa"
+    | "conversion_esperada_pct"
+    | "meta_semanal"
     | "se_entra_cuando"
     | "se_avanza_cuando"
     | "se_pierde_cuando"

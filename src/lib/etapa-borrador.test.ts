@@ -42,3 +42,41 @@ describe("números de una etapa", () => {
     })
   })
 })
+
+describe("metas de una etapa", () => {
+  const conMetas = { ...etapa, conversion_esperada_pct: 40, meta_semanal: 5 }
+  const sinMetas = { ...etapa, conversion_esperada_pct: null, meta_semanal: null }
+
+  it.each([
+    ["0,5", "1", { conversion_esperada_pct: 0.5, meta_semanal: 1 }],
+    ["100", "9999", { conversion_esperada_pct: 100, meta_semanal: 9999 }],
+  ])("acepta %s %% y %s por semana", (pct, meta, esperado) => {
+    expect(revisarBorrador(sinMetas, { conversion_esperada_pct: pct, meta_semanal: meta }, [])).toEqual({
+      cambios: esperado,
+      errores: {},
+    })
+  })
+
+  it.each(["0", "100,5", "-1", "abc", "1.000"])("conversión «%s»: fuera de límites", (texto) => {
+    expect(revisarBorrador(sinMetas, { conversion_esperada_pct: texto }, [])).toEqual({
+      cambios: {},
+      errores: { conversion_esperada_pct: "Escribe un número mayor que 0 y hasta 100, o déjalo vacío." },
+    })
+  })
+
+  it.each(["0", "10000", "2,5", "-3", "abc"])("meta «%s»: fuera de límites", (texto) => {
+    expect(revisarBorrador(sinMetas, { meta_semanal: texto }, [])).toEqual({
+      cambios: {},
+      errores: { meta_semanal: "Escribe un número entero de 1 a 9999, o déjalo vacío." },
+    })
+  })
+
+  it("vaciar borra; lo mismo que ya estaba no se envía", () => {
+    expect(revisarBorrador(conMetas, { conversion_esperada_pct: "", meta_semanal: " " }, []).cambios).toEqual({
+      conversion_esperada_pct: null,
+      meta_semanal: null,
+    })
+    expect(revisarBorrador(conMetas, { conversion_esperada_pct: "40,0", meta_semanal: "5" }, []).cambios).toEqual({})
+    expect(revisarBorrador(sinMetas, { conversion_esperada_pct: "", meta_semanal: "" }, []).cambios).toEqual({})
+  })
+})

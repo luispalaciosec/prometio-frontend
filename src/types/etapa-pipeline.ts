@@ -17,6 +17,11 @@ export type EtapaPipeline = {
   /** null hasta que el servidor tenga las reglas por etapa. */
   exige_proxima_actividad?: boolean | null
   max_dias_en_etapa?: number | null
+  /* Metas (migración 0115). Ausentes en un backend anterior: la pantalla no las ofrece. */
+  /** De las que entran, cuántas deberían pasar a la siguiente. Solo en abiertas. */
+  conversion_esperada_pct?: number | null
+  /** Entradas por semana; en Ganado, ventas. Perdido no lleva. */
+  meta_semanal?: number | null
   /* De aquí abajo, ausentes en un backend anterior a las etapas propias. */
   /** false: archivada; solo llega con `?incluir_archivadas=true`. */
   activa?: boolean

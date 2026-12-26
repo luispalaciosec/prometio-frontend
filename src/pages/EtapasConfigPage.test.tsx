@@ -705,3 +705,102 @@ describe("Tu proceso de venta", () => {
     ])
   })
 })
+
+describe("metas en «Mide» y en Ganado", () => {
+  const CONVERSION = "Cuántas deberían pasar a la siguiente (%)"
+  const META = "Meta por semana"
+  const conMetas = (e: EtapaPipeline): EtapaPipeline => ({ ...e, conversion_esperada_pct: null, meta_semanal: null })
+  const METAS = LISTA.map(conMetas)
+  const ganado = () => within(screen.getByRole("region", { name: "Cómo termina una venta" }))
+
+  beforeEach(() => {
+    vi.mocked(listEtapasPipeline).mockResolvedValue(METAS)
+  })
+
+  it("en una abierta, las dos junto a la probabilidad, con su para qué", async () => {
+    await montar()
+    abrir("Potencial")
+    const mide = within(screen.getByRole("group", { name: "Mide" }))
+    expect(mide.getByLabelText("Probabilidad de cierre (%)")).toBeTruthy()
+    expect(mide.getByLabelText(CONVERSION).getAttribute("placeholder")).toBe("Sin meta")
+    const meta = mide.getByLabelText(META)
+    expect(document.getElementById(meta.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Cuántas oportunidades quieres que entren cada semana",
+    )
+  })
+
+  it("Ganado solo lleva meta semanal y Perdido ninguna", async () => {
+    await montar()
+    expect(ganado().getAllByLabelText(META)).toHaveLength(1)
+    expect(ganado().getByText("Cuántas ventas quieres ganar cada semana")).toBeTruthy()
+    expect(ganado().queryByLabelText(CONVERSION)).toBeNull()
+    expect(ganado().getAllByRole("textbox")).toHaveLength(3)
+  })
+
+  it("con un servidor que no las manda, no aparecen", async () => {
+    vi.mocked(listEtapasPipeline).mockResolvedValue(LISTA)
+    await montar()
+    abrir("Potencial")
+    expect(screen.queryByLabelText(CONVERSION)).toBeNull()
+    expect(screen.queryByLabelText(META)).toBeNull()
+    expect(screen.getByText(/Solo puedes cambiar cómo se llaman/)).toBeTruthy()
+  })
+
+  it("guarda las de una abierta y la de Ganado, y vaciar borra", async () => {
+    vi.mocked(listEtapasPipeline).mockResolvedValue([
+      { ...conMetas(A), conversion_esperada_pct: 40, meta_semanal: 5 },
+      ...METAS.slice(1),
+    ])
+    await montar()
+    abrir("Potencial")
+    abrir("Contactado")
+    const de = (nombre: string) => within(screen.getByRole("region", { name: nombre }))
+    fireEvent.change(de("Potencial").getByLabelText(CONVERSION), { target: { value: "" } })
+    fireEvent.change(de("Potencial").getByLabelText(META), { target: { value: "" } })
+    fireEvent.change(de("Contactado").getByLabelText(CONVERSION), { target: { value: "12,5" } })
+    fireEvent.change(de("Contactado").getByLabelText(META), { target: { value: "8" } })
+    fireEvent.change(ganado().getByLabelText(META), { target: { value: "3" } })
+    await pulsar("Guardar")
+    expect(vi.mocked(updateEtapaPipeline).mock.calls).toEqual([
+      ["id-a", { conversion_esperada_pct: null, meta_semanal: null }],
+      ["id-b", { conversion_esperada_pct: 12.5, meta_semanal: 8 }],
+      ["id-cierre_ganado", { meta_semanal: 3 }],
+    ])
+    expect(screen.queryByText("Tienes cambios sin guardar.")).toBeNull()
+  })
+
+  it("guardar otra cosa no manda las nuevas", async () => {
+    await montar()
+    abrir("Potencial")
+    escribir("Probabilidad de cierre (%)", "11")
+    escribir("Cuando la venta se gana", "Cliente nuevo")
+    await pulsar("Guardar")
+    expect(vi.mocked(updateEtapaPipeline).mock.calls).toEqual([
+      ["id-a", { probabilidad_cierre_default_pct: 11 }],
+      ["id-cierre_ganado", { nombre: "Cliente nuevo" }],
+    ])
+  })
+
+  it("el error de la meta de Ganado sale junto al campo y lleva el foco", async () => {
+    await montar()
+    fireEvent.change(ganado().getByLabelText(META), { target: { value: "0" } })
+    await pulsar("Guardar")
+    expect(updateEtapaPipeline).not.toHaveBeenCalled()
+    const campo = ganado().getByLabelText(META)
+    expect(campo.getAttribute("aria-invalid")).toBe("true")
+    expect(document.activeElement).toBe(campo)
+    expect(screen.getByText("Escribe un número entero de 1 a 9999, o déjalo vacío.")).toBeTruthy()
+  })
+
+  it("sin la migración se ve el mensaje del servidor y lo escrito se queda", async () => {
+    vi.mocked(updateEtapaPipeline).mockRejectedValue(new ApiError(409, "Falta aplicar la migración 0115."))
+    await montar()
+    abrir("Potencial")
+    escribir(CONVERSION, "30")
+    fireEvent.change(ganado().getByLabelText(META), { target: { value: "3" } })
+    await pulsar("Guardar")
+    expect(toast.error.mock.calls[0][0]).toContain("Falta aplicar la migración 0115.")
+    expect((screen.getByLabelText(CONVERSION) as HTMLInputElement).value).toBe("30")
+    expect((ganado().getByLabelText(META) as HTMLInputElement).value).toBe("3")
+  })
+})

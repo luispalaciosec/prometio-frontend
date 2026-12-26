@@ -14,6 +14,8 @@ export type BorradorEtapa = {
   umbral_alerta_horas?: string
   max_dias_en_etapa?: string
   probabilidad_cierre_default_pct?: string
+  conversion_esperada_pct?: string
+  meta_semanal?: string
   exige_proxima_actividad?: boolean
   nivel_datos?: NivelRequisito
   datos_obligatorios?: string[]
@@ -52,6 +54,8 @@ export const CAMPOS_ETAPA: CampoEtapa[] = [
   "tarea_texto",
   "pasar_a_perfil_id",
   "probabilidad_cierre_default_pct",
+  "conversion_esperada_pct",
+  "meta_semanal",
 ]
 
 /** Lo que solo se ve con la tarea encendida, y ella misma. */
@@ -201,6 +205,23 @@ export function revisarBorrador(
       errores.probabilidad_cierre_default_pct = error
     } else if (valor !== etapa.probabilidad_cierre_default_pct) {
       cambios.probabilidad_cierre_default_pct = valor!
+    }
+  }
+  if (borrador.conversion_esperada_pct !== undefined) {
+    const valor = leerNumero(borrador.conversion_esperada_pct)
+    if (valor != null && !(valor > 0 && valor <= 100)) {
+      // Como en la probabilidad: ante «1.000» no se sugiere 1000, que tampoco vale.
+      errores.conversion_esperada_pct = "Escribe un número mayor que 0 y hasta 100, o déjalo vacío."
+    } else if (valor !== (etapa.conversion_esperada_pct ?? null)) {
+      cambios.conversion_esperada_pct = valor
+    }
+  }
+  if (borrador.meta_semanal !== undefined) {
+    const meta = leerNumero(borrador.meta_semanal)
+    if (meta != null && !(Number.isInteger(meta) && meta >= 1 && meta <= 9999)) {
+      errores.meta_semanal = errorDeNumero(borrador.meta_semanal, "Escribe un número entero de 1 a 9999, o déjalo vacío.")
+    } else if (meta !== (etapa.meta_semanal ?? null)) {
+      cambios.meta_semanal = meta
     }
   }
   return { cambios, errores }
