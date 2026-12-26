@@ -85,7 +85,12 @@ export function ContactoBuscador({
       placeholder={opcionTodos ?? "Buscar contacto"}
       value={elegido?.id ?? vacio}
       clearSelectionValue={vacio}
-      onChange={(value) => onElegir(filas.find((row) => row.id === value) ?? null)}
+      onChange={(value) => {
+        // Volver a elegir a la misma persona no cambia nada (p. ej. la empresa que ya se le quitó).
+        if (value !== elegido?.id) {
+          onElegir(filas.find((row) => row.id === value) ?? null)
+        }
+      }}
       options={options}
       pinnedOptions={opcionTodos ? [{ value: TODOS, label: opcionTodos }] : undefined}
       emptyQueryMessage={(buscado) =>

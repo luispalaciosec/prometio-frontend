@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import type { ReactElement } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
+import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { DashboardCotizacionesSeguimiento } from "@/components/dashboard/DashboardCotizacionesSeguimiento"
+import { useDashboardDatos } from "@/hooks/use-dashboard-datos"
 import { hoyEmpresa } from "@/lib/regional"
 import { ActividadesPage } from "@/pages/ActividadesPage"
 import { AlertasPage } from "@/pages/AlertasPage"
@@ -34,9 +37,14 @@ window.matchMedia ??= (() => ({ matches: false })) as never
 
 let s: ReturnType<typeof servidor>
 let contactos: typeof PERSONAS
+let fallan: string[]
+/** 500 en las rutas que la prueba nombre. */
+const salvo = (ruta: string, json: unknown) => () => (fallan.includes(ruta) ? { status: 500, json: { detail: "Error interno." } } : { json })
 beforeEach(() => {
+  vi.clearAllMocks()
   sinRegional()
   contactos = PERSONAS
+  fallan = []
   useAuthStore.setState({ perfil: SUPERVISOR })
   s = servidor({
     "GET /contactos": (cuerpo, q) => {
@@ -47,11 +55,14 @@ beforeEach(() => {
     "GET /empresas": () => ({ json: [{ id: "e1", nombre: "Acme" }] }),
     "GET /perfiles": () => ({ json: [SUPERVISOR] }),
     "GET /config/etapas-pipeline": () => ({ json: ETAPAS }),
-    "GET /oportunidades": () => ({ json: [venta] }),
+    "GET /oportunidades": salvo("/oportunidades", [venta]),
+    "GET /cotizaciones": () => ({
+      json: [{ id: "q1", numero: "COT-1", oportunidad_id: "o1", estado: "enviada", valido_hasta: null, created_at: "2026-01-01T00:00:00Z", subtotal_cotizacion: 100 }],
+    }),
     "GET /oportunidades/o1": () => ({ json: venta }),
     "GET /alertas": () => ({
       json: ["c1100", "c-sin-oportunidad"].map((contacto_id, i) => ({
-        oportunidad_id: `x${i}`, contacto_id, empresa_id: "e1", cliente_nombre: "Acme", ejecutivo_id: "p1", etapa: "inicio",
+        oportunidad_id: `x${i}`, contacto_id, empresa_id: "e1", cliente_nombre: "Acme", ejecutivo_id: "p-sin-nombre", etapa: "inicio",
         estado_alerta: "alerta", fecha_ultima_actividad: "2026-12-01T10:00:00Z", horas_transcurridas: 50, umbral_alerta_horas: 48,
       })),
     }),
@@ -98,6 +109,24 @@ describe("los nombres llegan con cada fila, sin pedir los contactos", () => {
     montar(<AlertasPage />)
     expect(await screen.findByText("Persona 1100")).toBeTruthy()
     expect(document.body.textContent).not.toContain("c-sin-oportunidad")
+    expect(pideContactos()).toBe(0)
+  })
+
+  it("Alertas se ven aunque fallen las oportunidades, sin códigos", async () => {
+    fallan = ["/oportunidades"]
+    montar(<AlertasPage />)
+    expect((await screen.findAllByText("Acme")).length).toBe(2)
+    expect(document.body.textContent).toContain("Ejecutivo")
+    expect(document.body.textContent).not.toMatch(/p-sin-nombre|c-sin-oportunidad/)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("Dashboard", async () => {
+    function Seguimiento() {
+      return <DashboardCotizacionesSeguimiento oportunidades={useDashboardDatos().todasOportunidades} />
+    }
+    montar(<Seguimiento />)
+    expect(await screen.findByText("COT-1 · Persona 1100")).toBeTruthy()
     expect(pideContactos()).toBe(0)
   })
 

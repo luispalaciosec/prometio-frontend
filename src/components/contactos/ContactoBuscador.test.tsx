@@ -61,7 +61,13 @@ const abrir = async () => {
   await pasar(0)
 }
 const escribir = (value: string) => fireEvent.change(campo(), { target: { value } })
-const tecla = (key: string) => act(async () => void fireEvent.keyDown(document.activeElement!, { key }))
+const tecla = (key: string, shiftKey = false) =>
+  act(async () => void fireEvent.keyDown(document.activeElement!, { key, shiftKey }))
+const activa = () => document.getElementById(campo().getAttribute("aria-activedescendant") ?? "")?.textContent
+const reabrir = async (nombre: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `Contacto: ${nombre}` }))
+  await pasar(50)
+}
 const opciones = () => screen.queryAllByRole("option").map((o) => o.textContent)
 const estado = () => screen.getByRole("status").textContent
 
@@ -219,9 +225,72 @@ describe("ContactoBuscador", () => {
     escribir("to")
     expect(opciones()).toEqual([])
     escribir("")
+    // Con alguien elegido no hay que quitar el filtro por accidente: «Todos» se elige con las flechas.
+    await tecla("ArrowDown")
+    await tecla("ArrowUp")
     await tecla("Enter")
     expect(onElegir).toHaveBeenCalledExactlyOnceWith(null)
     expect(campo().placeholder).toBe("Todos")
+  })
+
+  it.each([
+    ["Tab", false, "Quitar selección"],
+    ["Shift+Tab", true, "Contacto: Ana Ruiz"],
+  ])("con alguien elegido y la lista abierta, %s sale desde el campo y no desde el inicio", async (_, shift, desde) => {
+    vi.mocked(listContactos).mockResolvedValue(ANAS)
+    render(<Campo inicial={ANAS[0]} />)
+    await reabrir("Ana Ruiz")
+    // El navegador mueve el foco desde quien lo tenga al terminar la tecla: el primero o el último botón del campo.
+    expect(fireEvent.keyDown(campo(), { key: "Tab", shiftKey: shift })).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: desde }))
+    expect(screen.queryByRole("listbox")).toBeNull()
+    expect(onElegir).not.toHaveBeenCalled()
+  })
+
+  it("al reabrir, la activa y marcada es la elegida: Enter no cambia nada", async () => {
+    vi.mocked(listContactos).mockResolvedValue(ANAS)
+    render(<Campo inicial={ANAS[1]} />)
+    await reabrir("Ana Ruiz")
+    expect(activa()).toBe("Ana Ruiz0992")
+    const marcadas = screen.getAllByRole("option").filter((o) => o.querySelector("svg"))
+    expect(marcadas.map((o) => o.textContent)).toEqual(["Ana Ruiz0992"])
+    await tecla("Enter")
+    expect(onElegir).not.toHaveBeenCalled()
+    expect(screen.queryByRole("listbox")).toBeNull()
+  })
+
+  it("si la elegida no está entre los resultados, ninguna queda activa hasta usar las flechas", async () => {
+    vi.mocked(listContactos).mockResolvedValue(ANAS)
+    render(<Campo inicial={{ id: "viejo", nombre_completo: "Persona Inactiva" }} />)
+    await reabrir("Persona Inactiva")
+    expect(activa()).toBeUndefined()
+    await tecla("Enter")
+    expect(onElegir).not.toHaveBeenCalled()
+    await tecla("ArrowDown")
+    expect(activa()).toBe("Ana Ruizana@uno.test")
+    await tecla("Enter")
+    expect(onElegir).toHaveBeenCalledExactlyOnceWith(ANAS[0])
+  })
+
+  it("al escribir con alguien elegido, la activa vuelve a ser la primera", async () => {
+    vi.mocked(listContactos).mockResolvedValue(ANAS)
+    render(<Campo inicial={ANAS[1]} />)
+    await reabrir("Ana Ruiz")
+    escribir("ana")
+    await pasar(300)
+    expect(activa()).toBe("Ana Ruizana@uno.test")
+  })
+
+  it("como filtro, un Enter doble no lo quita, ni mientras busca ni con los resultados", async () => {
+    const pedidos = pendientes()
+    render(<Campo inicial={ANAS[1]} opcionTodos="Todos" />)
+    await reabrir("Ana Ruiz")
+    await tecla("Enter")
+    expect(onElegir).not.toHaveBeenCalled()
+    await pedidos.at(-1)!.llega(ANAS)
+    await tecla("Enter")
+    expect(onElegir).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Contacto: Ana Ruiz" })).toBeTruthy()
   })
 
   it("dentro de un diálogo, Escape cierra primero la lista, también desde «Reintentar»", async () => {

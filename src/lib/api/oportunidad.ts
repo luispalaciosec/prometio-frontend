@@ -149,7 +149,7 @@ export function etiquetaEjecutivo(id: string, perfil: Perfil): string {
   if (id === perfil.id) {
     return perfil.nombre_completo
   }
-  return nombresEjecutivo.get(id) ?? id
+  return nombresEjecutivo.get(id) ?? "Ejecutivo"
 }
 
 export type ListOportunidadesQuery = {

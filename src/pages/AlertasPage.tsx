@@ -32,8 +32,8 @@ export function AlertasPage() {
         const [rows, etapas] = await Promise.all([
           listAlertas(perfil),
           listEtapasPipeline({ archivadas: true }),
-          // Las alertas no traen el nombre del contacto ni el del ejecutivo.
-          listOportunidadesLookup(),
+          // Las alertas no traen el nombre del contacto ni el del ejecutivo. Sin ellos se ven igual.
+          listOportunidadesLookup().catch(() => []),
         ])
         if (cancelled) {
           return

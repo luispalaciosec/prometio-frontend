@@ -8,7 +8,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react"
-import { Search, X } from "lucide-react"
+import { Check, Search, X } from "lucide-react"
+import { flushSync } from "react-dom"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -151,7 +152,8 @@ export function SearchCombobox({
 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
-  const [activeIndex, setActiveIndex] = useState(0)
+  /** `null` = nadie la ha movido con las flechas ni el puntero. */
+  const [movida, setMovida] = useState<number | null>(null)
 
   const filteredPinned = useMemo(() => {
     if (!query.trim()) {
@@ -170,6 +172,10 @@ export function SearchCombobox({
     () => [...filteredPinned, ...filteredOptions],
     [filteredPinned, filteredOptions],
   )
+
+  // Remota y sin texto, parte de la elegida; si no está en los resultados, de ninguna: Enter no cambia nada.
+  const activeIndex =
+    movida ?? (esRemota && hasSelection && !query.trim() ? flatList.findIndex((row) => row.value === value) : 0)
 
   const ofreceCrear = flatList.length === 0 && query.trim() !== "" && onCreateNew != null
   /** Hay un botón dentro de la lista: Tab va a él en vez de cerrarla. */
@@ -192,8 +198,16 @@ export function SearchCombobox({
   }, [open, query])
 
   useEffect(() => {
-    setActiveIndex(0)
+    setMovida(null)
   }, [query, open])
+
+  // La elegida puede quedar más abajo de lo que se ve al abrir.
+  const partidaId = esRemota && open && movida === null && activeIndex > 0 ? `${listId}-opt-${value}` : null
+  useEffect(() => {
+    if (partidaId) {
+      document.getElementById(partidaId)?.scrollIntoView({ block: "nearest" })
+    }
+  }, [partidaId])
 
   useEffect(() => {
     if (!open) {
@@ -229,7 +243,7 @@ export function SearchCombobox({
   )
 
   function activar(index: number) {
-    setActiveIndex(index)
+    setMovida(index)
     const row = flatList[index]
     if (esRemota && row) {
       document.getElementById(`${listId}-opt-${row.value}`)?.scrollIntoView({ block: "nearest" })
@@ -248,8 +262,19 @@ export function SearchCombobox({
     if (event.key === "Tab") {
       // El foco pasa a otro campo: abierta, la lista lo taparía. Con «Crear…» a la vista, Tab va a ese botón.
       if (!conBoton) {
-        setOpen(false)
-        setQuery("")
+        const cerrar = () => {
+          setOpen(false)
+          setQuery("")
+        }
+        if (esRemota && open && hasSelection) {
+          // El campo da paso al nombre elegido y desaparece. Ya cerrada, el foco pasa a su primer o último botón, y
+          // desde ahí el navegador sigue al campo anterior o al siguiente.
+          flushSync(cerrar)
+          const botones = rootRef.current?.querySelectorAll("button")
+          botones?.[event.shiftKey ? 0 : botones.length - 1]?.focus()
+        } else {
+          cerrar()
+        }
       }
       return
     }
@@ -410,12 +435,16 @@ export function SearchCombobox({
                   // Que el aviso del pie no tape la opción activa.
                   remota?.pie && "scroll-mb-10",
                   pinned && "border-b border-border font-medium",
+                  esRemota && "relative pr-8",
                 )}
-                onMouseEnter={() => setActiveIndex(index)}
+                onMouseEnter={() => setMovida(index)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(row.value)}
               >
                 <ResaltarCoincidencia texto={row.label} query={query} />
+                {esRemota && value === row.value ? (
+                  <Check className="absolute top-1/2 right-2 size-4 -translate-y-1/2" strokeWidth={1.75} aria-hidden />
+                ) : null}
                 {row.detalle ? (
                   <div className="truncate text-kicker text-muted-foreground">
                     <ResaltarCoincidencia texto={row.detalle} query={query} />
