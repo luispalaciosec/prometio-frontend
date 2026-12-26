@@ -29,7 +29,7 @@ import { listAuditoria } from "@/lib/api/auditoria"
 import { listPerfiles } from "@/lib/api/perfiles"
 import type { Auditoria } from "@/types/auditoria"
 import type { Perfil } from "@/types/perfil"
-import { localeEmpresa } from "@/lib/regional"
+import { formatNumero, localeEmpresa } from "@/lib/regional"
 
 function aIso(value: string, finDelDia: boolean): string | undefined {
   if (!value) {
@@ -48,6 +48,7 @@ function formatoFecha(iso: string): string {
 
 export function AuditoriaPage() {
   const [rows, setRows] = useState<Auditoria[] | null>(null)
+  const [total, setTotal] = useState(0)
   const [perfiles, setPerfiles] = useState<Perfil[]>([])
   const [perfilId, setPerfilId] = useState("")
   const [accion, setAccion] = useState("")
@@ -68,15 +69,17 @@ export function AuditoriaPage() {
   useEffect(() => {
     let cancelled = false
     void listAuditoria(consulta)
-      .then((filas) => {
+      .then(({ filas, total }) => {
         if (!cancelled) {
           setRows(filas)
+          setTotal(total)
         }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
           toast.error(error instanceof Error ? error.message : "No se pudo cargar la auditoría.")
           setRows([])
+          setTotal(0)
         }
       })
     return () => {
@@ -87,7 +90,6 @@ export function AuditoriaPage() {
   const resumen = useMemo(() => {
     const lista = rows ?? []
     return {
-      total: lista.length,
       exitosos: lista.filter((row) => row.resultado === "exito").length,
       conError: lista.filter((row) => row.resultado === "fallo").length,
     }
@@ -163,7 +165,7 @@ export function AuditoriaPage() {
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <KpiCard
           title="Total filtrado"
-          value={resumen.total}
+          value={total}
           icon={ListFilter}
           tone="bg-primary/15 text-primary"
         />
@@ -180,6 +182,11 @@ export function AuditoriaPage() {
           tone="bg-destructive/15 text-destructive"
         />
       </div>
+      {rows != null && total > rows.length ? (
+        <p role="status" className="mb-4 text-ui text-muted-foreground">
+          {`Ves los ${formatNumero(rows.length, 0)} registros más recientes de ${formatNumero(total, 0)}. «Exitosos» y «Con error» cuentan solo los que ves. Usa los filtros para llegar a los anteriores.`}
+        </p>
+      ) : null}
       {rows == null ? (
         <TableSkeleton />
       ) : rows.length === 0 ? (

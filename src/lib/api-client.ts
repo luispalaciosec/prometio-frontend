@@ -130,7 +130,12 @@ function leerDetail(body: unknown): string {
   return SIN_DETALLE
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** `alRecibir` lee lo que no va en el cuerpo de una respuesta correcta (p. ej. una cabecera). */
+export async function apiFetch<T>(
+  path: string,
+  init: RequestInit = {},
+  alRecibir?: (response: Response) => void,
+): Promise<T> {
   const session = useAuthStore.getState().session
   const headers = new Headers(init.headers)
   headers.set("Accept", "application/json")
@@ -145,6 +150,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (!response.ok) {
     throw await errorDeRespuesta(response)
   }
+  alRecibir?.(response)
   if (response.status === 204) {
     return undefined as T
   }
