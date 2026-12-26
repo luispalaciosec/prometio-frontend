@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react"
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { OportunidadAltaDialog } from "@/components/pipeline/OportunidadAltaDialog"
+import { elegirContacto, rutaContactos } from "@/test/contactos"
+import { servidor } from "@/test/mover"
 import { PRUEBA_PERU, sinRegional, usarRegional } from "@/test/regional"
-import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
 import type { OportunidadCreate } from "@/types/oportunidad"
 
@@ -14,7 +15,7 @@ beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {}
 })
 
-const contactos = [{ id: "c1", nombre_completo: "Ana", empresa_id: "e1" }] as unknown as Contacto[]
+const contactos = [{ id: "c1", nombre_completo: "Ana", empresa_id: "e1" }]
 const empresas = [{ id: "e1", nombre: "Acme" }] as unknown as Empresa[]
 
 function montar(onConfirm: (input: OportunidadCreate) => void = () => {}) {
@@ -22,22 +23,13 @@ function montar(onConfirm: (input: OportunidadCreate) => void = () => {}) {
     <OportunidadAltaDialog
       open
       enviando={false}
-      contactos={contactos}
+      sinContactos={false}
       empresas={empresas}
       categorias={[]}
       onConfirm={onConfirm}
       onCancel={() => {}}
     />,
   )
-}
-
-async function elegirContacto() {
-  fireEvent.pointerDown(screen.getByRole("combobox", { name: "Contacto" }), {
-    button: 0,
-    ctrlKey: false,
-    pointerType: "mouse",
-  })
-  fireEvent.click(await screen.findByRole("option", { name: "Ana" }))
 }
 
 function descripcion(el: HTMLElement): string {
@@ -47,13 +39,17 @@ function descripcion(el: HTMLElement): string {
     .join(" ")
 }
 
-beforeEach(() => sinRegional())
+beforeEach(() => {
+  sinRegional()
+  servidor({ "GET /contactos": rutaContactos(contactos) })
+})
+afterEach(() => vi.unstubAllGlobals())
 
 describe("Nueva oportunidad: valor estimado escrito", () => {
   it("un valor ambiguo no crea la oportunidad: el mensaje va junto al campo y el foco vuelve a él", async () => {
     const onConfirm = vi.fn()
     montar(onConfirm)
-    await elegirContacto()
+    await elegirContacto("Ana")
     const valor = screen.getByLabelText("Valor estimado")
     fireEvent.change(valor, { target: { value: "1.500" } })
     fireEvent.click(screen.getByRole("button", { name: "Crear" }))
@@ -67,7 +63,7 @@ describe("Nueva oportunidad: valor estimado escrito", () => {
     usarRegional(PRUEBA_PERU)
     const onConfirm = vi.fn()
     montar(onConfirm)
-    await elegirContacto()
+    await elegirContacto("Ana")
     fireEvent.change(screen.getByLabelText("Valor estimado"), { target: { value: "1,500.50" } })
     fireEvent.click(screen.getByRole("button", { name: "Crear" }))
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ valor_referencial: 1500.5 }))

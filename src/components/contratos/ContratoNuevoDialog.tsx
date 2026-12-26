@@ -3,6 +3,7 @@ import { toast } from "sonner"
 
 import { useRegional } from "@/hooks/use-regional"
 import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
+import { ContactoBuscador } from "@/components/contactos/ContactoBuscador"
 import { ContratoLineasEditor } from "@/components/contratos/ContratoLineasEditor"
 import { Button } from "@/components/ui/button"
 import {
@@ -36,17 +37,16 @@ import {
   type ErrorMontoLinea,
   type ContratoLineaBorrador,
 } from "@/lib/contrato-lineas-borrador"
+import { escapeCierraLista } from "@/lib/lista-abierta"
 import { oportunidadNombreLibre } from "@/lib/oportunidad-presentacion"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
-import type { Contacto } from "@/types/contacto"
+import type { Contacto, ContactoElegido } from "@/types/contacto"
 import type { ContratoRecurrenteDetalle } from "@/types/contrato-recurrente"
 import type { Empresa } from "@/types/empresa"
 import type { Oportunidad, OportunidadKanban } from "@/types/oportunidad"
 import type { Servicio } from "@/types/servicio"
 
 const NUEVA_OPORTUNIDAD = "__nueva__"
-
-type ContactoElegible = Pick<Contacto, "id" | "nombre_completo"> & Partial<Pick<Contacto, "empresa_id">>
 
 /** `sinConfirmar`: puede que el contrato ya exista. No se crea otro hasta comprobarlo. */
 export type FalloContrato = { mensaje: string; sinConfirmar: boolean }
@@ -84,9 +84,10 @@ export function ContratoNuevoDialog({
     venta?.oportunidad.empresa ? [venta.oportunidad.empresa] : [],
   )
   const [oportunidades, setOportunidades] = useState<Oportunidad[]>(venta ? [venta.oportunidad] : [])
-  const [contactos, setContactos] = useState<ContactoElegible[]>([])
+  const [contactos, setContactos] = useState<ContactoElegido[]>([])
   const [empresaId, setEmpresaId] = useState(venta?.oportunidad.empresa_id ?? "")
-  const [contactoId, setContactoId] = useState(venta?.oportunidad.contacto_id ?? "")
+  const [contacto, setContacto] = useState<ContactoElegido | null>(venta?.oportunidad.contacto ?? null)
+  const contactoId = contacto?.id ?? ""
   const [oportunidadId, setOportunidadId] = useState(venta?.oportunidad.id ?? NUEVA_OPORTUNIDAD)
   const [nombre, setNombre] = useState(
     venta ? (oportunidadNombreLibre(venta.oportunidad.nombre) ?? nombreCliente(venta.oportunidad)) : "",
@@ -103,7 +104,9 @@ export function ContratoNuevoDialog({
   const deVentaAPersona = deVenta && !venta.oportunidad.empresa_id
   const empresaOpcional = useVendeAPersonas() && !deVenta
   const sinEmpresa = !empresaId
-  const pideContactos = open && !deVentaAPersona && (!sinEmpresa || empresaOpcional)
+  /** Sin empresa puede ser cualquier persona: se busca en el servidor. Con empresa basta la lista de los suyos. */
+  const buscaContacto = sinEmpresa && empresaOpcional
+  const enfocarContacto = useRef(false)
 
   useEffect(() => {
     if (!open || deVenta) {
@@ -128,12 +131,12 @@ export function ContratoNuevoDialog({
   }, [open, deVenta])
 
   useEffect(() => {
-    if (!pideContactos) {
+    if (!open || !empresaId) {
       setContactos([])
       return
     }
     let cancelled = false
-    void listContactos(empresaId ? { empresa_id: empresaId } : {})
+    void listContactos({ empresa_id: empresaId })
       .then((rows) => {
         if (!cancelled) {
           setContactos(rows)
@@ -147,7 +150,15 @@ export function ContratoNuevoDialog({
     return () => {
       cancelled = true
     }
-  }, [empresaId, pideContactos])
+  }, [empresaId, open])
+
+  // Al proponer la empresa, el buscador da paso a la lista de esa empresa: el foco sigue en «Contacto».
+  useEffect(() => {
+    if (enfocarContacto.current) {
+      enfocarContacto.current = false
+      document.getElementById("contrato-contacto")?.focus()
+    }
+  }, [empresaId])
 
   useEffect(() => {
     if (fallo) {
@@ -170,29 +181,27 @@ export function ContratoNuevoDialog({
       // Al quitarla vendiendo a personas, se le vende a quien ya estaba elegido.
       if (id || !empresaOpcional) {
         setContactos([])
-        setContactoId("")
+        setContacto(null)
       }
       setOportunidadId(NUEVA_OPORTUNIDAD)
     }
   }
 
-  function elegirContacto(id: string) {
-    setContactoId(id)
-    if (sinEmpresa) {
-      // Las oportunidades que se ofrecen son las de la persona.
-      setOportunidadId(NUEVA_OPORTUNIDAD)
-      // Se propone la empresa del contacto, a la vista: quien le vende a la persona la quita.
-      const contacto = contactos.find((row) => row.id === id)
-      if (contacto && empresas.some((row) => row.id === contacto.empresa_id)) {
-        setEmpresaId(contacto.empresa_id!)
-        setContactos([contacto])
-      }
+  function elegirPersona(persona: Contacto | null) {
+    setContacto(persona)
+    // Las oportunidades que se ofrecen son las de la persona.
+    setOportunidadId(NUEVA_OPORTUNIDAD)
+    // Se propone la empresa del contacto, a la vista: quien le vende a la persona la quita.
+    if (persona?.empresa_id && empresas.some((row) => row.id === persona.empresa_id)) {
+      setEmpresaId(persona.empresa_id)
+      setContactos([persona])
+      enfocarContacto.current = true
     }
   }
 
   function reset() {
     setEmpresaId("")
-    setContactoId("")
+    setContacto(null)
     setOportunidadId(NUEVA_OPORTUNIDAD)
     setNombre("")
     setFechaInicio("")
@@ -302,12 +311,7 @@ export function ContratoNuevoDialog({
             ;(event.currentTarget as HTMLElement).focus()
           }
         }}
-        onEscapeKeyDown={(event) => {
-          // Con la lista de empresas abierta, Escape cierra la lista y no el diálogo.
-          if ((event.target as HTMLElement).matches("#contrato-empresa[aria-expanded=true]")) {
-            event.preventDefault()
-          }
-        }}
+        onEscapeKeyDown={escapeCierraLista}
       >
         <form
           className="grid gap-4"
@@ -344,30 +348,39 @@ export function ContratoNuevoDialog({
             )}
             <div className="flex flex-col gap-2">
               <Label htmlFor="contrato-contacto">Contacto</Label>
-              <Select
-                value={contactoId || undefined}
-                onValueChange={elegirContacto}
-                disabled={enviando || (sinEmpresa && !empresaOpcional)}
-              >
-                <SelectTrigger id="contrato-contacto">
-                  <SelectValue
-                    placeholder={
-                      sinEmpresa && !empresaOpcional
-                        ? "Primero elige la empresa"
-                        : !sinEmpresa && contactosVisibles.length === 0
-                          ? "La empresa no tiene contactos"
-                          : "Elige un contacto"
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {contactosVisibles.map((row) => (
-                    <SelectItem key={row.id} value={row.id}>
-                      {row.nombre_completo}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {buscaContacto ? (
+                <ContactoBuscador
+                  id="contrato-contacto"
+                  elegido={contacto}
+                  onElegir={elegirPersona}
+                  disabled={enviando}
+                />
+              ) : (
+                <Select
+                  value={contactoId || undefined}
+                  onValueChange={(id) => setContacto(contactosVisibles.find((row) => row.id === id) ?? null)}
+                  disabled={enviando || sinEmpresa}
+                >
+                  <SelectTrigger id="contrato-contacto">
+                    <SelectValue
+                      placeholder={
+                        sinEmpresa
+                          ? "Primero elige la empresa"
+                          : contactosVisibles.length === 0
+                            ? "La empresa no tiene contactos"
+                            : "Elige un contacto"
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {contactosVisibles.map((row) => (
+                      <SelectItem key={row.id} value={row.id}>
+                        {row.nombre_completo}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="contrato-oportunidad">Oportunidad</Label>

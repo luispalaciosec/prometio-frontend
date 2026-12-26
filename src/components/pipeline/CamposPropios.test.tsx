@@ -56,7 +56,6 @@ describe("campos propios en la ficha", () => {
         enviando={false}
         oportunidad={oportunidad}
         campos={CAMPOS}
-        contactos={[]}
         empresas={[]}
         categorias={[]}
         onConfirm={onConfirm}

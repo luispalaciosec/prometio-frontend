@@ -17,6 +17,8 @@ export type Oportunidad = {
   /** Etiqueta libre para distinguir deals del mismo contacto/empresa. */
   nombre: string | null
   contacto_id: string
+  /** Lo calcula el servidor, también si el contacto está inactivo. */
+  contacto_nombre?: string | null
   /** `null` = se le vende a la persona, sin empresa. */
   empresa_id: string | null
   ejecutivo_id: string

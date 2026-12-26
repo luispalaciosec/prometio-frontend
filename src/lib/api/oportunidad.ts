@@ -2,7 +2,6 @@
  * Fachada del pipeline de Oportunidad. Apunta al backend real (GET/PATCH /oportunidades).
  */
 import type { CambioEtapa } from "@/types/historial-etapas"
-import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
 import { listPerfiles } from "@/lib/api/perfiles"
 import { ApiError, apiFetch, SIN_DETALLE } from "@/lib/api-client"
@@ -41,6 +40,7 @@ export class OportunidadFueraDeAlcanceError extends Error {
   }
 }
 
+/** Se llena con las oportunidades que van llegando: ver `normalizar`. */
 const nombresContacto = new Map<string, string>()
 const nombresEmpresa = new Map<string, string>()
 const nombresEjecutivo = new Map<string, string>()
@@ -53,7 +53,11 @@ const DESGLOSE_VACIO: LeadScoreDesglose = {
   fit_empresa: 0,
 }
 
+/** Toda oportunidad recibida pasa por aquí: también anota el nombre de su contacto. */
 function normalizar(row: Oportunidad): Oportunidad {
+  if (row.contacto_nombre) {
+    nombresContacto.set(row.contacto_id, row.contacto_nombre)
+  }
   return {
     ...row,
     nombre: row.nombre ?? null,
@@ -78,18 +82,14 @@ function mapearError(error: unknown): never {
   throw error
 }
 
+/** Nombres de empresas y ejecutivos. Los de los contactos vienen en cada oportunidad. */
 export async function refrescarEtiquetasOportunidad() {
-  const [contactos, empresas, perfiles] = await Promise.all([
-    listContactos({ incluir_inactivos: true }),
+  const [empresas, perfiles] = await Promise.all([
     listEmpresas({ incluir_inactivos: true }),
     listPerfiles(),
   ])
-  nombresContacto.clear()
   nombresEmpresa.clear()
   nombresEjecutivo.clear()
-  for (const row of contactos) {
-    nombresContacto.set(row.id, row.nombre_completo)
-  }
   for (const row of empresas) {
     nombresEmpresa.set(row.id, row.nombre)
   }
@@ -104,7 +104,7 @@ function toKanban(item: Oportunidad, perfil: Perfil): OportunidadKanban {
     ...row,
     contacto: {
       id: row.contacto_id,
-      nombre_completo: nombresContacto.get(row.contacto_id) ?? "Contacto",
+      nombre_completo: etiquetaContacto(row.contacto_id),
     },
     empresa: row.empresa_id
       ? { id: row.empresa_id, nombre: nombresEmpresa.get(row.empresa_id) ?? "Empresa" }
@@ -120,7 +120,7 @@ function toKanban(item: Oportunidad, perfil: Perfil): OportunidadKanban {
 }
 
 export function etiquetaContacto(id: string): string {
-  return nombresContacto.get(id) ?? id
+  return nombresContacto.get(id) ?? "Contacto"
 }
 
 export function etiquetaEmpresa(id: string | null): string {
@@ -200,7 +200,7 @@ export async function listOportunidades(query: ListOportunidadesQuery): Promise<
 
 export async function createOportunidad(input: OportunidadCreate): Promise<Oportunidad> {
   const servicios = input.servicios_ids?.filter(Boolean) ?? []
-  return apiFetch("/oportunidades", {
+  const row = await apiFetch<Oportunidad>("/oportunidades", {
     method: "POST",
     body: JSON.stringify({
       nombre: input.nombre?.trim() ? input.nombre.trim() : null,
@@ -211,6 +211,7 @@ export async function createOportunidad(input: OportunidadCreate): Promise<Oport
       categoria_interes_id: input.categoria_interes_id ?? null,
     }),
   })
+  return normalizar(row)
 }
 
 export async function updateOportunidad(

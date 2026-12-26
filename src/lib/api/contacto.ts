@@ -45,6 +45,9 @@ export function listContactos(query: ListContactosQuery = {}): Promise<Contacto[
   if (query.incluir_inactivos) {
     params.set("incluir_inactivos", "true")
   }
+  if (query.limite) {
+    params.set("limite", String(query.limite))
+  }
   const qs = params.toString()
   return apiFetch(`/contactos${qs ? `?${qs}` : ""}`)
 }

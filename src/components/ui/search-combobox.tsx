@@ -21,6 +21,21 @@ import {
 export type SearchComboboxOption = {
   value: string
   label: string
+  /** Segunda línea, para distinguir opciones que se llaman igual. */
+  detalle?: string
+}
+
+/** La búsqueda la hace el servidor: `options` son sus resultados para el texto actual, ya en orden. */
+export type BusquedaRemota = {
+  /** El texto escrito mientras la lista está abierta; `null` al cerrarla. */
+  onTexto: (texto: string | null) => void
+  /** El valor elegido, aunque no esté en los resultados. */
+  elegida: SearchComboboxOption | null
+  buscando: boolean
+  error: string | null
+  onReintentar: () => void
+  /** Aviso fijo al pie de los resultados (p. ej. que hay más). */
+  pie?: string | null
 }
 
 function indicesCoincidencia(
@@ -84,6 +99,7 @@ export function SearchCombobox({
   invalid,
   required,
   keepFocusAfterChoose = false,
+  remota,
 }: {
   id: string
   label?: ReactNode
@@ -109,25 +125,29 @@ export function SearchCombobox({
   required?: boolean
   /** Tras elegir, el foco vuelve al botón del valor elegido en vez de perderse. */
   keepFocusAfterChoose?: boolean
+  remota?: BusquedaRemota
 }) {
   const listId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const chipRef = useRef<HTMLButtonElement>(null)
   const refocusChip = useRef(false)
+  const sinAbrir = useRef(false)
+  const esRemota = remota != null
 
   const sortedOptions = useMemo(
-    () => [...options].sort((a, b) => compareTextoLocale(a.label, b.label)),
-    [options],
+    () => (esRemota ? options : [...options].sort((a, b) => compareTextoLocale(a.label, b.label))),
+    [options, esRemota],
   )
 
   const selected = useMemo(() => {
     const all = [...pinnedOptions, ...sortedOptions]
     return all.find((row) => row.value === value) ?? null
   }, [pinnedOptions, sortedOptions, value])
+  const elegida = selected ?? (remota?.elegida?.value === value ? remota.elegida : null)
 
   const hasSelection =
-    showClearSelection && value !== clearSelectionValue && selected != null
+    showClearSelection && value !== clearSelectionValue && elegida != null
 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -137,12 +157,13 @@ export function SearchCombobox({
     if (!query.trim()) {
       return pinnedOptions
     }
-    return pinnedOptions.filter((row) => coincideTexto(query, row.label))
-  }, [pinnedOptions, query])
+    // Con búsqueda remota, mientras llegan los resultados sería la única: Enter la elegiría sin querer.
+    return esRemota ? [] : pinnedOptions.filter((row) => coincideTexto(query, row.label))
+  }, [pinnedOptions, query, esRemota])
 
   const filteredOptions = useMemo(
-    () => sortedOptions.filter((row) => coincideTexto(query, row.label)),
-    [sortedOptions, query],
+    () => (esRemota ? sortedOptions : sortedOptions.filter((row) => coincideTexto(query, row.label))),
+    [sortedOptions, query, esRemota],
   )
 
   const flatList = useMemo(
@@ -151,6 +172,24 @@ export function SearchCombobox({
   )
 
   const ofreceCrear = flatList.length === 0 && query.trim() !== "" && onCreateNew != null
+  /** Hay un botón dentro de la lista: Tab va a él en vez de cerrarla. */
+  const conBoton = ofreceCrear || Boolean(remota?.error)
+
+  const sinResultados =
+    emptyQueryMessage?.(query.trim()) ??
+    (query.trim() ? `Ninguno coincide con «${query.trim()}»` : "Escribe para buscar")
+  let aviso = flatList.length === 0 ? sinResultados : null
+  if (remota) {
+    aviso = remota.error ?? (remota.buscando ? "Buscando…" : options.length === 0 ? sinResultados : null)
+  }
+
+  const onTexto = useRef(remota?.onTexto)
+  useEffect(() => {
+    onTexto.current = remota?.onTexto
+  })
+  useEffect(() => {
+    onTexto.current?.(open ? query : null)
+  }, [open, query])
 
   useEffect(() => {
     setActiveIndex(0)
@@ -173,7 +212,9 @@ export function SearchCombobox({
   useEffect(() => {
     if (refocusChip.current && !open) {
       refocusChip.current = false
-      chipRef.current?.focus()
+      sinAbrir.current = true
+      ;(chipRef.current ?? inputRef.current)?.focus()
+      sinAbrir.current = false
     }
   })
 
@@ -187,16 +228,26 @@ export function SearchCombobox({
     [onChange, keepFocusAfterChoose],
   )
 
+  function activar(index: number) {
+    setActiveIndex(index)
+    const row = flatList[index]
+    if (esRemota && row) {
+      document.getElementById(`${listId}-opt-${row.value}`)?.scrollIntoView({ block: "nearest" })
+    }
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") {
       event.preventDefault()
+      // Con algo elegido el campo da paso a su nombre: el foco va con él.
+      refocusChip.current = esRemota && open
       setOpen(false)
       setQuery("")
       return
     }
     if (event.key === "Tab") {
       // El foco pasa a otro campo: abierta, la lista lo taparía. Con «Crear…» a la vista, Tab va a ese botón.
-      if (!ofreceCrear) {
+      if (!conBoton) {
         setOpen(false)
         setQuery("")
       }
@@ -208,12 +259,12 @@ export function SearchCombobox({
         setOpen(true)
         return
       }
-      setActiveIndex((prev) => Math.min(prev + 1, Math.max(flatList.length - 1, 0)))
+      activar(Math.min(activeIndex + 1, Math.max(flatList.length - 1, 0)))
       return
     }
     if (event.key === "ArrowUp") {
       event.preventDefault()
-      setActiveIndex((prev) => Math.max(prev - 1, 0))
+      activar(Math.max(activeIndex - 1, 0))
       return
     }
     if (event.key === "Enter") {
@@ -236,9 +287,10 @@ export function SearchCombobox({
   return (
     <div
       ref={rootRef}
+      data-lista-abierta={open || undefined}
       className="relative flex flex-col gap-2"
       onBlur={(event) => {
-        if (ofreceCrear && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+        if (conBoton && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
           // Después de que el foco llegue: quitar antes el botón que lo tenía lo haría caer al diálogo.
           setTimeout(() => {
             setOpen(false)
@@ -265,9 +317,10 @@ export function SearchCombobox({
         >
           <button
             ref={chipRef}
+            id={esRemota ? id : undefined}
             type="button"
             disabled={disabled}
-            aria-label={fieldLabel ? `${fieldLabel}: ${selected?.label}` : undefined}
+            aria-label={fieldLabel ? `${fieldLabel}: ${elegida?.label}` : undefined}
             aria-describedby={describedBy}
             className="min-w-0 flex-1 truncate text-left text-ui text-foreground outline-hidden"
             onClick={abrir}
@@ -275,7 +328,7 @@ export function SearchCombobox({
             aria-expanded={open}
             aria-controls={listId}
           >
-            {selected?.label}
+            {elegida?.label}
           </button>
           <Button
             type="button"
@@ -284,7 +337,10 @@ export function SearchCombobox({
             className="size-7 shrink-0"
             disabled={disabled}
             aria-label="Quitar selección"
-            onClick={() => onChange(clearSelectionValue)}
+            onClick={() => {
+              refocusChip.current = esRemota
+              onChange(clearSelectionValue)
+            }}
           >
             <X className="size-4" strokeWidth={1.75} />
           </Button>
@@ -319,7 +375,12 @@ export function SearchCombobox({
             className={cn(
               "h-9 w-full rounded-lg border border-input bg-background py-1 pr-3 pl-9 text-ui shadow-raised outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
             )}
-            onFocus={() => setOpen(true)}
+            onFocus={() => {
+              if (!sinAbrir.current) {
+                setOpen(true)
+              }
+            }}
+            onClick={esRemota ? () => setOpen(true) : undefined}
             onChange={(event) => {
               setQuery(event.target.value)
               setOpen(true)
@@ -335,36 +396,76 @@ export function SearchCombobox({
           role="listbox"
           className="absolute top-full z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-popover py-1 shadow-raised"
         >
-          {flatList.length === 0 ? (
-            <li className="px-3 py-2 text-kicker text-muted-foreground" role="presentation">
-              {emptyQueryMessage?.(query.trim()) ??
-                (query.trim()
-                  ? `Ninguno coincide con «${query.trim()}»`
-                  : "Escribe para buscar")}
+          {flatList.map((row, index) => {
+            const pinned = index < filteredPinned.length
+            return (
+              <li
+                key={row.value}
+                id={`${listId}-opt-${row.value}`}
+                role="option"
+                aria-selected={value === row.value}
+                className={cn(
+                  "cursor-pointer px-3 py-2.5 text-ui md:py-2",
+                  index === activeIndex && "bg-muted",
+                  // Que el aviso del pie no tape la opción activa.
+                  remota?.pie && "scroll-mb-10",
+                  pinned && "border-b border-border font-medium",
+                )}
+                onMouseEnter={() => setActiveIndex(index)}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(row.value)}
+              >
+                <ResaltarCoincidencia texto={row.label} query={query} />
+                {row.detalle ? (
+                  <div className="truncate text-kicker text-muted-foreground">
+                    <ResaltarCoincidencia texto={row.detalle} query={query} />
+                  </div>
+                ) : null}
+              </li>
+            )
+          })}
+          {aviso ? (
+            <li
+              // Sin `cn`: toma `text-kicker` por un color y lo quitaría.
+              className={`px-3 py-2 text-kicker ${remota?.error ? "text-destructive" : "text-muted-foreground"}`}
+              role="presentation"
+            >
+              {aviso}
             </li>
-          ) : (
-            flatList.map((row, index) => {
-              const pinned = index < filteredPinned.length
-              return (
-                <li
-                  key={row.value}
-                  id={`${listId}-opt-${row.value}`}
-                  role="option"
-                  aria-selected={value === row.value}
-                  className={cn(
-                    "cursor-pointer px-3 py-2.5 text-ui md:py-2",
-                    index === activeIndex && "bg-muted",
-                    pinned && "border-b border-border font-medium",
-                  )}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => choose(row.value)}
-                >
-                  <ResaltarCoincidencia texto={row.label} query={query} />
-                </li>
-              )
-            })
-          )}
+          ) : null}
+          {remota?.error ? (
+            <li className="px-2 pb-1" role="presentation">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 w-full justify-start px-1 text-kicker"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  remota.onReintentar()
+                  // El botón desaparece mientras se busca.
+                  inputRef.current?.focus()
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    refocusChip.current = true
+                    setOpen(false)
+                    setQuery("")
+                  }
+                }}
+              >
+                Reintentar
+              </Button>
+            </li>
+          ) : null}
+          {remota?.pie ? (
+            <li
+              className="sticky -bottom-1 border-t border-border bg-popover px-3 py-2 text-kicker text-muted-foreground"
+              role="presentation"
+            >
+              {remota.pie}
+            </li>
+          ) : null}
           {ofreceCrear ? (
             <li className="border-t border-border px-2 py-2" role="presentation">
               <Button
@@ -386,6 +487,13 @@ export function SearchCombobox({
         </ul>
       ) : null}
       </div>
+      {remota ? (
+        <span role="status" className="sr-only">
+          {!open || (remota.buscando && !remota.error)
+            ? ""
+            : (aviso ?? [options.length === 1 ? "1 resultado" : `${options.length} resultados`, remota.pie].filter(Boolean).join(". "))}
+        </span>
+      ) : null}
     </div>
   )
 }

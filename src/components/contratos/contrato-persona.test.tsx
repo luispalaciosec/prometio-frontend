@@ -7,6 +7,7 @@ import { ContratoEditarDialog } from "@/components/contratos/ContratoEditarDialo
 import { ContratoNuevoDialog } from "@/components/contratos/ContratoNuevoDialog"
 import { reiniciarVendeAPersonas, setVendeAPersonas } from "@/lib/vende-a-personas-store"
 import { ContratoPage } from "@/pages/ContratoPage"
+import { campoContacto, elegirContacto } from "@/test/contactos"
 import { elegirOpcion, escribir, OPORTUNIDAD, pulsar, servidor } from "@/test/mover"
 import { sinRegional } from "@/test/regional"
 import type { ContratoRecurrenteDetalle } from "@/types/contrato-recurrente"
@@ -110,8 +111,9 @@ describe("contrato nuevo vendiendo también a personas", () => {
     const s = await nuevo()
     expect(combo("Empresa (opcional)")).toBeTruthy()
     expect(combo("Oportunidad").disabled).toBe(true)
-    expect(await opciones("Contacto")).toEqual(["Ana Ruiz", "Marta Vera"])
-    await elegirOpcion("Contacto", "Ana Ruiz")
+    act(() => campoContacto().focus())
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Ana Ruiz", "Marta Vera"])
+    await elegirContacto("Ana Ruiz")
     expect(await opciones("Oportunidad")).toEqual(["Crear una oportunidad ganada", "De Ana"])
     await elegirOpcion("Oportunidad", "De Ana")
     await completarYCrear()
@@ -123,7 +125,9 @@ describe("contrato nuevo vendiendo también a personas", () => {
 
   it("si el contacto tiene empresa, la propone; al quitarla se le vende a la persona", async () => {
     const s = await nuevo()
-    await elegirOpcion("Contacto", "Marta Vera")
+    await elegirContacto("Marta Vera")
+    // El buscador dio paso a la lista de la empresa: el foco sigue en el campo.
+    expect(document.activeElement).toBe(combo("Contacto"))
     await act(async () => {})
     expect(screen.getByRole("button", { name: "Empresa: Acme" })).toBeTruthy()
     expect(combo("Contacto").textContent).toBe("Marta Vera")
@@ -133,10 +137,9 @@ describe("contrato nuevo vendiendo también a personas", () => {
     await pulsar("Quitar selección")
     await act(async () => {})
     expect(combo("Empresa (opcional)")).toBeTruthy()
-    expect(combo("Contacto").textContent).toBe("Marta Vera")
+    expect(campoContacto().textContent).toBe("Marta Vera")
     expect(combo("Oportunidad").textContent).toBe("Crear una oportunidad ganada")
     expect(await opciones("Oportunidad")).toEqual(["Crear una oportunidad ganada", "De Marta sin empresa"])
-    expect(await opciones("Contacto")).toEqual(["Ana Ruiz", "Marta Vera"])
     await completarYCrear()
     await waitFor(() => expect(s.de("POST", "/contratos-recurrentes")).toHaveLength(1))
     expect(s.de("POST", "/contratos-recurrentes")[0].cuerpo).toMatchObject({ empresa_id: null, contacto_id: "c2" })
@@ -144,15 +147,15 @@ describe("contrato nuevo vendiendo también a personas", () => {
 
   it("cambiar de persona suelta la oportunidad de la anterior", async () => {
     await nuevo()
-    await elegirOpcion("Contacto", "Ana Ruiz")
+    await elegirContacto("Ana Ruiz")
     await elegirOpcion("Oportunidad", "De Ana")
-    await elegirOpcion("Contacto", "Marta Vera")
+    await elegirContacto("Marta Vera")
     expect(combo("Oportunidad").textContent).toBe("Crear una oportunidad ganada")
   })
 
   it("con empresa ofrece lo de esa empresa, como siempre", async () => {
     const s = await nuevo()
-    await elegirOpcion("Contacto", "Ana Ruiz")
+    await elegirContacto("Ana Ruiz")
     fireEvent.focus(combo("Empresa (opcional)"))
     fireEvent.click(await screen.findByRole("option", { name: "Acme" }))
     await waitFor(() => expect(s.de("GET", "/contactos").length).toBeGreaterThan(1))

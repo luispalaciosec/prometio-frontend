@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { ContactoBuscador } from "@/components/contactos/ContactoBuscador"
 import { CampoPropioInput } from "@/components/pipeline/CamposPropios"
 import { CategoriaInteresPicker } from "@/components/pipeline/CategoriaInteresPicker"
 import { EmpresaCampo } from "@/components/pipeline/EmpresaCampo"
@@ -14,25 +15,19 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { FECHA_A_MEDIAS, fechaAMedias, leerCampo, textoEditableCampo } from "@/lib/campos-propios"
+import { escapeCierraLista } from "@/lib/lista-abierta"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
-import type { Contacto } from "@/types/contacto"
+import type { Contacto, ContactoElegido } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
 import type { OportunidadKanban, OportunidadUpdate } from "@/types/oportunidad"
 import type { CampoOportunidad, PropiedadesCustom } from "@/types/requisitos"
 
 type Draft = {
   nombre: string
-  contacto_id: string
+  contacto: ContactoElegido | null
   empresa_id: string
   valor_referencial: string
   categoria_interes_id: string | null
@@ -43,7 +38,7 @@ type Draft = {
 function draftDesde(oportunidad: OportunidadKanban): Draft {
   return {
     nombre: oportunidad.nombre ?? "",
-    contacto_id: oportunidad.contacto_id,
+    contacto: oportunidad.contacto,
     empresa_id: oportunidad.empresa_id ?? "",
     valor_referencial:
       oportunidad.valor_referencial != null ? textoEditableMonto(oportunidad.valor_referencial) : "",
@@ -62,7 +57,6 @@ export function OportunidadEditarDialog({
   open,
   enviando,
   oportunidad,
-  contactos,
   empresas,
   categorias,
   campos = [],
@@ -72,7 +66,6 @@ export function OportunidadEditarDialog({
   open: boolean
   enviando: boolean
   oportunidad: OportunidadKanban | null
-  contactos: Contacto[]
   empresas: Empresa[]
   categorias: CategoriaServicio[]
   /** Campos propios de la empresa: solo se editan los activos. */
@@ -85,7 +78,7 @@ export function OportunidadEditarDialog({
   const sinEmpresa = vendeAPersonas || (oportunidad != null && oportunidad.empresa_id == null)
   const [draft, setDraft] = useState<Draft>({
     nombre: "",
-    contacto_id: "",
+    contacto: null,
     empresa_id: "",
     valor_referencial: "",
     categoria_interes_id: null,
@@ -94,15 +87,6 @@ export function OportunidadEditarDialog({
   const [errorValor, setErrorValor] = useState<string | null>(null)
   const [erroresPropios, setErroresPropios] = useState<Record<string, string>>({})
   const activos = campos.filter((campo) => campo.activo)
-  const contactosOpciones = useMemo(() => {
-    if (!oportunidad || contactos.some((row) => row.id === oportunidad.contacto_id)) {
-      return contactos
-    }
-    return [
-      { id: oportunidad.contacto_id, nombre_completo: oportunidad.contacto.nombre_completo },
-      ...contactos,
-    ]
-  }, [contactos, oportunidad])
   const empresasOpciones = useMemo(() => {
     const actual = oportunidad?.empresa
     if (!actual || empresas.some((row) => row.id === actual.id)) {
@@ -122,20 +106,19 @@ export function OportunidadEditarDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, oportunidadId])
 
-  function elegirContacto(contactoId: string) {
-    const contacto = contactos.find((row) => row.id === contactoId)
+  function elegirContacto(contacto: Contacto | null) {
     setDraft((prev) => ({
       ...prev,
-      contacto_id: contactoId,
+      contacto,
       empresa_id: contacto?.empresa_id ?? prev.empresa_id,
     }))
   }
 
   const puedeGuardar =
-    draft.contacto_id !== "" && (sinEmpresa || draft.empresa_id !== "") && !enviando
+    draft.contacto !== null && (sinEmpresa || draft.empresa_id !== "") && !enviando
 
   function confirmar() {
-    if (!puedeGuardar) {
+    if (!puedeGuardar || !draft.contacto) {
       return
     }
     const texto = draft.valor_referencial.trim()
@@ -180,7 +163,7 @@ export function OportunidadEditarDialog({
     }
     onConfirm({
       nombre: draft.nombre.trim() ? draft.nombre.trim() : null,
-      contacto_id: draft.contacto_id,
+      contacto_id: draft.contacto.id,
       empresa_id: draft.empresa_id || null,
       valor_referencial: valor,
       categoria_interes_id: draft.categoria_interes_id,
@@ -200,7 +183,10 @@ export function OportunidadEditarDialog({
         }
       }}
     >
-      <DialogContent className="max-h-[90svh] overflow-y-auto rounded-2xl shadow-modal sm:max-w-lg">
+      <DialogContent
+        className="max-h-[90svh] overflow-y-auto rounded-2xl shadow-modal sm:max-w-lg"
+        onEscapeKeyDown={escapeCierraLista}
+      >
         <DialogHeader>
           <DialogTitle>Editar oportunidad</DialogTitle>
         </DialogHeader>
@@ -217,18 +203,12 @@ export function OportunidadEditarDialog({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="opp-edit-contacto">Contacto</Label>
-            <Select value={draft.contacto_id || undefined} onValueChange={elegirContacto}>
-              <SelectTrigger id="opp-edit-contacto">
-                <SelectValue placeholder="Elige un contacto" />
-              </SelectTrigger>
-              <SelectContent>
-                {contactosOpciones.map((row) => (
-                  <SelectItem key={row.id} value={row.id}>
-                    {row.nombre_completo}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ContactoBuscador
+              id="opp-edit-contacto"
+              elegido={draft.contacto}
+              onElegir={elegirContacto}
+              disabled={enviando}
+            />
           </div>
           <EmpresaCampo
             id="opp-edit-empresa"

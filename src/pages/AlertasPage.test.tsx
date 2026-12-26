@@ -21,6 +21,10 @@ vi.mock("@/lib/api/alerta", () => ({
     },
   ]),
 }))
+vi.mock("@/lib/api/oportunidad", async (importar) => ({
+  ...(await importar<object>()),
+  listOportunidadesLookup: vi.fn(async () => []),
+}))
 vi.mock("@/lib/config-api", () => ({ listEtapasPipeline: vi.fn() }))
 
 describe("AlertasPage", () => {

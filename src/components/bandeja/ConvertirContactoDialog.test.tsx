@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { ConvertirContactoDialog } from "@/components/bandeja/ConvertirContactoDialog"
 import { setVendeAPersonas } from "@/lib/vende-a-personas-store"
+import { rutaContactos } from "@/test/contactos"
 import { servidor } from "@/test/mover"
 
 beforeEach(() => void servidor({}))
@@ -33,4 +34,16 @@ it("encendido: no dice que sin empresa no hay oportunidad", () => {
   montar()
   expect(screen.queryByText(/Si la eliges/)).toBeNull()
   expect(screen.getByText(/^Opcional\. Con o sin empresa, se crea una oportunidad/)).toBeTruthy()
+})
+
+it("vincular a uno existente: pide 20 y, si llegan todos, invita a afinar", async () => {
+  const s = servidor({
+    "GET /contactos": rutaContactos(Array.from({ length: 1200 }, (_, i) => ({ id: `c${i}`, nombre_completo: `Ana ${i}` }))),
+  })
+  montar()
+  fireEvent.click(screen.getAllByRole("radio")[1])
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "ana" } })
+  expect(await screen.findByText("Escribe más para afinar.", {}, { timeout: 5000 })).toBeTruthy()
+  expect(screen.getAllByRole("listitem")).toHaveLength(20)
+  expect(s.de("GET", "/contactos")).toHaveLength(1)
 })
