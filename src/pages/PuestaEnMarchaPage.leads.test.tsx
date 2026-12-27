@@ -71,7 +71,7 @@ async function elegirHora(name: "Abres a las" | "Cierras a las", opcion: string)
   await waitFor(() => expect(hora(name).textContent).toBe(opcion))
 }
 
-async function montar() {
+function abrir() {
   window.history.replaceState(null, "", "/puesta-en-marcha?paso=leads")
   useAuthStore.setState({
     session: { user: { id: "p1" } } as never,
@@ -86,6 +86,9 @@ async function montar() {
       </BrowserRouter>
     </ThemeProvider>,
   )
+}
+async function montar() {
+  abrir()
   await screen.findByRole("heading", { level: 2, name: "Tus clientes nuevos" })
 }
 
@@ -207,11 +210,11 @@ describe("Tus clientes nuevos", () => {
     expect(escrituras()).toEqual([])
   })
 
-  it.each(["", "0", "2.5", "-3", "1e3"])("con «%s» minutos no se envía", async (valor) => {
+  it.each(["", "0", "2.5", "-3", "1e3", "7201", "99999999999"])("con «%s» minutos no se envía", async (valor) => {
     await montar()
     fireEvent.change(minutos(), { target: { value: valor } })
     continuar()
-    expect((await screen.findByRole("alert")).textContent).toBe("Tiene que ser un número entero desde 1.")
+    expect((await screen.findByRole("alert")).textContent).toBe("Tiene que ser un número entero desde 1 hasta 7200.")
     expect(document.activeElement).toBe(minutos())
     expect(escrituras()).toEqual([])
   })
@@ -229,6 +232,23 @@ describe("Tus clientes nuevos", () => {
     await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=proceso"))
     expect(persiste("p1")).toHaveLength(1)
     expect(generales()).toEqual([{ lead_sla_minutos: 15 }, { lead_sla_minutos: 15 }])
+  })
+
+  it("si falla una persona dice cuál, no apaga a nadie y al repetir solo viaja lo que falta", async () => {
+    personas.push(persona("p3", "Beto"))
+    fallos["PATCH /perfiles/p3"] = new TypeError("Failed to fetch")
+    await montar()
+    fireEvent.click(casilla("Luz Mora"))
+    fireEvent.click(casilla("Ana (tú)"))
+    fireEvent.click(casilla("Beto"))
+    continuar()
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "No pudimos guardar a Beto. Lo demás que ya se guardó no se repite. Continúa otra vez.",
+    )
+    expect(escrituras()).toEqual(["PATCH /perfiles/p1", "PATCH /perfiles/p3"])
+    continuar()
+    await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=proceso"))
+    expect(escrituras().slice(2)).toEqual(["PATCH /perfiles/p3", "PATCH /perfiles/p2", "PATCH /puesta-en-marcha/leads"])
   })
 
   it("lo que se cambia mientras guarda no se pierde: se queda y lo dice", async () => {
@@ -271,6 +291,20 @@ describe("Tus clientes nuevos", () => {
     expect(screen.getByText(/En pausa hasta el/)).toBeTruthy()
   })
 
+  it("al marcar a alguien que no recibía, dice si está en pausa o llegó a su tope", async () => {
+    personas.push(
+      persona("p3", "Beto", { leads_pausado_hasta: "2099-01-15" }),
+      persona("p4", "Caro", { tope_pendientes: 2, pendientes_actuales: 2 }),
+      persona("p5", "Dani", { leads_pausado_hasta: "2020-01-15" }),
+    )
+    await montar()
+    expect(screen.queryByText(/En pausa|tope/)).toBeNull()
+    for (const nombre of ["Beto", "Caro", "Dani"]) fireEvent.click(casilla(nombre))
+    expect(screen.getAllByText(/En pausa hasta el/)).toHaveLength(1)
+    expect(screen.getAllByText(/Llegó a su tope/)).toHaveLength(1)
+    expect(screen.queryByText(/No disponible/)).toBeNull()
+  })
+
   it("dice para qué más cuenta el horario, sin jerga y sin otro formulario dentro", async () => {
     await montar()
     const texto = document.querySelector("main form")?.textContent ?? ""
@@ -282,9 +316,12 @@ describe("Tus clientes nuevos", () => {
 
   it("si no se puede leer lo guardado, no ofrece guardar encima", async () => {
     fallos["GET /config/asignacion-leads"] = new TypeError("Failed to fetch")
-    window.history.replaceState(null, "", "/puesta-en-marcha?paso=leads")
-    await montar().catch(() => {})
-    fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }))
-    expect(await screen.findByRole("heading", { level: 2, name: "Tus clientes nuevos" })).toBeTruthy()
+    abrir()
+    const reintentar = await screen.findByRole("button", { name: "Reintentar" })
+    expect(screen.queryByRole("button", { name: "Guardar y continuar" })).toBeNull()
+    fireEvent.click(reintentar)
+    await screen.findByRole("heading", { level: 2, name: "Tus clientes nuevos" })
+    expect([marcada(casilla("Ana (tú)")), marcada(casilla("Luz Mora"))]).toEqual([false, true])
+    expect([minutos().value, hora("Abres a las").textContent, hora("Cierras a las").textContent]).toEqual(["30", "8:00", "18:00"])
   })
 })

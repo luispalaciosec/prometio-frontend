@@ -10,7 +10,7 @@ import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { mesActualEmpresa } from "@/lib/regional"
 import { useAuthStore } from "@/store/auth-store"
 import { estadoPuesta } from "@/test/puesta-en-marcha"
-import { sinRegional } from "@/test/regional"
+import { PRUEBA_PERU, sinRegional, usarRegional } from "@/test/regional"
 import type { Perfil } from "@/types/perfil"
 import type { EstadoPuestaEnMarcha } from "@/types/puesta-en-marcha"
 
@@ -144,7 +144,10 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 describe("Tu meta: cuánto vender este mes", () => {
   it("sin meta, la crea para este mes y toda la empresa, y pasa a la parte 2", async () => {
@@ -255,6 +258,31 @@ describe("Tu meta: cuánto vender este mes", () => {
     expect([monto().value, url()]).toEqual(["9000", RUTA])
   })
 
+  it("el mes es el de la empresa y no el del equipo, y dice que la meta no se repite", async () => {
+    // En Madrid ya es 1 de enero; en América y en UTC sigue siendo diciembre.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T23:30:00Z") })
+    Object.assign(config, { pais: "ES", moneda: "EUR", zona_horaria: "Europe/Madrid" })
+    metas = [{ id: "diciembre", ...EMPRESA, fecha_inicio: "2026-12-01", fecha_fin: "2026-12-31", monto: 5000 }]
+    await montar()
+    // Lo que recuerde el resto de la aplicación no cuenta: manda la configuración recién leída.
+    // (Al cambiarlo, la aplicación vuelve a montar la pantalla.)
+    usarRegional(PRUEBA_PERU)
+    expect((await screen.findByLabelText<HTMLInputElement>(/^Meta de enero/)).value).toBe("")
+    expect(texto()).toContain("Vale solo para enero. La de febrero la pones en Meta comercial.")
+    expect(screen.getByRole("link", { name: "Meta comercial" }).getAttribute("href")).toBe("/configuracion/meta-comercial")
+    escribir(monto(), "8000")
+    continuar()
+    await waitFor(() => expect(url()).toBe(RUTA_2))
+    expect(creadas()).toEqual([{ ...EMPRESA, fecha_inicio: "2027-01-01", fecha_fin: "2027-01-31", monto: 8000 }])
+    expect(editadas("diciembre")).toEqual([])
+  })
+
+  it("en diciembre, la siguiente es la de enero", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T03:00:00Z") })
+    await montar()
+    expect(texto()).toContain("Vale solo para diciembre. La de enero la pones en Meta comercial.")
+  })
+
   it.each([
     [false, "ventas ganadas", "Contífico"],
     [true, "Contífico", "ventas ganadas"],
@@ -262,6 +290,7 @@ describe("Tu meta: cuánto vender este mes", () => {
     config.modulo_contifico = contifico
     await montar()
     expect(texto()).toContain(dice)
+    expect(texto()).toContain("sin IVA")
     expect(texto()).not.toContain(calla)
   })
 })

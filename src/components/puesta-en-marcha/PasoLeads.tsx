@@ -14,6 +14,7 @@ import { getAsignacionLeads, updateAsignacionLeads } from "@/lib/api/asignacion-
 import { updatePerfilAdmin } from "@/lib/api/perfil-admin"
 import { etiquetaEquipo, motivoNoDisponible } from "@/lib/asignacion-leads"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
+import { hoyEmpresa, regionalDesde } from "@/lib/regional"
 import { useAuthStore } from "@/store/auth-store"
 import type { MetodoBase, PersonaAsignacion } from "@/types/asignacion-leads"
 
@@ -25,6 +26,9 @@ const METODOS: { valor: MetodoBase; titulo: string; detalle: string }[] = [
     detalle: "Así nadie se llena de trabajo mientras otra persona está libre.",
   },
 ]
+
+/** Cinco días completos: más que eso ya no es un tiempo para responder. */
+const MAX_MINUTOS = 7200
 
 const ID_MINUTOS = "nuevos-minutos"
 const ID_INICIO = "nuevos-inicio"
@@ -61,12 +65,25 @@ function cambiosDePersonas(elegido: Eleccion, guardado: Eleccion): { id: string;
   ]
 }
 
+/** Por qué no le tocaría ninguno aunque esté en la lista. El servidor solo lo calcula para quien ya recibe. */
+function motivoDe(persona: PersonaAsignacion, hoy: string): string | null {
+  const enPausa = persona.leads_pausado_hasta !== null && persona.leads_pausado_hasta >= hoy
+  const enTope = persona.tope_pendientes !== null && persona.pendientes_actuales >= persona.tope_pendientes
+  return motivoNoDisponible({
+    ...persona,
+    recibe_leads: true,
+    leads_pausado_hasta: enPausa ? persona.leads_pausado_hasta : null,
+    disponible: !enPausa && !enTope,
+  })
+}
+
 const hayCambios = (a: Eleccion, b: Eleccion) =>
   a.metodo !== b.metodo || cambiosDePersonas(a, b).length > 0 || Object.keys(cambiosGenerales(a, b)).length > 0
 
 export function PasoLeads() {
   const miId = useAuthStore((state) => state.perfil?.id)
   const [personas, setPersonas] = useState<PersonaAsignacion[]>([])
+  const [hoy, setHoy] = useState("")
   const [guardado, setGuardado] = useState<Eleccion | null>(null)
   const [elegido, setElegido] = useState<Eleccion | null>(null)
   /** Lo último elegido, para lo que sigue después de esperar al servidor. */
@@ -96,6 +113,7 @@ export function PasoLeads() {
         }
         ultimo.current = inicial
         setPersonas(activas)
+        setHoy(hoyEmpresa(regionalDesde(config)))
         setGuardado(inicial)
         setElegido(inicial)
       })
@@ -141,8 +159,13 @@ export function PasoLeads() {
     if (elegido.reciben.length === 0) {
       encontrados.reciben = "Marca al menos a una persona, o nadie atenderá a tus clientes nuevos."
     }
-    if (!/^\d+$/.test(elegido.minutos.trim()) || Number(elegido.minutos) < 1) {
-      encontrados.minutos = "Tiene que ser un número entero desde 1."
+    const minutos = Number(elegido.minutos)
+    // Solo si cambió: lo que ya estaba guardado no impide seguir.
+    if (
+      elegido.minutos !== guardado.minutos &&
+      (!/^\d+$/.test(elegido.minutos.trim()) || minutos < 1 || minutos > MAX_MINUTOS)
+    ) {
+      encontrados.minutos = `Tiene que ser un número entero desde 1 hasta ${MAX_MINUTOS}.`
     }
     if (elegido.inicio >= elegido.fin) {
       encontrados.horario = "La hora de inicio tiene que ser anterior a la de fin."
@@ -167,7 +190,13 @@ export function PasoLeads() {
       setGuardado(yaGuardado)
     }
     for (const { id, recibe } of cambiosDePersonas(elegido, guardado)) {
-      await updatePerfilAdmin(id, { recibe_leads: recibe })
+      try {
+        await updatePerfilAdmin(id, { recibe_leads: recibe })
+      } catch {
+        // Se detiene aquí: los que dejan de recibir van al final y no se tocan si falló alguien que empieza.
+        const nombre = personas.find((p) => p.perfil_id === id)?.nombre
+        throw new Error(`No pudimos guardar a ${nombre}. Lo demás que ya se guardó no se repite. Continúa otra vez.`)
+      }
       const otras = yaGuardado.reciben.filter((otra) => otra !== id)
       anotar({ reciben: recibe ? [...otras, id] : otras })
     }
@@ -228,13 +257,13 @@ export function PasoLeads() {
           >
             {personas.map((persona) => {
               const id = idPersona(persona.perfil_id)
-              const pausa = persona.recibe_leads ? motivoNoDisponible(persona) : null
+              const recibe = elegido.reciben.includes(persona.perfil_id)
               return (
                 <div key={persona.perfil_id} className="flex items-start gap-2.5 py-3">
                   <Checkbox
                     id={id}
                     className="mt-0.5 border-muted-foreground"
-                    checked={elegido.reciben.includes(persona.perfil_id)}
+                    checked={recibe}
                     aria-describedby={`${id}-detalle`}
                     onCheckedChange={(valor) => marcar(persona.perfil_id, valor === true)}
                   />
@@ -244,7 +273,7 @@ export function PasoLeads() {
                       {persona.perfil_id === miId ? " (tú)" : null}
                     </label>
                     <p id={`${id}-detalle`} className="text-kicker">
-                      {[etiquetaEquipo(persona), pausa].filter(Boolean).join(" · ")}
+                      {[etiquetaEquipo(persona), recibe ? motivoDe(persona, hoy) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>

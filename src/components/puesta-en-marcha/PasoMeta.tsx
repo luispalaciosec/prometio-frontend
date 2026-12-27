@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { Link } from "react-router-dom"
 
 import { CampoMontoTexto } from "@/components/campo-monto-texto"
 import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
@@ -11,7 +12,7 @@ import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config
 import { esMetaVigente, rangoMensual } from "@/lib/meta-comercial"
 import { moduloActivo } from "@/lib/modulos"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
-import { formatMoney, localeEmpresa, mesActualEmpresa, regionalDesde, type Regional } from "@/lib/regional"
+import { formatMoney, hoyEmpresa, localeEmpresa, mesActualEmpresa, regionalDesde, type Regional } from "@/lib/regional"
 import type { MetaComercial } from "@/types/meta-comercial"
 
 const PARTES = 2
@@ -26,18 +27,23 @@ export function PasoMeta() {
 
 const ID_META = "meta-monto"
 
-/** La meta mensual de toda la empresa que cubre hoy: es la que cuenta para el paso y la que se edita. */
-async function leerMeta(): Promise<MetaComercial | null> {
-  const filas = await listMetasComerciales({ periodo_tipo: "mensual" })
-  return filas.find((m) => m.periodo_tipo === "mensual" && m.perfil_id === null && esMetaVigente(m)) ?? null
+/**
+ * La meta mensual de toda la empresa que cubre hoy: es la que cuenta para el paso y la que se edita. `reg` es siempre
+ * la configuración recién leída, para que el mes que se muestra y el que se guarda sean el mismo.
+ */
+function metaDeHoy(filas: MetaComercial[], reg: Regional): MetaComercial | null {
+  const hoy = hoyEmpresa(reg)
+  return filas.find((m) => m.periodo_tipo === "mensual" && m.perfil_id === null && esMetaVigente(m, hoy)) ?? null
 }
+
+const leerMetas = () => listMetasComerciales({ periodo_tipo: "mensual" })
 
 /**
  * Deja la meta en `monto`. El servidor acepta dos metas del mismo mes, así que siempre se mira antes de crear, y otra
  * vez si se pierde la respuesta: pudo quedar creada.
  */
-async function guardarMeta(monto: number): Promise<void> {
-  const actual = await leerMeta()
+async function guardarMeta(monto: number, reg: Regional): Promise<void> {
+  const actual = metaDeHoy(await leerMetas(), reg)
   if (actual) {
     if (actual.monto !== monto) {
       await updateMetaComercial(actual.id, monto)
@@ -48,7 +54,7 @@ async function guardarMeta(monto: number): Promise<void> {
     await createMetaComercial({
       perfil_id: null,
       periodo_tipo: "mensual",
-      ...rangoMensual(mesActualEmpresa()),
+      ...rangoMensual(mesActualEmpresa(reg)),
       monto,
     })
   } catch (error) {
@@ -57,7 +63,7 @@ async function guardarMeta(monto: number): Promise<void> {
     }
     let creada: MetaComercial | null
     try {
-      creada = await leerMeta()
+      creada = metaDeHoy(await leerMetas(), reg)
     } catch {
       throw new Error("No pudimos confirmar si tu meta quedó guardada. Continúa otra vez: primero miramos si ya está.")
     }
@@ -67,9 +73,10 @@ async function guardarMeta(monto: number): Promise<void> {
   }
 }
 
-function nombreDelMes(reg: Regional): string {
+/** `siguiente`: 0 es el mes en curso; 1, el que viene. */
+function nombreDelMes(reg: Regional, siguiente = 0): string {
   const [anio, mes] = mesActualEmpresa(reg).split("-").map(Number)
-  return new Date(anio, mes - 1, 1).toLocaleDateString(localeEmpresa(reg), { month: "long" })
+  return new Date(anio, mes - 1 + siguiente, 1).toLocaleDateString(localeEmpresa(reg), { month: "long" })
 }
 
 function CuantoVender() {
@@ -84,8 +91,8 @@ function CuantoVender() {
 
   useEffect(() => {
     let vigente = true
-    Promise.all([leerMeta(), getConfiguracionGeneral()])
-      .then(([meta, config]) => {
+    Promise.all([leerMetas(), getConfiguracionGeneral()])
+      .then(([filas, config]) => {
         if (!vigente) {
           return
         }
@@ -94,6 +101,7 @@ function CuantoVender() {
           return
         }
         const reg = regionalDesde(config)
+        const meta = metaDeHoy(filas, reg)
         const inicial = meta ? textoEditableMonto(meta.monto, reg) : ""
         ultimo.current = inicial
         setGuardado({ texto: inicial, valor: meta?.monto ?? null })
@@ -119,6 +127,7 @@ function CuantoVender() {
   }
 
   const { reg, conContifico } = estado
+  const mes = nombreDelMes(reg)
 
   async function guardar(): Promise<void | false> {
     const sinTocar = texto === guardado.texto
@@ -131,7 +140,7 @@ function CuantoVender() {
     if (sinTocar) {
       return
     }
-    await guardarMeta(valor)
+    await guardarMeta(valor, reg)
     setGuardado({ texto, valor })
     if (ultimo.current !== texto) {
       throw new Error(CAMBIO_AL_GUARDAR)
@@ -141,8 +150,8 @@ function CuantoVender() {
   return (
     <ArmazonPaso
       titulo="Tu meta"
-      ayuda="Ponle un número al mes. En Bienvenida verás cuánto llevas."
-      sinCambios={guardado.valor ? "tu meta queda como está." : "te pediremos un monto: sin él no hay meta."}
+      ayuda={`Escribe cuánto quieres vender en ${mes}. En Bienvenida verás cuánto llevas.`}
+      sinCambios={guardado.valor ? `tu meta de ${mes} queda como está.` : "te pediremos un monto: sin él no hay meta."}
       alContinuar={guardar}
       parte={1}
       partes={PARTES}
@@ -150,7 +159,7 @@ function CuantoVender() {
     >
       <div className="flex flex-col gap-2 [&>input]:max-w-56">
         <Label htmlFor={ID_META} className="leading-snug">
-          {`Meta de ${nombreDelMes(reg)} para toda la empresa (${reg.moneda})`}
+          {`Meta de ${mes} para toda la empresa (${reg.moneda})`}
         </Label>
         <CampoMontoTexto
           id={ID_META}
@@ -166,8 +175,18 @@ function CuantoVender() {
         />
         <p id={`${ID_META}-ayuda`} className="max-w-[65ch] text-pretty text-kicker">
           {conContifico
-            ? "Se compara con lo que facturas en Contífico durante el mes."
+            ? `Se compara con lo que facturas en Contífico durante el mes, sin ${reg.nombre_impuesto}.`
             : `Se compara con tus ventas ganadas del mes, sin ${reg.nombre_impuesto}.`}
+        </p>
+        <p className="max-w-[65ch] text-pretty text-kicker">
+          {`Vale solo para ${mes}. La de ${nombreDelMes(reg, 1)} la pones en `}
+          <Link
+            to="/configuracion/meta-comercial"
+            className="text-foreground underline underline-offset-4 hover:no-underline"
+          >
+            Meta comercial
+          </Link>
+          .
         </p>
       </div>
     </ArmazonPaso>
