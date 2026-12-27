@@ -4,7 +4,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppRoutes } from "@/App"
 import { ThemeProvider } from "@/components/theme-provider"
-import { ApiError } from "@/lib/api-client"
 import { calcularLineaConProveedor, calcularLineaSinProveedor } from "@/lib/calculo-cotizacion"
 import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { formatMoney, regionalDesde } from "@/lib/regional"
@@ -36,8 +35,6 @@ let recomendados: Fila[]
 let fallan: Set<string>
 /** Rutas que nunca responden. */
 let colgadas: Set<string>
-const crear = vi.fn()
-const liberar = vi.fn()
 
 const servicio = (cambios: Fila = {}): Fila => ({
   id: "s1", nombre: "Página web", estado: "activo", modelo_cobro: "fee_fijo", precio_base_cliente: 800, config_fee: null,
@@ -87,9 +84,6 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   }
-  window.matchMedia ??= ((media: string) => ({
-    matches: false, media, addEventListener: () => {}, removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia
 })
 
 beforeEach(() => {
@@ -109,15 +103,6 @@ beforeEach(() => {
   ]
   fallan = new Set()
   colgadas = new Set()
-  let n = 0
-  crear.mockImplementation(() => `blob:${++n}`)
-  URL.createObjectURL = crear
-  URL.revokeObjectURL = liberar
-  apiFetchBlob.mockImplementation(async (ruta: string) => {
-    await new Promise((resolve) => setTimeout(resolve, DEMORA_MS))
-    if (fallan.has(ruta)) throw new ApiError(503, "No se pudo leer tu hoja membretada.")
-    return { blob: new Blob(["%PDF"], { type: "application/pdf" }) }
-  })
   apiFetch.mockImplementation(async (ruta: string) => {
     await new Promise((resolve) => setTimeout(resolve, DEMORA_MS))
     if (colgadas.has(ruta)) return new Promise(() => {})
@@ -238,37 +223,6 @@ describe("final: cotización de ejemplo", () => {
     fallan.clear()
     fireEvent.click(repetir)
     expect((await filas()).length).toBeGreaterThan(0)
-  })
-})
-
-describe("final: el ejemplo en PDF", () => {
-  const VISTA = "/organizacion/marca/vista-previa"
-  const pedir = async () => fireEvent.click(await screen.findByRole("button", { name: "Ver ejemplo" }))
-
-  it("si falla lo explica y se puede repetir; al cerrar libera la dirección", async () => {
-    fallan.add(VISTA)
-    montar()
-    await pedir()
-    expect((await screen.findByRole("alert")).textContent).toBe("No se pudo leer tu hoja membretada.")
-    fallan.clear()
-    await pedir()
-    expect((await screen.findByRole("link", { name: /Abrir el PDF/ })).getAttribute("href")).toBe("blob:1")
-    expect(screen.queryByRole("alert")).toBeNull()
-    // Con lo guardado, sin cambios encima.
-    expect(apiFetchBlob.mock.calls.map(([ruta, init]) => [ruta, init.body])).toEqual([[VISTA, "{}"], [VISTA, "{}"]])
-    fireEvent.click(screen.getByRole("button", { name: "Cerrar ejemplo" }))
-    expect(liberar).toHaveBeenCalledWith("blob:1")
-    expect(screen.queryByRole("link", { name: /Abrir el PDF/ })).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Ver ejemplo" }))
-  })
-
-  it("al salir libera la dirección", async () => {
-    montar()
-    await pedir()
-    await screen.findByRole("link", { name: /Abrir el PDF/ })
-    expect(liberar).not.toHaveBeenCalled()
-    fireEvent.click(within(screen.getByRole("navigation", { name: "Pasos de la puesta en marcha" })).getByRole("link", { name: /Tu meta/ }))
-    await waitFor(() => expect(liberar).toHaveBeenCalledWith("blob:1"))
   })
 })
 

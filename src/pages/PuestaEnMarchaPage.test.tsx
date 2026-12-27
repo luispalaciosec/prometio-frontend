@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { Fragment, useEffect, useState } from "react"
 import { BrowserRouter, MemoryRouter, useLocation, useNavigate } from "react-router-dom"
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppRoutes } from "@/App"
 import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
@@ -148,13 +148,6 @@ function guardadoLento() {
   )
   return { soltar: () => act(async () => soltar()), fallar: (e: Error) => act(async () => fallar(e)) }
 }
-
-beforeAll(() => {
-  // La pantalla final pregunta si este dispositivo puede mostrar un PDF.
-  window.matchMedia ??= ((media: string) => ({
-    matches: false, media, addEventListener: () => {}, removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia
-})
 
 beforeEach(() => {
   apiFetch.mockReset()

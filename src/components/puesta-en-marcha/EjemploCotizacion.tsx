@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
-import { VistaPreviaDocumento } from "@/components/marca/VistaPreviaDocumento"
 import { Skeleton } from "@/components/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { rutaPaso } from "@/hooks/use-paso-actual"
-import { useVistaPreviaMarca } from "@/hooks/use-vista-previa-marca"
 import { calcularLineaConProveedor, calcularLineaSinProveedor, precioDirectoServicio } from "@/lib/calculo-cotizacion"
 import { getConfiguracionGeneral, listServicios } from "@/lib/config-api"
 import { moduloActivo } from "@/lib/modulos"
@@ -108,12 +106,11 @@ function Calculo({ servicios, config }: { servicios: Servicio[]; config: Configu
   )
 }
 
-/** Cómo se llega al total con un servicio de la empresa, y el PDF con su marca. Solo lee: nada se guarda ni se numera. */
+/** Cómo se llega al total con un servicio de la empresa. Solo lee: nada se guarda. */
 export function EjemploCotizacion() {
   const [datos, setDatos] = useState<{ servicios: Servicio[]; config: ConfiguracionGeneral } | null>(null)
   const [fallo, setFallo] = useState(false)
   const [intento, setIntento] = useState(0)
-  const vista = useVistaPreviaMarca()
 
   useEffect(() => {
     let vigente = true
@@ -164,19 +161,6 @@ export function EjemploCotizacion() {
           <Skeleton className="h-40 max-w-md" />
         </div>
       )}
-      <div className="border-t border-border pt-4">
-        <VistaPreviaDocumento
-          nivel="h4"
-          titulo="Cómo se ve en PDF"
-          ayuda="Lleva tu marca y datos inventados. Verlo no guarda nada ni gasta un número de cotización."
-          url={vista.mostrada?.url ?? null}
-          desactualizada={false}
-          cargando={vista.pidiendo !== null}
-          error={vista.error}
-          onPedir={() => void vista.pedir({}, "")}
-          onCerrar={vista.cerrar}
-        />
-      </div>
     </section>
   )
 }
