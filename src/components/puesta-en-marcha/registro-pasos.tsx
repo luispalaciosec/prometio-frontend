@@ -5,6 +5,7 @@ import { PasoEquipo } from "@/components/puesta-en-marcha/PasoEquipo"
 import { PasoMarca } from "@/components/puesta-en-marcha/PasoMarca"
 import { PasoModulos } from "@/components/puesta-en-marcha/PasoModulos"
 import { PasoPrecios } from "@/components/puesta-en-marcha/PasoPrecios"
+import { PasoProceso } from "@/components/puesta-en-marcha/PasoProceso"
 import { PasoServicios } from "@/components/puesta-en-marcha/PasoServicios"
 import { PasoSinConstruir } from "@/components/puesta-en-marcha/PasoSinConstruir"
 import { PasoUso } from "@/components/puesta-en-marcha/PasoUso"
@@ -26,6 +27,6 @@ export const REGISTRO_PASOS: Record<ClavePaso, DefinicionPaso> = {
   precios: { titulo: "Tus precios", Componente: PasoPrecios },
   equipo: { titulo: "Tu equipo", Componente: PasoEquipo },
   leads: { titulo: "Tus clientes nuevos", Componente: PasoSinConstruir },
-  proceso: { titulo: "Tu proceso de venta", Componente: PasoSinConstruir },
+  proceso: { titulo: "Tu proceso de venta", Componente: PasoProceso },
   meta: { titulo: "Tu meta", Componente: PasoSinConstruir },
 }

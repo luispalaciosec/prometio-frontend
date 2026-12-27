@@ -7,7 +7,7 @@ import type { CausaPerdida } from "@/types/causa-perdida"
 import type { ContificoProductoPilar } from "@/types/contifico-producto-pilar"
 import type { ClienteMedios, ClienteMediosCreate } from "@/types/cliente-medios"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
-import type { EtapaPipeline } from "@/types/etapa-pipeline"
+import type { EtapaPipeline, MetodoVenta } from "@/types/etapa-pipeline"
 import type { Servicio } from "@/types/servicio"
 import type { TarifaInterna } from "@/types/tarifa-interna"
 import type { TipoDocumento } from "@/types/tipo-documento"
@@ -95,11 +95,16 @@ export function quitarEtapaPipeline(id: string, moverA: string | null): Promise<
   })
 }
 
+/** Los juegos de etapas con los que se puede empezar. Solo administrativo. */
+export function listMetodos(): Promise<MetodoVenta[]> {
+  return apiFetch("/config/etapas-pipeline/metodos")
+}
+
 /** Reemplaza las etapas abiertas. 409 si la empresa ya tiene alguna oportunidad. */
-export function aplicarMetodoRecomendado(): Promise<EtapaPipeline[]> {
+export function aplicarMetodo(clave: MetodoVenta["clave"]): Promise<EtapaPipeline[]> {
   return apiFetch("/config/etapas-pipeline/metodo", {
     method: "POST",
-    body: JSON.stringify({ metodo: "recomendado" }),
+    body: JSON.stringify({ metodo: clave }),
   })
 }
 

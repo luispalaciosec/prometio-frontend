@@ -5,6 +5,9 @@ import { CLAVES_PASO, type ClavePaso } from "@/types/puesta-en-marcha"
 
 export const RUTA_PUESTA_EN_MARCHA = "/puesta-en-marcha"
 
+/** `?volver=` con este valor: la pantalla de Configuración ofrece regresar al asistente. */
+export const VOLVER_A_PUESTA_EN_MARCHA = "puesta-en-marcha"
+
 export function rutaPaso(paso: ClavePaso, parte = 1): string {
   return `${RUTA_PUESTA_EN_MARCHA}?paso=${paso}${parte > 1 ? `&parte=${parte}` : ""}`
 }

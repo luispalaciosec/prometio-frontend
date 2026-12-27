@@ -13,7 +13,7 @@ import {
   listReglasEtapa,
 } from "@/lib/api/requisitos"
 import {
-  aplicarMetodoRecomendado,
+  aplicarMetodo,
   getConfiguracionGeneral,
   listEtapasPipeline,
   quitarEtapaPipeline,
@@ -28,7 +28,7 @@ import type { PerfilListado } from "@/types/perfil"
 import type { CampoOportunidad, ReglaEtapa } from "@/types/requisitos"
 
 vi.mock("@/lib/config-api", () => ({
-  aplicarMetodoRecomendado: vi.fn(),
+  aplicarMetodo: vi.fn(),
   crearEtapaPipeline: vi.fn(),
   getConfiguracionGeneral: vi.fn(),
   listEtapasPipeline: vi.fn(),
@@ -580,7 +580,7 @@ describe("reglas de toda la empresa", () => {
 
   it("aplicar el método vuelve a leer campos, reglas y horas", async () => {
     vi.mocked(usoEtapaPipeline).mockResolvedValue({ oportunidades: 0, usada: false })
-    vi.mocked(aplicarMetodoRecomendado).mockResolvedValue([B, C, ...CIERRES])
+    vi.mocked(aplicarMetodo).mockResolvedValue([B, C, ...CIERRES])
     await montar()
     vi.mocked(getConfiguracionGeneral).mockResolvedValue({ ...GENERAL, horas_habiles: true })
     vi.mocked(listCamposOportunidad).mockResolvedValue([URGENCIA, campo("dolor", "Qué le duele")])

@@ -44,3 +44,16 @@ export type EtapaPipeline = {
   /** A quién pasa la venta al entrar. */
   pasar_a_perfil_id?: string | null
 }
+
+/** Un juego de etapas para empezar. */
+export type MetodoVenta = {
+  clave: "recomendado" | "clasico"
+  nombre: string
+  descripcion: string
+  /** Los nombres de las abiertas, en orden. */
+  etapas: string[]
+  /** Los avisos cuentan solo el horario de atención. */
+  horas_habiles: boolean
+  /** La empresa tiene estas mismas etapas en este orden; cambiarles el nombre no cuenta. */
+  actual: boolean
+}
