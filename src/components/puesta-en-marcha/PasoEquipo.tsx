@@ -16,7 +16,8 @@ import { usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import { ApiError } from "@/lib/api-client"
 import { invitarPerfil, listPerfilesAdmin } from "@/lib/api/perfil-admin"
 import { frenarEnter } from "@/lib/frenar-enter"
-import { EMAIL } from "@/lib/marca-borrador"
+import { claveNombre } from "@/lib/guardar-servicio-nuevo"
+import { EMAIL, mensajeDe } from "@/lib/marca-borrador"
 import { propuestaPorUso } from "@/lib/propuesta-por-uso"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
@@ -60,6 +61,14 @@ const ID_NOMBRE = "invitar-nombre"
 const ID_CORREO = "invitar-correo"
 const ID_ENVIAR = "invitar-enviar"
 
+const REPETIDO =
+  "Ya hay alguien con ese correo en tu equipo. Si no aparece en la lista, puede estar desactivado: revísalo en Usuarios."
+// El correo pudo salir aunque no llegara la respuesta: nunca se propone repetir sin mirar antes.
+const SIN_CONFIRMAR =
+  "No se pudo confirmar la invitación. Mira si la persona ya aparece en la lista antes de repetirla."
+const SIN_CONFIRMAR_NI_LISTA =
+  "No se pudo confirmar la invitación y tampoco pudimos leer la lista. Recarga la página y mira si la persona aparece antes de repetirla."
+
 const esDeVentas = (persona: PerfilListado) => persona.equipo === "ventas" && persona.activo
 
 function rolEnPalabras({ equipo, rol_ventas }: PerfilListado): string {
@@ -85,11 +94,14 @@ export function PasoEquipo() {
   const [problemas, setProblemas] = useState<{ nombre?: string; correo?: string }>({})
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  /** El correo escrito ya es de alguien que se ve en la lista: no queda nada por enviar. */
+  const [yaAparece, setYaAparece] = useState(false)
   /** Correo de cada persona invitada en esta visita: la lista del servidor no lo trae. */
   const [invitados, setInvitados] = useState<Record<string, string>>({})
   const [aviso, setAviso] = useState<string | null>(null)
 
   const montado = useRef(true)
+  const sigueAqui = () => montado.current && pantallaActual() !== null
   /** `id` de lo que recibe el foco cuando ya esté pintado. */
   const porEnfocar = useRef<string | null>(null)
 
@@ -132,10 +144,11 @@ export function PasoEquipo() {
 
   const rol = ROLES.find((r) => r.clave === invitacion.rol) ?? ROLES[0]
   const recibe = invitacion.recibe ?? rol.equipo === "ventas"
-  const escrita = invitacion.nombre.trim() !== "" || invitacion.correo.trim() !== ""
+  const escrita = !yaAparece && (invitacion.nombre.trim() !== "" || invitacion.correo.trim() !== "")
 
   function cambiar(cambios: Partial<Invitacion>) {
     setInvitacion((prev) => ({ ...prev, ...cambios }))
+    setYaAparece(false)
     setProblemas((prev) => {
       const quedan = { ...prev }
       if ("nombre" in cambios) delete quedan.nombre
@@ -144,8 +157,17 @@ export function PasoEquipo() {
     })
   }
 
+  /** Terminó bien: limpia el formulario y lo dice, aquí o aparte si la persona ya se fue. */
+  function terminar(texto: string) {
+    setInvitacion(VACIA)
+    setAviso(texto)
+    if (!sigueAqui()) {
+      toast.success(texto)
+    }
+  }
+
   async function invitar() {
-    if (enviando) {
+    if (enviando || !personas) {
       return
     }
     const nombre = invitacion.nombre.trim()
@@ -165,6 +187,7 @@ export function PasoEquipo() {
       return
     }
 
+    const conocidas = new Set(personas.map((p) => p.id))
     setEnviando(true)
     // Manda un correo de verdad: se intenta una vez y, si falla, decide la persona.
     try {
@@ -176,15 +199,32 @@ export function PasoEquipo() {
         recibe_leads: recibe,
       })
       setPersonas((prev) => prev && [...prev.filter((p) => p.id !== nueva.id), nueva])
-      setInvitados((prev) => ({ ...prev, [nueva.id]: correo }))
-      setInvitacion(VACIA)
-      setAviso(`Le enviamos la invitación a ${correo}.`)
+      setInvitados((prev) => ({ ...prev, [nueva.id]: nueva.email }))
+      terminar(`Le enviamos la invitación a ${nueva.email}.`)
     } catch (reason) {
-      const repetido = reason instanceof ApiError && reason.status === 409
-      const motivo =
-        reason instanceof ApiError
-          ? reason.message
-          : "Se cortó la conexión y no sabemos si la invitación salió. Mira la lista antes de enviarla de nuevo."
+      const estado = reason instanceof ApiError ? reason.status : null
+      const repetido = estado === 409
+      const sinConfirmar = estado === null || estado >= 500
+      let motivo = repetido ? REPETIDO : mensajeDe(reason, "") || "No se pudo enviar la invitación."
+      if (repetido || sinConfirmar) {
+        const actuales = await listPerfilesAdmin().catch(() => null)
+        const suyos = (actuales ?? personas).filter(
+          (p) => p.activo && claveNombre(p.nombre_completo) === claveNombre(nombre),
+        )
+        if (actuales) {
+          setPersonas(actuales)
+        }
+        if (sinConfirmar && suyos.some((p) => !conocidas.has(p.id))) {
+          // El servidor pudo no llegar a poner el rol elegido.
+          terminar(`${nombre} ya aparece en tu equipo. Revisa en Usuarios que su rol sea el correcto.`)
+          return
+        }
+        if (repetido) {
+          setYaAparece(suyos.length > 0)
+        } else {
+          motivo = actuales ? SIN_CONFIRMAR : SIN_CONFIRMAR_NI_LISTA
+        }
+      }
       if (repetido) {
         setProblemas({ correo: motivo })
         const conFoco = document.activeElement
@@ -194,14 +234,8 @@ export function PasoEquipo() {
       } else {
         setError(motivo)
       }
-      if (!montado.current || pantallaActual() === null) {
+      if (!sigueAqui()) {
         toast.error(`${nombre}: ${motivo}`)
-      }
-      if (!repetido) {
-        const actuales = await listPerfilesAdmin().catch(() => null)
-        if (actuales) {
-          setPersonas(actuales)
-        }
       }
     } finally {
       setEnviando(false)

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { BrowserRouter } from "react-router-dom"
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "sonner"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppRoutes } from "@/App"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -24,6 +25,12 @@ let puesta: EstadoPuestaEnMarcha
 let perfiles: Fila[]
 /** Lo que falla al invitar, en orden. */
 let fallos: Error[]
+/** La invitación queda hecha aunque se pierda la respuesta. */
+let respuestaPerdida: boolean
+/** Relecturas de la lista que fallan, después de la primera. */
+let fallaRelectura: boolean
+/** Lo que se espera antes de responder a la invitación. */
+let espera: Promise<void>
 
 /** Lo que tarda cada respuesta: ninguna prueba debe contar con que sea instantánea. */
 const DEMORA_MS = 3
@@ -75,7 +82,7 @@ async function montar() {
 
 function llenar() {
   escribir("Nombre", "Luz Mora")
-  escribir("Correo", "luz@x.com")
+  escribir("Correo", " Luz@X.com ")
 }
 
 beforeAll(() => {
@@ -99,16 +106,26 @@ beforeEach(() => {
   puesta = estadoPuesta(ANTES, { respuestas: respuestas("equipo") })
   perfiles = [ANA]
   fallos = []
+  respuestaPerdida = false
+  fallaRelectura = false
+  espera = Promise.resolve()
+  let lecturas = 0
   apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
     await new Promise((resolve) => setTimeout(resolve, DEMORA_MS))
     const cuerpo = (init?.body ? JSON.parse(String(init.body)) : {}) as Fila
     if (path === "/config/general") return { pais: "EC", moneda: "USD", nombre_impuesto: "IVA" }
-    if (path === "/perfiles") return [...perfiles]
+    if (path === "/perfiles") {
+      lecturas += 1
+      if (fallaRelectura && lecturas > 1) throw new TypeError("Failed to fetch")
+      return [...perfiles]
+    }
     if (path === "/perfiles/invitar") {
+      await espera
       const fallo = fallos.shift()
-      if (fallo) throw fallo
+      if (fallo && !respuestaPerdida) throw fallo
       const nuevo = { id: `p${perfiles.length + 1}`, activo: true, ...cuerpo }
       perfiles.push(nuevo)
+      if (fallo) throw fallo
       return nuevo
     }
     if (path === "/puesta-en-marcha") return puesta
@@ -125,6 +142,13 @@ beforeEach(() => {
     return []
   })
 })
+
+const SIN_CONFIRMAR =
+  "No se pudo confirmar la invitación. Mira si la persona ya aparece en la lista antes de repetirla."
+const REPETIDO =
+  "Ya hay alguien con ese correo en tu equipo. Si no aparece en la lista, puede estar desactivado: revísalo en Usuarios."
+
+afterEach(() => vi.restoreAllMocks())
 
 describe("Tu equipo", () => {
   it("quien contestó «solo» ve primero «Por ahora solo yo», ya marcada, y continuar manda solo_yo: true", async () => {
@@ -180,21 +204,88 @@ describe("Tu equipo", () => {
     await montar()
     llenar()
     pulsar("Enviar invitación")
-    expect(await screen.findByText("Ya existe un perfil con ese email")).toBeTruthy()
+    expect(await screen.findByText(REPETIDO)).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(campo("Correo")))
     expect(campo("Correo").getAttribute("aria-invalid")).toBe("true")
-    expect([campo("Nombre").value, campo("Correo").value]).toEqual(["Luz Mora", "luz@x.com"])
+    expect([campo("Nombre").value, campo("Correo").value.trim()]).toEqual(["Luz Mora", "Luz@X.com"])
+    // Nadie con ese nombre en la lista: sigue pendiente.
+    pulsar("Continuar")
+    expect(await screen.findByText(/Tienes una invitación sin enviar/)).toBeTruthy()
   })
 
-  it("si se corta la conexión no reintenta sola: conserva lo escrito y avisa que pudo salir", async () => {
-    fallos = [new TypeError("Failed to fetch")]
+  it("si el correo repetido es de alguien que ya se ve en la lista, deja continuar", async () => {
+    perfiles = [ANA, LUZ]
+    fallos = [new ApiError(409, "Ya existe un perfil con ese email")]
     await montar()
     llenar()
     pulsar("Enviar invitación")
-    expect((await screen.findByRole("alert")).textContent).toContain("no sabemos si la invitación salió")
+    expect(await screen.findByText(REPETIDO)).toBeTruthy()
     await screen.findByRole("button", { name: "Enviar invitación" })
-    expect(campo("Correo").value).toBe("luz@x.com")
+    pulsar("Continuar")
+    await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=leads"))
+  })
+
+  it.each([
+    ["se corta la conexión", new TypeError("Failed to fetch")],
+    ["responde 502 sin texto", new ApiError(502, "")],
+    ["responde 504 con texto del intermediario", new ApiError(504, "Gateway Timeout")],
+  ])("si %s no reintenta sola: conserva lo escrito y avisa que pudo salir", async (_, fallo) => {
+    fallos = [fallo]
+    await montar()
+    llenar()
+    pulsar("Enviar invitación")
+    expect((await screen.findByRole("alert")).textContent).toBe(SIN_CONFIRMAR)
+    await screen.findByRole("button", { name: "Enviar invitación" })
+    expect(campo("Nombre").value).toBe("Luz Mora")
     expect(invitaciones()).toHaveLength(1)
+  })
+
+  it("si se perdió la respuesta pero la persona ya aparece, no pide repetirla y deja continuar", async () => {
+    fallos = [new ApiError(502, "Sin confirmar.")]
+    respuestaPerdida = true
+    await montar()
+    llenar()
+    pulsar("Enviar invitación")
+    expect(await equipo().findByText("Luz Mora")).toBeTruthy()
+    expect(await screen.findByText("Luz Mora ya aparece en tu equipo. Revisa en Usuarios que su rol sea el correcto.")).toBeTruthy()
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(campo("Nombre").value).toBe("")
+    pulsar("Continuar")
+    await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=leads"))
+    expect(invitaciones()).toHaveLength(1)
+  })
+
+  it("si tampoco se puede volver a leer la lista, lo dice", async () => {
+    fallos = [new TypeError("Failed to fetch")]
+    fallaRelectura = true
+    await montar()
+    llenar()
+    pulsar("Enviar invitación")
+    expect((await screen.findByRole("alert")).textContent).toContain("tampoco pudimos leer la lista")
+    expect(campo("Nombre").value).toBe("Luz Mora")
+  })
+
+  it("un doble clic manda una sola invitación", async () => {
+    await montar()
+    llenar()
+    const enviar = screen.getByRole("button", { name: "Enviar invitación" })
+    fireEvent.click(enviar)
+    fireEvent.click(enviar)
+    expect(await equipo().findByText("Luz Mora")).toBeTruthy()
+    expect(invitaciones()).toHaveLength(1)
+  })
+
+  it("si la persona ya salió cuando termina bien, se avisa aparte", async () => {
+    const aviso = vi.spyOn(toast, "success")
+    let responder = () => {}
+    espera = new Promise((resolve) => (responder = resolve))
+    await montar()
+    llenar()
+    pulsar("Enviar invitación")
+    await waitFor(() => expect(invitaciones()).toHaveLength(1))
+    window.history.replaceState(window.history.state, "", "/")
+    await act(async () => responder())
+    await waitFor(() => expect(aviso).toHaveBeenCalledWith("Le enviamos la invitación a luz@x.com."))
   })
 
   it("pide el nombre y un correo válido antes de enviar", async () => {

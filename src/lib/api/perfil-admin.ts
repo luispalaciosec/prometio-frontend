@@ -18,7 +18,7 @@ export function getPerfilAdmin(id: string): Promise<PerfilDetalle> {
 
 export function invitarPerfil(body: InvitarPerfilInput): Promise<PerfilDetalle> {
   const payload = {
-    email: body.email.trim(),
+    email: body.email.trim().toLowerCase(),
     nombre_completo: body.nombre_completo.trim(),
     equipo: body.equipo,
     rol_ventas: body.equipo === "ventas" ? body.rol_ventas ?? "vendedor" : null,

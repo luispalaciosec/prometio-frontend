@@ -21,6 +21,7 @@ import {
   upsertTarifaInterna,
 } from "@/lib/config-api"
 import { etiquetaCostoTarifa } from "@/lib/costo-interno"
+import { claveNombre } from "@/lib/guardar-servicio-nuevo"
 import { mensajeDe } from "@/lib/marca-borrador"
 import { moduloActivo } from "@/lib/modulos"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
@@ -32,6 +33,7 @@ import { COSTO_TARIFA_CAMPO, type TarifaInterna } from "@/types/tarifa-interna"
 
 const PARTES = 2
 const SIN_RED = "No se pudo guardar. Revisa tu conexión e intenta de nuevo."
+const SIN_LISTA = "Tampoco pudimos leer tu lista: recarga la página para ver si quedó guardado."
 
 export function PasoPrecios() {
   const { parte } = usePasoActual(PARTES)
@@ -55,14 +57,28 @@ const CAMPOS = {
 } as const satisfies Record<Porcentaje, keyof ConfiguracionGeneral>
 
 const idCampo = (campo: Porcentaje) => `precios-${campo}`
-const leerPorcentaje = (texto: string) => leerMonto(texto.replace("%", "")).valor
+const sinSigno = (texto: string) => texto.replace("%", "").trim()
+const leerPorcentaje = (texto: string) => leerMonto(sinSigno(texto)).valor
 
 function problemaDe(campo: Porcentaje, texto: string): string | null {
+  const ilegible = mensajeMonto(sinSigno(texto), undefined, "porcentaje")
+  if (ilegible) {
+    return ilegible
+  }
   const valor = leerPorcentaje(texto)
   if (campo === "margen") {
     return valor === null || valor < 0 ? "Escribe un porcentaje de 0 o más." : null
   }
   return valor === null || valor < 0 || valor > 100 ? "Escribe un porcentaje entre 0 y 100." : null
+}
+
+type EstadoReglas = {
+  guardado: Reglas
+  elegido: Reglas
+  /** Los números guardados. Su texto puede no servir para leerlos: 33.333 se escribe «33,333», que es ambiguo. */
+  valores: Record<Porcentaje, number>
+  conProveedores: boolean
+  comision: number
 }
 
 function reglasDe(config: ConfiguracionGeneral): Reglas {
@@ -76,7 +92,7 @@ function reglasDe(config: ConfiguracionGeneral): Reglas {
 
 function ImpuestoYDescuentos() {
   const { nombre_impuesto } = useRegional()
-  const [estado, setEstado] = useState<{ guardado: Reglas; elegido: Reglas; conProveedores: boolean } | null>(null)
+  const [estado, setEstado] = useState<EstadoReglas | null>(null)
   const [problemas, setProblemas] = useState<Partial<Porcentajes>>({})
   const [fallo, setFallo] = useState(false)
   const [intento, setIntento] = useState(0)
@@ -93,7 +109,17 @@ function ImpuestoYDescuentos() {
           return
         }
         const reglas = reglasDe(config)
-        setEstado({ guardado: reglas, elegido: reglas, conProveedores: moduloActivo(config, "proveedores") })
+        setEstado({
+          guardado: reglas,
+          elegido: reglas,
+          valores: {
+            impuesto: config.tasa_impuesto_pct,
+            descuento: config.umbral_descuento_aprobacion_pct,
+            margen: config.margen_agencia_default_pct,
+          },
+          conProveedores: moduloActivo(config, "proveedores"),
+          comision: config.comision_agencia_default_min_pct ?? 0,
+        })
       })
       .catch(() => vigente && setFallo(true))
     return () => {
@@ -113,11 +139,11 @@ function ImpuestoYDescuentos() {
     )
   }
 
-  const { guardado, elegido, conProveedores } = estado
+  const { guardado, elegido, valores, conProveedores, comision } = estado
   const visibles: Porcentaje[] = conProveedores ? ["impuesto", "descuento", "margen"] : ["impuesto", "descuento"]
   const cambiados = visibles.filter((campo) => elegido.textos[campo] !== guardado.textos[campo])
   const cambioCatalogo = elegido.porCatalogo !== guardado.porCatalogo
-  const margen = leerPorcentaje(elegido.textos.margen)
+  const margen = cambiados.includes("margen") ? leerPorcentaje(elegido.textos.margen) : valores.margen
   // Sin proveedores, el límite solo se revisa contra el precio del catálogo.
   const seControla = conProveedores || elegido.porCatalogo === true
 
@@ -128,14 +154,15 @@ function ImpuestoYDescuentos() {
 
   async function guardar(): Promise<void | false> {
     const encontrados: Partial<Porcentajes> = {}
-    for (const campo of visibles) {
+    // Solo lo que cambió: lo que ya estaba guardado no impide seguir.
+    for (const campo of cambiados) {
       const problema = problemaDe(campo, elegido.textos[campo])
       if (problema) {
         encontrados[campo] = problema
       }
     }
     setProblemas(encontrados)
-    const primero = visibles.find((campo) => encontrados[campo])
+    const primero = cambiados.find((campo) => encontrados[campo])
     if (primero) {
       document.getElementById(idCampo(primero))?.focus()
       return false
@@ -143,11 +170,15 @@ function ImpuestoYDescuentos() {
     if (cambiados.length === 0 && !cambioCatalogo) {
       return
     }
+    const nuevos = { ...valores }
+    for (const campo of cambiados) {
+      nuevos[campo] = leerPorcentaje(elegido.textos[campo]) ?? valores[campo]
+    }
     await updateConfiguracionGeneral({
-      ...Object.fromEntries(cambiados.map((campo) => [CAMPOS[campo], leerPorcentaje(elegido.textos[campo])])),
+      ...Object.fromEntries(cambiados.map((campo) => [CAMPOS[campo], nuevos[campo]])),
       ...(cambioCatalogo && elegido.porCatalogo !== null ? { aprobar_descuento_directo: elegido.porCatalogo } : {}),
     })
-    setEstado((prev) => prev && { ...prev, guardado: elegido })
+    setEstado((prev) => prev && { ...prev, guardado: elegido, valores: nuevos })
   }
 
   const campo = (clave: Porcentaje, etiqueta: string, ayuda: string) => (
@@ -217,11 +248,13 @@ function ImpuestoYDescuentos() {
             {campo("margen", "Margen sobre lo que te cuesta (%)", "Es tu ganancia. Se puede cambiar en cada cotización.")}
             <p className="text-ui">
               {margen !== null && margen >= 0
-                ? `Si algo te cuesta 100, lo vendes en ${formatNumero(Math.round(10000 + margen * 100) / 100)}.`
+                ? `Si algo te cuesta 100, lo vendes en ${formatNumero(Math.round(10000 + margen * 100) / 100)}.${
+                    comision > 0 ? ` Además se suma tu comisión de ${formatNumero(comision)}\u00a0%.` : ""
+                  }`
                 : null}
             </p>
             <p className="max-w-[65ch] text-kicker">
-              Sobre ese precio también puedes sumar una comisión. Se configura en{" "}
+              {comision > 0 ? "La comisión se cambia en" : "Sobre ese precio también puedes sumar una comisión. Se configura en"}{" "}
               <Link
                 to="/configuracion/margenes"
                 className="text-foreground underline underline-offset-4 hover:no-underline"
@@ -252,17 +285,36 @@ function borradorDe(tarifa: TarifaInterna): BorradorTarifa {
 const iguales = (a: BorradorTarifa, b: BorradorTarifa) =>
   a.rol === b.rol && a.modelo === b.modelo && a.costo === b.costo
 
-function problemasDe({ rol, costo }: BorradorTarifa): ProblemasTarifa {
+/** El costo escrito. Si no se tocó, el guardado: su texto puede leerse de dos formas (20.125 es «20,125»). */
+function costoDe(borrador: BorradorTarifa, original: TarifaInterna | undefined): number | null {
+  if (original) {
+    const antes = borradorDe(original)
+    if (antes.costo === borrador.costo && antes.modelo === borrador.modelo) {
+      return original[COSTO_TARIFA_CAMPO[original.modelo]]
+    }
+  }
+  return leerMonto(borrador.costo).valor
+}
+
+/** `original`: la que se está corrigiendo. */
+function problemasDe(borrador: BorradorTarifa, tarifas: TarifaInterna[], original?: TarifaInterna): ProblemasTarifa {
+  const { rol, costo } = borrador
   const problemas: ProblemasTarifa = {}
   if (!rol.trim()) {
     problemas.rol = "Escribe el rol."
+  } else if (rol !== original?.nombre_rol) {
+    const clave = claveNombre(rol)
+    if (tarifas.some((t) => t.id !== original?.id && claveNombre(t.nombre_rol) === clave)) {
+      problemas.rol = "Ya tienes un rol con ese nombre."
+    }
   }
+  const valor = costoDe(borrador, original)
   const ilegible = mensajeMonto(costo)
   if (!costo.trim()) {
     problemas.costo = "Escribe cuánto te cuesta."
-  } else if (ilegible) {
+  } else if (valor === null && ilegible) {
     problemas.costo = ilegible
-  } else if ((leerMonto(costo).valor ?? 0) < 0) {
+  } else if ((valor ?? 0) < 0) {
     problemas.costo = "El costo no puede ser menor que 0."
   }
   return problemas
@@ -357,21 +409,38 @@ function CostoDeRoles() {
     }
   }
 
-  /** Corre una escritura. Si falla, deja el motivo en su sitio y vuelve a leer: pudo guardarse sin que llegara la respuesta. */
-  async function escribir(clave: string, nombre: string, accion: () => Promise<void>) {
+  /**
+   * Corre una escritura. Si falla vuelve a leer: pudo guardarse sin que llegara la respuesta, y entonces no hay nada
+   * que repetir. `quedo` dice si lo leído ya es lo que se pidió; `alQuedar` limpia la pantalla.
+   */
+  async function escribir(
+    clave: string,
+    nombre: string,
+    { mandar, quedo, alQuedar }: {
+      mandar: () => Promise<(antes: TarifaInterna[]) => TarifaInterna[]>
+      quedo: (actuales: TarifaInterna[]) => boolean
+      alQuedar: () => void
+    },
+  ) {
     setOcupada(clave)
     setErrores((prev) => ({ ...prev, [clave]: "" }))
     try {
-      await accion()
+      const aplicar = await mandar()
+      setTarifas((prev) => prev && aplicar(prev))
+      alQuedar()
     } catch (error) {
-      const motivo = mensajeDe(error, SIN_RED)
-      setErrores((prev) => ({ ...prev, [clave]: motivo }))
-      if (!sigueAqui()) {
-        toast.error(`${nombre}: ${motivo}`)
-      }
       const actuales = await listTarifasInternas().catch(() => null)
       if (actuales) {
         setTarifas(actuales)
+      }
+      if (actuales && quedo(actuales)) {
+        alQuedar()
+      } else {
+        const motivo = mensajeDe(error, SIN_RED) + (actuales ? "" : ` ${SIN_LISTA}`)
+        setErrores((prev) => ({ ...prev, [clave]: motivo }))
+        if (!sigueAqui()) {
+          toast.error(`${nombre}: ${motivo}`)
+        }
       }
     } finally {
       setOcupada(null)
@@ -379,10 +448,11 @@ function CostoDeRoles() {
   }
 
   async function guardar(clave: string, borrador: BorradorTarifa) {
-    if (ocupada) {
+    if (ocupada || !tarifas) {
       return
     }
-    const encontrados = problemasDe(borrador)
+    const original = tarifas.find((t) => t.id === clave)
+    const encontrados = problemasDe(borrador, tarifas, original)
     setProblemas((prev) => ({ ...prev, [clave]: encontrados }))
     const [primero] = Object.keys(encontrados)
     if (primero) {
@@ -390,27 +460,39 @@ function CostoDeRoles() {
       return
     }
     const rol = borrador.rol.trim()
-    const costo = leerMonto(borrador.costo).valor
+    const costo = costoDe(borrador, original)
     const campo = COSTO_TARIFA_CAMPO[borrador.modelo]
-    await escribir(clave, rol, async () => {
-      const guardada = await upsertTarifaInterna({
-        id: clave === NUEVA ? undefined : clave,
-        organizacion_id: organizacionId ?? MOCK_ORGANIZACION_ID,
-        nombre_rol: rol,
-        modelo: borrador.modelo,
-        costo_hora: campo === "costo_hora" ? costo : null,
-        costo_mensual: campo === "costo_mensual" ? costo : null,
-        costo_evento: campo === "costo_evento" ? costo : null,
-      })
-      if (clave === NUEVA) {
-        setTarifas((prev) => prev && [...prev, guardada])
-        setNueva({ ...VACIA, modelo: borrador.modelo })
-        enfocarSiSigue([`${NUEVA}-guardar`], `${NUEVA}-rol`)
-      } else {
-        setTarifas((prev) => prev && prev.map((t) => (t.id === clave ? guardada : t)))
-        cerrarEdicion(clave)
-        enfocarSiSigue([`${clave}-guardar`], idCorregir(guardada))
-      }
+    const conocidas = new Set(tarifas.map((t) => t.id))
+    await escribir(clave, rol, {
+      mandar: async () => {
+        const guardada = await upsertTarifaInterna({
+          id: original?.id,
+          organizacion_id: organizacionId ?? MOCK_ORGANIZACION_ID,
+          nombre_rol: rol,
+          modelo: borrador.modelo,
+          costo_hora: campo === "costo_hora" ? costo : null,
+          costo_mensual: campo === "costo_mensual" ? costo : null,
+          costo_evento: campo === "costo_evento" ? costo : null,
+        })
+        return (antes) => (original ? antes.map((t) => (t.id === clave ? guardada : t)) : [...antes, guardada])
+      },
+      quedo: (actuales) =>
+        actuales.some(
+          (t) =>
+            (original ? t.id === clave : !conocidas.has(t.id)) &&
+            t.nombre_rol === rol &&
+            t.modelo === borrador.modelo &&
+            t[campo] === costo,
+        ),
+      alQuedar: () => {
+        if (original) {
+          cerrarEdicion(clave)
+          enfocarSiSigue([`${clave}-guardar`], idCorregir(original))
+        } else {
+          setNueva({ ...VACIA, modelo: borrador.modelo })
+          enfocarSiSigue([`${NUEVA}-guardar`], `${NUEVA}-rol`)
+        }
+      },
     })
   }
 
@@ -418,10 +500,13 @@ function CostoDeRoles() {
     if (ocupada) {
       return
     }
-    await escribir(tarifa.id, tarifa.nombre_rol, async () => {
-      await deleteTarifaInterna(tarifa.id)
-      setTarifas((prev) => prev && prev.filter((t) => t.id !== tarifa.id))
-      enfocarSiSigue([`${tarifa.id}-quitar`], ID_ROLES)
+    await escribir(tarifa.id, tarifa.nombre_rol, {
+      mandar: async () => {
+        await deleteTarifaInterna(tarifa.id)
+        return (antes) => antes.filter((t) => t.id !== tarifa.id)
+      },
+      quedo: (actuales) => actuales.every((t) => t.id !== tarifa.id),
+      alQuedar: () => enfocarSiSigue([`${tarifa.id}-quitar`], ID_ROLES),
     })
   }
 

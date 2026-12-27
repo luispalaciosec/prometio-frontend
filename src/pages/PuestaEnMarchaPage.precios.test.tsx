@@ -28,6 +28,12 @@ let tarifas: Fila[]
 let fallosTarifa: Error[]
 /** El alta se guarda aunque se pierda la respuesta. */
 let respuestaPerdida: boolean
+/** Relecturas de la lista que fallan, después de la primera. */
+let fallaRelectura: boolean
+
+const DISENO = {
+  id: "t1", nombre_rol: "Diseño", modelo: "por_hora", costo_hora: 20.5, costo_mensual: null, costo_evento: null,
+}
 
 /** Lo que tarda cada respuesta: ninguna prueba debe contar con que sea instantánea. */
 const DEMORA_MS = 3
@@ -96,13 +102,19 @@ beforeEach(() => {
   tarifas = []
   fallosTarifa = []
   respuestaPerdida = false
+  fallaRelectura = false
+  let lecturas = 0
   apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
     await new Promise((resolve) => setTimeout(resolve, DEMORA_MS))
     const cuerpo = (init?.body ? JSON.parse(String(init.body)) : {}) as Fila
     if (path === "/config/general") return (config = { ...config, ...cuerpo })
     if (path.startsWith("/config/tarifas-internas")) {
       const id = path.split("/")[3]
-      if (!init?.method) return [...tarifas]
+      if (!init?.method) {
+        lecturas += 1
+        if (fallaRelectura && lecturas > 1) throw new TypeError("Failed to fetch")
+        return [...tarifas]
+      }
       const fallo = fallosTarifa.shift()
       if (fallo && !respuestaPerdida) throw fallo
       if (init.method === "DELETE") {
@@ -169,6 +181,32 @@ describe("Tus precios: impuesto y descuentos", () => {
     expect(enviados("PATCH", "/config/general")).toEqual([])
   })
 
+  it("un porcentaje que se lee de dos formas pide aclararlo, no un rango", async () => {
+    await montar()
+    escribir(campo(/^IVA/), "12,500")
+    pulsar("Guardar y continuar")
+    expect(await screen.findByText(/El porcentaje «12,500» se puede leer de dos formas/)).toBeTruthy()
+    expect(screen.queryByText(/entre 0 y 100/)).toBeNull()
+    expect(enviados("PATCH", "/config/general")).toEqual([])
+  })
+
+  it("un porcentaje ya guardado que se leería de dos formas no impide cambiar otro", async () => {
+    Object.assign(config, { modulo_proveedores: true, margen_agencia_default_pct: 33.333 })
+    await montar()
+    expect(campo(/^Margen/).value).toBe("33,333")
+    expect(screen.getByText("Si algo te cuesta 100, lo vendes en 133,33.")).toBeTruthy()
+    escribir(campo(/^IVA/), "12")
+    pulsar("Guardar y continuar")
+    await waitFor(() => expect(url()).toContain("parte=2"))
+    expect(enviados("PATCH", "/config/general")).toEqual([{ tasa_impuesto_pct: 12 }])
+  })
+
+  it("si ya hay una comisión, el ejemplo lo dice", async () => {
+    Object.assign(config, { modulo_proveedores: true, comision_agencia_default_min_pct: 13 })
+    await montar()
+    expect(screen.getByText("Si algo te cuesta 100, lo vendes en 130. Además se suma tu comisión de 13 %.")).toBeTruthy()
+  })
+
   it("la aprobación por bajar del catálogo se manda solo si cambió; sin cambios no se manda nada", async () => {
     await montar()
     fireEvent.click(screen.getByRole("switch", { name: /catálogo/ }))
@@ -223,7 +261,7 @@ describe("Tus precios: cuánto te cuesta cada rol", () => {
     await waitFor(() => expect(document.activeElement).toBe(nuevo().getByLabelText("Rol")))
   })
 
-  it("si se perdió la respuesta pero sí se guardó, aparece en la lista", async () => {
+  it("si se perdió la respuesta pero sí se guardó, queda como agregada: sin error y con el formulario vacío", async () => {
     fallosTarifa = [new TypeError("Failed to fetch")]
     respuestaPerdida = true
     await montar(2)
@@ -231,12 +269,68 @@ describe("Tus precios: cuánto te cuesta cada rol", () => {
     escribir(nuevo().getByLabelText("Costo por hora"), "20")
     pulsar("Agregar este rol")
     expect(await within(lista()).findByText("Diseño")).toBeTruthy()
-    expect(screen.getByRole("alert").textContent).toContain("Revisa tu conexión")
+    await waitFor(() => expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe(""))
+    expect(screen.queryByRole("alert")).toBeNull()
+    pulsar("Continuar")
+    await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=equipo"))
+    expect(enviados("POST", "/config/tarifas-internas")).toHaveLength(1)
+  })
+
+  it("al corregir, si se perdió la respuesta pero lo guardado ya coincide, cierra la edición", async () => {
+    tarifas = [DISENO]
+    fallosTarifa = [new TypeError("Failed to fetch")]
+    respuestaPerdida = true
+    await montar(2)
+    pulsar("Corregir Diseño")
+    escribir(within(lista()).getByLabelText("Costo por hora"), "25")
+    pulsar("Guardar")
+    expect(await within(lista()).findByText("$25,00 / h")).toBeTruthy()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("si tampoco se puede volver a leer la lista, lo dice y conserva lo escrito", async () => {
+    fallosTarifa = [new TypeError("Failed to fetch")]
+    respuestaPerdida = true
+    fallaRelectura = true
+    await montar(2)
+    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    escribir(nuevo().getByLabelText("Costo por hora"), "20")
+    pulsar("Agregar este rol")
+    expect((await screen.findByRole("alert")).textContent).toContain("Tampoco pudimos leer tu lista")
+    expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe("Diseño")
+  })
+
+  it("no repite un rol, pero deja corregir el costo del mismo", async () => {
+    tarifas = [{ ...DISENO, costo_hora: 20.125 }, { ...DISENO, id: "t2", nombre_rol: "Montaje" }]
+    await montar(2)
+    escribir(nuevo().getByLabelText("Rol"), " diseno ")
+    escribir(nuevo().getByLabelText("Costo por hora"), "20")
+    pulsar("Agregar este rol")
+    expect(screen.getByText("Ya tienes un rol con ese nombre.")).toBeTruthy()
+    expect(document.activeElement).toBe(nuevo().getByLabelText("Rol"))
+    expect(enviados("POST", "/config/tarifas-internas")).toEqual([])
+
+    // El costo guardado, «20,125», se leería de dos formas: si no se toca, no estorba.
+    pulsar("Corregir Diseño")
+    escribir(within(lista()).getByLabelText("Rol"), "Diseño gráfico")
+    pulsar("Guardar")
+    expect(await within(lista()).findByText("Diseño gráfico")).toBeTruthy()
+    expect(enviados("PATCH", "/config/tarifas-internas/t1")[0]).toMatchObject({ costo_hora: 20.125 })
+  })
+
+  it("un doble clic agrega un solo rol", async () => {
+    await montar(2)
+    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    escribir(nuevo().getByLabelText("Costo por hora"), "20")
+    const agregar = screen.getByRole("button", { name: "Agregar este rol" })
+    fireEvent.click(agregar)
+    fireEvent.click(agregar)
+    expect(await within(lista()).findByText("Diseño")).toBeTruthy()
     expect(enviados("POST", "/config/tarifas-internas")).toHaveLength(1)
   })
 
   it("se corrige y se quita desde la lista, sin perder lo que se escribía abajo", async () => {
-    tarifas = [{ id: "t1", nombre_rol: "Diseño", modelo: "por_hora", costo_hora: 20.5, costo_mensual: null, costo_evento: null }]
+    tarifas = [DISENO]
     await montar(2)
     escribir(nuevo().getByLabelText("Rol"), "Montaje")
     pulsar("Corregir Diseño")
