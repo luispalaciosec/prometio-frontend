@@ -72,6 +72,10 @@ export const PERMITIDOS: Record<string, Permitido> = {
       'EC: "Quito, Guayaquil"',
     ],
   },
+  "src/components/puesta-en-marcha/PasoMeta.tsx": {
+    motivo: "Los mismos montos de fábrica del puntaje, solo en dólares, que en Parámetros generales.",
+    lineas: ['{regional.moneda === "USD"'],
+  },
   "src/pages/ParametrosGeneralesPage.tsx": {
     motivo: "El puntaje de leads tiene montos de fábrica solo en dólares (regla del backend): la ayuda depende de eso.",
     lineas: ['{moneda === "USD"'],

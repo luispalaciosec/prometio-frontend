@@ -69,6 +69,9 @@ const SIN_CONFIRMAR =
 const SIN_CONFIRMAR_NI_LISTA =
   "No se pudo confirmar la invitación y tampoco pudimos leer la lista. Recarga la página y mira si la persona aparece antes de repetirla."
 
+const MIRA_ANTES =
+  "No pudimos confirmar esta invitación. Mira si la persona ya aparece en la lista: si está, borra lo que escribiste; si no, puedes enviarla otra vez."
+
 const esDeVentas = (persona: PerfilListado) => persona.equipo === "ventas" && persona.activo
 
 function rolEnPalabras({ equipo, rol_ventas }: PerfilListado): string {
@@ -96,6 +99,8 @@ export function PasoEquipo() {
   const [enviando, setEnviando] = useState(false)
   /** El correo escrito ya es de alguien que se ve en la lista: no queda nada por enviar. */
   const [yaAparece, setYaAparece] = useState(false)
+  /** Lo escrito ya se envió una vez y no se supo si llegó. */
+  const [porConfirmar, setPorConfirmar] = useState(false)
   /** Correo de cada persona invitada en esta visita: la lista del servidor no lo trae. */
   const [invitados, setInvitados] = useState<Record<string, string>>({})
   const [aviso, setAviso] = useState<string | null>(null)
@@ -149,6 +154,7 @@ export function PasoEquipo() {
   function cambiar(cambios: Partial<Invitacion>) {
     setInvitacion((prev) => ({ ...prev, ...cambios }))
     setYaAparece(false)
+    setPorConfirmar(false)
     setProblemas((prev) => {
       const quedan = { ...prev }
       if ("nombre" in cambios) delete quedan.nombre
@@ -160,6 +166,7 @@ export function PasoEquipo() {
   /** Terminó bien: limpia el formulario y lo dice, aquí o aparte si la persona ya se fue. */
   function terminar(texto: string) {
     setInvitacion(VACIA)
+    setPorConfirmar(false)
     setAviso(texto)
     if (!sigueAqui()) {
       toast.success(texto)
@@ -205,6 +212,7 @@ export function PasoEquipo() {
       const estado = reason instanceof ApiError ? reason.status : null
       const repetido = estado === 409
       const sinConfirmar = estado === null || estado >= 500
+      setPorConfirmar(sinConfirmar)
       let motivo = repetido ? REPETIDO : mensajeDe(reason, "") || "No se pudo enviar la invitación."
       if (repetido || sinConfirmar) {
         const actuales = await listPerfilesAdmin().catch(() => null)
@@ -216,7 +224,7 @@ export function PasoEquipo() {
         }
         if (sinConfirmar && suyos.some((p) => !conocidas.has(p.id))) {
           // El servidor pudo no llegar a poner el rol elegido.
-          terminar(`${nombre} ya aparece en tu equipo. Revisa en Usuarios que su rol sea el correcto.`)
+          terminar(`${nombre} ya aparece en tu equipo. Revisa en Usuarios su rol y si recibe clientes nuevos.`)
           return
         }
         if (repetido) {
@@ -247,6 +255,10 @@ export function PasoEquipo() {
       throw new Error("Espera a que termine de enviarse la invitación.")
     }
     if (escrita) {
+      // Llevar el foco a «Enviar invitación» sería proponer repetirla.
+      if (porConfirmar) {
+        throw new Error(MIRA_ANTES)
+      }
       document.getElementById(ID_ENVIAR)?.focus()
       throw new Error("Tienes una invitación sin enviar. Envíala o borra lo que escribiste para continuar.")
     }

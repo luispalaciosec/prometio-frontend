@@ -145,6 +145,8 @@ beforeEach(() => {
 
 const SIN_CONFIRMAR =
   "No se pudo confirmar la invitación. Mira si la persona ya aparece en la lista antes de repetirla."
+const MIRA_ANTES =
+  "No pudimos confirmar esta invitación. Mira si la persona ya aparece en la lista: si está, borra lo que escribiste; si no, puedes enviarla otra vez."
 const REPETIDO =
   "Ya hay alguien con ese correo en tu equipo. Si no aparece en la lista, puede estar desactivado: revísalo en Usuarios."
 
@@ -238,6 +240,15 @@ describe("Tu equipo", () => {
     await screen.findByRole("button", { name: "Enviar invitación" })
     expect(campo("Nombre").value).toBe("Luz Mora")
     expect(invitaciones()).toHaveLength(1)
+    // Continuar tampoco propone enviarla otra vez sin mirar.
+    pulsar("Continuar")
+    await waitFor(() => expect(screen.getAllByRole("alert").at(-1)?.textContent).toBe(MIRA_ANTES))
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Continuar" }))
+    // Al cambiar lo escrito ya es otra invitación.
+    escribir("Correo", "otra@x.com")
+    pulsar("Continuar")
+    expect(await screen.findByText(/Tienes una invitación sin enviar/)).toBeTruthy()
+    expect(confirmaciones()).toEqual([])
   })
 
   it("si se perdió la respuesta pero la persona ya aparece, no pide repetirla y deja continuar", async () => {
@@ -247,7 +258,7 @@ describe("Tu equipo", () => {
     llenar()
     pulsar("Enviar invitación")
     expect(await equipo().findByText("Luz Mora")).toBeTruthy()
-    expect(await screen.findByText("Luz Mora ya aparece en tu equipo. Revisa en Usuarios que su rol sea el correcto.")).toBeTruthy()
+    expect(await screen.findByText("Luz Mora ya aparece en tu equipo. Revisa en Usuarios su rol y si recibe clientes nuevos.")).toBeTruthy()
     expect(screen.queryByRole("alert")).toBeNull()
     expect(campo("Nombre").value).toBe("")
     pulsar("Continuar")
