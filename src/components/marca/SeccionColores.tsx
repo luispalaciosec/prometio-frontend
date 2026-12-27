@@ -1,6 +1,7 @@
 import { BrandSurface } from "@/components/brand-surface"
 import { EnlaceApariencia } from "@/components/marca/EnlaceApariencia"
 import { MensajeError } from "@/components/marca/MensajeError"
+import type { Nivel } from "@/components/marca/nivel"
 import { PrometioLogo } from "@/components/prometio-logo"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -34,11 +35,13 @@ const COLORES = [
 
 /** Los cuatro colores. La muestra (lee los `--brand-*` que aplica la página) es para un backend sin vista previa en PDF. */
 export function SeccionColores({
+  nivel: Titulo = "h2",
   valores,
   conMuestra,
   error,
   onChange,
 }: {
+  nivel?: Nivel
   valores: Record<CampoColor, string>
   conMuestra: boolean
   error: ErrorCampo | null
@@ -48,7 +51,7 @@ export function SeccionColores({
     <>
       <section className="space-y-4">
         <div className="space-y-1">
-          <h2 className="text-section">Colores</h2>
+          <Titulo className="text-section">Colores</Titulo>
           <p className="max-w-[75ch] text-pretty text-kicker">
             Se usan en lo que reciben tus clientes; no cambian los colores de prometIO. El tema y los textos del
             formulario web se eligen en <EnlaceApariencia />.
@@ -97,7 +100,7 @@ export function SeccionColores({
       </section>
       {conMuestra ? (
         <section className="space-y-3">
-          <h2 className="text-section">Vista previa de tus colores</h2>
+          <Titulo className="text-section">Vista previa de tus colores</Titulo>
           <p className="text-kicker">Una muestra de cómo se ven juntos.</p>
           <BrandSurface className="surface-card max-w-md space-y-4 p-6">
             <div className="rounded-lg bg-[var(--brand-sidebar)] px-4 py-3">

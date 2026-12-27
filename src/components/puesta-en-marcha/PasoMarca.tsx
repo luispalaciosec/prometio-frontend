@@ -19,7 +19,14 @@ export function PasoMarca() {
     if (!marca.revisar()) {
       return false
     }
-    await marca.guardar()
+    const fallo = await marca.guardar()
+    if (fallo?.seccion) {
+      document.getElementById(`marca-${fallo.seccion}`)?.focus()
+      return false
+    }
+    if (fallo) {
+      throw fallo.error
+    }
   }
 
   return (
@@ -30,7 +37,7 @@ export function PasoMarca() {
       alContinuar={guardar}
       sinGuardar={marca.hayCambios}
     >
-      <SeccionesMarca marca={marca} />
+      <SeccionesMarca marca={marca} nivel="h3" />
     </ArmazonPaso>
   )
 }

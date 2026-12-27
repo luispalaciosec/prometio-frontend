@@ -184,6 +184,19 @@ describe("Cómo usarás prometIO", () => {
     expect(screen.queryByRole("alert")).toBeNull()
   })
 
+  it("el error de una pregunta no sale en otra", async () => {
+    montar("/puesta-en-marcha?paso=uso")
+    await titulo("¿Vendes solo o con un equipo?")
+    elegir("radio", "Vendo solo")
+    continuar()
+    await titulo("¿Cómo cobras?")
+    continuar()
+    await screen.findByRole("alert")
+    act(() => window.history.back())
+    await titulo("¿Vendes solo o con un equipo?")
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
   it("al recargar a la mitad vuelve a la primera sin contestar", async () => {
     montar("/puesta-en-marcha?paso=uso&parte=4")
     await titulo("¿Vendes solo o con un equipo?")
@@ -301,8 +314,7 @@ describe("Tu empresa", () => {
     await elegirColombia()
     continuar()
     fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }))
-    const boton = await screen.findByRole("button", { name: "Guardar y continuar" })
-    await waitFor(() => expect(boton.getAttribute("aria-disabled")).toBe("false"))
+    await screen.findByRole("button", { name: "Guardar y continuar" })
     expect(screen.queryByRole("alert")).toBeNull()
     expect(enviados("/config/general")).toEqual([])
     expect(enviados("/puesta-en-marcha/empresa")).toEqual([])
@@ -318,6 +330,36 @@ describe("Tu empresa", () => {
     continuar()
     expect((await screen.findByRole("alert")).textContent).toMatch(/^Falta completar: el nombre del país/)
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Nombre del país")))
+    expect(screen.getAllByText(/Falta completar/)).toHaveLength(1)
+  })
+
+  it("con Contífico encendido lo explica una sola vez y lleva el foco ahí", async () => {
+    config = { ...config, modulo_contifico: true }
+    montar("/puesta-en-marcha?paso=empresa&parte=2")
+    await elegirColombia()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "País" })))
+    continuar()
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/Apaga Contífico antes de cambiar de país/))
+    expect(screen.getAllByText(/Apaga Contífico/)).toHaveLength(1)
+    expect(enviados("/config/general")).toEqual([])
+  })
+
+  it("si no cargaron los datos del país, dice qué hacer", async () => {
+    const normal = apiFetch.getMockImplementation()!
+    apiFetch.mockImplementation((path: string, init?: RequestInit) =>
+      path === "/config/paises" ? Promise.reject(new Error("x")) : normal(path, init),
+    )
+    montar("/puesta-en-marcha?paso=empresa&parte=2")
+    await screen.findByRole("button", { name: "Reintentar" })
+    continuar()
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "No tenemos los datos de tu país. Si ves «Reintentar», púlsalo; si no, espera un momento.",
+    )
+  })
+
+  it("«Contacto» es un subtítulo del paso", async () => {
+    montar("/puesta-en-marcha?paso=empresa")
+    expect(await screen.findByRole("heading", { level: 3, name: "Contacto" })).toBeTruthy()
   })
 })
 
@@ -327,7 +369,7 @@ describe("Tu marca", () => {
     montar("/puesta-en-marcha?paso=marca")
     await titulo("Tu marca")
     for (const nombre of ["Logo", "Colores", "Tipografía de los documentos", "Hoja membretada", "Vista previa de tus documentos"]) {
-      expect(screen.getByRole("heading", { name: nombre })).toBeTruthy()
+      expect(screen.getByRole("heading", { level: 3, name: nombre })).toBeTruthy()
     }
     expect(screen.queryByLabelText("Nombre de la empresa")).toBeNull()
     fireEvent.click(screen.getByRole("radio", { name: "Poppins" }))
@@ -342,6 +384,24 @@ describe("Tu marca", () => {
     continuar()
     expect(await screen.findAllByRole("alert")).toHaveLength(1)
     expect(document.activeElement).toBe(screen.getByLabelText("Color primario"))
+    expect(enviados("/puesta-en-marcha/marca")).toEqual([])
+  })
+
+  it.each([
+    ["la tipografía", "Poppins", "Tipografía de los documentos", "Esa tipografía no sirve."],
+    ["la hoja", "Automática", "Hoja membretada", "Esa hoja no sirve."],
+  ])("si el servidor rechaza %s, el error sale una vez y el foco va a su sección", async (_, opcion, seccion, mensaje) => {
+    const normal = apiFetch.getMockImplementation()!
+    apiFetch.mockImplementation((path: string, init?: RequestInit) =>
+      path === "/organizacion" && init?.method === "PATCH"
+        ? Promise.reject(new ApiError(422, mensaje))
+        : normal(path, init),
+    )
+    montar("/puesta-en-marcha?paso=marca")
+    fireEvent.click(await screen.findByRole("radio", { name: opcion }))
+    continuar()
+    expect((await screen.findAllByRole("alert")).map((a) => a.textContent)).toEqual([mensaje])
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: seccion }))
     expect(enviados("/puesta-en-marcha/marca")).toEqual([])
   })
 

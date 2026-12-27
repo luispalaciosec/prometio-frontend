@@ -122,11 +122,14 @@ export function useMarca(alGuardarArchivo: (mensaje: string) => void) {
     return true
   }
 
-  /** Envía solo lo que cambió. Rechaza si falla, con lo escrito intacto. */
-  async function guardar(): Promise<void> {
+  /**
+   * Envía solo lo que cambió. Si falla, lo escrito queda intacto y responde con el error; `seccion` es la que ya lo
+   * muestra, si alguna lo hace.
+   */
+  async function guardar(): Promise<{ error: unknown; seccion: "hoja" | "tipografia" | null } | null> {
     const cambios = cambiosDe(borrador, org)
     if (Object.keys(cambios).length === 0) {
-      return
+      return null
     }
     hoja.setError(null)
     setErrorTipografia(null)
@@ -138,6 +141,7 @@ export function useMarca(alGuardarArchivo: (mensaje: string) => void) {
       setOrganizacion(row)
       setHojaRevisada([])
       recordarNombre(row.nombre)
+      return null
     } catch (error) {
       const mensaje = error instanceof Error ? error.message : "No se pudo guardar."
       const seccion = seccionDelError(error, cambios)
@@ -146,7 +150,7 @@ export function useMarca(alGuardarArchivo: (mensaje: string) => void) {
       } else if (seccion === "tipografia") {
         setErrorTipografia(mensaje)
       }
-      throw error
+      return { error, seccion }
     } finally {
       setGuardando(false)
     }

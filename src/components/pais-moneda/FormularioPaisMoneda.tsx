@@ -118,7 +118,8 @@ type Cambio = { campo: string; antes: string; despues: string }
 
 /** Para guardar desde fuera: el asistente tiene su propio botón. */
 export type ControlPaisMoneda = {
-  /** Sin cambios no envía nada. Rechaza con el motivo si falta algo o falla; `false` si se canceló la pregunta. */
+  /** Sin cambios no envía nada. Rechaza si falla el servidor. `false` si se canceló la pregunta o si
+   *  falta algo: en ese caso ya lo explica el formulario, con el foco puesto ahí. */
   guardar: () => Promise<void | false>
 }
 
@@ -200,6 +201,9 @@ function Campos({ catalogo, alGuardar, control, alCambiar, ...inicial }: Props &
   const [error, setError] = useState<string | null>(null)
   const monedaBloqueada = !editable
   const enAsistente = control !== undefined
+  const Titulo = enAsistente ? "h3" : "h2"
+  /** En el asistente: se intentó seguir con algo sin completar, así que lo que falta pasa de indicación a error. */
+  const [revisado, setRevisado] = useState(false)
 
   const nombreMoneda = useCallback(
     (codigo: string) => {
@@ -284,10 +288,12 @@ function Campos({ catalogo, alGuardar, control, alCambiar, ...inicial }: Props &
   const cambiar = (parcial: Partial<Borrador>) => {
     setBorrador({ ...borrador, ...parcial })
     setError(null)
+    setRevisado(false)
   }
 
   const elegirPais = (codigo: string) => {
     setError(null)
+    setRevisado(false)
     if (codigo === OTRO) {
       setBorrador(propuestaOtro(actual, monedaBloqueada))
       return
@@ -351,12 +357,14 @@ function Campos({ catalogo, alGuardar, control, alCambiar, ...inicial }: Props &
   const guardarDesdeFuera = async (): Promise<void | false> => {
     if (!hayCambios) return
     if (bloqueaContifico) {
-      throw new Error("Apaga Contífico antes de cambiar de país.")
+      document.getElementById("pais-contifico")?.focus()
+      return false
     }
     if (falta.length > 0) {
       setAjustar(true)
+      setRevisado(true)
       requestAnimationFrame(() => document.getElementById(falta[0].id)?.focus())
-      throw new Error(textoFaltantes(falta))
+      return false
     }
     if (cambiaMoneda && !(await new Promise<boolean>(preguntar))) return false
     await guardarCambios()
@@ -525,9 +533,9 @@ function Campos({ catalogo, alGuardar, control, alCambiar, ...inicial }: Props &
 
       {enAsistente && !hayCambios ? null : (
         <section className={cn("space-y-3", !enAsistente && "surface-card p-4 sm:p-5")} aria-labelledby="pais-cambios">
-          <h2 id="pais-cambios" className="text-ui-medium">
+          <Titulo id="pais-cambios" className="text-ui-medium">
             Qué va a cambiar
-          </h2>
+          </Titulo>
           {!hayCambios ? (
             <p className="text-kicker text-muted-foreground">No hay cambios para guardar.</p>
           ) : (
@@ -543,10 +551,21 @@ function Campos({ catalogo, alGuardar, control, alCambiar, ...inicial }: Props &
             </ul>
           )}
           {falta.length > 0 && hayCambios ? (
-            <p className="text-kicker text-muted-foreground">{textoFaltantes(falta)}</p>
+            <p
+              key={revisado ? "error" : "aviso"}
+              role={revisado ? "alert" : undefined}
+              className={cn("text-kicker", revisado ? "text-destructive" : "text-muted-foreground")}
+            >
+              {textoFaltantes(falta)}
+            </p>
           ) : null}
           {bloqueaContifico ? (
-            <p className="text-kicker text-destructive" role="status">
+            <p
+              id="pais-contifico"
+              tabIndex={-1}
+              className="text-kicker text-destructive outline-none"
+              role="status"
+            >
               Contífico solo funciona con Ecuador. Apaga Contífico antes de cambiar de país, en{" "}
               <Link to="/configuracion/modulos" className="underline underline-offset-2">
                 Módulos

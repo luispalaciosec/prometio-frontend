@@ -1,16 +1,19 @@
 import { ExternalLink } from "lucide-react"
 
 import { MensajeError } from "@/components/marca/MensajeError"
+import type { Nivel } from "@/components/marca/nivel"
 import { Button } from "@/components/ui/button"
 import { useVisorPdf } from "@/hooks/use-visor-pdf"
 
 export function VistaPreviaDocumento({
+  nivel: Titulo = "h2",
   url,
   desactualizada,
   cargando,
   error,
   onPedir,
 }: {
+  nivel?: Nivel
   /** Dirección local del PDF; quien la creó la libera. */
   url: string | null
   /** El borrador cambió después de preparar este PDF. */
@@ -24,9 +27,9 @@ export function VistaPreviaDocumento({
   return (
     <section aria-labelledby="marca-vista-previa" className="space-y-4">
       <div className="space-y-1">
-        <h2 id="marca-vista-previa" className="text-section">
+        <Titulo id="marca-vista-previa" className="text-section">
           Vista previa de tus documentos
-        </h2>
+        </Titulo>
         <p className="max-w-[75ch] text-pretty text-kicker">
           Una cotización inventada, con los cambios que aún no guardas. Verla no guarda nada ni crea una cotización.
         </p>

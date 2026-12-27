@@ -1,4 +1,5 @@
 import { MensajeError } from "@/components/marca/MensajeError"
+import type { Nivel } from "@/components/marca/nivel"
 import { PrometioLogo } from "@/components/prometio-logo"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -9,11 +10,13 @@ export type CualLogo = "claro" | "oscuro"
 const TIPOS = "image/png,image/jpeg,image/webp"
 
 export function SeccionLogos({
+  nivel: Titulo = "h2",
   ocupado,
   subiendo,
   error,
   onSubir,
 }: {
+  nivel?: Nivel
   ocupado: boolean
   subiendo: CualLogo | null
   error: { cual: CualLogo; mensaje: string } | null
@@ -53,7 +56,7 @@ export function SeccionLogos({
 
   return (
     <section aria-labelledby="marca-logos" className="space-y-3">
-      <h2 id="marca-logos" className="text-section">Logo</h2>
+      <Titulo id="marca-logos" className="text-section">Logo</Titulo>
       <div className="grid gap-3 sm:grid-cols-2">
         {/* Fondos fijos, también en modo oscuro: blanco, y el primario, que es el de la franja de la cotización.
             Sin surface-card: fija su propio color. El rótulo va fuera para leerse con cualquier primario. */}

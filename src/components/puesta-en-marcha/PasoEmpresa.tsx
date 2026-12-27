@@ -140,6 +140,7 @@ function Datos() {
           </div>
         </div>
         <SeccionContacto
+          nivel="h3"
           valores={borrador}
           error={problema?.campo === "descripcion" ? null : problema}
           onChange={cambiar}
@@ -156,7 +157,7 @@ function PaisYMoneda() {
 
   async function guardar(): Promise<void | false> {
     if (!control.current) {
-      throw new Error("Todavía no se cargan los datos de tu país. Espera un momento e intenta de nuevo.")
+      throw new Error("No tenemos los datos de tu país. Si ves «Reintentar», púlsalo; si no, espera un momento.")
     }
     return control.current.guardar()
   }

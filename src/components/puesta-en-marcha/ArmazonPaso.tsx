@@ -4,7 +4,7 @@ import { toast } from "sonner"
 
 import { AvisoSalida, type ControlAvisoSalida } from "@/components/aviso-salida"
 import { Button } from "@/components/ui/button"
-import { RUTA_PUESTA_EN_MARCHA, pantallaActual, usePasoActual } from "@/hooks/use-paso-actual"
+import { RUTA_PUESTA_EN_MARCHA, alDejarPantalla, pantallaActual, usePasoActual } from "@/hooks/use-paso-actual"
 import { marcarPaso } from "@/hooks/use-puesta-en-marcha"
 import { leerEnvio, sesionPuestaEnMarcha, setEnvio, suscribirPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { cn } from "@/lib/utils"
@@ -107,6 +107,7 @@ export function ArmazonPaso({
     const origen = pantallaActual()
     const sesion = sesionPuestaEnMarcha()
     let fallo: string | null = null
+    let avanzo = false
     setEnvio(pantalla, { accion: cual, error: null })
     try {
       if (cual === "continuar") {
@@ -117,6 +118,7 @@ export function ArmazonPaso({
         }
         if (parte < partes) {
           if (pantallaActual() === origen) {
+            avanzo = true
             ir(paso, parte + 1)
           }
           return
@@ -131,12 +133,21 @@ export function ArmazonPaso({
         throw new Error(actual.motivo ?? "A este paso todavía le falta algo.")
       }
       if (pantallaActual() === origen && sesion === sesionPuestaEnMarcha()) {
+        avanzo = true
         avanzar(datos, paso, cual === "despues")
       }
     } catch (reason) {
       fallo = mensajeDe(reason)
     } finally {
-      if (sesion === sesionPuestaEnMarcha()) {
+      if (avanzo) {
+        // La navegación se pinta con baja prioridad: hasta entonces esta pantalla sigue a la vista, y un segundo clic
+        // volvería a guardar.
+        alDejarPantalla(() => {
+          if (sesion === sesionPuestaEnMarcha()) {
+            setEnvio(pantalla, { accion: null, error: null })
+          }
+        })
+      } else if (sesion === sesionPuestaEnMarcha()) {
         const sigueAqui = pantallaActual() === origen
         setEnvio(pantalla, { accion: null, error: sigueAqui ? fallo : null })
         if (fallo && !sigueAqui) {

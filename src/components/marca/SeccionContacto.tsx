@@ -1,4 +1,5 @@
 import { MensajeError } from "@/components/marca/MensajeError"
+import type { Nivel } from "@/components/marca/nivel"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { ErrorCampo } from "@/lib/marca-borrador"
@@ -6,10 +7,12 @@ import type { ErrorCampo } from "@/lib/marca-borrador"
 type CampoContacto = "email" | "telefono" | "sitio"
 
 export function SeccionContacto({
+  nivel: Titulo = "h2",
   valores,
   error,
   onChange,
 }: {
+  nivel?: Nivel
   valores: Record<CampoContacto, string>
   error: ErrorCampo | null
   onChange: (campo: CampoContacto, value: string) => void
@@ -17,7 +20,7 @@ export function SeccionContacto({
   const mensajeEmail = error?.campo === "email" ? error.mensaje : null
   return (
     <section className="space-y-4">
-      <h2 className="text-section">Contacto</h2>
+      <Titulo className="text-section">Contacto</Titulo>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="marca-email">Email</Label>

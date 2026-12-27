@@ -32,11 +32,11 @@ export function MarcaPage() {
       toast.info("No hay cambios por guardar.", AVISO)
       return
     }
-    try {
-      await marca.guardar()
+    const fallo = await marca.guardar()
+    if (fallo) {
+      toast.error(fallo.error instanceof Error ? fallo.error.message : "No se pudo guardar.", AVISO)
+    } else {
       toast.success("Marca actualizada.", AVISO)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar.", AVISO)
     }
   }
 

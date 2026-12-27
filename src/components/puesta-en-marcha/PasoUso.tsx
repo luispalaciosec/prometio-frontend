@@ -89,7 +89,8 @@ export function PasoUso() {
   const { parte } = usePasoActual(PREGUNTAS.length)
   const guardadas = usePuestaEnMarcha().datos?.respuestas ?? null
   const [marcadas, setMarcadas] = useState(() => desdeRespuestas(guardadas))
-  const [falta, setFalta] = useState(false)
+  /** La pregunta que se intentó pasar sin contestar. */
+  const [sinRespuesta, setSinRespuesta] = useState<Pregunta["clave"] | null>(null)
 
   const sinContestar = PREGUNTAS.findIndex(({ clave }) => marcadas[clave].length === 0)
   if (sinContestar !== -1 && sinContestar + 1 < parte) {
@@ -99,16 +100,17 @@ export function PasoUso() {
 
   const { clave, titulo, ayuda, varias, opciones } = PREGUNTAS[parte - 1]
   const elegidas = marcadas[clave]
+  const falta = sinRespuesta === clave
   const idError = falta ? "uso-error" : undefined
 
   function elegir(valores: string[]) {
-    setFalta(false)
+    setSinRespuesta(null)
     setMarcadas((prev) => ({ ...prev, [clave]: valores }))
   }
 
   async function continuar(): Promise<void | false> {
     if (elegidas.length === 0) {
-      setFalta(true)
+      setSinRespuesta(clave)
       document.getElementById(`uso-${opciones[0].valor}`)?.focus()
       return false
     }

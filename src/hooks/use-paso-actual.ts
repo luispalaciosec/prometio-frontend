@@ -16,9 +16,29 @@ let pantalla: string | null = null
 
 export const pantallaActual = () => pantalla
 
+const alCambiar = new Set<() => void>()
+
+function setPantalla(nueva: string | null) {
+  pantalla = nueva
+  // Un nuevo montaje olvida la pantalla y la vuelve a poner en la misma tanda de efectos: se mira después de ambas.
+  queueMicrotask(() => alCambiar.forEach((revisar) => revisar()))
+}
+
+/** Corre `avisar` una vez, cuando la pantalla de ahora deja de ser la que se ve. Volver a montar la app no cuenta. */
+export function alDejarPantalla(avisar: () => void) {
+  const origen = pantalla
+  const revisar = () => {
+    if (pantalla !== origen) {
+      alCambiar.delete(revisar)
+      avisar()
+    }
+  }
+  alCambiar.add(revisar)
+}
+
 /** Lo llama la página al desmontarse. */
 export function olvidarPantalla() {
-  pantalla = null
+  setPantalla(null)
 }
 
 /**
@@ -38,7 +58,7 @@ export function usePasoActual(partes = Infinity): {
   const clave = params.toString()
 
   useEffect(() => {
-    pantalla = clave
+    setPantalla(clave)
   }, [clave])
 
   return { paso, parte, ir: (destino, enParte) => navigate(rutaPaso(destino, enParte)) }

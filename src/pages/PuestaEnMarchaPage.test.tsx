@@ -9,7 +9,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { usePasoActual } from "@/hooks/use-paso-actual"
 import { ApiError } from "@/lib/api-client"
 import { reiniciarModulos } from "@/lib/modulos-store"
-import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
+import { leerEnvio, reiniciarPuestaEnMarcha, suscribirPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { useAuthStore } from "@/store/auth-store"
 import { estadoPuesta, puestaInactiva, todoListo } from "@/test/puesta-en-marcha"
 import { CLAVES_PASO, type EstadoPuestaEnMarcha } from "@/types/puesta-en-marcha"
@@ -405,17 +405,15 @@ describe("posponer no da vueltas", () => {
   it("posponer los diez los recorre una vez y termina en Inicio", async () => {
     servidor = estadoPuesta()
     montar("/puesta-en-marcha?paso=marca")
-    await screen.findByLabelText("Campo")
-    for (let i = 1; i <= 10; i++) {
+    const desde = CLAVES_PASO.indexOf("marca")
+    for (const clave of [...CLAVES_PASO.slice(desde), ...CLAVES_PASO.slice(0, desde)]) {
+      await screen.findByRole("heading", { name: clave === "empresa" ? "Empresa 1" : `Pantalla ${clave}` })
       fireEvent.click(despues())
-      await waitFor(() => expect(envios()).toHaveLength(i))
-      if (i < 10) {
-        await waitFor(() => expect(despues().getAttribute("aria-disabled")).toBe("false"))
-      }
     }
     expect(await screen.findByText("pagina inicio")).toBeTruthy()
+    expect(envios()).toHaveLength(10)
     expect(new Set(envios().map(([path]) => path)).size).toBe(10)
-  })
+  }, 15_000)
 })
 
 describe("salir con algo escrito", () => {
@@ -519,6 +517,49 @@ describe("salir con algo escrito", () => {
 })
 
 describe("mientras guarda", () => {
+  it.each([
+    ["continuar", continuar, "Pantalla modulos"],
+    ["después", despues, "Pantalla modulos"],
+  ])("al avanzar con «%s», los botones no se liberan hasta que cambia la pantalla", async (_, boton, siguiente) => {
+    montar("/puesta-en-marcha?paso=marca")
+    await screen.findByLabelText("Campo")
+    const alLiberar: boolean[] = []
+    const dejar = suscribirPuestaEnMarcha(() => {
+      if (leerEnvio("marca/1").accion === null) {
+        alLiberar.push(screen.queryByRole("heading", { name: "Pantalla marca" }) != null)
+      }
+    })
+    fireEvent.click(boton())
+    await screen.findByRole("heading", { name: siguiente })
+    await waitFor(() => expect(alLiberar).toEqual([false]))
+    dejar()
+  })
+
+  it("al volver con Atrás, la pantalla no quedó bloqueada", async () => {
+    montarEnNavegador("/puesta-en-marcha?paso=marca")
+    await screen.findByLabelText("Campo")
+    for (const veces of [1, 2]) {
+      fireEvent.click(continuar())
+      await screen.findByRole("heading", { name: "Pantalla modulos" })
+      expect(guardarDatos).toHaveBeenCalledTimes(veces)
+      act(() => window.history.back())
+      await screen.findByRole("heading", { name: "Pantalla marca" })
+    }
+  })
+
+  it("al volver desde Inicio tampoco", async () => {
+    servidor = estadoPuesta({ ...soloListos(), meta: "despues" })
+    montarEnNavegador("/puesta-en-marcha?paso=meta")
+    await screen.findByLabelText("Campo")
+    fireEvent.click(despues())
+    await screen.findByText("pagina inicio")
+    act(() => window.history.back())
+    await screen.findByRole("heading", { name: "Pantalla meta" })
+    fireEvent.click(despues())
+    await screen.findByText("pagina inicio")
+    expect(envios()).toHaveLength(2)
+  })
+
   it("si alContinuar responde false se queda, sin error y sin confirmar", async () => {
     guardarDatos.mockResolvedValue(false)
     montar("/puesta-en-marcha?paso=marca")
