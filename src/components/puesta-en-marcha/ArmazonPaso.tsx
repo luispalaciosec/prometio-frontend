@@ -105,6 +105,10 @@ export function ArmazonPaso({
       return
     }
     const origen = pantallaActual()
+    // La persona ya se fue; esta pantalla solo falta por quitarse.
+    if (origen === null) {
+      return
+    }
     const sesion = sesionPuestaEnMarcha()
     let fallo: string | null = null
     let avanzo = false

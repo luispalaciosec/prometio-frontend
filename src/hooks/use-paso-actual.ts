@@ -33,16 +33,29 @@ function setPantalla(nueva: string | null) {
   queueMicrotask(() => alCambiar.forEach((revisar) => revisar()))
 }
 
-/** Corre `avisar` una vez, cuando la pantalla de ahora deja de ser la que se ve. Volver a montar la app no cuenta. */
+/**
+ * Se llama justo después de navegar. Corre `avisar` una vez: cuando la pantalla de ahora deja de ser la que se ve, o
+ * si se vuelve a ella (Atrás) antes de que se pinte la siguiente. Volver a montar la app no cuenta.
+ */
 export function alDejarPantalla(avisar: () => void) {
   const origen = pantalla
+  const terminar = () => {
+    alCambiar.delete(revisar)
+    window.removeEventListener("popstate", alVolver)
+    avisar()
+  }
   const revisar = () => {
     if (pantalla !== origen) {
-      alCambiar.delete(revisar)
-      avisar()
+      terminar()
+    }
+  }
+  const alVolver = () => {
+    if (direccionAhora() === direccion) {
+      terminar()
     }
   }
   alCambiar.add(revisar)
+  window.addEventListener("popstate", alVolver)
 }
 
 /** Lo llama la página al desmontarse. */

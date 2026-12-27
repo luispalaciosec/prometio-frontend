@@ -434,6 +434,48 @@ describe("Tu marca", () => {
     await waitFor(() => expect(aviso).toHaveBeenCalledWith("Tu marca: Esa tipografía no sirve."))
   })
 
+  it("«Continuar» cuando la dirección ya salió del asistente no hace nada ni trae de vuelta", async () => {
+    conEstado({ uso: "listo", empresa: "listo" })
+    montar("/puesta-en-marcha?paso=marca")
+    await titulo("Tu marca")
+    let responder = () => {}
+    const normal = apiFetch.getMockImplementation()!
+    apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "/puesta-en-marcha/marca") await new Promise<void>((resolve) => (responder = resolve))
+      return normal(path, init)
+    })
+    window.history.pushState(null, "", "/")
+    continuar()
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"))
+    })
+    await waitFor(() => expect(screen.queryByRole("heading", { level: 2, name: "Tu marca" })).toBeNull())
+    await act(async () => responder())
+    expect(url()).toBe("/")
+    expect(enviados("/puesta-en-marcha/marca")).toEqual([])
+  })
+
+  it("si vuelve con Atrás antes de que se pinte la pantalla siguiente, el botón se libera", async () => {
+    conEstado({ uso: "listo", empresa: "listo" })
+    montar("/puesta-en-marcha?paso=marca")
+    await titulo("Tu marca")
+    const cambiar = window.history.pushState.bind(window.history)
+    const empujar = vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
+      cambiar(...args)
+      queueMicrotask(() => {
+        window.history.replaceState(null, "", "/puesta-en-marcha?paso=marca")
+        window.dispatchEvent(new PopStateEvent("popstate"))
+      })
+    })
+    continuar()
+    await waitFor(() => expect(empujar).toHaveBeenCalledTimes(1))
+    empujar.mockRestore()
+    await waitFor(() => expect(screen.getByRole("button", { name: /^(Guardar y continuar|Continuar)$/ })).toBeTruthy())
+    expect(url()).toBe("/puesta-en-marcha?paso=marca")
+    continuar()
+    await titulo("Qué usas")
+  })
+
   it("todo es opcional: sin cambios solo confirma", async () => {
     conEstado({ uso: "listo", empresa: "listo" })
     montar("/puesta-en-marcha?paso=marca")
