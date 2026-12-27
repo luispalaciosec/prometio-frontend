@@ -5,6 +5,7 @@ import { SeccionesMarca } from "@/components/marca/SeccionesMarca"
 import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
 import { CargaPaso } from "@/components/puesta-en-marcha/CargaPaso"
 import { useMarca } from "@/hooks/use-marca"
+import { pantallaActual } from "@/hooks/use-paso-actual"
 
 export function PasoMarca() {
   const marca = useMarca((mensaje) => toast.success(mensaje, { position: "top-center" }))
@@ -30,7 +31,7 @@ export function PasoMarca() {
     }
     const fallo = await marca.guardar()
     // Su sección ya lo muestra, si la persona sigue aquí. Si se fue, el armazón lo avisa.
-    if (fallo?.seccion && montado.current) {
+    if (fallo?.seccion && montado.current && pantallaActual() !== null) {
       document.getElementById(`marca-${fallo.seccion}`)?.focus()
       return false
     }

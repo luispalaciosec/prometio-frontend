@@ -12,7 +12,7 @@ export type FilaServicio = {
   /** Identifica la fila en la pantalla. */
   clave: string
   /** El servicio ya se creó pero falta activarlo: el reintento sigue desde ahí. */
-  servicioId?: string
+  creado?: Servicio
   nombre: string
   /** Solo se edita si la trajo la propuesta. */
   descripcion: string
@@ -139,20 +139,20 @@ async function resolverCategoria(fila: FilaServicio, contexto: ContextoGuardado)
 
 /**
  * Crea el servicio de una fila ya revisada (`problemasDeFila`) y lo activa. Lo que va quedando hecho se anota en
- * `fila.servicioId` y `contexto.categorias`: si algo falla, repetir con los mismos continúa sin duplicar. Las filas
+ * `fila.creado` y `contexto.categorias`: si algo falla, repetir con los mismos continúa sin duplicar. Las filas
  * se guardan de una en una, o dos con la misma categoría nueva intentarían crearla dos veces.
  */
 export async function guardarServicioNuevo(fila: FilaServicio, contexto: ContextoGuardado): Promise<Servicio> {
   const categoriaId = await resolverCategoria(fila, contexto)
   const guardado = await upsertServicio({
-    id: fila.servicioId,
+    id: fila.creado?.id,
     nombre: fila.nombre.trim(),
     descripcion: fila.descripcion.trim() || null,
     categoria_id: categoriaId,
     pilar: (contexto.conPilares && fila.pilar) || null,
     modelo_cobro: fila.modelo_cobro,
     precio_base_cliente: leerMonto(fila.precio).valor,
-    ...unidadParaGuardar(fila, fila.servicioId !== undefined),
+    ...unidadParaGuardar(fila, fila.creado !== undefined),
     tiene_fases: false,
     fases: null,
     estimacion_interna_por_rol: null,
@@ -168,6 +168,6 @@ export async function guardarServicioNuevo(fila: FilaServicio, contexto: Context
     created_by: "",
     estado: "borrador",
   })
-  fila.servicioId = guardado.id
+  fila.creado = guardado
   return activarServicio(guardado.id)
 }

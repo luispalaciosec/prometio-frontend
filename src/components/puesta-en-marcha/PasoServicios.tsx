@@ -12,6 +12,7 @@ import { COBROS } from "@/components/puesta-en-marcha/cobros"
 import { FilaServicio } from "@/components/puesta-en-marcha/FilaServicio"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { pantallaActual } from "@/hooks/use-paso-actual"
 import { usePilares } from "@/hooks/use-pilares"
 import { usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import { sugerirServicios } from "@/lib/api/puesta-en-marcha"
@@ -42,6 +43,7 @@ const ID_TITULO = "tus-servicios"
 const ID_A_MANO = "agregar-a-mano"
 const ID_AGREGAR = "agregar-servicios"
 const ID_CATEGORIAS = "categorias-existentes"
+const idActivar = (servicio: Servicio) => `activar-${servicio.id}`
 
 type Datos = { servicios: Servicio[]; categorias: CategoriaServicio[]; conPilares: boolean }
 
@@ -73,6 +75,11 @@ export function PasoServicios() {
   const [avisoIa, setAvisoIa] = useState<{ texto: string; fallo: boolean } | null>(null)
 
   const montado = useRef(true)
+  /**
+   * Si no, lo que falle se avisa aparte y no se sigue guardando. El estado se actualiza igual: con Atrás la dirección
+   * cambia un instante y vuelve, y la persona puede quedarse.
+   */
+  const sigueAqui = () => montado.current && pantallaActual() !== null
   /** `id` de lo que recibe el foco cuando ya esté pintado. */
   const porEnfocar = useRef<string | null>(null)
   /** Los nombres que hay ahora: la IA tarda, y entre tanto se pudo escribir o guardar. */
@@ -123,10 +130,12 @@ export function PasoServicios() {
 
   const { categorias, conPilares } = datos
   // Uno que se creó pero no se activó sigue abajo, en su fila: aquí saldría dos veces.
-  const enFilas = new Set(filas.map((f) => f.servicioId))
+  const enFilas = new Set(filas.map((f) => f.creado?.id))
   const servicios = datos.servicios.filter((s) => s.estado !== "archivado" && !enFilas.has(s.id))
   const elegibles = conPilares ? pilares.activos : []
   const escritas = filas.filter((f) => !estaVacia(f))
+  // Agregar y activar van por turnos: los dos cambian la misma lista.
+  const ocupado = guardando || activando !== null
 
   function ponerServicio(nuevo: Servicio) {
     setDatos((prev) => {
@@ -141,8 +150,11 @@ export function PasoServicios() {
     })
   }
 
+  const filaNueva = () =>
+    filaVacia(puesta?.respuestas ? propuestaPorUso(puesta.respuestas).modeloCobro : "fee_fijo")
+
   function agregarAMano() {
-    const nueva = filaVacia(puesta?.respuestas ? propuestaPorUso(puesta.respuestas).modeloCobro : "fee_fijo")
+    const nueva = filaNueva()
     porEnfocar.current = `${nueva.clave}-nombre`
     setFilas((prev) => [...prev, nueva])
   }
@@ -172,9 +184,6 @@ export function PasoServicios() {
     setAvisoIa(null)
     try {
       const sugeridos = await sugerirServicios()
-      if (!montado.current) {
-        return
-      }
       // Lo escrito mientras tanto se queda; lo que ya está, escrito o guardado, no se repite.
       const nuevas = sugeridos
         .filter((s) => !nombresAhora.current.includes(claveNombre(s.nombre)))
@@ -188,20 +197,16 @@ export function PasoServicios() {
         fallo: false,
       })
     } catch (error) {
-      if (montado.current) {
-        setAvisoIa({ texto: mensajeDe(error, "La IA no pudo proponer servicios. Agrégalos a mano."), fallo: true })
-        const vacia = filaVacia("fee_fijo")
-        setFilas((prev) => (prev.length > 0 ? prev : [vacia]))
-      }
+      setAvisoIa({ texto: mensajeDe(error, "La IA no pudo proponer servicios. Agrégalos a mano."), fallo: true })
+      const vacia = filaNueva()
+      setFilas((prev) => (prev.length > 0 ? prev : [vacia]))
     } finally {
-      if (montado.current) {
-        setProponiendo(false)
-      }
+      setProponiendo(false)
     }
   }
 
   async function agregar() {
-    if (guardando) {
+    if (ocupado) {
       return
     }
     // Una fila en blanco entre otras escritas se descarta; si no hay más, se pide el nombre.
@@ -234,30 +239,29 @@ export function PasoServicios() {
     for (const original of pendientes) {
       const fila = { ...original }
       try {
-        const guardado = await guardarServicioNuevo(fila, contexto)
-        if (!montado.current) {
-          return
-        }
-        ponerServicio(guardado)
+        ponerServicio(await guardarServicioNuevo(fila, contexto))
         setFilas((prev) => prev.filter((f) => f.clave !== fila.clave))
       } catch (error) {
         const motivo = mensajeDe(error, SIN_RED)
-        if (!montado.current) {
-          toast.error(`${fila.nombre.trim()}: ${motivo}`)
-          return
-        }
         primeraFallida ??= fila.clave
         setFilas((prev) => prev.map((f) => (f.clave === fila.clave ? fila : f)))
         setErrores((prev) => ({ ...prev, [fila.clave]: motivo }))
+        if (fila.creado) {
+          // Creado sin activar: si se quita su fila, tiene que verse arriba como borrador.
+          ponerServicio(fila.creado)
+        }
+        if (!sigueAqui()) {
+          toast.error(`${fila.nombre.trim()}: ${motivo}`)
+        }
+      }
+      if (!sigueAqui()) {
+        break
       }
     }
     setDatos((prev) => prev && { ...prev, categorias: contexto.categorias })
     if (primeraFallida) {
-      // Uno puede haber quedado creado sin activar: si se quita su fila, tiene que verse arriba como borrador.
+      // Si se perdió la respuesta de un alta, el servicio existe aunque aquí no se sepa.
       const actuales = await listServicios().catch(() => null)
-      if (!montado.current) {
-        return
-      }
       if (actuales) {
         setDatos((prev) => prev && { ...prev, servicios: actuales })
       }
@@ -267,31 +271,32 @@ export function PasoServicios() {
   }
 
   async function activar(servicio: Servicio) {
-    if (activando) {
+    if (ocupado) {
       return
     }
     setActivando(servicio.id)
     setErrores((prev) => ({ ...prev, [servicio.id]: "" }))
     try {
       const activo = await activarServicio(servicio.id)
-      if (montado.current) {
+      // El botón va a desaparecer. Si la persona ya está en otro campo, el foco se queda ahí.
+      const conFoco = document.activeElement
+      if (!conFoco || conFoco === document.body || conFoco.id === idActivar(servicio)) {
         porEnfocar.current = ID_TITULO
-        ponerServicio({ ...servicio, ...activo })
-        setActivando(null)
       }
+      ponerServicio({ ...servicio, ...activo })
     } catch (error) {
       const motivo = mensajeDe(error, SIN_RED)
-      if (montado.current) {
-        setErrores((prev) => ({ ...prev, [servicio.id]: motivo }))
-        setActivando(null)
-      } else {
+      setErrores((prev) => ({ ...prev, [servicio.id]: motivo }))
+      if (!sigueAqui()) {
         toast.error(`${servicio.nombre}: ${motivo}`)
       }
+    } finally {
+      setActivando(null)
     }
   }
 
   async function continuar() {
-    if (guardando || activando) {
+    if (ocupado) {
       throw new Error("Espera a que termine de guardarse.")
     }
     if (escritas.length > 0) {
@@ -330,9 +335,10 @@ export function PasoServicios() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      id={idActivar(servicio)}
                       aria-label={`Activar ${servicio.nombre}`}
-                      aria-disabled={activando !== null}
-                      className={cn(activando !== null && "cursor-default opacity-50")}
+                      aria-disabled={ocupado}
+                      className={cn(ocupado && "cursor-default opacity-50")}
                       onClick={() => void activar(servicio)}
                     >
                       {activando === servicio.id ? "Activando…" : "Activar"}
@@ -404,8 +410,8 @@ export function PasoServicios() {
           <Button
             id={ID_AGREGAR}
             type="button"
-            className={cn("mt-4 w-full sm:w-auto", guardando && "cursor-default opacity-50")}
-            aria-disabled={guardando}
+            className={cn("mt-4 w-full sm:w-auto", ocupado && "cursor-default opacity-50")}
+            aria-disabled={ocupado}
             onClick={() => void agregar()}
           >
             {guardando ? "Agregando…" : filas.length === 1 ? "Agregar este servicio" : "Agregar estos servicios"}

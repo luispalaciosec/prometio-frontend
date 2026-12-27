@@ -14,12 +14,21 @@ export function rutaPaso(paso: ClavePaso, parte = 1): string {
 // avanzar si la persona sigue en la misma pantalla.
 let pantalla: string | null = null
 
-export const pantallaActual = () => pantalla
+/** La dirección del navegador cuando se pintó `pantalla`. */
+let direccion = ""
+const direccionAhora = () => window.location.pathname + window.location.search
+
+/**
+ * La dirección cambia un poco antes de que se pinte la pantalla nueva: en ese hueco la de antes sigue montada, pero
+ * la persona ya se fue de ella, y responde `null`.
+ */
+export const pantallaActual = () => (direccionAhora() === direccion ? pantalla : null)
 
 const alCambiar = new Set<() => void>()
 
 function setPantalla(nueva: string | null) {
   pantalla = nueva
+  direccion = direccionAhora()
   // Un nuevo montaje olvida la pantalla y la vuelve a poner en la misma tanda de efectos: se mira después de ambas.
   queueMicrotask(() => alCambiar.forEach((revisar) => revisar()))
 }

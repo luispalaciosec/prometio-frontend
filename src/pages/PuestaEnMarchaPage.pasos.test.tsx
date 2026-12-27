@@ -406,7 +406,10 @@ describe("Tu marca", () => {
     expect(enviados("/puesta-en-marcha/marca")).toEqual([])
   })
 
-  it("si se va mientras guarda y el servidor rechaza la tipografía, sale como aviso", async () => {
+  it.each([
+    ["ya se ve la otra pantalla", false],
+    ["la dirección cambió pero la pantalla todavía no", true],
+  ])("si se va mientras guarda y el servidor rechaza la tipografía cuando %s, sale como aviso", async (_, enElHueco) => {
     const aviso = vi.spyOn(toast, "error")
     let rechazar!: () => void
     const normal = apiFetch.getMockImplementation()!
@@ -419,8 +422,11 @@ describe("Tu marca", () => {
     fireEvent.click(await screen.findByRole("radio", { name: "Poppins" }))
     continuar()
     await waitFor(() => expect(rechazar).toBeTruthy())
+    window.history.pushState(null, "", "/puesta-en-marcha?paso=modulos")
+    if (enElHueco) {
+      await act(async () => rechazar())
+    }
     act(() => {
-      window.history.pushState(null, "", "/puesta-en-marcha?paso=modulos")
       window.dispatchEvent(new PopStateEvent("popstate"))
     })
     await titulo("Qué usas")

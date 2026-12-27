@@ -33,6 +33,11 @@ let ia: () => Promise<{ servicios: ServicioSugerido[] }>
 /** Nombres cuyo alta falla y cuántas activaciones fallan todavía. */
 let altasQueFallan: Set<string>
 let activacionesQueFallan: number
+/** Relecturas de la lista de servicios que fallan, después de la primera. */
+let fallaRelectura: boolean
+
+/** Lo que tarda cada respuesta: ninguna prueba debe contar con que sea instantánea. */
+const DEMORA_MS = 3
 
 const respuestas = (cobro: RespuestasUso["cobro"]): RespuestasUso => ({
   equipo: "solo", cobro, proveedores: false, clientes: ["empresas"], origen: ["web"],
@@ -107,8 +112,11 @@ beforeEach(() => {
   categorias = []
   altasQueFallan = new Set()
   activacionesQueFallan = 0
+  fallaRelectura = false
   ia = async () => ({ servicios: [sugerido("Mesas"), sugerido("Sillas")] })
+  let lecturas = 0
   apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+    await new Promise((resolve) => setTimeout(resolve, DEMORA_MS))
     const cuerpo = (init?.body ? JSON.parse(String(init.body)) : {}) as Fila
     if (path === "/config/general") return { pais: "EC", moneda: "USD", nombre_impuesto: "IVA", usa_pilares: usaPilares }
     if (path === "/config/pilares") return pilares
@@ -120,7 +128,11 @@ beforeEach(() => {
       return nueva
     }
     if (path === "/servicios") {
-      if (init?.method !== "POST") return [...servicios]
+      if (init?.method !== "POST") {
+        lecturas += 1
+        if (fallaRelectura && lecturas > 1) throw new ApiError(503, "Sin servicio.")
+        return [...servicios]
+      }
       if (altasQueFallan.has(String(cuerpo.nombre))) throw new ApiError(503, `Falló ${String(cuerpo.nombre)}.`)
       const nuevo = { id: `s${servicios.length + 1}`, ...cuerpo, estado: "borrador" }
       servicios.push(nuevo)
@@ -164,6 +176,7 @@ describe("Qué vendes", () => {
     escribir(screen.getByLabelText("Nombre"), "Mesas")
     pulsar("Agregar este servicio")
     expect((await screen.findByRole("alert")).textContent).toContain("No se pudo activar.")
+    await screen.findByRole("button", { name: "Agregar este servicio" })
     // Se está agregando abajo: no sale además como borrador.
     expect(within(tusServicios()).queryByText("Mesas")).toBeNull()
     pulsar("Agregar este servicio")
@@ -179,6 +192,8 @@ describe("Qué vendes", () => {
     escribir(screen.getAllByLabelText(/^Precio/)[0], "300")
     pulsar("Agregar estos servicios")
     expect((await screen.findByRole("alert")).textContent).toContain("Falló Mesas.")
+    // El botón deja de decir «Agregando…» cuando ya se intentaron todas.
+    await screen.findByRole("button", { name: "Agregar este servicio" })
     expect(nombres()).toEqual(["Mesas"])
     expect((screen.getByLabelText(/^Precio/) as HTMLInputElement).value).toBe("300")
     expect(within(tusServicios()).getByText("Sillas")).toBeTruthy()
@@ -193,9 +208,10 @@ describe("Qué vendes", () => {
     expect(await screen.findByText(/Puede tardar un minuto/)).toBeTruthy()
     pulsar("Agregar a mano")
     escribir(screen.getByLabelText("Nombre"), "mésas")
+    await waitFor(() => expect(responder).toBeTruthy())
     await act(async () => responder({ servicios: [sugerido("Mesas"), sugerido("Sillas")] }))
     // «Mesas» ya se escribió a mano: no se repite.
-    expect(nombres()).toEqual(["mésas", "Sillas"])
+    await waitFor(() => expect(nombres()).toEqual(["mésas", "Sillas"]))
     expect(screen.queryByText(/Puede tardar un minuto/)).toBeNull()
   })
 
@@ -208,8 +224,9 @@ describe("Qué vendes", () => {
     escribir(screen.getByLabelText("Nombre"), "Mesas")
     pulsar("Agregar este servicio")
     expect(await within(tusServicios()).findByText("Mesas")).toBeTruthy()
+    await waitFor(() => expect(responder).toBeTruthy())
     await act(async () => responder({ servicios: [sugerido("Mesas"), sugerido("Sillas")] }))
-    expect(nombres()).toEqual(["Sillas"])
+    await waitFor(() => expect(nombres()).toEqual(["Sillas"]))
     expect(enviados("POST", "/servicios")).toHaveLength(1)
   })
 
@@ -222,6 +239,34 @@ describe("Qué vendes", () => {
     pulsar("Proponer con IA")
     expect((await screen.findByRole("alert")).textContent).toBe(mensaje)
     expect(nombres()).toEqual([""])
+  })
+
+  it("la fila en blanco tras un fallo de la IA también empieza con la forma de cobro que se eligió", async () => {
+    puesta = { ...puesta, respuestas: respuestas(["mes"]) }
+    ia = () => Promise.reject(new ApiError(502, "La IA no pudo proponer servicios."))
+    await montar()
+    pulsar("Proponer con IA")
+    expect((await screen.findByRole("combobox", { name: "Cómo lo cobras" })).textContent).toBe("Servicio recurrente")
+  })
+
+  it("si se creó pero fallan la activación y la relectura, al quitar la fila queda como borrador", async () => {
+    activacionesQueFallan = 1
+    fallaRelectura = true
+    await montar()
+    pulsar("Agregar a mano")
+    escribir(screen.getByLabelText("Nombre"), "Mesas")
+    pulsar("Agregar este servicio")
+    await screen.findByRole("alert")
+    await screen.findByRole("button", { name: "Agregar este servicio" })
+    pulsar("Quitar Mesas")
+    expect(within(tusServicios()).getByText("Mesas")).toBeTruthy()
+    expect(boton("Activar Mesas")).toBeTruthy()
+    // Y no se puede crear otro igual.
+    pulsar("Agregar a mano")
+    escribir(screen.getByLabelText("Nombre"), "mesas")
+    pulsar("Agregar este servicio")
+    expect(await screen.findByText("Ya tienes un servicio con ese nombre.")).toBeTruthy()
+    expect(enviados("POST", "/servicios")).toHaveLength(1)
   })
 
   it("«por unidad» sin precio lo explica, enfoca el campo y no guarda", async () => {
@@ -268,7 +313,7 @@ describe("Qué vendes", () => {
     await waitFor(() => expect(servicios[0]).toMatchObject({ estado: "activo" }))
   })
 
-  it("salir con propuestas sin guardar pide confirmación; una fila vacía no", async () => {
+  it("salir con solo una fila vacía no pide confirmación", async () => {
     await montar()
     pulsar("Agregar a mano")
     pulsar("Lo hago después")
@@ -323,24 +368,128 @@ describe("Qué vendes", () => {
     expect(enviados("PATCH", "/servicios/b")).toEqual([{ estado: "activo" }])
   })
 
-  it("si se va mientras guarda, lo que falle sale como aviso y no sigue con los demás", async () => {
-    const aviso = vi.spyOn(toast, "error")
-    let fallar!: () => void
-    const normal = apiFetch.getMockImplementation()!
-    apiFetch.mockImplementation((path: string, init?: RequestInit) =>
-      path === "/servicios" && init?.method === "POST"
-        ? new Promise((_, reject) => (fallar = () => reject(new ApiError(503, "Sin servicio."))))
-        : normal(path, init),
-    )
-    await montar()
-    await proponer()
-    pulsar("Agregar estos servicios")
-    await waitFor(() => expect(enviados("POST", "/servicios")).toHaveLength(1))
-    pulsar("Lo hago después")
-    fireEvent.click(await screen.findByRole("button", { name: "Salir sin guardar" }))
-    await waitFor(() => expect(url()).not.toContain("paso=servicios"))
-    await act(async () => fallar())
-    await waitFor(() => expect(aviso).toHaveBeenCalledWith("Mesas: Sin servicio."))
-    expect(enviados("POST", "/servicios")).toHaveLength(1)
+  describe("con un borrador", () => {
+    /** Termina la activación que está en vuelo. */
+    let terminar: (() => void) | undefined
+
+    beforeEach(() => {
+      terminar = undefined
+      servicios = [
+        { id: "b", nombre: "Bancas", estado: "borrador", modelo_cobro: "por_hora", categoria_nombre: null, precio_base_cliente: null },
+      ]
+      const normal = apiFetch.getMockImplementation()!
+      apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (path === "/servicios/b") await new Promise<void>((resolve) => (terminar = resolve))
+        return normal(path, init)
+      })
+    })
+
+    const esperarActivo = () => waitFor(() => expect(within(tusServicios()).getByText("Activo")).toBeTruthy())
+
+    it("al activarlo el foco pasa al título, porque el botón desaparece", async () => {
+      await montar()
+      boton("Activar Bancas").focus()
+      pulsar("Activar Bancas")
+      await waitFor(() => expect(terminar).toBeTruthy())
+      terminar!()
+      await esperarActivo()
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Tus servicios" }))
+    })
+
+    it("si ya se está escribiendo en otro campo, al activarse no le quita el foco", async () => {
+      await montar()
+      boton("Activar Bancas").focus()
+      pulsar("Activar Bancas")
+      pulsar("Agregar a mano")
+      const nombre = screen.getByLabelText("Nombre")
+      expect(document.activeElement).toBe(nombre)
+      await waitFor(() => expect(terminar).toBeTruthy())
+      terminar!()
+      await esperarActivo()
+      expect(document.activeElement).toBe(nombre)
+    })
+
+    it("mientras se activa no se agrega, y mientras se agrega no se activa", async () => {
+      await montar()
+      pulsar("Agregar a mano")
+      escribir(screen.getByLabelText("Nombre"), "Mesas")
+      pulsar("Activar Bancas")
+      expect(boton("Agregar este servicio").getAttribute("aria-disabled")).toBe("true")
+      pulsar("Agregar este servicio")
+      await waitFor(() => expect(terminar).toBeTruthy())
+      expect(enviados("POST", "/servicios")).toEqual([])
+      terminar!()
+      await esperarActivo()
+
+      servicios.push({ ...servicios[0], id: "z", nombre: "Zócalos", estado: "borrador" })
+      altasQueFallan.add("Mesas")
+      pulsar("Agregar este servicio")
+      const zocalos = await screen.findByRole("button", { name: "Activar Zócalos" })
+      await screen.findByRole("button", { name: "Agregar este servicio" })
+      pulsar("Agregar este servicio")
+      expect(zocalos.getAttribute("aria-disabled")).toBe("true")
+      fireEvent.click(zocalos)
+      await screen.findByRole("button", { name: "Agregar este servicio" })
+      expect(enviados("PATCH", "/servicios/z")).toEqual([])
+    })
+  })
+
+  describe("si se va mientras guarda", () => {
+    let fallar: (() => void) | undefined
+
+    beforeEach(() => {
+      fallar = undefined
+      const normal = apiFetch.getMockImplementation()!
+      apiFetch.mockImplementation((path: string, init?: RequestInit) =>
+        path === "/servicios" && init?.method === "POST"
+          ? new Promise((_, reject) => (fallar = () => reject(new ApiError(503, "Sin servicio."))))
+          : normal(path, init),
+      )
+    })
+
+    async function irseGuardando() {
+      await montar()
+      await proponer()
+      pulsar("Agregar estos servicios")
+      await waitFor(() => expect(fallar).toBeTruthy())
+      pulsar("Lo hago después")
+      fireEvent.click(await screen.findByRole("button", { name: "Salir sin guardar" }))
+    }
+
+    it("lo que falle después sale como aviso y no sigue con los demás", async () => {
+      const aviso = vi.spyOn(toast, "error")
+      await irseGuardando()
+      await waitFor(() => expect(screen.queryByRole("heading", { level: 2, name: "Qué vendes" })).toBeNull())
+      fallar!()
+      await waitFor(() => expect(aviso).toHaveBeenCalledWith("Mesas: Sin servicio."))
+      expect(enviados("POST", "/servicios")).toHaveLength(1)
+    })
+
+    it("si la dirección cambia y vuelve (Atrás y «Seguir editando»), la fila queda con su error y se puede reintentar", async () => {
+      await montar()
+      pulsar("Agregar a mano")
+      escribir(screen.getByLabelText("Nombre"), "Mesas")
+      pulsar("Agregar este servicio")
+      await waitFor(() => expect(fallar).toBeTruthy())
+      const aqui = url()
+      window.history.replaceState(window.history.state, "", "/")
+      await act(async () => fallar!())
+      window.history.replaceState(window.history.state, "", aqui)
+      expect(await screen.findByRole("button", { name: "Agregar este servicio" })).toBeTruthy()
+      expect(screen.getByRole("alert").textContent).toBe("Sin servicio.")
+    })
+
+    it("también si falla cuando la dirección ya cambió pero la pantalla todavía no", async () => {
+      const aviso = vi.spyOn(toast, "error")
+      const cambiar = window.history.pushState.bind(window.history)
+      vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
+        cambiar(...args)
+        fallar!()
+      })
+      await irseGuardando()
+      await waitFor(() => expect(url()).not.toContain("paso=servicios"))
+      await waitFor(() => expect(aviso).toHaveBeenCalledWith("Mesas: Sin servicio."))
+      expect(enviados("POST", "/servicios")).toHaveLength(1)
+    })
   })
 })

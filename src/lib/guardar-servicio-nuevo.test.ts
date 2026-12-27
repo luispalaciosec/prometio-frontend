@@ -95,7 +95,7 @@ describe("guardarServicioNuevo", () => {
     const contexto = { categorias: [] as CategoriaServicio[], conPilares: false }
     const f = fila({ categoria: "Cocinas" })
     await expect(guardarServicioNuevo(f, contexto)).rejects.toThrow("No se pudo activar.")
-    expect(f.servicioId).toBe("s1")
+    expect(f.creado).toMatchObject({ id: "s1", estado: "borrador" })
     await guardarServicioNuevo({ ...f, precio: "200" }, contexto)
     expect(cuerpos("POST", "/servicios")).toHaveLength(1)
     expect(cuerpos("POST", "/config/categorias-servicio")).toHaveLength(1)
