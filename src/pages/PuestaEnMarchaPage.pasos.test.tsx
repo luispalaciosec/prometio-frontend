@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { BrowserRouter } from "react-router-dom"
+import { toast } from "sonner"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppRoutes } from "@/App"
@@ -403,6 +404,28 @@ describe("Tu marca", () => {
     expect((await screen.findAllByRole("alert")).map((a) => a.textContent)).toEqual([mensaje])
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: seccion }))
     expect(enviados("/puesta-en-marcha/marca")).toEqual([])
+  })
+
+  it("si se va mientras guarda y el servidor rechaza la tipografía, sale como aviso", async () => {
+    const aviso = vi.spyOn(toast, "error")
+    let rechazar!: () => void
+    const normal = apiFetch.getMockImplementation()!
+    apiFetch.mockImplementation((path: string, init?: RequestInit) =>
+      path === "/organizacion" && init?.method === "PATCH"
+        ? new Promise((_, reject) => (rechazar = () => reject(new ApiError(422, "Esa tipografía no sirve."))))
+        : normal(path, init),
+    )
+    montar("/puesta-en-marcha?paso=marca")
+    fireEvent.click(await screen.findByRole("radio", { name: "Poppins" }))
+    continuar()
+    await waitFor(() => expect(rechazar).toBeTruthy())
+    act(() => {
+      window.history.pushState(null, "", "/puesta-en-marcha?paso=modulos")
+      window.dispatchEvent(new PopStateEvent("popstate"))
+    })
+    await titulo("Qué usas")
+    await act(async () => rechazar())
+    await waitFor(() => expect(aviso).toHaveBeenCalledWith("Tu marca: Esa tipografía no sirve."))
   })
 
   it("todo es opcional: sin cambios solo confirma", async () => {

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { toast } from "sonner"
 
 import { SeccionesMarca } from "@/components/marca/SeccionesMarca"
@@ -7,6 +8,14 @@ import { useMarca } from "@/hooks/use-marca"
 
 export function PasoMarca() {
   const marca = useMarca((mensaje) => toast.success(mensaje, { position: "top-center" }))
+  const montado = useRef(true)
+
+  useEffect(() => {
+    montado.current = true
+    return () => {
+      montado.current = false
+    }
+  }, [])
 
   if (!marca.org) {
     return <CargaPaso fallo={marca.falloCarga} alReintentar={marca.reintentarCarga} />
@@ -20,7 +29,8 @@ export function PasoMarca() {
       return false
     }
     const fallo = await marca.guardar()
-    if (fallo?.seccion) {
+    // Su sección ya lo muestra, si la persona sigue aquí. Si se fue, el armazón lo avisa.
+    if (fallo?.seccion && montado.current) {
       document.getElementById(`marca-${fallo.seccion}`)?.focus()
       return false
     }

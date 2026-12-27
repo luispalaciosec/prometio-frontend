@@ -3,6 +3,7 @@ import type { ComponentType } from "react"
 import { PasoEmpresa } from "@/components/puesta-en-marcha/PasoEmpresa"
 import { PasoMarca } from "@/components/puesta-en-marcha/PasoMarca"
 import { PasoModulos } from "@/components/puesta-en-marcha/PasoModulos"
+import { PasoServicios } from "@/components/puesta-en-marcha/PasoServicios"
 import { PasoSinConstruir } from "@/components/puesta-en-marcha/PasoSinConstruir"
 import { PasoUso } from "@/components/puesta-en-marcha/PasoUso"
 import type { ClavePaso } from "@/types/puesta-en-marcha"
@@ -19,7 +20,7 @@ export const REGISTRO_PASOS: Record<ClavePaso, DefinicionPaso> = {
   empresa: { titulo: "Tu empresa", Componente: PasoEmpresa },
   marca: { titulo: "Tu marca", Componente: PasoMarca },
   modulos: { titulo: "Qué usas", Componente: PasoModulos },
-  servicios: { titulo: "Qué vendes", Componente: PasoSinConstruir },
+  servicios: { titulo: "Qué vendes", Componente: PasoServicios },
   precios: { titulo: "Tus precios", Componente: PasoSinConstruir },
   equipo: { titulo: "Tu equipo", Componente: PasoSinConstruir },
   leads: { titulo: "Tus clientes nuevos", Componente: PasoSinConstruir },
