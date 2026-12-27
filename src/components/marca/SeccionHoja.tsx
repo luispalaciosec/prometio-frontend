@@ -3,6 +3,7 @@ import { useRef, useState } from "react"
 import { MensajeError } from "@/components/marca/MensajeError"
 import { MiniaturaHoja } from "@/components/marca/MiniaturaHoja"
 import { OpcionMarca } from "@/components/marca/OpcionMarca"
+import type { Nivel } from "@/components/marca/nivel"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -31,6 +32,7 @@ const OPCIONES: { value: ModoHoja; titulo: string; detalle: string }[] = [
 export type ValoresHoja = { modoHoja: ModoHoja; margenSuperior: string; margenInferior: string }
 
 export function SeccionHoja({
+  nivel: Titulo = "h2",
   valores,
   guardada,
   imagen,
@@ -43,6 +45,7 @@ export function SeccionHoja({
   onSubir,
   onQuitar,
 }: {
+  nivel?: Nivel
   valores: ValoresHoja
   /** La hoja que ya está en el servidor, o null si no hay. `enUso`: los documentos ya salen con ella. */
   guardada: { tamano: "a4" | "carta"; enUso: boolean } | null
@@ -76,9 +79,9 @@ export function SeccionHoja({
   return (
     <section aria-labelledby="marca-hoja" className="space-y-4">
       <div className="space-y-1">
-        <h2 id="marca-hoja" ref={titulo} tabIndex={-1} className="text-section outline-none">
+        <Titulo id="marca-hoja" ref={titulo} tabIndex={-1} className="scroll-mt-4 text-section outline-none">
           Hoja membretada
-        </h2>
+        </Titulo>
         <p className="max-w-[75ch] text-pretty text-kicker">
           El papel con tu marca en el que salen tus cotizaciones y las páginas interiores de tus documentos de alcance.
         </p>

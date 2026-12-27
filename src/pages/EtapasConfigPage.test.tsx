@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/lib/api-client"
 import {
-  aplicarMetodoRecomendado,
+  aplicarMetodo,
   crearEtapaPipeline,
   getConfiguracionGeneral,
   listEtapasPipeline,
@@ -20,7 +20,7 @@ import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 
 vi.mock("@/lib/config-api", () => ({
-  aplicarMetodoRecomendado: vi.fn(),
+  aplicarMetodo: vi.fn(),
   crearEtapaPipeline: vi.fn(),
   getConfiguracionGeneral: vi.fn(),
   listEtapasPipeline: vi.fn(),
@@ -418,19 +418,19 @@ describe("Tu proceso de venta", () => {
 
     it("sin oportunidades en ninguna etapa, cierres incluidos, confirma antes de reemplazar", async () => {
       vi.mocked(usoEtapaPipeline).mockResolvedValue({ oportunidades: 0, usada: false })
-      vi.mocked(aplicarMetodoRecomendado).mockResolvedValue([C, A, GANADO, PERDIDO])
+      vi.mocked(aplicarMetodo).mockResolvedValue([C, A, GANADO, PERDIDO])
       await montar()
       await pulsar("Usar el método recomendado")
       expect(vi.mocked(usoEtapaPipeline).mock.calls.map(([id]) => id)).toEqual(LISTA.map((e) => e.id))
-      expect(aplicarMetodoRecomendado).not.toHaveBeenCalled()
+      expect(aplicarMetodo).not.toHaveBeenCalled()
       await pulsar("Reemplazar mis etapas")
-      expect(aplicarMetodoRecomendado).toHaveBeenCalledTimes(1)
+      expect(aplicarMetodo).toHaveBeenCalledTimes(1)
       expect(nombresEnOrden()).toEqual(["Propuesta", "Potencial"])
     })
 
     it("si ya hay oportunidades el servidor manda: muestra su mensaje y se oculta", async () => {
       vi.mocked(usoEtapaPipeline).mockResolvedValue({ oportunidades: 0, usada: false })
-      vi.mocked(aplicarMetodoRecomendado).mockRejectedValue(new ApiError(409, "Ya tienes oportunidades."))
+      vi.mocked(aplicarMetodo).mockRejectedValue(new ApiError(409, "Ya tienes oportunidades."))
       await montar()
       await pulsar("Usar el método recomendado")
       await pulsar("Reemplazar mis etapas")

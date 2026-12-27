@@ -2,13 +2,17 @@
  * Logo de la organización. Sobre oscuro usa logo_url_oscuro (o el claro si no hay).
  * Si no hay ninguno, el mark fijo de prometIO.
  */
+import { cn } from "@/lib/utils"
 import { useOrgStore } from "@/store/org-store"
 
 export function PrometioLogo({
   onDark = false,
+  unaLinea = false,
   className,
 }: {
   onDark?: boolean
+  /** Recorta con puntos suspensivos un nombre que no quepa. */
+  unaLinea?: boolean
   className?: string
 }) {
   const org = useOrgStore((state) => state.organizacion)
@@ -43,11 +47,12 @@ export function PrometioLogo({
         </svg>
       )}
       <span
-        className={
-          onDark
-            ? "font-heading text-base font-semibold tracking-tight text-white"
-            : "font-heading text-base font-semibold tracking-tight text-foreground"
-        }
+        title={unaLinea ? wordmark : undefined}
+        className={cn(
+          "font-heading text-base font-semibold tracking-tight",
+          onDark ? "text-white" : "text-foreground",
+          unaLinea && "min-w-0 truncate",
+        )}
       >
         {wordmark === "prometIO" ? (
           <>

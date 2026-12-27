@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { ListOrdered } from "lucide-react"
+import { Link, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { AvisoSalida } from "@/components/aviso-salida"
@@ -23,11 +24,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { rutaPaso, VOLVER_A_PUESTA_EN_MARCHA } from "@/hooks/use-paso-actual"
 import { ApiError } from "@/lib/api-client"
 import { listPerfilesAdmin } from "@/lib/api/perfil-admin"
 import { guardarReglaEtapa, listCamposOportunidad, listReglasEtapa } from "@/lib/api/requisitos"
 import {
-  aplicarMetodoRecomendado,
+  aplicarMetodo,
   crearEtapaPipeline,
   getConfiguracionGeneral,
   listEtapasPipeline,
@@ -35,7 +37,6 @@ import {
   quitarEtapaPipeline,
   updateEtapaPipeline,
   updateParametrosGenerales,
-  usoEtapaPipeline,
   type EtapaPipelineAlta,
   type EtapaPipelineCambios,
 } from "@/lib/config-api"
@@ -72,6 +73,7 @@ import {
   type ErroresEtapa,
 } from "@/lib/etapa-borrador"
 import { esCierre } from "@/lib/etapa-tono"
+import { sinOportunidades } from "@/lib/etapas-uso"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { PerfilListado } from "@/types/perfil"
@@ -112,17 +114,9 @@ function soloReglas(borrador: BorradorReglas, reglas: ReglaEtapa[], etapas: Etap
   )
 }
 
-/** Las desactivadas también cuentan y toda oportunidad está en una etapa activa: si en todas hay 0, no hay ninguna. */
-async function sinOportunidades(etapas: EtapaPipeline[], vigente: () => boolean): Promise<boolean> {
-  for (const etapa of etapas) {
-    if (!vigente() || (await usoEtapaPipeline(etapa.id)).oportunidades > 0) {
-      return false
-    }
-  }
-  return true
-}
-
 export function EtapasConfigPage() {
+  // Solo se compara: lo que venga en la dirección nunca es el destino.
+  const desdePuestaEnMarcha = useSearchParams()[0].get("volver") === VOLVER_A_PUESTA_EN_MARCHA
   const [etapas, setEtapasEstado] = useState<EtapaPipeline[] | null>(null)
   const [borradores, setBorradoresEstado] = useState<Borradores>({})
   // Lo último, para lo que sigue después de esperar al servidor: mientras tanto se pudo seguir escribiendo.
@@ -468,7 +462,7 @@ export function EtapasConfigPage() {
     }
     setOcupado("lista")
     try {
-      const filas = await aplicarMetodoRecomendado()
+      const filas = await aplicarMetodo("recomendado")
       descartar(abiertas)
       recibir(filas)
       if (automatismos) {
@@ -673,6 +667,13 @@ export function EtapasConfigPage() {
           propias || !etapas
             ? "Las etapas por las que pasa cada venta, en orden. Abre una para cambiarla."
             : "La probabilidad de cierre y los avisos de cada etapa. Abre una para cambiarla."
+        }
+        action={
+          desdePuestaEnMarcha ? (
+            <Button asChild variant="outline">
+              <Link to={rutaPaso("proceso", 2)}>Volver a la puesta en marcha</Link>
+            </Button>
+          ) : undefined
         }
       />
       {falloCarga ? (

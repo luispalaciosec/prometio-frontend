@@ -4,13 +4,15 @@ import { ChevronRight, Settings } from "lucide-react"
 
 import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { useModulos } from "@/hooks/use-modulos"
+import { usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import { gruposConfigNav } from "@/lib/config-nav"
 import { sidebarNavClass } from "@/components/sidebar-nav"
 import { cn } from "@/lib/utils"
 
 export function ConfigSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation()
-  const grupos = gruposConfigNav(useUsaPilares(), useModulos())
+  const { datos: puestaEnMarcha } = usePuestaEnMarcha()
+  const grupos = gruposConfigNav(useUsaPilares(), useModulos(), puestaEnMarcha?.activo)
   const inConfig = location.pathname.startsWith("/configuracion") || location.pathname.startsWith("/usuarios")
   const [open, setOpen] = useState(inConfig)
 

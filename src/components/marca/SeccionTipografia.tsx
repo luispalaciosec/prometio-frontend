@@ -3,6 +3,7 @@ import { useEffect } from "react"
 import { EnlaceApariencia } from "@/components/marca/EnlaceApariencia"
 import { MensajeError } from "@/components/marca/MensajeError"
 import { OpcionMarca } from "@/components/marca/OpcionMarca"
+import type { Nivel } from "@/components/marca/nivel"
 import { RadioGroup } from "@/components/ui/radio-group"
 import { fontFamilyFormulario } from "@/lib/formulario-apariencia"
 import type { TipografiaDocumentos } from "@/types/organizacion"
@@ -16,10 +17,12 @@ const OPCIONES: { value: TipografiaDocumentos; titulo: string; detalle: string }
 ]
 
 export function SeccionTipografia({
+  nivel: Titulo = "h2",
   valor,
   error,
   onChange,
 }: {
+  nivel?: Nivel
   valor: TipografiaDocumentos
   error?: string | null
   onChange: (value: TipografiaDocumentos) => void
@@ -30,11 +33,11 @@ export function SeccionTipografia({
   }, [])
 
   return (
-    <section aria-labelledby="marca-tipografia" className="space-y-4">
+    <section aria-labelledby="marca-tipografia" className="@container space-y-4">
       <div className="space-y-1">
-        <h2 id="marca-tipografia" className="text-section">
+        <Titulo id="marca-tipografia" tabIndex={-1} className="scroll-mt-4 text-section outline-none">
           Tipografía de los documentos
-        </h2>
+        </Titulo>
         <p className="max-w-[75ch] text-pretty text-kicker">
           La letra de tus cotizaciones y documentos de alcance. La del formulario de tu sitio web se elige aparte, en{" "}
           <EnlaceApariencia />.
@@ -44,7 +47,7 @@ export function SeccionTipografia({
         aria-labelledby="marca-tipografia"
         value={valor}
         onValueChange={(value) => onChange(value as TipografiaDocumentos)}
-        className="gap-3 sm:grid-cols-2 xl:grid-cols-5 sm:max-xl:[&>:first-child]:col-span-2"
+        className="gap-3 sm:grid-cols-2 sm:[&>:first-child]:col-span-2 @4xl:grid-cols-5 @4xl:[&>:first-child]:col-span-1"
       >
         {OPCIONES.map(({ value, titulo, detalle }) => (
           <OpcionMarca key={value} id={`marca-tipografia-${value}`} value={value} titulo={titulo} detalle={detalle}>

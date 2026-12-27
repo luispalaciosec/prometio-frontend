@@ -64,6 +64,7 @@ import { AsignacionLeadsPage } from "@/pages/AsignacionLeadsPage"
 import { MetaComercialPage } from "@/pages/MetaComercialPage"
 import { PipelinePage } from "@/pages/PipelinePage"
 import { ProveedoresPage } from "@/pages/ProveedoresPage"
+import { PuestaEnMarchaPage } from "@/pages/PuestaEnMarchaPage"
 import { OportunidadPage } from "@/pages/OportunidadPage"
 import { SaludPage } from "@/pages/SaludPage"
 import { SeoPage } from "@/pages/SeoPage"
@@ -367,6 +368,14 @@ export function AppRoutes() {
           element={
             <AdminRoute>
               <UsuariosPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/puesta-en-marcha"
+          element={
+            <AdminRoute>
+              <PuestaEnMarchaPage />
             </AdminRoute>
           }
         />

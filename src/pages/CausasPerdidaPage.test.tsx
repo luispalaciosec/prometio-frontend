@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/lib/api-client"
-import { getConfiguracionGeneral, listCausasPerdida, upsertCausaPerdida } from "@/lib/config-api"
+import { deleteCausaPerdida, getConfiguracionGeneral, listCausasPerdida, upsertCausaPerdida } from "@/lib/config-api"
 import { CausasPerdidaPage } from "@/pages/CausasPerdidaPage"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 
@@ -116,5 +116,29 @@ describe("Causas de pérdida: intentos mínimos", () => {
     render(<CausasPerdidaPage />)
     expect(await screen.findByText("No es el perfil")).toBeTruthy()
     expect(screen.getByText("Se piden")).toBeTruthy()
+  })
+
+  it.each([
+    [new ApiError(409, "Esta causa ya se usó en una venta."), "Esta causa ya se usó en una venta."],
+    [new TypeError("Failed to fetch"), "No se pudo eliminar la causa. Revisa tu conexión e intenta de nuevo."],
+  ])("si no se puede eliminar, dice por qué y la causa sigue en la lista", async (error, mensaje) => {
+    vi.mocked(listCausasPerdida).mockResolvedValue([fila()])
+    vi.mocked(deleteCausaPerdida).mockRejectedValue(error)
+    render(<CausasPerdidaPage />)
+    await screen.findByText("No es el perfil")
+    await pulsar("Eliminar")
+    expect(toast.error).toHaveBeenCalledWith(mensaje)
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(screen.getByText("No es el perfil")).toBeTruthy()
+  })
+
+  it("al eliminar lo confirma y vuelve a leer la lista", async () => {
+    vi.mocked(listCausasPerdida).mockResolvedValueOnce([fila()]).mockResolvedValue([])
+    vi.mocked(deleteCausaPerdida).mockResolvedValue(undefined as never)
+    render(<CausasPerdidaPage />)
+    await screen.findByText("No es el perfil")
+    await pulsar("Eliminar")
+    expect(toast.success).toHaveBeenCalledWith("Causa eliminada.")
+    expect(await screen.findByText("Sin causas")).toBeTruthy()
   })
 })

@@ -89,6 +89,11 @@ export function simboloMoneda(reg: Regional = leerRegional()): string {
   return monedaDe(reg.moneda).simbolo
 }
 
+/** Con cuántos decimales se muestra un monto en la moneda de la empresa. */
+export function decimalesMoneda(reg: Regional = leerRegional()): number {
+  return monedaDe(reg.moneda).decimales
+}
+
 // ---------------------------------------------------------------- números y montos
 
 /** Un monto que llega como texto numérico («1234.56») se lee como número, como siempre; otro texto da NaN. */

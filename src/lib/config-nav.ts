@@ -6,6 +6,7 @@ import {
   Code2,
   FileText,
   Globe,
+  ListChecks,
   ListOrdered,
   Package,
   Palette,
@@ -32,6 +33,8 @@ export type ConfigNavItem = {
   bodySinPilares?: string
   /** Solo aparece si este módulo está encendido. */
   modulo?: ClaveModulo
+  /** Solo aparece en las empresas que usan la puesta en marcha. */
+  soloConPuestaEnMarcha?: boolean
   /** Texto cuando Proveedores está apagado. */
   bodySinProveedores?: string
   /** Texto cuando LinkedIn está apagado. */
@@ -161,6 +164,13 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
     title: "Organización",
     items: [
       {
+        to: "/puesta-en-marcha",
+        label: "Puesta en marcha",
+        body: "Los pasos para dejar prometIO listo para tu empresa.",
+        icon: ListChecks,
+        soloConPuestaEnMarcha: true,
+      },
+      {
         to: "/configuracion/modulos",
         label: "Módulos",
         body: "Enciende solo lo que tu empresa usa; lo apagado desaparece del menú.",
@@ -183,11 +193,17 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
 export function gruposConfigNav(
   usaPilares: boolean,
   modulos: Readonly<EstadoModulos> = TODOS_ENCENDIDOS,
+  conPuestaEnMarcha = false,
 ): ConfigNavGroup[] {
   return CONFIG_NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items
-      .filter((item) => (usaPilares || !item.soloConPilares) && (!item.modulo || modulos[item.modulo]))
+      .filter(
+        (item) =>
+          (usaPilares || !item.soloConPilares) &&
+          (conPuestaEnMarcha || !item.soloConPuestaEnMarcha) &&
+          (!item.modulo || modulos[item.modulo]),
+      )
       .map((item) => {
         let body = item.body
         if (!usaPilares && item.bodySinPilares) {

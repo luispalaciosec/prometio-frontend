@@ -72,6 +72,14 @@ export const PERMITIDOS: Record<string, Permitido> = {
       'EC: "Quito, Guayaquil"',
     ],
   },
+  "src/components/puesta-en-marcha/PasoMeta.tsx": {
+    motivo: "Los mismos montos de fábrica del puntaje, solo en dólares, que en Parámetros generales.",
+    lineas: ['{regional.moneda === "USD"'],
+  },
+  "src/components/puesta-en-marcha/PasoPrecios.tsx": {
+    motivo: "Avisa a una empresa de otro país que el impuesto con que nace es el de Ecuador.",
+    lineas: ["viene puesto de fábrica y es el de Ecuador"],
+  },
   "src/pages/ParametrosGeneralesPage.tsx": {
     motivo: "El puntaje de leads tiene montos de fábrica solo en dólares (regla del backend): la ayuda depende de eso.",
     lineas: ['{moneda === "USD"'],
@@ -108,7 +116,7 @@ export const PERMITIDOS: Record<string, Permitido> = {
     motivo: "El aviso de que Contífico solo funciona con Ecuador.",
     lineas: ["Solo para Ecuador."],
   },
-  "src/pages/PaisMonedaPage.tsx": {
+  "src/components/pais-moneda/FormularioPaisMoneda.tsx": {
     motivo: "El aviso de que Contífico solo funciona con Ecuador.",
     lineas: ["Contífico solo funciona con Ecuador."],
   },

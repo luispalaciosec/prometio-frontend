@@ -16,6 +16,7 @@ import {
   Inbox,
   LayoutDashboard,
   LayoutList,
+  ListChecks,
   FileText,
   Receipt,
   Repeat,
@@ -35,6 +36,8 @@ import { SidebarSection } from "@/components/sidebar-section"
 import { sidebarNavClass } from "@/components/sidebar-nav"
 import { Button } from "@/components/ui/button"
 import { useModulos } from "@/hooks/use-modulos"
+import { RUTA_PUESTA_EN_MARCHA } from "@/hooks/use-paso-actual"
+import { faltaPuestaEnMarcha, usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import type { ClaveModulo } from "@/lib/modulos"
 import { puedeVerModuloMarketing, puedeVerModuloVentas } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
@@ -89,6 +92,7 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
   const signOut = useAuthStore((state) => state.signOut)
   const location = useLocation()
   const modulos = useModulos()
+  const { datos: puestaEnMarcha } = usePuestaEnMarcha()
   const isAdmin = perfil?.equipo === "administrativo"
   const isVentas = perfil ? puedeVerModuloVentas(perfil) : false
   const isMarketing = perfil ? puedeVerModuloMarketing(perfil) : false
@@ -131,6 +135,16 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
               <House className="size-[18px] shrink-0 opacity-80" aria-hidden />
               Bienvenida
             </NavLink>
+            {faltaPuestaEnMarcha(puestaEnMarcha) ? (
+              <NavLink
+                to={RUTA_PUESTA_EN_MARCHA}
+                onClick={onNavigate}
+                className={({ isActive }) => sidebarNavClass(isActive)}
+              >
+                <ListChecks className="size-[18px] shrink-0 opacity-80" aria-hidden />
+                Puesta en marcha
+              </NavLink>
+            ) : null}
             <SidebarSection title="CRM" active={crmActivo}>
               {crmVisible.map((item) => (
                 <NavLink

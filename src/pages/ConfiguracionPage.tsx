@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button"
 import { getConfiguracionGeneral } from "@/lib/config-api"
 import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { useModulos } from "@/hooks/use-modulos"
+import { usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import { gruposConfigNav } from "@/lib/config-nav"
 
 const RESEND_FALLBACK = "https://resend.com/overview"
 
 export function ConfiguracionPage() {
-  const grupos = gruposConfigNav(useUsaPilares(), useModulos())
+  const { datos: puestaEnMarcha } = usePuestaEnMarcha()
+  const grupos = gruposConfigNav(useUsaPilares(), useModulos(), puestaEnMarcha?.activo)
   const [resendUrl, setResendUrl] = useState(RESEND_FALLBACK)
 
   useEffect(() => {
