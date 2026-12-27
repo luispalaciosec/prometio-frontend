@@ -94,9 +94,12 @@ afterEach(() => vi.unstubAllGlobals())
 describe("listas con ventas a personas y a empresas", () => {
   it("Cotizaciones y sus documentos pendientes", async () => {
     montar(<CotizacionesPage />)
-    await screen.findByText("COT-p1", { selector: "span" })
-    const filas = Array.from(document.querySelectorAll<HTMLElement>("tbody tr, li"))
-    expect(filas).toHaveLength(8)
+    // Las dos listas se cargan por separado: hay que esperar a las dos.
+    const filas = await waitFor(() => {
+      const todas = Array.from(document.querySelectorAll<HTMLElement>("tbody tr, li"))
+      expect(todas).toHaveLength(8)
+      return todas
+    })
     for (const row of filas) {
       const persona = /COT-p/.test(row.textContent!)
       expect(veces(row, "Ana Ruiz")).toBe(persona ? 1 : 0)
