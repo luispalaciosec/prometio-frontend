@@ -12,7 +12,7 @@ import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config
 import { esMetaVigente, rangoMensual } from "@/lib/meta-comercial"
 import { moduloActivo } from "@/lib/modulos"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
-import { formatMoney, hoyEmpresa, localeEmpresa, mesActualEmpresa, regionalDesde, type Regional } from "@/lib/regional"
+import { formatMoney, hoyEmpresa, localeEmpresa, regionalDesde, type Regional } from "@/lib/regional"
 import type { MetaComercial } from "@/types/meta-comercial"
 
 const PARTES = 2
@@ -28,11 +28,10 @@ export function PasoMeta() {
 const ID_META = "meta-monto"
 
 /**
- * La meta mensual de toda la empresa que cubre hoy: es la que cuenta para el paso y la que se edita. `reg` es siempre
- * la configuración recién leída, para que el mes que se muestra y el que se guarda sean el mismo.
+ * La meta mensual de toda la empresa que cubre `hoy`: es la que cuenta para el paso y la que se edita. `hoy` se fija
+ * al cargar, para que el mes que se muestra, el que se busca y el que se guarda sean el mismo aunque cambie mientras.
  */
-function metaDeHoy(filas: MetaComercial[], reg: Regional): MetaComercial | null {
-  const hoy = hoyEmpresa(reg)
+function metaDelDia(filas: MetaComercial[], hoy: string): MetaComercial | null {
   return filas.find((m) => m.periodo_tipo === "mensual" && m.perfil_id === null && esMetaVigente(m, hoy)) ?? null
 }
 
@@ -42,8 +41,8 @@ const leerMetas = () => listMetasComerciales({ periodo_tipo: "mensual" })
  * Deja la meta en `monto`. El servidor acepta dos metas del mismo mes, así que siempre se mira antes de crear, y otra
  * vez si se pierde la respuesta: pudo quedar creada.
  */
-async function guardarMeta(monto: number, reg: Regional): Promise<void> {
-  const actual = metaDeHoy(await leerMetas(), reg)
+async function guardarMeta(monto: number, hoy: string): Promise<void> {
+  const actual = metaDelDia(await leerMetas(), hoy)
   if (actual) {
     if (actual.monto !== monto) {
       await updateMetaComercial(actual.id, monto)
@@ -54,7 +53,7 @@ async function guardarMeta(monto: number, reg: Regional): Promise<void> {
     await createMetaComercial({
       perfil_id: null,
       periodo_tipo: "mensual",
-      ...rangoMensual(mesActualEmpresa(reg)),
+      ...rangoMensual(hoy.slice(0, 7)),
       monto,
     })
   } catch (error) {
@@ -63,7 +62,7 @@ async function guardarMeta(monto: number, reg: Regional): Promise<void> {
     }
     let creada: MetaComercial | null
     try {
-      creada = metaDeHoy(await leerMetas(), reg)
+      creada = metaDelDia(await leerMetas(), hoy)
     } catch {
       throw new Error("No pudimos confirmar si tu meta quedó guardada. Continúa otra vez: primero miramos si ya está.")
     }
@@ -73,14 +72,14 @@ async function guardarMeta(monto: number, reg: Regional): Promise<void> {
   }
 }
 
-/** `siguiente`: 0 es el mes en curso; 1, el que viene. */
-function nombreDelMes(reg: Regional, siguiente = 0): string {
-  const [anio, mes] = mesActualEmpresa(reg).split("-").map(Number)
+/** `siguiente`: 0 es el mes de `hoy`; 1, el que viene. */
+function nombreDelMes(hoy: string, reg: Regional, siguiente = 0): string {
+  const [anio, mes] = hoy.split("-").map(Number)
   return new Date(anio, mes - 1 + siguiente, 1).toLocaleDateString(localeEmpresa(reg), { month: "long" })
 }
 
 function CuantoVender() {
-  const [estado, setEstado] = useState<{ reg: Regional; conContifico: boolean } | null>(null)
+  const [estado, setEstado] = useState<{ reg: Regional; hoy: string; conContifico: boolean } | null>(null)
   /** `valor`: el número guardado; su texto puede leerse de dos formas (20.125 es «20,125»). */
   const [guardado, setGuardado] = useState<{ texto: string; valor: number | null }>({ texto: "", valor: null })
   const [texto, setTexto] = useState("")
@@ -101,12 +100,13 @@ function CuantoVender() {
           return
         }
         const reg = regionalDesde(config)
-        const meta = metaDeHoy(filas, reg)
+        const hoy = hoyEmpresa(reg)
+        const meta = metaDelDia(filas, hoy)
         const inicial = meta ? textoEditableMonto(meta.monto, reg) : ""
         ultimo.current = inicial
         setGuardado({ texto: inicial, valor: meta?.monto ?? null })
         setTexto(inicial)
-        setEstado({ reg, conContifico: moduloActivo(config, "contifico") })
+        setEstado({ reg, hoy, conContifico: moduloActivo(config, "contifico") })
       })
       .catch(() => vigente && setFallo(true))
     return () => {
@@ -126,8 +126,8 @@ function CuantoVender() {
     )
   }
 
-  const { reg, conContifico } = estado
-  const mes = nombreDelMes(reg)
+  const { reg, hoy, conContifico } = estado
+  const mes = nombreDelMes(hoy, reg)
 
   async function guardar(): Promise<void | false> {
     const sinTocar = texto === guardado.texto
@@ -140,7 +140,7 @@ function CuantoVender() {
     if (sinTocar) {
       return
     }
-    await guardarMeta(valor, reg)
+    await guardarMeta(valor, hoy)
     setGuardado({ texto, valor })
     if (ultimo.current !== texto) {
       throw new Error(CAMBIO_AL_GUARDAR)
@@ -179,7 +179,7 @@ function CuantoVender() {
             : `Se compara con tus ventas ganadas del mes, sin ${reg.nombre_impuesto}.`}
         </p>
         <p className="max-w-[65ch] text-pretty text-kicker">
-          {`Vale solo para ${mes}. La de ${nombreDelMes(reg, 1)} la pones en `}
+          {`Vale solo para ${mes}. La de ${nombreDelMes(hoy, reg, 1)} la pones en `}
           <Link
             to="/configuracion/meta-comercial"
             className="text-foreground underline underline-offset-4 hover:no-underline"

@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { AppRoutes } from "@/App"
 import { ThemeProvider } from "@/components/theme-provider"
-import { ApiError } from "@/lib/api-client"
+import { ApiError, SIN_DETALLE } from "@/lib/api-client"
 import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { useAuthStore } from "@/store/auth-store"
 import { estadoPuesta } from "@/test/puesta-en-marcha"
@@ -250,6 +250,33 @@ describe("Tus clientes nuevos", () => {
     await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=proceso"))
     expect(escrituras().slice(2)).toEqual(["PATCH /perfiles/p3", "PATCH /perfiles/p2", "PATCH /puesta-en-marcha/leads"])
   })
+
+  it.each([
+    [new ApiError(422, "Solo ventas y administración pueden recibir leads"), "Solo ventas y administración pueden recibir leads."],
+    [new ApiError(429, "Too many", 20, "Hiciste muchas solicitudes seguidas. Prueba de nuevo en 20 s."), "Hiciste muchas solicitudes seguidas. Prueba de nuevo en 20 s."],
+  ])("si el servidor rechaza a una persona, dice el motivo junto a su nombre", async (error, motivo) => {
+    fallos["PATCH /perfiles/p1"] = error
+    await montar()
+    fireEvent.click(casilla("Ana (tú)"))
+    continuar()
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `No pudimos guardar a Ana: ${motivo} Lo demás que ya se guardó no se repite.`,
+    )
+    expect(confirmaciones()).toEqual([])
+  })
+
+  it.each([new ApiError(500, "Error interno"), new ApiError(400, SIN_DETALLE)])(
+    "sin un motivo del servidor, pide continuar otra vez",
+    async (error) => {
+      fallos["PATCH /perfiles/p1"] = error
+      await montar()
+      fireEvent.click(casilla("Ana (tú)"))
+      continuar()
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        "No pudimos guardar a Ana. Lo demás que ya se guardó no se repite. Continúa otra vez.",
+      )
+    },
+  )
 
   it("lo que se cambia mientras guarda no se pierde: se queda y lo dice", async () => {
     let responder = () => {}

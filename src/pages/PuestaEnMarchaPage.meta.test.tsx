@@ -277,6 +277,22 @@ describe("Tu meta: cuánto vender este mes", () => {
     expect(editadas("diciembre")).toEqual([])
   })
 
+  it("si el mes cambia con la pantalla abierta, guarda el mes que muestra y no toca el nuevo", async () => {
+    // 23:30 del 31 de diciembre en Guayaquil.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T04:30:00Z") })
+    metas = [{ id: "enero", ...EMPRESA, fecha_inicio: "2027-01-01", fecha_fin: "2027-01-31", monto: 5000 }]
+    await montar()
+    expect(texto()).toContain("Meta de diciembre")
+    vi.setSystemTime(new Date("2027-01-01T05:30:00Z"))
+    escribir(monto(), "8000")
+    expect(texto()).toContain("Meta de diciembre")
+    expect(texto()).toContain("La de enero la pones en")
+    continuar()
+    await waitFor(() => expect(url()).toBe(RUTA_2))
+    expect(editadas("enero")).toEqual([])
+    expect(creadas()).toEqual([{ ...EMPRESA, fecha_inicio: "2026-12-01", fecha_fin: "2026-12-31", monto: 8000 }])
+  })
+
   it("en diciembre, la siguiente es la de enero", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T03:00:00Z") })
     await montar()

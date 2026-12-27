@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { rutaPaso } from "@/hooks/use-paso-actual"
+import { ApiError, SIN_DETALLE } from "@/lib/api-client"
 import { getAsignacionLeads, updateAsignacionLeads } from "@/lib/api/asignacion-leads"
 import { updatePerfilAdmin } from "@/lib/api/perfil-admin"
 import { etiquetaEquipo, motivoNoDisponible } from "@/lib/asignacion-leads"
@@ -75,6 +76,13 @@ function motivoDe(persona: PersonaAsignacion, hoy: string): string | null {
     leads_pausado_hasta: enPausa ? persona.leads_pausado_hasta : null,
     disponible: !enPausa && !enTope,
   })
+}
+
+/** Lo que explicó el servidor al rechazarlo, sin el punto final. Repetir igual no serviría: hay que decirlo. */
+function motivoDelServidor(error: unknown): string | null {
+  const explicado =
+    error instanceof ApiError && error.status >= 400 && error.status < 500 && error.detail && error.detail !== SIN_DETALLE
+  return explicado ? error.message.replace(/\.$/, "") : null
 }
 
 const hayCambios = (a: Eleccion, b: Eleccion) =>
@@ -192,9 +200,13 @@ export function PasoLeads() {
     for (const { id, recibe } of cambiosDePersonas(elegido, guardado)) {
       try {
         await updatePerfilAdmin(id, { recibe_leads: recibe })
-      } catch {
+      } catch (error) {
         // Se detiene aquí: los que dejan de recibir van al final y no se tocan si falló alguien que empieza.
         const nombre = personas.find((p) => p.perfil_id === id)?.nombre
+        const motivo = motivoDelServidor(error)
+        if (motivo) {
+          throw new Error(`No pudimos guardar a ${nombre}: ${motivo}. Lo demás que ya se guardó no se repite.`)
+        }
         throw new Error(`No pudimos guardar a ${nombre}. Lo demás que ya se guardó no se repite. Continúa otra vez.`)
       }
       const otras = yaGuardado.reciben.filter((otra) => otra !== id)
