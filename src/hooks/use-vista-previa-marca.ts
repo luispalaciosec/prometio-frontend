@@ -55,5 +55,13 @@ export function useVistaPreviaMarca() {
     }
   }, [])
 
-  return { mostrada, pidiendo, error, setError, pedir }
+  const cerrar = useCallback(() => {
+    if (urlActual.current) {
+      URL.revokeObjectURL(urlActual.current)
+      urlActual.current = null
+    }
+    setMostrada(null)
+  }, [])
+
+  return { mostrada, pidiendo, error, setError, pedir, cerrar }
 }

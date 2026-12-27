@@ -1,5 +1,5 @@
 import { ApiError, apiFetch } from "@/lib/api-client"
-import type { ClavePaso, EstadoPuestaEnMarcha, GuardarPaso, ServicioSugerido } from "@/types/puesta-en-marcha"
+import type { ClavePaso, EstadoPuestaEnMarcha, GuardarPaso, Recomendado, ServicioSugerido } from "@/types/puesta-en-marcha"
 
 const INACTIVA: EstadoPuestaEnMarcha = {
   activo: false,
@@ -28,6 +28,11 @@ export async function getPuestaEnMarcha(): Promise<EstadoPuestaEnMarcha> {
 /** Desde una pantalla usa `marcarPaso` (`hooks/use-puesta-en-marcha.ts`), que además actualiza el avance. */
 export function guardarPaso(clave: ClavePaso, cuerpo: GuardarPaso): Promise<EstadoPuestaEnMarcha> {
   return apiFetch(`/puesta-en-marcha/${clave}`, { method: "PATCH", body: JSON.stringify(cuerpo) })
+}
+
+/** Lo que conviene conectar. No cuenta para el avance y va aparte: comprobarlo tarda más. */
+export function getRecomendados(): Promise<Recomendado[]> {
+  return apiFetch("/puesta-en-marcha/recomendados")
 }
 
 /** La IA propone servicios; no guarda nada. Puede tardar un par de minutos. */

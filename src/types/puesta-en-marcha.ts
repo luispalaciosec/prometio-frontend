@@ -42,6 +42,9 @@ export type ClaveRecomendado =
   | "formularios_meta"
   | "ga4"
 
+/** `hecho: null`: no se pudo comprobar. */
+export type Recomendado = { clave: ClaveRecomendado; hecho: boolean | null }
+
 export type EstadoPuestaEnMarcha = {
   /** `false`: esta empresa no usa el asistente y no debe ver nada de él. */
   activo: boolean

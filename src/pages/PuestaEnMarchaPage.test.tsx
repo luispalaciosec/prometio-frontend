@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { Fragment, useEffect, useState } from "react"
 import { BrowserRouter, MemoryRouter, useLocation, useNavigate } from "react-router-dom"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppRoutes } from "@/App"
 import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
@@ -149,6 +149,13 @@ function guardadoLento() {
   return { soltar: () => act(async () => soltar()), fallar: (e: Error) => act(async () => fallar(e)) }
 }
 
+beforeAll(() => {
+  // La pantalla final pregunta si este dispositivo puede mostrar un PDF.
+  window.matchMedia ??= ((media: string) => ({
+    matches: false, media, addEventListener: () => {}, removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia
+})
+
 beforeEach(() => {
   apiFetch.mockReset()
   guardarDatos.mockReset()
@@ -164,7 +171,7 @@ beforeEach(() => {
   }
   apiFetch.mockImplementation((path: string, init?: RequestInit) => {
     if (path === "/puesta-en-marcha") return Promise.resolve(servidor)
-    if (path.startsWith("/puesta-en-marcha/")) {
+    if (path.startsWith("/puesta-en-marcha/") && init?.method === "PATCH") {
       return patch(path.split("/")[2], JSON.parse(String(init?.body)) as Record<string, unknown>)
     }
     return Promise.resolve(path === "/config/general" ? {} : [])
@@ -378,7 +385,7 @@ describe("lo hago después", () => {
   it("si es el único que falta, sale al inicio en vez de repetir la misma pantalla", async () => {
     servidor = { ...todoListo(), completado_en: null, listos: 9, siguiente: "meta" }
     servidor.pasos = servidor.pasos.map((p) => (p.clave === "meta" ? { ...p, estado: "despues" } : p))
-    montar("/puesta-en-marcha")
+    montar("/puesta-en-marcha?paso=meta")
     await screen.findByRole("heading", { name: "Pantalla meta" })
     fireEvent.click(despues())
     expect(await screen.findByText("pagina inicio")).toBeTruthy()

@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { ExternalLink } from "lucide-react"
 
 import { MensajeError } from "@/components/marca/MensajeError"
@@ -7,13 +8,18 @@ import { useVisorPdf } from "@/hooks/use-visor-pdf"
 
 export function VistaPreviaDocumento({
   nivel: Titulo = "h2",
+  titulo = "Vista previa de tus documentos",
+  ayuda = "Una cotización inventada, con los cambios que aún no guardas. Verla no guarda nada ni crea una cotización.",
   url,
   desactualizada,
   cargando,
   error,
   onPedir,
+  onCerrar,
 }: {
-  nivel?: Nivel
+  nivel?: Nivel | "h4"
+  titulo?: string
+  ayuda?: string
   /** Dirección local del PDF; quien la creó la libera. */
   url: string | null
   /** El borrador cambió después de preparar este PDF. */
@@ -22,20 +28,23 @@ export function VistaPreviaDocumento({
   cargando: boolean
   error: string | null
   onPedir: () => void
+  /** Quita el PDF y libera su dirección. Sin él no se ofrece cerrar. */
+  onCerrar?: () => void
 }) {
   const incrustar = useVisorPdf()
+  const refPedir = useRef<HTMLButtonElement>(null)
   return (
     <section aria-labelledby="marca-vista-previa" className="space-y-4">
       <div className="space-y-1">
         <Titulo id="marca-vista-previa" className="text-section">
-          Vista previa de tus documentos
+          {titulo}
         </Titulo>
         <p className="max-w-[75ch] text-pretty text-kicker">
-          Una cotización inventada, con los cambios que aún no guardas. Verla no guarda nada ni crea una cotización.
+          {ayuda}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" disabled={cargando} onClick={onPedir}>
+        <Button ref={refPedir} type="button" variant="outline" disabled={cargando} onClick={onPedir}>
           {cargando ? "Preparando ejemplo…" : url ? "Actualizar ejemplo" : "Ver ejemplo"}
         </Button>
         {url ? (
@@ -46,6 +55,18 @@ export function VistaPreviaDocumento({
               <ExternalLink strokeWidth={1.75} aria-hidden />
               <span className="sr-only"> (en otra pestaña)</span>
             </a>
+          </Button>
+        ) : null}
+        {url && onCerrar && !cargando ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              onCerrar()
+              refPedir.current?.focus()
+            }}
+          >
+            Cerrar ejemplo
           </Button>
         ) : null}
         <p role="status" className="text-ui">
