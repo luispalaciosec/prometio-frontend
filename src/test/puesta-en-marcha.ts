@@ -26,7 +26,6 @@ export function estadoPuesta(
     solo_yo: false,
     respuestas: null,
     pasos,
-    recomendados: [],
     ...cambios,
   }
 }

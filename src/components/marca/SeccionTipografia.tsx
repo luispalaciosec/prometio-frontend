@@ -30,7 +30,7 @@ export function SeccionTipografia({
   }, [])
 
   return (
-    <section aria-labelledby="marca-tipografia" className="space-y-4">
+    <section aria-labelledby="marca-tipografia" className="@container space-y-4">
       <div className="space-y-1">
         <h2 id="marca-tipografia" className="text-section">
           Tipografía de los documentos
@@ -44,7 +44,7 @@ export function SeccionTipografia({
         aria-labelledby="marca-tipografia"
         value={valor}
         onValueChange={(value) => onChange(value as TipografiaDocumentos)}
-        className="gap-3 sm:grid-cols-2 xl:grid-cols-5 sm:max-xl:[&>:first-child]:col-span-2"
+        className="gap-3 sm:grid-cols-2 sm:[&>:first-child]:col-span-2 @4xl:grid-cols-5 @4xl:[&>:first-child]:col-span-1"
       >
         {OPCIONES.map(({ value, titulo, detalle }) => (
           <OpcionMarca key={value} id={`marca-tipografia-${value}`} value={value} titulo={titulo} detalle={detalle}>

@@ -11,7 +11,6 @@ const INACTIVA: EstadoPuestaEnMarcha = {
   solo_yo: false,
   respuestas: null,
   pasos: [],
-  recomendados: [],
 }
 
 /** Un servidor que todavía no tiene la ruta (404) es una empresa sin asistente, no un error. */

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -49,6 +49,7 @@ export function ArmazonPaso({
   partes = 1,
   confirmacion,
   sinGuardar = false,
+  conservaEntrePartes = false,
   children,
 }: {
   titulo: string
@@ -63,6 +64,8 @@ export function ArmazonPaso({
   confirmacion?: DatosConfirmacion
   /** Hay algo escrito que se perdería al salir: pregunta antes de posponer, cambiar de paso, Atrás o recargar. */
   sinGuardar?: boolean
+  /** Lo escrito sigue ahí al ir de una parte a otra del mismo paso: moverse entre ellas no pregunta. */
+  conservaEntrePartes?: boolean
   children: ReactNode
 }) {
   const { paso, ir } = usePasoActual()
@@ -72,6 +75,12 @@ export function ArmazonPaso({
   const aviso = useRef<ControlAvisoSalida>(null)
   const pantalla = `${paso}/${parte}`
   const { accion, error } = useSyncExternalStore(suscribirPuestaEnMarcha, () => leerEnvio(pantalla))
+
+  const esEstePaso = useCallback(
+    (destino: { pathname: string; search: string }) =>
+      destino.pathname === RUTA_PUESTA_EN_MARCHA && new URLSearchParams(destino.search).get("paso") === paso,
+    [paso],
+  )
 
   useEffect(() => {
     // Un error de la visita anterior ya no viene al caso; un guardado en curso sí.
@@ -161,7 +170,13 @@ export function ArmazonPaso({
   return (
     <>
       {/* Con `key`: cada pantalla recuerda su propio lugar en el historial. */}
-      <AvisoSalida key={pantalla} activo={sinGuardar} conBusqueda control={aviso} />
+      <AvisoSalida
+        key={pantalla}
+        activo={sinGuardar}
+        conBusqueda
+        control={aviso}
+        sinAviso={conservaEntrePartes ? esEstePaso : undefined}
+      />
       <form noValidate aria-labelledby={idTitulo} className="surface-card p-4 sm:p-6" onSubmit={alEnviar}>
         <h2 ref={refTitulo} id={idTitulo} tabIndex={-1} className="scroll-mt-4 text-section text-balance outline-none">
           {titulo}

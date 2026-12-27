@@ -53,8 +53,6 @@ export type EstadoPuestaEnMarcha = {
   solo_yo: boolean
   respuestas: RespuestasUso | null
   pasos: PasoPuestaEnMarcha[]
-  /** `hecho: null` = no se pudo comprobar. */
-  recomendados: { clave: ClaveRecomendado; hecho: boolean | null }[]
 }
 
 /** Lo que acompaña a la confirmación: `solo_yo` solo en «equipo»; `respuestas` solo en «uso». */

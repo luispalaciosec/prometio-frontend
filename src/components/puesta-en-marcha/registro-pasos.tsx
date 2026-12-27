@@ -1,6 +1,10 @@
 import type { ComponentType } from "react"
 
+import { PasoEmpresa } from "@/components/puesta-en-marcha/PasoEmpresa"
+import { PasoMarca } from "@/components/puesta-en-marcha/PasoMarca"
+import { PasoModulos } from "@/components/puesta-en-marcha/PasoModulos"
 import { PasoSinConstruir } from "@/components/puesta-en-marcha/PasoSinConstruir"
+import { PasoUso } from "@/components/puesta-en-marcha/PasoUso"
 import type { ClavePaso } from "@/types/puesta-en-marcha"
 
 export type DefinicionPaso = {
@@ -11,10 +15,10 @@ export type DefinicionPaso = {
 }
 
 export const REGISTRO_PASOS: Record<ClavePaso, DefinicionPaso> = {
-  uso: { titulo: "Cómo usarás prometIO", Componente: PasoSinConstruir },
-  empresa: { titulo: "Tu empresa", Componente: PasoSinConstruir },
-  marca: { titulo: "Tu marca", Componente: PasoSinConstruir },
-  modulos: { titulo: "Qué usas", Componente: PasoSinConstruir },
+  uso: { titulo: "Cómo usarás prometIO", Componente: PasoUso },
+  empresa: { titulo: "Tu empresa", Componente: PasoEmpresa },
+  marca: { titulo: "Tu marca", Componente: PasoMarca },
+  modulos: { titulo: "Qué usas", Componente: PasoModulos },
   servicios: { titulo: "Qué vendes", Componente: PasoSinConstruir },
   precios: { titulo: "Tus precios", Componente: PasoSinConstruir },
   equipo: { titulo: "Tu equipo", Componente: PasoSinConstruir },

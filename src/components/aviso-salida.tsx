@@ -22,16 +22,18 @@ const indice = (estado: unknown) => (estado as { idx?: number } | null)?.idx
  * la app y con Atrás o Adelante. La app usa `BrowserRouter`, donde `useBlocker` de React Router no funciona.
  *
  * Un enlace a la misma ruta no cuenta como salida, salvo con `conBusqueda`: para pantallas donde lo que va tras el
- * `?` cambia el contenido.
+ * `?` cambia el contenido. `sinAviso` (estable entre renders) dice a qué destinos se puede ir sin perder nada.
  */
 export function AvisoSalida({
   activo,
   conBusqueda = false,
   control,
+  sinAviso,
 }: {
   activo: boolean
   conBusqueda?: boolean
   control?: RefObject<ControlAvisoSalida | null>
+  sinAviso?: (destino: { pathname: string; search: string }) => boolean
 }) {
   const navigate = useNavigate()
   const [abierto, setAbierto] = useState(false)
@@ -76,7 +78,8 @@ export function AvisoSalida({
         (enlace.target && enlace.target !== "_self") ||
         enlace.origin !== window.location.origin ||
         (enlace.pathname === window.location.pathname &&
-          (!conBusqueda || enlace.search === window.location.search))
+          (!conBusqueda || enlace.search === window.location.search)) ||
+        sinAviso?.(enlace)
       ) {
         return
       }
@@ -96,7 +99,7 @@ export function AvisoSalida({
         event.stopImmediatePropagation()
         return
       }
-      if (aqui === undefined || destino === undefined || destino === aqui) {
+      if (aqui === undefined || destino === undefined || destino === aqui || sinAviso?.(window.location)) {
         return
       }
       event.stopImmediatePropagation()
@@ -112,7 +115,7 @@ export function AvisoSalida({
       window.removeEventListener("popstate", alRetroceder, true)
       document.removeEventListener("click", alPulsar, true)
     }
-  }, [activo, conBusqueda, navigate, preguntar])
+  }, [activo, conBusqueda, navigate, preguntar, sinAviso])
 
   return (
     <Dialog open={abierto} onOpenChange={setAbierto}>

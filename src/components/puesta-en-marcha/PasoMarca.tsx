@@ -1,0 +1,36 @@
+import { toast } from "sonner"
+
+import { SeccionesMarca } from "@/components/marca/SeccionesMarca"
+import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
+import { CargaPaso } from "@/components/puesta-en-marcha/CargaPaso"
+import { useMarca } from "@/hooks/use-marca"
+
+export function PasoMarca() {
+  const marca = useMarca((mensaje) => toast.success(mensaje, { position: "top-center" }))
+
+  if (!marca.org) {
+    return <CargaPaso fallo={marca.falloCarga} alReintentar={marca.reintentarCarga} />
+  }
+
+  async function guardar(): Promise<void | false> {
+    if (marca.ocupado) {
+      throw new Error("Espera a que termine de subir tu archivo.")
+    }
+    if (!marca.revisar()) {
+      return false
+    }
+    await marca.guardar()
+  }
+
+  return (
+    <ArmazonPaso
+      titulo="Tu marca"
+      ayuda="Así verán tus clientes tus cotizaciones y documentos. Todo es opcional: puedes completarlo cuando tengas tu logo a mano."
+      sinCambios="tus documentos salen como están ahora."
+      alContinuar={guardar}
+      sinGuardar={marca.hayCambios}
+    >
+      <SeccionesMarca marca={marca} />
+    </ArmazonPaso>
+  )
+}

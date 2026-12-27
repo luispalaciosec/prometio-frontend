@@ -108,7 +108,7 @@ export const PERMITIDOS: Record<string, Permitido> = {
     motivo: "El aviso de que Contífico solo funciona con Ecuador.",
     lineas: ["Solo para Ecuador."],
   },
-  "src/pages/PaisMonedaPage.tsx": {
+  "src/components/pais-moneda/FormularioPaisMoneda.tsx": {
     motivo: "El aviso de que Contífico solo funciona con Ecuador.",
     lineas: ["Contífico solo funciona con Ecuador."],
   },

@@ -223,3 +223,14 @@ export function seccionDelError(error: unknown, cambios: OrganizacionUpdate): "h
 export function mensajeDe(error: unknown, respaldo: string): string {
   return error instanceof ApiError ? error.message : respaldo
 }
+
+const MARCA_NOMBRE_KEY = "prometio-marca-nombre"
+
+/** La pantalla de login muestra este nombre antes de tener sesión. */
+export function recordarNombre(nombre: string) {
+  try {
+    window.localStorage.setItem(MARCA_NOMBRE_KEY, nombre)
+  } catch {
+    // almacenamiento no disponible: se ignora
+  }
+}
