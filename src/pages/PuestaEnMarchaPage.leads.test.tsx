@@ -252,7 +252,7 @@ describe("Tus clientes nuevos", () => {
   })
 
   it.each([
-    [new ApiError(422, "Solo ventas y administración pueden recibir leads"), "Solo ventas y administración pueden recibir leads."],
+    [new ApiError(422, "Solo los equipos ventas y administrativo pueden recibir leads"), "Solo los equipos ventas y administrativo pueden recibir leads."],
     [new ApiError(429, "Too many", 20, "Hiciste muchas solicitudes seguidas. Prueba de nuevo en 20 s."), "Hiciste muchas solicitudes seguidas. Prueba de nuevo en 20 s."],
   ])("si el servidor rechaza a una persona, dice el motivo junto a su nombre", async (error, motivo) => {
     fallos["PATCH /perfiles/p1"] = error
@@ -265,8 +265,16 @@ describe("Tus clientes nuevos", () => {
     expect(confirmaciones()).toEqual([])
   })
 
-  it.each([new ApiError(500, "Error interno"), new ApiError(400, SIN_DETALLE)])(
-    "sin un motivo del servidor, pide continuar otra vez",
+  it.each([
+    new ApiError(500, "Error interno"),
+    new ApiError(400, SIN_DETALLE),
+    // Lo que queda de un cuerpo sin JSON y de una lista de validación.
+    new ApiError(404, "Not Found"),
+    new ApiError(422, "Unprocessable Entity"),
+    new ApiError(422, "Input should be a valid boolean, unable to interpret input Field required"),
+    new ApiError(400, ""),
+  ])(
+    "sin un motivo legible del servidor, pide continuar otra vez",
     async (error) => {
       fallos["PATCH /perfiles/p1"] = error
       await montar()

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { ChevronRight } from "lucide-react"
 
@@ -33,7 +33,7 @@ const CATALOGO: Record<ClaveRecomendado, { nombre: string; paraQue: string; ruta
   },
   medicion_meta: {
     nombre: "Medición de Meta",
-    paraQue: "Te dice qué anuncios de Facebook e Instagram te traen clientes.",
+    paraQue: "Le avisa a Meta cuando alguien te escribe desde tu página, para que veas ahí qué anuncios funcionan.",
     ruta: MEDICION,
   },
   formularios_meta: {
@@ -55,8 +55,11 @@ function Estado({ hecho }: { hecho: boolean | null }) {
   return hecho ? <Badge variant="success">Listo</Badge> : <Badge variant="outline">Pendiente</Badge>
 }
 
-/** Se lee al mostrarse, aparte del avance: si falla o tarda, lo demás no se entera. */
-function Lista() {
+/**
+ * Se lee al mostrarse, aparte del avance: si falla o tarda, lo demás no se entera. `alReintentar` recibe el foco del
+ * botón, que desaparece.
+ */
+function Lista({ alReintentar }: { alReintentar: () => void }) {
   const [filas, setFilas] = useState<Recomendado[] | null>(null)
   const [fallo, setFallo] = useState(false)
   const [intento, setIntento] = useState(0)
@@ -101,6 +104,7 @@ function Lista() {
             type="button"
             variant="outline"
             onClick={() => {
+              alReintentar()
               setFallo(false)
               setIntento((n) => n + 1)
             }}
@@ -120,13 +124,17 @@ function Lista() {
 /** Lo que conviene conectar y no cuenta para el 100 %. En un paso va plegado, para no competir con lo que pregunta. */
 export function Recomendados({ plegado = false }: { plegado?: boolean }) {
   const [abierto, setAbierto] = useState(false)
+  const refTitulo = useRef<HTMLElement>(null)
   if (plegado) {
     return (
       <details
         className="group surface-card px-4 py-3 sm:px-6"
         onToggle={(event) => setAbierto(event.currentTarget.open)}
       >
-        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-sm text-ui-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <summary
+          ref={refTitulo}
+          className="flex cursor-pointer list-none items-center gap-2 rounded-sm text-ui-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
+        >
           <ChevronRight
             className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
             strokeWidth={1.75}
@@ -134,16 +142,23 @@ export function Recomendados({ plegado = false }: { plegado?: boolean }) {
           />
           {TITULO}
         </summary>
-        {abierto ? <Lista /> : null}
+        {abierto ? <Lista alReintentar={() => refTitulo.current?.focus()} /> : null}
       </details>
     )
   }
   return (
     <section aria-labelledby="final-recomendados" className="surface-card p-4 sm:p-6">
-      <h3 id="final-recomendados" className="text-section">
+      <h3
+        ref={(titulo) => {
+          refTitulo.current = titulo
+        }}
+        id="final-recomendados"
+        tabIndex={-1}
+        className="text-section outline-none"
+      >
         {TITULO}
       </h3>
-      <Lista />
+      <Lista alReintentar={() => refTitulo.current?.focus()} />
     </section>
   )
 }

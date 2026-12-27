@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 
 import { Skeleton } from "@/components/skeleton"
@@ -8,19 +8,22 @@ import { rutaPaso } from "@/hooks/use-paso-actual"
 import { calcularLineaConProveedor, calcularLineaSinProveedor, precioDirectoServicio } from "@/lib/calculo-cotizacion"
 import { getConfiguracionGeneral, listServicios } from "@/lib/config-api"
 import { moduloActivo } from "@/lib/modulos"
-import { formatMoney, formatNumero, regionalDesde } from "@/lib/regional"
+import { decimalesMoneda, formatMoney, formatNumero, regionalDesde, type Regional } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import type { Servicio } from "@/types/servicio"
 
-/** El mismo número redondo del ejemplo de «Tus precios». */
-const MONTO_INVENTADO = 100
+/** Un número redondo. Las monedas sin decimales usan cifras grandes: con 100 no sería creíble y el redondeo no sumaría. */
+const montoInventado = (reg: Regional) => (decimalesMoneda(reg) === 0 ? 100_000 : 100)
 
 const tienePrecio = (servicio: Servicio) => (precioDirectoServicio(servicio) ?? 0) > 0
 
 function nombrePrecio(servicio: Servicio, impuesto: string): string {
   if (!tienePrecio(servicio)) {
     return `Precio inventado, sin ${impuesto}`
+  }
+  if (servicio.modelo_cobro === "fee_recurrente") {
+    return `Precio de ${servicio.unidad ? `1 ${servicio.unidad} al mes` : "un mes"}, sin ${impuesto}`
   }
   if (servicio.modelo_cobro === "por_unidad" && servicio.unidad) {
     return `Precio de 1 ${servicio.unidad}, sin ${impuesto}`
@@ -30,16 +33,18 @@ function nombrePrecio(servicio: Servicio, impuesto: string): string {
 
 /** Las filas del cálculo, en orden: del costo (o el precio) al total. Los números salen de `calculo-cotizacion`. */
 function filasDe(servicio: Servicio, config: ConfiguracionGeneral): { nombre: string; monto: number }[] {
-  const { nombre_impuesto: impuesto } = regionalDesde(config)
+  const reg = regionalDesde(config)
+  const { nombre_impuesto: impuesto } = reg
+  const inventado = montoInventado(reg)
   const tasa = config.tasa_impuesto_pct
-  const pct = (valor: number) => `${formatNumero(valor, undefined, regionalDesde(config))}\u00a0%`
+  const pct = (valor: number) => `${formatNumero(valor, undefined, reg)}\u00a0%`
   const cierre = (subtotal: number, total: number) => [
     { nombre: `${impuesto} (${pct(tasa)})`, monto: total - subtotal },
     { nombre: "Total para tu cliente", monto: total },
   ]
 
   if (!moduloActivo(config, "proveedores")) {
-    const precio = tienePrecio(servicio) ? (precioDirectoServicio(servicio) ?? 0) : MONTO_INVENTADO
+    const precio = tienePrecio(servicio) ? (precioDirectoServicio(servicio) ?? 0) : inventado
     const { subtotal_con_comision, total_linea } = calcularLineaSinProveedor(precio, tasa)
     return [
       { nombre: nombrePrecio(servicio, impuesto), monto: subtotal_con_comision },
@@ -49,11 +54,11 @@ function filasDe(servicio: Servicio, config: ConfiguracionGeneral): { nombre: st
 
   const margen = servicio.margen_default_pct ?? config.margen_agencia_default_pct
   const comision = servicio.comision_sugerida_min_pct ?? config.comision_agencia_default_min_pct ?? 0
-  const calculo = calcularLineaConProveedor(MONTO_INVENTADO, margen, comision, tasa)
+  const calculo = calcularLineaConProveedor(inventado, margen, comision, tasa)
   const { precio_venta_base, subtotal_con_comision, total_linea } = calculo
   return [
-    { nombre: "Costo inventado", monto: MONTO_INVENTADO },
-    { nombre: `Tu margen (${pct(margen)})`, monto: precio_venta_base - MONTO_INVENTADO },
+    { nombre: "Costo inventado", monto: inventado },
+    { nombre: `Tu margen (${pct(margen)})`, monto: precio_venta_base - inventado },
     ...(comision === 0
       ? []
       : [{ nombre: `Tu comisión (${pct(comision)})`, monto: subtotal_con_comision - precio_venta_base }]),
@@ -82,9 +87,9 @@ function Calculo({ servicios, config }: { servicios: Servicio[]; config: Configu
   const filas = filasDe(servicio, config)
   return (
     <div className="space-y-3">
-      <p className="max-w-[65ch] text-pretty text-ui">
+      <p className="max-w-[65ch] text-pretty break-words text-ui">
         {conProveedores
-          ? `Si «${servicio.nombre}» te costara ${formatMoney(MONTO_INVENTADO, reg)}, lo cotizarías así. Tu cliente no ve tu costo ni tu margen.`
+          ? `Si «${servicio.nombre}» te costara ${formatMoney(montoInventado(reg), reg)}, lo cotizarías así. Tu cliente no ve tu costo ni tu margen.`
           : tienePrecio(servicio)
             ? `Con tu servicio «${servicio.nombre}».`
             : `«${servicio.nombre}» no tiene precio, así que usamos uno inventado.`}
@@ -111,6 +116,7 @@ export function EjemploCotizacion() {
   const [datos, setDatos] = useState<{ servicios: Servicio[]; config: ConfiguracionGeneral } | null>(null)
   const [fallo, setFallo] = useState(false)
   const [intento, setIntento] = useState(0)
+  const refTitulo = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     let vigente = true
@@ -134,7 +140,7 @@ export function EjemploCotizacion() {
   return (
     <section aria-labelledby="final-ejemplo" className="surface-card space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 id="final-ejemplo" className="text-section">
+        <h3 ref={refTitulo} id="final-ejemplo" tabIndex={-1} className="text-section outline-none">
           Así se arma una cotización tuya
         </h3>
         <Badge variant="outline">Es un ejemplo: no se guarda</Badge>
@@ -148,6 +154,8 @@ export function EjemploCotizacion() {
             type="button"
             variant="outline"
             onClick={() => {
+              // Este botón desaparece: el foco pasa a algo que se queda.
+              refTitulo.current?.focus()
               setFallo(false)
               setIntento((n) => n + 1)
             }}

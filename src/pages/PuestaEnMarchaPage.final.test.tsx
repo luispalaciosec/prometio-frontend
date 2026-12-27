@@ -9,7 +9,7 @@ import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { formatMoney, regionalDesde } from "@/lib/regional"
 import { useAuthStore } from "@/store/auth-store"
 import { estadoPuesta, todoListo } from "@/test/puesta-en-marcha"
-import { sinRegional } from "@/test/regional"
+import { PRUEBA_CHILE, PRUEBA_COLOMBIA, PRUEBA_PERU, sinRegional } from "@/test/regional"
 import { CLAVES_PASO, type EstadoPaso, type EstadoPuestaEnMarcha } from "@/types/puesta-en-marcha"
 import type { Perfil } from "@/types/perfil"
 
@@ -74,6 +74,11 @@ function montar(ruta = "/puesta-en-marcha") {
       </BrowserRouter>
     </ThemeProvider>,
   )
+}
+/** Como un clic de verdad: el botón se queda con el foco. */
+function pulsar(boton: HTMLElement) {
+  boton.focus()
+  fireEvent.click(boton)
 }
 const terminaste = () => screen.findByRole("heading", { level: 2, name: "Terminaste la puesta en marcha" })
 
@@ -198,6 +203,58 @@ describe("final: cotización de ejemplo", () => {
     expect((await ejemplo()).textContent).toContain("«Página web» no tiene precio")
   })
 
+  it.each([PRUEBA_COLOMBIA, PRUEBA_CHILE])("en una moneda sin decimales ($moneda) el monto inventado es mayor y las filas suman", async (pais) => {
+    Object.assign(config, pais, { tasa_impuesto_pct: 19, comision_agencia_default_min_pct: 13 })
+    montar()
+    expect(await filas()).toEqual([
+      ["Costo inventado", "$100.000"],
+      ["Tu margen (30 %)", "$30.000"],
+      ["Tu comisión (13 %)", "$16.900"],
+      ["Precio sin IVA", "$146.900"],
+      ["IVA (19 %)", "$27.911"],
+      ["Total para tu cliente", "$174.811"],
+    ])
+    expect((await ejemplo()).textContent).toContain("te costara $100.000")
+  })
+
+  it("sin Proveedores, el precio inventado también es mayor en una moneda sin decimales", async () => {
+    Object.assign(config, PRUEBA_COLOMBIA, { modulo_proveedores: false })
+    servicios = [servicio({ precio_base_cliente: null })]
+    montar()
+    expect((await filas())[0]).toEqual(["Precio inventado, sin IVA", "$100.000"])
+  })
+
+  it("usa la moneda y el impuesto de la empresa", async () => {
+    Object.assign(config, PRUEBA_PERU, { tasa_impuesto_pct: 18 })
+    montar()
+    expect(await filas()).toEqual([
+      ["Costo inventado", "S/100.00"],
+      ["Tu margen (30 %)", "S/30.00"],
+      ["Precio sin IGV", "S/130.00"],
+      ["IGV (18 %)", "S/23.40"],
+      ["Total para tu cliente", "S/153.40"],
+    ])
+    expect((await ejemplo()).textContent).not.toContain("IVA")
+  })
+
+  it.each([
+    [{}, "Precio de un mes, sin IVA"],
+    [{ unidad: "licencia", unidad_plural: "licencias" }, "Precio de 1 licencia al mes, sin IVA"],
+  ])("un servicio mensual dice que el precio es de un mes", async (cambios, nombre) => {
+    config.modulo_proveedores = false
+    servicios = [servicio({ modelo_cobro: "fee_recurrente", ...cambios })]
+    montar()
+    expect((await filas())[0]).toEqual([nombre, dinero(800)])
+  })
+
+  it("si el monto del servicio no es un número, cuenta como sin precio", async () => {
+    config.modulo_proveedores = false
+    servicios = [servicio({ modelo_cobro: "fee_recurrente", precio_base_cliente: null, config_fee: { monto: "a convenir" } })]
+    montar()
+    expect((await filas())[0]).toEqual(["Precio inventado, sin IVA", dinero(100)])
+    expect((await ejemplo()).textContent).toContain("no tiene precio")
+  })
+
   it("sin servicios activos lleva a «Qué vendes»", async () => {
     servicios = [servicio({ estado: "archivado" })]
     montar()
@@ -221,8 +278,11 @@ describe("final: cotización de ejemplo", () => {
     const repetir = await within(zona).findByRole("button", { name: "Reintentar" })
     expect(zona.textContent).toContain("No se pudo preparar el ejemplo")
     fallan.clear()
-    fireEvent.click(repetir)
+    pulsar(repetir)
+    const titulo = within(zona).getByRole("heading", { name: "Así se arma una cotización tuya" })
+    expect(document.activeElement).toBe(titulo)
     expect((await filas()).length).toBeGreaterThan(0)
+    expect(document.activeElement).toBe(titulo)
   })
 })
 
@@ -265,8 +325,21 @@ describe("recomendados", () => {
     expect((await zona()).textContent).toContain("No afecta tu avance")
     expect(screen.queryByRole("alert")).toBeNull()
     fallan.clear()
-    fireEvent.click(repetir)
+    pulsar(repetir)
+    const titulo = within(await zona()).getByRole("heading", { name: "También te recomendamos" })
+    expect(document.activeElement).toBe(titulo)
     expect(await fila("Google Calendar")).toBeTruthy()
+    expect(document.activeElement).toBe(titulo)
+  })
+
+  it("al reintentar dentro de un paso, el foco va al título que los despliega", async () => {
+    fallan.add(RECOMENDADOS)
+    puesta = con({ meta: "pendiente" })
+    montar("/puesta-en-marcha?paso=meta")
+    const resumen = await screen.findByText("También te recomendamos")
+    fireEvent.click(resumen)
+    pulsar(await screen.findByRole("button", { name: "Reintentar" }))
+    expect(document.activeElement).toBe(resumen.closest("summary"))
   })
 
   it("si tardan, el resto se ve igual", async () => {

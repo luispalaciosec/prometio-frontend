@@ -78,10 +78,20 @@ function motivoDe(persona: PersonaAsignacion, hoy: string): string | null {
   })
 }
 
-/** Lo que explicó el servidor al rechazarlo, sin el punto final. Repetir igual no serviría: hay que decirlo. */
+/** Palabras que lleva cualquier explicación nuestra y ninguna de las que llegan en inglés. */
+const EN_ESPANOL = /\b(el|la|los|las|de|del|un|una|en|para|que)\b/i
+
+/**
+ * Lo que explicó el servidor al rechazarlo, sin el punto final. Repetir igual no serviría: hay que decirlo. Un cuerpo
+ * sin JSON o una lista de validación llegan como texto técnico en inglés, y eso no se muestra.
+ */
 function motivoDelServidor(error: unknown): string | null {
   const explicado =
-    error instanceof ApiError && error.status >= 400 && error.status < 500 && error.detail && error.detail !== SIN_DETALLE
+    error instanceof ApiError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.detail !== SIN_DETALLE &&
+    EN_ESPANOL.test(error.message)
   return explicado ? error.message.replace(/\.$/, "") : null
 }
 
