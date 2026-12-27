@@ -20,7 +20,7 @@ type Encendidos = EstadoModulos & { personas: boolean }
 const PREGUNTAS: Record<Clave, { pregunta: string; ayuda: string }> = {
   personas: {
     pregunta: "¿Le vendes a personas, sin una empresa de por medio?",
-    ayuda: "Podrás crear oportunidades solo con el contacto, sin una empresa.",
+    ayuda: "Podrás registrar una venta a una persona sin anotar ninguna empresa.",
   },
   proveedores: {
     pregunta: "¿Compras a otros lo que vendes o subcontratas parte del trabajo?",
@@ -39,8 +39,8 @@ const PREGUNTAS: Record<Clave, { pregunta: string; ayuda: string }> = {
     ayuda: "Ves cuánto te cuesta conseguir cada cliente nuevo.",
   },
   seo: {
-    pregunta: "¿Revisas cómo aparecen las páginas web en Google?",
-    ayuda: "Analiza un sitio web y prepara un informe con lo que se puede mejorar.",
+    pregunta: "¿Quieres revisar cómo aparece una página web en Google?",
+    ayuda: "La tuya o la de un cliente: prometIO prepara un informe con lo que se puede mejorar.",
   },
   contifico: {
     pregunta: "¿Facturas con Contífico?",
@@ -55,8 +55,8 @@ const PREGUNTAS: Record<Clave, { pregunta: string; ayuda: string }> = {
     ayuda: "Un panel grande con el avance del equipo, para dejarlo siempre a la vista.",
   },
   salud: {
-    pregunta: "¿Quieres vigilar que las conexiones de prometIO estén funcionando?",
-    ayuda: "Una pantalla con el estado de cada servicio técnico. Suele usarla quien da soporte.",
+    pregunta: "¿Quieres vigilar que prometIO siga conectado con tus otros programas?",
+    ayuda: "Una pantalla que muestra si cada conexión funciona. Suele usarla quien instaló prometIO.",
   },
 }
 const CLAVES = Object.keys(PREGUNTAS) as Clave[]

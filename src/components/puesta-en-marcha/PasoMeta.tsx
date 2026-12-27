@@ -151,7 +151,7 @@ function CuantoVender() {
     <ArmazonPaso
       titulo="Tu meta"
       ayuda={`Escribe cuánto quieres vender en ${mes}. En Bienvenida verás cuánto llevas.`}
-      sinCambios={guardado.valor ? `tu meta de ${mes} queda como está.` : "te pediremos un monto: sin él no hay meta."}
+      sinCambios={guardado.valor ? `tu meta de ${mes} queda como está.` : "no se guarda ninguna meta. Escribe un monto o pulsa «Lo hago después»."}
       alContinuar={guardar}
       parte={1}
       partes={PARTES}
@@ -275,7 +275,7 @@ function VentaGrande() {
     }
     if (!encontrados.medio && !encontrados.alto) {
       if ((valores.medio === null) !== (valores.alto === null)) {
-        encontrados[valores.medio === null ? "medio" : "alto"] = "Define los dos montos o deja los dos vacíos."
+        encontrados[valores.medio === null ? "medio" : "alto"] = "Escribe los dos montos o deja los dos vacíos."
       } else if (
         valores.medio !== null &&
         valores.alto !== null &&
@@ -329,7 +329,7 @@ function VentaGrande() {
       <p id="meta-tamano-ayuda" className="mt-3 max-w-[65ch] text-pretty text-kicker">
         {regional.moneda === "USD"
           ? `Con los dos vacíos se usan ${formatMoney(500, regional)} y ${formatMoney(2000, regional)}.`
-          : "Con los dos vacíos, el tamaño de la venta no suma al puntaje."}
+          : "Con los dos vacíos, el tamaño de la venta no cuenta. Si quieres que cuente, escribe cuánto es para ti una venta mediana y una grande."}
       </p>
     </ArmazonPaso>
   )

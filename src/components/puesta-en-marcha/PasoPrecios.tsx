@@ -239,7 +239,7 @@ function ImpuestoYDescuentos() {
           "descuento",
           "Descuento máximo sin pedir permiso (%)",
           seControla
-            ? "Si una cotización baja más que esto, la aprueba quien supervisa ventas o administra."
+            ? "Si una cotización baja más que esto, la aprueba quien tenga «Vende y aprueba descuentos» o «Administra» (se elige en «Tu equipo»)."
             : "Ahora no se usa: enciende la opción de abajo para que cuente.",
         )}
         {elegido.porCatalogo !== null ? (
@@ -255,10 +255,10 @@ function ImpuestoYDescuentos() {
             />
             <div className="min-w-0 flex-1 space-y-1">
               <Label htmlFor="precios-catalogo" className="text-ui-medium leading-snug">
-                Pedir permiso para bajar los precios de tu catálogo
+                Pedir permiso para bajar el precio de tus servicios
               </Label>
               <p id="precios-catalogo-ayuda" className="max-w-[65ch] text-pretty text-kicker">
-                Usa el mismo porcentaje. Los trabajos a medida no se controlan, porque no tienen precio de catálogo.
+                Usa el mismo porcentaje. Los trabajos a medida no se controlan, porque no tienen un precio guardado.
               </p>
             </div>
           </div>
@@ -277,7 +277,7 @@ function ImpuestoYDescuentos() {
                 : null}
             </p>
             <p className="max-w-[65ch] text-kicker">
-              {comision > 0 ? "La comisión se cambia en" : "Sobre ese precio también puedes sumar una comisión. Se configura en"}{" "}
+              {comision > 0 ? "La comisión se cambia en" : "Si quieres sumar además una comisión (un porcentaje extra sobre ese precio), se configura en"}{" "}
               <Link
                 to="/configuracion/margenes"
                 className="text-foreground underline underline-offset-4 hover:no-underline"
@@ -293,7 +293,7 @@ function ImpuestoYDescuentos() {
   )
 }
 
-// ---- Parte 2: cuánto cuesta cada rol ---------------------------------------------------------------------------
+// ---- Parte 2: cuánto cuesta cada puesto ------------------------------------------------------------------------
 
 const ID_ROLES = "tus-roles"
 const NUEVA = "tarifa-nueva"
@@ -324,11 +324,11 @@ function problemasDe(borrador: BorradorTarifa, tarifas: TarifaInterna[], origina
   const { rol, costo } = borrador
   const problemas: ProblemasTarifa = {}
   if (!rol.trim()) {
-    problemas.rol = "Escribe el rol."
+    problemas.rol = "Escribe el puesto."
   } else if (rol !== original?.nombre_rol) {
     const clave = claveNombre(rol)
     if (tarifas.some((t) => t.id !== original?.id && claveNombre(t.nombre_rol) === clave)) {
-      problemas.rol = "Ya tienes un rol con ese nombre."
+      problemas.rol = "Ya tienes un puesto con ese nombre."
     }
   }
   const valor = costoDe(borrador, original)
@@ -540,16 +540,16 @@ function CostoDeRoles() {
     const pendiente = corregidas[0]?.id ?? (hayNueva ? NUEVA : null)
     if (pendiente) {
       document.getElementById(`${pendiente}-guardar`)?.focus()
-      throw new Error("Tienes un rol sin guardar. Guárdalo o borra lo que escribiste para continuar.")
+      throw new Error("Tienes un puesto sin guardar. Guárdalo o borra lo que escribiste para continuar.")
     }
   }
 
   const claseOcupado = cn(ocupada && "cursor-default opacity-50")
   return (
     <ArmazonPaso
-      titulo="Cuánto te cuesta cada rol"
-      ayuda="Es opcional. Sirve para saber cuánto te cuesta prestar cada servicio. Escribe roles, no nombres de personas."
-      sinCambios="tus roles quedan como están. Puedes agregarlos cuando quieras en Configuración."
+      titulo="Cuánto te cuesta cada puesto de trabajo"
+      ayuda="Es opcional y no cambia el precio que ve tu cliente. Un puesto es un tipo de trabajo, como recepción o técnico. Con su costo puedes calcular cuánto te cuesta cada servicio. No escribas nombres de personas."
+      sinCambios="tus puestos quedan como están. Puedes agregarlos cuando quieras en Configuración."
       textoContinuar="Continuar"
       alContinuar={continuar}
       parte={2}
@@ -558,7 +558,7 @@ function CostoDeRoles() {
     >
       <section aria-labelledby={ID_ROLES}>
         <h3 id={ID_ROLES} tabIndex={-1} className="scroll-mt-4 text-section outline-none">
-          Tus roles
+          Tus puestos
         </h3>
         {tarifas.length === 0 ? (
           <p className="mt-1 text-kicker">Todavía no tienes ninguno.</p>
@@ -637,17 +637,17 @@ function CostoDeRoles() {
       </section>
       <section aria-labelledby="agregar-rol" className="mt-6">
         <h3 id="agregar-rol" className="mb-4 text-section">
-          Agregar un rol
+          Agregar un puesto
         </h3>
         <FormTarifa
           clave={NUEVA}
-          titulo="Agregar un rol"
+          titulo="Agregar un puesto"
           borrador={nueva}
           problemas={problemas[NUEVA] ?? {}}
           error={errores[NUEVA] || null}
           guardando={ocupada === NUEVA}
           ocupado={ocupada !== null}
-          textoGuardar="Agregar este rol"
+          textoGuardar="Agregar este puesto"
           onChange={(cambios) => cambiar(NUEVA, cambios)}
           onGuardar={() => void guardar(NUEVA, nueva)}
         />

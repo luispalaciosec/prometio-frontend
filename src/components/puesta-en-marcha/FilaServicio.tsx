@@ -23,7 +23,7 @@ const ETIQUETA_PRECIO: Record<ModeloCobro, string> = {
   fee_fijo: "Precio (opcional)",
   por_hora: "Precio por hora (opcional)",
   por_unidad: "Precio por unidad",
-  fee_recurrente: "Precio (opcional)",
+  fee_recurrente: "Precio al mes (opcional)",
 }
 
 /** Un servicio por agregar. Los campos se llaman `<clave>-<campo>`, para poder llevar el foco al que falta. */

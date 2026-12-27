@@ -51,8 +51,8 @@ const pulsar = (name: string | RegExp) => {
 }
 const campo = (name: string | RegExp) => screen.getByLabelText<HTMLInputElement>(name)
 const escribir = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } })
-const lista = () => screen.getByRole("region", { name: "Tus roles" })
-const nuevo = () => within(screen.getByRole("group", { name: "Agregar un rol" }))
+const lista = () => screen.getByRole("region", { name: "Tus puestos" })
+const nuevo = () => within(screen.getByRole("group", { name: "Agregar un puesto" }))
 
 async function montar(parte = 1) {
   window.history.replaceState(null, "", `/puesta-en-marcha?paso=precios${parte > 1 ? `&parte=${parte}` : ""}`)
@@ -71,7 +71,7 @@ async function montar(parte = 1) {
       </BrowserRouter>
     </ThemeProvider>,
   )
-  await screen.findByRole("heading", { level: 2, name: parte > 1 ? "Cuánto te cuesta cada rol" : "Tus precios" })
+  await screen.findByRole("heading", { level: 2, name: parte > 1 ? "Cuánto te cuesta cada puesto de trabajo" : "Tus precios" })
 }
 
 beforeAll(() => {
@@ -209,17 +209,17 @@ describe("Tus precios: impuesto y descuentos", () => {
 
   it("la aprobación por bajar del catálogo se manda solo si cambió; sin cambios no se manda nada", async () => {
     await montar()
-    fireEvent.click(screen.getByRole("switch", { name: /catálogo/ }))
+    fireEvent.click(screen.getByRole("switch", { name: /precio de tus servicios/ }))
     pulsar("Guardar y continuar")
     await waitFor(() => expect(url()).toContain("parte=2"))
     expect(enviados("PATCH", "/config/general")).toEqual([{ aprobar_descuento_directo: false }])
     // Volver a la primera parte muestra lo guardado, y seguir sin tocar nada no guarda otra vez.
-    await screen.findByRole("heading", { level: 2, name: "Cuánto te cuesta cada rol" })
+    await screen.findByRole("heading", { level: 2, name: "Cuánto te cuesta cada puesto de trabajo" })
     act(() => window.history.back())
-    const interruptor = await screen.findByRole("switch", { name: /catálogo/ })
+    const interruptor = await screen.findByRole("switch", { name: /precio de tus servicios/ })
     expect(interruptor.getAttribute("aria-checked")).toBe("false")
     pulsar("Guardar y continuar")
-    await screen.findByRole("heading", { level: 2, name: "Cuánto te cuesta cada rol" })
+    await screen.findByRole("heading", { level: 2, name: "Cuánto te cuesta cada puesto de trabajo" })
     expect(enviados("PATCH", "/config/general")).toHaveLength(1)
   })
 
@@ -260,8 +260,8 @@ describe("Tus precios: impuesto y descuentos", () => {
   })
 })
 
-describe("Tus precios: cuánto te cuesta cada rol", () => {
-  it("es opcional: sin roles se confirma y sigue", async () => {
+describe("Tus precios: cuánto te cuesta cada puesto", () => {
+  it("es opcional: sin puestos se confirma y sigue", async () => {
     await montar(2)
     pulsar("Continuar")
     await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=equipo"))
@@ -271,34 +271,34 @@ describe("Tus precios: cuánto te cuesta cada rol", () => {
   it("una tarifa que falla conserva lo escrito; al reintentar se agrega una sola vez", async () => {
     fallosTarifa = [new ApiError(503, "Sin servicio.")]
     await montar(2)
-    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    escribir(nuevo().getByLabelText("Puesto"), "Diseño")
     fireEvent.click(nuevo().getByRole("radio", { name: "Por mes" }))
     escribir(nuevo().getByLabelText("Costo por mes"), "1500,50")
-    pulsar("Agregar este rol")
+    pulsar("Agregar este puesto")
     expect((await screen.findByRole("alert")).textContent).toBe("Sin servicio.")
-    expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe("Diseño")
+    expect(nuevo().getByLabelText<HTMLInputElement>("Puesto").value).toBe("Diseño")
     expect(nuevo().getByLabelText<HTMLInputElement>("Costo por mes").value).toBe("1500,50")
 
-    await screen.findByRole("button", { name: "Agregar este rol" })
-    pulsar("Agregar este rol")
+    await screen.findByRole("button", { name: "Agregar este puesto" })
+    pulsar("Agregar este puesto")
     expect(await within(lista()).findByText("Diseño")).toBeTruthy()
     expect(within(lista()).getByText("$1.500,50 / mes")).toBeTruthy()
     expect(tarifas).toEqual([
       { id: "t1", nombre_rol: "Diseño", modelo: "por_sueldo", costo_hora: null, costo_mensual: 1500.5, costo_evento: null },
     ])
-    await waitFor(() => expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe(""))
-    await waitFor(() => expect(document.activeElement).toBe(nuevo().getByLabelText("Rol")))
+    await waitFor(() => expect(nuevo().getByLabelText<HTMLInputElement>("Puesto").value).toBe(""))
+    await waitFor(() => expect(document.activeElement).toBe(nuevo().getByLabelText("Puesto")))
   })
 
   it("si se perdió la respuesta pero sí se guardó, queda como agregada: sin error y con el formulario vacío", async () => {
     fallosTarifa = [new TypeError("Failed to fetch")]
     respuestaPerdida = true
     await montar(2)
-    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    escribir(nuevo().getByLabelText("Puesto"), "Diseño")
     escribir(nuevo().getByLabelText("Costo por hora"), "20")
-    pulsar("Agregar este rol")
+    pulsar("Agregar este puesto")
     expect(await within(lista()).findByText("Diseño")).toBeTruthy()
-    await waitFor(() => expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe(""))
+    await waitFor(() => expect(nuevo().getByLabelText<HTMLInputElement>("Puesto").value).toBe(""))
     expect(screen.queryByRole("alert")).toBeNull()
     pulsar("Continuar")
     await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=equipo"))
@@ -322,36 +322,36 @@ describe("Tus precios: cuánto te cuesta cada rol", () => {
     respuestaPerdida = true
     fallaRelectura = true
     await montar(2)
-    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    escribir(nuevo().getByLabelText("Puesto"), "Diseño")
     escribir(nuevo().getByLabelText("Costo por hora"), "20")
-    pulsar("Agregar este rol")
+    pulsar("Agregar este puesto")
     expect((await screen.findByRole("alert")).textContent).toContain("Tampoco pudimos leer tu lista")
-    expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe("Diseño")
+    expect(nuevo().getByLabelText<HTMLInputElement>("Puesto").value).toBe("Diseño")
   })
 
-  it("no repite un rol, pero deja corregir el costo del mismo", async () => {
+  it("no repite un puesto, pero deja corregir el costo del mismo", async () => {
     tarifas = [{ ...DISENO, costo_hora: 20.125 }, { ...DISENO, id: "t2", nombre_rol: "Montaje" }]
     await montar(2)
-    escribir(nuevo().getByLabelText("Rol"), " diseno ")
+    escribir(nuevo().getByLabelText("Puesto"), " diseno ")
     escribir(nuevo().getByLabelText("Costo por hora"), "20")
-    pulsar("Agregar este rol")
-    expect(screen.getByText("Ya tienes un rol con ese nombre.")).toBeTruthy()
-    expect(document.activeElement).toBe(nuevo().getByLabelText("Rol"))
+    pulsar("Agregar este puesto")
+    expect(screen.getByText("Ya tienes un puesto con ese nombre.")).toBeTruthy()
+    expect(document.activeElement).toBe(nuevo().getByLabelText("Puesto"))
     expect(enviados("POST", "/config/tarifas-internas")).toEqual([])
 
     // El costo guardado, «20,125», se leería de dos formas: si no se toca, no estorba.
     pulsar("Corregir Diseño")
-    escribir(within(lista()).getByLabelText("Rol"), "Diseño gráfico")
+    escribir(within(lista()).getByLabelText("Puesto"), "Diseño gráfico")
     pulsar("Guardar")
     expect(await within(lista()).findByText("Diseño gráfico")).toBeTruthy()
     expect(enviados("PATCH", "/config/tarifas-internas/t1")[0]).toMatchObject({ costo_hora: 20.125 })
   })
 
-  it("un doble clic agrega un solo rol", async () => {
+  it("un doble clic agrega un solo puesto", async () => {
     await montar(2)
-    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    escribir(nuevo().getByLabelText("Puesto"), "Diseño")
     escribir(nuevo().getByLabelText("Costo por hora"), "20")
-    const agregar = screen.getByRole("button", { name: "Agregar este rol" })
+    const agregar = screen.getByRole("button", { name: "Agregar este puesto" })
     fireEvent.click(agregar)
     fireEvent.click(agregar)
     expect(await within(lista()).findByText("Diseño")).toBeTruthy()
@@ -361,35 +361,35 @@ describe("Tus precios: cuánto te cuesta cada rol", () => {
   it("se corrige y se quita desde la lista, sin perder lo que se escribía abajo", async () => {
     tarifas = [DISENO]
     await montar(2)
-    escribir(nuevo().getByLabelText("Rol"), "Montaje")
+    escribir(nuevo().getByLabelText("Puesto"), "Montaje")
     pulsar("Corregir Diseño")
     const edicion = within(screen.getByRole("group", { name: "Corregir Diseño" }))
     expect(edicion.getByLabelText<HTMLInputElement>("Costo por hora").value).toBe("20,5")
     escribir(edicion.getByLabelText("Costo por hora"), "25")
     fireEvent.click(edicion.getByRole("button", { name: "Guardar" }))
     expect(await within(lista()).findByText("$25,00 / h")).toBeTruthy()
-    expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe("Montaje")
+    expect(nuevo().getByLabelText<HTMLInputElement>("Puesto").value).toBe("Montaje")
 
     pulsar("Quitar Diseño")
     await waitFor(() => expect(within(lista()).queryByText("Diseño")).toBeNull())
     expect(tarifas).toEqual([])
   })
 
-  it("pide el rol y el costo, y no sigue con un rol a medio agregar", async () => {
+  it("pide el puesto y el costo, y no sigue con un puesto a medio agregar", async () => {
     await montar(2)
-    pulsar("Agregar este rol")
-    expect(screen.getByText("Escribe el rol.")).toBeTruthy()
-    expect(document.activeElement).toBe(nuevo().getByLabelText("Rol"))
-    escribir(nuevo().getByLabelText("Rol"), "Diseño")
-    pulsar("Agregar este rol")
+    pulsar("Agregar este puesto")
+    expect(screen.getByText("Escribe el puesto.")).toBeTruthy()
+    expect(document.activeElement).toBe(nuevo().getByLabelText("Puesto"))
+    escribir(nuevo().getByLabelText("Puesto"), "Diseño")
+    pulsar("Agregar este puesto")
     expect(screen.getByText("Escribe cuánto te cuesta.")).toBeTruthy()
     escribir(nuevo().getByLabelText("Costo por hora"), "1.500")
-    pulsar("Agregar este rol")
+    pulsar("Agregar este puesto")
     expect(screen.getByText(/se puede leer de dos formas/)).toBeTruthy()
 
     pulsar("Continuar")
-    expect(await screen.findByText(/Tienes un rol sin guardar/)).toBeTruthy()
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Agregar este rol" }))
+    expect(await screen.findByText(/Tienes un puesto sin guardar/)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Agregar este puesto" }))
     expect(enviados("POST", "/config/tarifas-internas")).toEqual([])
     expect(enviados("PATCH", "/puesta-en-marcha/precios")).toEqual([])
   })

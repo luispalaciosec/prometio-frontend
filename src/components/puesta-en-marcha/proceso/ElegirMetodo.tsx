@@ -227,7 +227,8 @@ export function ElegirMetodo({ partes }: { partes: number }) {
       {ventas === "sin-comprobar" ? (
         <div className="mb-4 flex flex-col items-start gap-2 rounded-md bg-warning/15 px-3 py-2">
           <p className="text-ui">
-            No pudimos comprobar si ya tienes ventas, así que por ahora no puedes cambiar de método.
+            No pudimos comprobar si ya tienes ventas, así que por ahora no puedes cambiar todas tus etapas de
+            una vez.
           </p>
           <Button
             id={ID_REINTENTAR}
@@ -298,9 +299,9 @@ export function ElegirMetodo({ partes }: { partes: number }) {
           <DialogHeader>
             <DialogTitle>¿Reemplazar tus etapas?</DialogTitle>
             <DialogDescription>
-              {`Las etapas que tienes ahora se borran, con todo lo que les hayas ajustado, y quedan las de «${porAplicar?.nombre ?? ""}». Tus campos propios se quedan. Los avisos contarán ${
+              {`Las etapas que tienes ahora se borran, con todo lo que les hayas ajustado, y quedan las de «${porAplicar?.nombre ?? ""}». Los campos que agregaste a tus ventas no se borran. Los avisos contarán ${
                 porAplicar?.horas_habiles ? "solo tus horas de atención" : "todas las horas del día"
-              }.${conReglas ? " «Mover de etapa sola» se apaga donde la etapa ya no exista." : ""} No se puede deshacer.`}
+              }.${conReglas ? " Lo que movía ventas solo de una etapa a otra se apaga si esa etapa ya no existe." : ""} No se puede deshacer.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

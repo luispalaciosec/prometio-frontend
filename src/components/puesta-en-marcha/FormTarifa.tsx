@@ -18,7 +18,7 @@ const FORMAS: Record<ModeloTarifa, { opcion: string; costo: string }> = {
   por_evento: { opcion: "Por evento", costo: "Costo por evento" },
 }
 
-/** Lo que cuesta un rol: para agregarlo o corregirlo. Los campos se llaman `<clave>-<campo>`, para llevarles el foco. */
+/** Lo que cuesta un puesto de trabajo: para agregarlo o corregirlo. Los campos se llaman `<clave>-<campo>`, para llevarles el foco. */
 export function FormTarifa({
   clave,
   titulo,
@@ -56,13 +56,13 @@ export function FormTarifa({
     <div role="group" aria-label={titulo} aria-describedby={error ? id("error") : undefined}>
       <fieldset disabled={guardando} className="min-w-0 space-y-4" onKeyDown={frenarEnter}>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={id("rol")}>Rol</Label>
+          <Label htmlFor={id("rol")}>Puesto</Label>
           <Input
             id={id("rol")}
             value={borrador.rol}
             maxLength={120}
             autoComplete="off"
-            placeholder="Ej.: Diseño"
+            placeholder="Ej.: Técnico"
             aria-required
             aria-invalid={problemas.rol ? true : undefined}
             aria-describedby={problemas.rol ? id("rol-error") : undefined}
@@ -76,7 +76,7 @@ export function FormTarifa({
         </div>
         <div className="flex flex-col gap-2">
           <Label asChild>
-            <span id={id("modelo")}>Cómo le pagas</span>
+            <span id={id("modelo")}>Cómo pagas ese puesto</span>
           </Label>
           <RadioGroup
             aria-labelledby={id("modelo")}

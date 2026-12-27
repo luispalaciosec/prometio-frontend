@@ -33,8 +33,8 @@ const PREGUNTAS: readonly Pregunta[] = [
     ayuda: "Elige todas las que uses.",
     varias: true,
     opciones: [
-      { valor: "proyecto", titulo: "Por proyecto", detalle: "Un precio por todo el trabajo." },
-      { valor: "mes", titulo: "Por mes", detalle: "Un pago que se repite cada mes." },
+      { valor: "proyecto", titulo: "Precio fijo", detalle: "Un precio por todo el trabajo." },
+      { valor: "mes", titulo: "Servicio recurrente", detalle: "Un pago que se repite cada mes." },
       { valor: "unidad", titulo: "Por unidad", detalle: "Un precio por cada licencia, equipo o pieza." },
     ],
   },

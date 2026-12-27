@@ -328,7 +328,7 @@ export function PasoServicios() {
   return (
     <ArmazonPaso
       titulo="Qué vendes"
-      ayuda="Los servicios que agregues aquí son los que eliges al armar una cotización."
+      ayuda="Los servicios activos son los que puedes elegir al armar una cotización. Uno en borrador no aparece hasta que pulses «Activar»."
       sinCambios="tus servicios quedan como están. Necesitas al menos uno activo."
       textoContinuar="Continuar"
       alContinuar={continuar}
@@ -379,7 +379,7 @@ export function PasoServicios() {
           <EmptyState
             icon={Package}
             title="Todavía no tienes servicios"
-            body="Pide una propuesta según lo que hace tu empresa o agrégalos a mano."
+            body="Pulsa «Proponer con IA» para recibir ideas según lo que hace tu empresa, o agrégalos a mano."
             className="py-6"
           />
         )}

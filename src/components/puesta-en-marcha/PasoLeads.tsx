@@ -328,7 +328,7 @@ export function PasoLeads() {
             <CampoConError
               id={ID_MINUTOS}
               etiqueta="Tiempo para responder, en minutos"
-              ayuda="Si pasa este tiempo sin respuesta, le llega un aviso a quien lo atiende."
+              ayuda="Si pasa este tiempo sin respuesta, le llega un aviso a quien lo atiende. Si no sabes cuánto poner, deja 30 minutos."
               error={problemas.minutos}
             >
               {(atributos) => (
@@ -350,8 +350,9 @@ export function PasoLeads() {
             </div>
             {problemas.horario ? <MensajeError id="nuevos-horario-error">{problemas.horario}</MensajeError> : null}
             <p id="nuevos-horario-ayuda" className="max-w-[65ch] text-pretty text-kicker">
-              De lunes a viernes. El tiempo para responder solo corre en este horario. También cuenta para los avisos en
-              horas hábiles y para el resumen diario por correo, que sale entre las 8:00 y la hora en que cierras.
+              El tiempo para responder solo corre de lunes a viernes, en este horario. Los sábados y domingos no cuentan,
+              tampoco para los avisos de ventas quietas que se miden en horas hábiles. El resumen diario por correo, si lo
+              activas, sale entre las 8:00 y la hora en que cierras.
             </p>
             {elegido.fin <= 8 ? (
               <p className="rounded-md bg-warning/15 px-3 py-2 text-ui">

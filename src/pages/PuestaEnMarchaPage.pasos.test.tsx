@@ -151,7 +151,7 @@ describe("Cómo usarás prometIO", () => {
     continuar()
     await titulo("¿Cómo cobras?")
     elegir("checkbox", "Por unidad")
-    elegir("checkbox", "Por proyecto")
+    elegir("checkbox", "Precio fijo")
     continuar()
     await titulo("¿Trabajas con proveedores?")
     elegir("radio", "No")
@@ -271,7 +271,7 @@ describe("Tu empresa", () => {
   it("seguir sin cambios no manda PATCH de país y confirma el paso", async () => {
     montar("/puesta-en-marcha?paso=empresa&parte=2")
     await screen.findByRole("combobox", { name: "País" })
-    expect(screen.getByText(/La moneda no se podrá cambiar después de tu primera cotización enviada/)).toBeTruthy()
+    expect(screen.getByText(/La moneda ya no se podrá cambiar cuando tengas una cotización enviada, un contrato o una venta ganada/)).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Guardar cambios" })).toBeNull()
     continuar()
     await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=marca"))

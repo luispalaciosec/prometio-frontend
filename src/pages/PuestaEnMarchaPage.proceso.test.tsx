@@ -82,7 +82,7 @@ const elegido = (name: string | RegExp) => metodo(name).getAttribute("aria-check
 const abrir = (nombre: string) => pulsar(new RegExp(`^\\d+\\D*${nombre}`))
 const editor = (nombre: string) => within(screen.getByRole("region", { name: nombre }))
 
-const TITULOS = ["Con qué etapas empiezas", "Tus etapas", "Qué quieres que haga solo", "Por qué se pierden las ventas"]
+const TITULOS = ["Con qué etapas empiezas", "Tus etapas", "Qué quieres que prometIO haga solo", "Por qué se pierden las ventas"]
 
 async function montar(parte = 1) {
   window.history.replaceState(null, "", `/puesta-en-marcha?paso=proceso${parte > 1 ? `&parte=${parte}` : ""}`)
@@ -208,9 +208,9 @@ describe("Tu proceso de venta: con qué etapas empiezas", () => {
     continuar()
     const dialogo = await screen.findByRole("dialog")
     expect(dialogo.textContent).toContain("se borran")
-    expect(dialogo.textContent).toContain("campos propios")
+    expect(dialogo.textContent).toContain("Los campos que agregaste a tus ventas no se borran.")
     expect(dialogo.textContent).toContain("No se puede deshacer.")
-    expect(dialogo.textContent).not.toContain("Mover de etapa sola")
+    expect(dialogo.textContent).not.toContain("de una etapa a otra")
     fireEvent.click(within(dialogo).getByRole("button", { name: "Dejar mis etapas" }))
     await waitFor(() => expect(elegido(/Recomendado/)).toBe(true))
     expect(await screen.findByRole("button", { name: "Guardar y continuar" })).toBeTruthy()
@@ -226,7 +226,7 @@ describe("Tu proceso de venta: con qué etapas empiezas", () => {
     fireEvent.click(metodo(/Clásico/))
     continuar()
     expect((await screen.findByRole("dialog")).textContent).toContain(
-      "«Mover de etapa sola» se apaga donde la etapa ya no exista.",
+      "Lo que movía ventas solo de una etapa a otra se apaga si esa etapa ya no existe.",
     )
   })
 
@@ -235,7 +235,7 @@ describe("Tu proceso de venta: con qué etapas empiezas", () => {
     await montar()
     fireEvent.click(metodo(/Clásico/))
     continuar()
-    expect((await screen.findByRole("dialog")).textContent).toContain("«Mover de etapa sola»")
+    expect((await screen.findByRole("dialog")).textContent).toContain("Lo que movía ventas solo")
   })
 
   it("cada método se describe también con sus etapas", async () => {
@@ -252,7 +252,7 @@ describe("Tu proceso de venta: con qué etapas empiezas", () => {
     await montar()
     expect(
       screen.getByText(
-        "No pudimos comprobar si ya tienes ventas, así que por ahora no puedes cambiar de método.",
+        "No pudimos comprobar si ya tienes ventas, así que por ahora no puedes cambiar todas tus etapas de una vez.",
       ),
     ).toBeTruthy()
     expect(elegido(/Recomendado/)).toBe(true)
@@ -518,7 +518,7 @@ describe("Tu proceso de venta: tus etapas", () => {
 
 describe("Tu proceso de venta: qué quieres que haga solo", () => {
   const resumen = () => screen.getByRole("checkbox", { name: "Enviar un resumen diario por correo" })
-  const contrato = () => screen.getByRole("checkbox", { name: "Al ganar una venta, pasar el contacto a cliente y pedir el contrato" })
+  const contrato = () => screen.getByRole("checkbox", { name: "Al ganar una venta, marcar a la persona como cliente y pedir el contrato" })
   const marcada = (el: HTMLElement) => el.getAttribute("aria-checked") === "true"
 
   it("llegan con la propuesta, que no se envía hasta continuar", async () => {

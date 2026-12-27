@@ -99,7 +99,7 @@ function Datos() {
   return (
     <ArmazonPaso
       titulo="Tu empresa"
-      ayuda="Tu nombre y tus datos de contacto salen en la hoja membretada de tus cotizaciones."
+      ayuda="Tu nombre y tus datos de contacto salen en las cotizaciones que envías a tus clientes."
       sinCambios="tus documentos salen con los datos que ves aquí."
       alContinuar={guardar}
       parte={1}
@@ -183,7 +183,7 @@ function PaisYMoneda() {
         <>
           Tu país decide la moneda, la hora y los nombres que ves en prometIO.{" "}
           <strong className="font-medium">
-            La moneda no se podrá cambiar después de tu primera cotización enviada.
+            La moneda ya no se podrá cambiar cuando tengas una cotización enviada, un contrato o una venta ganada.
           </strong>
         </>
       }

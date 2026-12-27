@@ -355,10 +355,10 @@ describe("Tu meta: venta mediana y grande", () => {
     expect(escrituras()).toEqual([])
   })
 
-  it("fuera del dólar explica que sin ellos el tamaño no suma al puntaje", async () => {
+  it("fuera del dólar explica que sin ellos el tamaño no cuenta", async () => {
     Object.assign(config, { pais: "CO", moneda: "COP" })
     await montar(RUTA_2)
-    await waitFor(() => expect(texto()).toContain("el tamaño de la venta no suma al puntaje"))
+    await waitFor(() => expect(texto()).toContain("el tamaño de la venta no cuenta"))
     expect(texto()).not.toContain("500")
   })
 })

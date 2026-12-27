@@ -20,7 +20,7 @@ const TEXTOS: Record<(typeof CLAVES)[number], { etiqueta: string; ayuda: string 
       "De lunes a viernes a partir de las 8:00, un solo correo por persona con lo que tiene que atender. Si no hay nada, no se envía.",
   },
   contrato_al_ganar: {
-    etiqueta: "Al ganar una venta, pasar el contacto a cliente y pedir el contrato",
+    etiqueta: "Al ganar una venta, marcar a la persona como cliente y pedir el contrato",
     ayuda:
       "El contrato se pide solo si la venta incluye un servicio recurrente: queda pendiente de completar.",
   },
@@ -110,7 +110,7 @@ export function LoQueHaceSolo({
 
   return (
     <ArmazonPaso
-      titulo="Qué quieres que haga solo"
+      titulo="Qué quieres que prometIO haga solo"
       ayuda={
         conPropuesta
           ? "Te marcamos esto por lo que nos contaste. Cambia lo que quieras."
