@@ -7,7 +7,7 @@ import type {
   VistaPreviaMarcaInput,
 } from "@/types/organizacion"
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const HEX = /^#[0-9A-Fa-f]{6}$/
 

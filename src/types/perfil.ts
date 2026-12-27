@@ -48,6 +48,8 @@ export type InvitarPerfilInput = {
   nombre_completo: string
   equipo: Equipo
   rol_ventas?: RolVentas | null
+  /** Si entra en el reparto de leads. Sin mandarlo decide el servidor. */
+  recibe_leads?: boolean
 }
 
 export type PerfilAdminUpdate = {

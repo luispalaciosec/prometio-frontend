@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from "react"
 import { X } from "lucide-react"
 
 import { CampoMontoTexto } from "@/components/campo-monto-texto"
@@ -11,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useRegional } from "@/hooks/use-regional"
 import type { Pilar } from "@/lib/api/pilar"
+import { frenarEnter } from "@/lib/frenar-enter"
 import type { FilaServicio as Fila, ProblemasFila } from "@/lib/guardar-servicio-nuevo"
 import { LARGO_MAX_UNIDAD, admiteUnidad, cambiarUnidad } from "@/lib/unidad-servicio"
 import type { ModeloCobro } from "@/types/servicio"
@@ -24,13 +24,6 @@ const ETIQUETA_PRECIO: Record<ModeloCobro, string> = {
   por_hora: "Precio por hora (opcional)",
   por_unidad: "Precio por unidad",
   fee_recurrente: "Precio (opcional)",
-}
-
-/** Enter dentro de un campo enviaría el paso completo, con el servicio a medio escribir. */
-function frenarEnter(event: KeyboardEvent) {
-  if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
-    event.preventDefault()
-  }
 }
 
 /** Un servicio por agregar. Los campos se llaman `<clave>-<campo>`, para poder llevar el foco al que falta. */

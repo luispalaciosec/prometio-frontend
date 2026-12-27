@@ -22,6 +22,8 @@ export function invitarPerfil(body: InvitarPerfilInput): Promise<PerfilDetalle> 
     nombre_completo: body.nombre_completo.trim(),
     equipo: body.equipo,
     rol_ventas: body.equipo === "ventas" ? body.rol_ventas ?? "vendedor" : null,
+    // `undefined` no viaja.
+    recibe_leads: body.recibe_leads,
   }
   return apiFetch("/perfiles/invitar", {
     method: "POST",

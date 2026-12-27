@@ -1,0 +1,273 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { BrowserRouter } from "react-router-dom"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { AppRoutes } from "@/App"
+import { ThemeProvider } from "@/components/theme-provider"
+import { ApiError } from "@/lib/api-client"
+import { reiniciarModulos } from "@/lib/modulos-store"
+import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
+import { useAuthStore } from "@/store/auth-store"
+import { estadoPuesta } from "@/test/puesta-en-marcha"
+import { PRUEBA_PERU, sinRegional } from "@/test/regional"
+import type { Perfil } from "@/types/perfil"
+import type { EstadoPuestaEnMarcha } from "@/types/puesta-en-marcha"
+
+const apiFetch = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/api-client", async (original) => ({
+  ...(await original<typeof import("@/lib/api-client")>()),
+  apiFetch,
+}))
+
+type Fila = Record<string, unknown>
+
+let puesta: EstadoPuestaEnMarcha
+let config: Fila
+let tarifas: Fila[]
+/** Cuántas escrituras de tarifas fallan todavía, y con qué. */
+let fallosTarifa: Error[]
+/** El alta se guarda aunque se pierda la respuesta. */
+let respuestaPerdida: boolean
+
+/** Lo que tarda cada respuesta: ninguna prueba debe contar con que sea instantánea. */
+const DEMORA_MS = 3
+
+const enviados = (metodo: string, ruta: string) =>
+  apiFetch.mock.calls
+    .filter(([path, init]) => path === ruta && (init as RequestInit | undefined)?.method === metodo)
+    .map(([, init]) => JSON.parse(String((init as RequestInit).body ?? "null")) as Fila)
+const url = () => window.location.pathname + window.location.search
+/** Como un clic de verdad: el botón se queda con el foco. */
+const pulsar = (name: string | RegExp) => {
+  const boton = screen.getByRole("button", { name })
+  boton.focus()
+  fireEvent.click(boton)
+}
+const campo = (name: string | RegExp) => screen.getByLabelText<HTMLInputElement>(name)
+const escribir = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } })
+const lista = () => screen.getByRole("region", { name: "Tus roles" })
+const nuevo = () => within(screen.getByRole("group", { name: "Agregar un rol" }))
+
+async function montar(parte = 1) {
+  window.history.replaceState(null, "", `/puesta-en-marcha?paso=precios${parte > 1 ? `&parte=${parte}` : ""}`)
+  useAuthStore.setState({
+    session: { user: { id: "p1" } } as never,
+    user: { id: "p1" } as never,
+    perfil: {
+      id: "p1", organizacion_id: "org-1", equipo: "administrativo", nombre_completo: "Ana", email: "a@x.com", rol_ventas: null,
+    } as Perfil,
+    loading: false,
+  })
+  render(
+    <ThemeProvider defaultTheme="light" storageKey="test-theme">
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </ThemeProvider>,
+  )
+  await screen.findByRole("heading", { level: 2, name: parte > 1 ? "Cuánto te cuesta cada rol" : "Tus precios" })
+}
+
+beforeAll(() => {
+  Element.prototype.hasPointerCapture ??= () => false
+  Element.prototype.releasePointerCapture ??= () => {}
+  Element.prototype.scrollIntoView ??= () => {}
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  window.matchMedia ??= ((media: string) => ({
+    matches: false, media, addEventListener: () => {}, removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia
+})
+
+beforeEach(() => {
+  apiFetch.mockReset()
+  sinRegional()
+  reiniciarModulos()
+  reiniciarPuestaEnMarcha()
+  puesta = estadoPuesta({ uso: "listo", empresa: "listo", marca: "listo", modulos: "listo", servicios: "listo" })
+  config = {
+    pais: "EC", moneda: "USD", nombre_impuesto: "IVA", formato_numeros: "coma", modulo_proveedores: false,
+    tasa_impuesto_pct: 15, umbral_descuento_aprobacion_pct: 10, margen_agencia_default_pct: 30,
+    aprobar_descuento_directo: true,
+  }
+  tarifas = []
+  fallosTarifa = []
+  respuestaPerdida = false
+  apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+    await new Promise((resolve) => setTimeout(resolve, DEMORA_MS))
+    const cuerpo = (init?.body ? JSON.parse(String(init.body)) : {}) as Fila
+    if (path === "/config/general") return (config = { ...config, ...cuerpo })
+    if (path.startsWith("/config/tarifas-internas")) {
+      const id = path.split("/")[3]
+      if (!init?.method) return [...tarifas]
+      const fallo = fallosTarifa.shift()
+      if (fallo && !respuestaPerdida) throw fallo
+      if (init.method === "DELETE") {
+        tarifas = tarifas.filter((t) => t.id !== id)
+        return undefined
+      }
+      const fila = id ? { ...tarifas.find((t) => t.id === id), ...cuerpo } : { id: `t${tarifas.length + 1}`, ...cuerpo }
+      tarifas = id ? tarifas.map((t) => (t.id === id ? fila : t)) : [...tarifas, fila]
+      if (fallo) throw fallo
+      return fila
+    }
+    if (path === "/puesta-en-marcha") return puesta
+    if (path === "/puesta-en-marcha/precios") {
+      const estados = Object.fromEntries(puesta.pasos.map((p) => [p.clave, p.estado]))
+      return (puesta = estadoPuesta({ ...estados, precios: "listo" }))
+    }
+    return []
+  })
+})
+
+describe("Tus precios: impuesto y descuentos", () => {
+  it("sin Proveedores no hay margen ni se manda, y «12,5» se guarda como 12.5", async () => {
+    await montar()
+    expect(screen.queryByLabelText(/^Margen/)).toBeNull()
+    expect(campo(/^IVA/).value).toBe("15")
+    escribir(campo(/^IVA/), "12,5")
+    pulsar("Guardar y continuar")
+    await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=precios&parte=2"))
+    expect(enviados("PATCH", "/config/general")).toEqual([{ tasa_impuesto_pct: 12.5 }])
+    // Es la primera parte: el paso todavía no se confirma.
+    expect(enviados("PATCH", "/puesta-en-marcha/precios")).toEqual([])
+  })
+
+  it("con Proveedores, el ejemplo sigue lo que se escribe y el margen se guarda", async () => {
+    config.modulo_proveedores = true
+    await montar()
+    expect(screen.getByText("Si algo te cuesta 100, lo vendes en 130.")).toBeTruthy()
+    escribir(campo(/^Margen/), "42,5")
+    expect(screen.getByText("Si algo te cuesta 100, lo vendes en 142,5.")).toBeTruthy()
+    escribir(campo(/^Margen/), "")
+    expect(screen.queryByText(/Si algo te cuesta 100/)).toBeNull()
+    escribir(campo(/^Margen/), "150")
+    expect(screen.getByRole("link", { name: "Márgenes e impuestos" }).getAttribute("href")).toBe("/configuracion/margenes")
+    pulsar("Guardar y continuar")
+    await waitFor(() => expect(url()).toContain("parte=2"))
+    expect(enviados("PATCH", "/config/general")).toEqual([{ margen_agencia_default_pct: 150 }])
+  })
+
+  it("fuera de 0 a 100, o vacío, no se envía y el foco va al primer campo por corregir", async () => {
+    config.modulo_proveedores = true
+    await montar()
+    escribir(campo(/^IVA/), "")
+    escribir(campo(/^Descuento/), "101")
+    escribir(campo(/^Margen/), "-1")
+    pulsar("Guardar y continuar")
+    await waitFor(() => expect(document.activeElement).toBe(campo(/^IVA/)))
+    expect(screen.getAllByText("Escribe un porcentaje entre 0 y 100.")).toHaveLength(2)
+    expect(screen.getByText("Escribe un porcentaje de 0 o más.")).toBeTruthy()
+    // Al corregirlo deja de marcarse.
+    escribir(campo(/^IVA/), "0")
+    expect(campo(/^IVA/).getAttribute("aria-invalid")).toBeNull()
+    pulsar("Guardar y continuar")
+    await waitFor(() => expect(document.activeElement).toBe(campo(/^Descuento/)))
+    expect(enviados("PATCH", "/config/general")).toEqual([])
+  })
+
+  it("la aprobación por bajar del catálogo se manda solo si cambió; sin cambios no se manda nada", async () => {
+    await montar()
+    fireEvent.click(screen.getByRole("switch", { name: /catálogo/ }))
+    pulsar("Guardar y continuar")
+    await waitFor(() => expect(url()).toContain("parte=2"))
+    expect(enviados("PATCH", "/config/general")).toEqual([{ aprobar_descuento_directo: false }])
+    // Volver a la primera parte muestra lo guardado, y seguir sin tocar nada no guarda otra vez.
+    await screen.findByRole("heading", { level: 2, name: "Cuánto te cuesta cada rol" })
+    act(() => window.history.back())
+    const interruptor = await screen.findByRole("switch", { name: /catálogo/ })
+    expect(interruptor.getAttribute("aria-checked")).toBe("false")
+    pulsar("Guardar y continuar")
+    await screen.findByRole("heading", { level: 2, name: "Cuánto te cuesta cada rol" })
+    expect(enviados("PATCH", "/config/general")).toHaveLength(1)
+  })
+
+  it("en Perú pide el IGV y muestra los decimales con punto", async () => {
+    Object.assign(config, PRUEBA_PERU, { tasa_impuesto_pct: 10.5 })
+    await montar()
+    await waitFor(() => expect(campo(/^IGV/).value).toBe("10.5"))
+    expect(screen.queryByLabelText(/^IVA/)).toBeNull()
+  })
+})
+
+describe("Tus precios: cuánto te cuesta cada rol", () => {
+  it("es opcional: sin roles se confirma y sigue", async () => {
+    await montar(2)
+    pulsar("Continuar")
+    await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=equipo"))
+    expect(enviados("PATCH", "/puesta-en-marcha/precios")).toEqual([{ estado: "confirmado" }])
+  })
+
+  it("una tarifa que falla conserva lo escrito; al reintentar se agrega una sola vez", async () => {
+    fallosTarifa = [new ApiError(503, "Sin servicio.")]
+    await montar(2)
+    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    fireEvent.click(nuevo().getByRole("radio", { name: "Por mes" }))
+    escribir(nuevo().getByLabelText("Costo por mes"), "1500,50")
+    pulsar("Agregar este rol")
+    expect((await screen.findByRole("alert")).textContent).toBe("Sin servicio.")
+    expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe("Diseño")
+    expect(nuevo().getByLabelText<HTMLInputElement>("Costo por mes").value).toBe("1500,50")
+
+    await screen.findByRole("button", { name: "Agregar este rol" })
+    pulsar("Agregar este rol")
+    expect(await within(lista()).findByText("Diseño")).toBeTruthy()
+    expect(within(lista()).getByText("$1.500,50 / mes")).toBeTruthy()
+    expect(tarifas).toEqual([
+      { id: "t1", nombre_rol: "Diseño", modelo: "por_sueldo", costo_hora: null, costo_mensual: 1500.5, costo_evento: null },
+    ])
+    await waitFor(() => expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe(""))
+    await waitFor(() => expect(document.activeElement).toBe(nuevo().getByLabelText("Rol")))
+  })
+
+  it("si se perdió la respuesta pero sí se guardó, aparece en la lista", async () => {
+    fallosTarifa = [new TypeError("Failed to fetch")]
+    respuestaPerdida = true
+    await montar(2)
+    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    escribir(nuevo().getByLabelText("Costo por hora"), "20")
+    pulsar("Agregar este rol")
+    expect(await within(lista()).findByText("Diseño")).toBeTruthy()
+    expect(screen.getByRole("alert").textContent).toContain("Revisa tu conexión")
+    expect(enviados("POST", "/config/tarifas-internas")).toHaveLength(1)
+  })
+
+  it("se corrige y se quita desde la lista, sin perder lo que se escribía abajo", async () => {
+    tarifas = [{ id: "t1", nombre_rol: "Diseño", modelo: "por_hora", costo_hora: 20.5, costo_mensual: null, costo_evento: null }]
+    await montar(2)
+    escribir(nuevo().getByLabelText("Rol"), "Montaje")
+    pulsar("Corregir Diseño")
+    const edicion = within(screen.getByRole("group", { name: "Corregir Diseño" }))
+    expect(edicion.getByLabelText<HTMLInputElement>("Costo por hora").value).toBe("20,5")
+    escribir(edicion.getByLabelText("Costo por hora"), "25")
+    fireEvent.click(edicion.getByRole("button", { name: "Guardar" }))
+    expect(await within(lista()).findByText("$25,00 / h")).toBeTruthy()
+    expect(nuevo().getByLabelText<HTMLInputElement>("Rol").value).toBe("Montaje")
+
+    pulsar("Quitar Diseño")
+    await waitFor(() => expect(within(lista()).queryByText("Diseño")).toBeNull())
+    expect(tarifas).toEqual([])
+  })
+
+  it("pide el rol y el costo, y no sigue con un rol a medio agregar", async () => {
+    await montar(2)
+    pulsar("Agregar este rol")
+    expect(screen.getByText("Escribe el rol.")).toBeTruthy()
+    expect(document.activeElement).toBe(nuevo().getByLabelText("Rol"))
+    escribir(nuevo().getByLabelText("Rol"), "Diseño")
+    pulsar("Agregar este rol")
+    expect(screen.getByText("Escribe cuánto te cuesta.")).toBeTruthy()
+    escribir(nuevo().getByLabelText("Costo por hora"), "1.500")
+    pulsar("Agregar este rol")
+    expect(screen.getByText(/se puede leer de dos formas/)).toBeTruthy()
+
+    pulsar("Continuar")
+    expect(await screen.findByText(/Tienes un rol sin guardar/)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Agregar este rol" }))
+    expect(enviados("POST", "/config/tarifas-internas")).toEqual([])
+    expect(enviados("PATCH", "/puesta-en-marcha/precios")).toEqual([])
+  })
+})
