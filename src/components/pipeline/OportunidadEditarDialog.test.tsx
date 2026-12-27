@@ -23,7 +23,6 @@ function montar(onConfirm: (input: OportunidadUpdate) => void = () => {}, base: 
       open
       enviando={false}
       oportunidad={base}
-      contactos={[]}
       empresas={[]}
       categorias={[]}
       onConfirm={onConfirm}

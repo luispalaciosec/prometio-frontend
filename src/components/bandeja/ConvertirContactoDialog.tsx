@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select"
 import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { listContactos, listEmpresasParaContacto } from "@/lib/api/contacto"
-import type { Contacto } from "@/types/contacto"
+import { LIMITE_BUSQUEDA_CONTACTOS, type Contacto } from "@/types/contacto"
 import type { Conversacion, ConvertirConversacionInput } from "@/types/conversacion"
 
 type Camino = "nuevo" | "vincular"
@@ -102,7 +102,7 @@ export function ConvertirContactoDialog({
     }
     let cancelled = false
     setBuscando(true)
-    void listContactos({ q })
+    void listContactos({ q, limite: LIMITE_BUSQUEDA_CONTACTOS })
       .then((rows) => {
         if (!cancelled) {
           setResultados(rows)
@@ -232,22 +232,27 @@ export function ConvertirContactoDialog({
             ) : resultados.length === 0 ? (
               <p className="text-kicker">Ningún contacto coincide.</p>
             ) : (
-              <ul className="max-h-40 overflow-y-auto surface-card">
-                {resultados.map((row) => (
-                  <li key={row.id}>
-                    <button
-                      type="button"
-                      className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-muted/50"
-                      onClick={() => setElegido(row)}
-                    >
-                      <span className="text-ui-medium">{row.nombre_completo}</span>
-                      <span className="text-kicker">
-                        {[row.email_trabajo, row.telefono_movil].filter(Boolean).join(" · ") || "—"}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="max-h-40 overflow-y-auto surface-card">
+                  {resultados.map((row) => (
+                    <li key={row.id}>
+                      <button
+                        type="button"
+                        className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-muted/50"
+                        onClick={() => setElegido(row)}
+                      >
+                        <span className="text-ui-medium">{row.nombre_completo}</span>
+                        <span className="text-kicker">
+                          {[row.email_trabajo, row.telefono_movil].filter(Boolean).join(" · ") || "—"}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {resultados.length >= LIMITE_BUSQUEDA_CONTACTOS ? (
+                  <p className="text-kicker">Escribe más para afinar.</p>
+                ) : null}
+              </>
             )}
           </div>
         )}

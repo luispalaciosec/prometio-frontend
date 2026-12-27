@@ -1,18 +1,18 @@
 import { fireEvent, render, screen } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { OportunidadAltaDialog } from "@/components/pipeline/OportunidadAltaDialog"
 import { OportunidadEditarDialog } from "@/components/pipeline/OportunidadEditarDialog"
 import { setVendeAPersonas } from "@/lib/vende-a-personas-store"
-import { elegirOpcion, pulsar } from "@/test/mover"
-import type { Contacto } from "@/types/contacto"
+import { campoContacto, elegirContacto, rutaContactos } from "@/test/contactos"
+import { elegirOpcion, pulsar, servidor } from "@/test/mover"
 import type { Empresa } from "@/types/empresa"
 import type { OportunidadKanban } from "@/types/oportunidad"
 
 const contactos = [
   { id: "c1", nombre_completo: "Ana", empresa_id: "e1" },
   { id: "c2", nombre_completo: "Beto", empresa_id: null },
-] as Contacto[]
+]
 const empresas = [
   { id: "e1", nombre: "Acme" },
   { id: "e2", nombre: "Otra" },
@@ -38,15 +38,19 @@ const dePersona = {
 } as OportunidadKanban
 
 const onConfirm = vi.fn()
-const comun = { open: true, enviando: false, contactos, empresas, categorias: [], onConfirm, onCancel: () => {} }
-const alta = () => render(<OportunidadAltaDialog {...comun} />)
+const comun = { open: true, enviando: false, empresas, categorias: [], onConfirm, onCancel: () => {} }
+const alta = () => render(<OportunidadAltaDialog {...comun} sinContactos={false} />)
 const editar = (oportunidad: OportunidadKanban) =>
   render(<OportunidadEditarDialog {...comun} oportunidad={oportunidad} />)
 const enviado = () => onConfirm.mock.lastCall![0].empresa_id
 const apagado = (boton: string) => (screen.getByRole("button", { name: boton }) as HTMLButtonElement).disabled
 const empresaElegida = (campo: string) => screen.getByRole("combobox", { name: campo }).textContent
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  servidor({ "GET /contactos": rutaContactos(contactos) })
+})
+afterEach(() => vi.unstubAllGlobals())
 
 describe("con «También vendemos a personas» encendido", () => {
   beforeEach(() => setVendeAPersonas(true))
@@ -54,14 +58,14 @@ describe("con «También vendemos a personas» encendido", () => {
   it("crea solo con el contacto, sin empresa", async () => {
     alta()
     expect(apagado("Crear")).toBe(true)
-    await elegirOpcion("Contacto", "Beto")
+    await elegirContacto("Beto")
     await pulsar("Crear")
     expect(enviado()).toBeNull()
   })
 
   it("el contacto trae su empresa, y se puede quitar", async () => {
     alta()
-    await elegirOpcion("Contacto", "Ana")
+    await elegirContacto("Ana")
     expect(empresaElegida("Empresa (opcional)")).toBe("Acme")
     await elegirOpcion("Empresa (opcional)", "Sin empresa")
     await pulsar("Crear")
@@ -70,17 +74,33 @@ describe("con «También vendemos a personas» encendido", () => {
 
   it("al cambiar a una persona sin empresa no se queda la del contacto anterior", async () => {
     alta()
-    await elegirOpcion("Contacto", "Ana")
-    await elegirOpcion("Contacto", "Beto")
+    await elegirContacto("Ana")
+    await elegirContacto("Beto")
     expect(empresaElegida("Empresa (opcional)")).toBe("Sin empresa")
   })
 
   it("una empresa elegida a mano no se pierde al elegir el contacto", async () => {
     alta()
     await elegirOpcion("Empresa (opcional)", "Otra")
-    await elegirOpcion("Contacto", "Beto")
+    await elegirContacto("Beto")
     await pulsar("Crear")
     expect(enviado()).toBe("e2")
+  })
+
+  it("quitar el contacto se lleva la empresa que trajo y no deja crear", async () => {
+    alta()
+    await elegirContacto("Ana")
+    await pulsar("Quitar selección")
+    expect(empresaElegida("Empresa (opcional)")).toBe("Sin empresa")
+    expect(apagado("Crear")).toBe(true)
+  })
+
+  it("editar: el contacto actual se ve aunque no esté en la búsqueda, y el nuevo propone su empresa", async () => {
+    editar({ ...dePersona, contacto_id: "c9", contacto: { id: "c9", nombre_completo: "Persona Inactiva" } })
+    expect(campoContacto().textContent).toBe("Persona Inactiva")
+    await elegirContacto("Ana")
+    await pulsar("Guardar")
+    expect(onConfirm.mock.lastCall![0]).toMatchObject({ contacto_id: "c1", empresa_id: "e1" })
   })
 
   it("editar: se quita la empresa", async () => {
@@ -110,7 +130,7 @@ describe("apagado", () => {
 
   it("crear exige empresa, como siempre", async () => {
     alta()
-    await elegirOpcion("Contacto", "Beto")
+    await elegirContacto("Beto")
     expect(apagado("Crear")).toBe(true)
     expect(empresaElegida("Empresa")).toBe("Elige una empresa")
     await elegirOpcion("Empresa", "Acme")
@@ -119,8 +139,8 @@ describe("apagado", () => {
 
   it("al cambiar de contacto conserva la empresa, como siempre", async () => {
     alta()
-    await elegirOpcion("Contacto", "Ana")
-    await elegirOpcion("Contacto", "Beto")
+    await elegirContacto("Ana")
+    await elegirContacto("Beto")
     expect(empresaElegida("Empresa")).toBe("Acme")
     await sinOpcionVacia("Empresa")
   })

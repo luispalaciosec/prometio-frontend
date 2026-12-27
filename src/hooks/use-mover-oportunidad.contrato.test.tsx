@@ -359,8 +359,7 @@ describe("al ganar con un contrato pendiente", () => {
   describe("de una persona, con el interruptor apagado", () => {
     const DE_PERSONA = { ...GANADA, nombre: null, empresa_id: null }
     const guardada = () => ({ json: DE_PERSONA })
-    const contactos = () => ({ json: [{ id: "c1", nombre_completo: "Contacto de prueba" }] })
-    const rutas = { "PATCH /oportunidades/o1": guardada, "GET /oportunidades/o1": guardada, "GET /contactos": contactos }
+    const rutas = { "PATCH /oportunidades/o1": guardada, "GET /oportunidades/o1": guardada }
 
     it("llega con el contacto y el nombre puestos y se guarda sin empresa", async () => {
       const s = servidor({ ...rutas, "POST /contratos-recurrentes": () => ({ status: 201, json: { id: "k1" } }) })

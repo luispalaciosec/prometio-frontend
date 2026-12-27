@@ -193,12 +193,11 @@ describe("ficha: la venta pasó a otra persona", () => {
 describe("ficha: encabezado según a quién se vende", () => {
   const encabezado = () => screen.getByRole("heading", { level: 1 }).parentElement!.textContent
   const nombres = {
-    "GET /contactos": () => ({ json: [{ id: "c1", nombre_completo: "Ana Ruiz" }] }),
     "GET /empresas": () => ({ json: [{ id: "e1", nombre: "Acme" }] }),
   }
   const venta = (extra: object) => ({
     ...nombres,
-    "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, ...extra } }),
+    "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, contacto_nombre: "Ana Ruiz", ...extra } }),
   })
 
   it.each([

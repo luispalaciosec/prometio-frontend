@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { CalendarClock } from "lucide-react"
 
 import { EmptyState } from "@/components/empty-state"
+import { ContactoBuscador } from "@/components/contactos/ContactoBuscador"
 import { FiltroMes } from "@/components/filtro-mes"
 import { PageHeader } from "@/components/page-header"
 import { ActividadEstadoBadge } from "@/components/pipeline/ActividadEstadoBadge"
@@ -30,13 +31,13 @@ import {
 } from "@/components/ui/table"
 import { listActividades } from "@/lib/api/actividad"
 import { getEstadoCalendar } from "@/lib/api/google-calendar"
-import { listContactos } from "@/lib/api/contacto"
 import { listPerfiles, listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
 import { formatPeriodo } from "@/lib/contrato-recurrente"
 import { formatDateTime } from "@/lib/datetime-local"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 import { TIPO_ACTIVIDAD_LABELS, TIPOS_ACTIVIDAD, type Actividad, type TipoActividad } from "@/types/actividad"
+import type { ContactoElegido } from "@/types/contacto"
 import type { Perfil } from "@/types/perfil"
 import { mesActualEmpresa } from "@/lib/regional"
 
@@ -45,10 +46,7 @@ export function ActividadesPage() {
   const perfil = useAuthStore((state) => state.perfil)
   const mostrarAlcance = perfil ? puedeVerEquipo(perfil) : false
   const [rows, setRows] = useState<Actividad[] | null>(null)
-  const [nombres, setNombres] = useState({
-    contactos: new Map<string, string>(),
-    responsables: new Map<string, string>(),
-  })
+  const [responsables, setResponsables] = useState(new Map<string, string>())
   const [ejecutivos, setEjecutivos] = useState<Perfil[]>([])
   // Mes y rango se excluyen: el backend responde 422 si llegan los dos.
   const [mes, setMes] = useState(mesActualEmpresa)
@@ -56,7 +54,7 @@ export function ActividadesPage() {
   const [hasta, setHasta] = useState("")
   const [responsableId, setResponsableId] = useState<string | null>(null)
   const [tipo, setTipo] = useState<TipoActividad | null>(null)
-  const [contactoId, setContactoId] = useState<string | null>(null)
+  const [contacto, setContacto] = useState<ContactoElegido | null>(null)
   const [estadoFiltro, setEstadoFiltro] = useState<"programada" | "reportada" | null>(null)
   const [calendarConectado, setCalendarConectado] = useState<boolean | null>(null)
 
@@ -84,16 +82,12 @@ export function ActividadesPage() {
       } else {
         query.responsable_id = perfil.id
       }
-      const [actividades, contactos, perfiles] = await Promise.all([
+      const [actividades, perfiles] = await Promise.all([
         listActividades(query),
-        listContactos({ incluir_inactivos: true }),
         listPerfiles(),
       ])
       setRows(actividades)
-      setNombres({
-        contactos: new Map(contactos.map((row) => [row.id, row.nombre_completo])),
-        responsables: new Map(perfiles.map((row) => [row.id, row.nombre_completo])),
-      })
+      setResponsables(new Map(perfiles.map((row) => [row.id, row.nombre_completo])))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudieron cargar las actividades.")
       setRows([])
@@ -112,19 +106,15 @@ export function ActividadesPage() {
         if (!mostrarAlcance) {
           query.responsable_id = perfil.id
         }
-        const [actividades, contactos, perfiles] = await Promise.all([
+        const [actividades, perfiles] = await Promise.all([
           listActividades(query),
-          listContactos({ incluir_inactivos: true }),
           listPerfiles(),
         ])
         if (cancelled) {
           return
         }
         setRows(actividades)
-        setNombres({
-          contactos: new Map(contactos.map((row) => [row.id, row.nombre_completo])),
-          responsables: new Map(perfiles.map((row) => [row.id, row.nombre_completo])),
-        })
+        setResponsables(new Map(perfiles.map((row) => [row.id, row.nombre_completo])))
       } catch (error) {
         if (cancelled) {
           return
@@ -165,7 +155,7 @@ export function ActividadesPage() {
     Boolean(desde && hasta) ||
     Boolean(responsableId) ||
     Boolean(tipo) ||
-    Boolean(contactoId) ||
+    Boolean(contacto) ||
     Boolean(estadoFiltro)
 
   const visibles = useMemo(() => {
@@ -176,7 +166,7 @@ export function ActividadesPage() {
       if (tipo && row.tipo !== tipo) {
         return false
       }
-      if (contactoId && row.contacto_id !== contactoId) {
+      if (contacto && row.contacto_id !== contacto.id) {
         return false
       }
       if (estadoFiltro && estadoActividad(row) !== estadoFiltro) {
@@ -184,7 +174,7 @@ export function ActividadesPage() {
       }
       return true
     })
-  }, [rows, tipo, contactoId, estadoFiltro])
+  }, [rows, tipo, contacto, estadoFiltro])
 
   const tituloRango = useMemo(() => {
     if (mostrarAlcance && !responsableId) {
@@ -285,24 +275,13 @@ export function ActividadesPage() {
         </div>
         <div className="filter-field">
           <Label htmlFor="agenda-contacto">Contacto</Label>
-          <Select
-            value={contactoId ?? "all"}
-            onValueChange={(value) => setContactoId(value === "all" ? null : value)}
-          >
-            <SelectTrigger id="agenda-contacto">
-              <SelectValue placeholder="Todos" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              {[...nombres.contactos.entries()]
-                .sort((a, b) => a[1].localeCompare(b[1], "es"))
-                .map(([id, nombre]) => (
-                  <SelectItem key={id} value={id}>
-                    {nombre}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+          <ContactoBuscador
+            id="agenda-contacto"
+            elegido={contacto}
+            onElegir={setContacto}
+            opcionTodos="Todos"
+            incluirInactivos
+          />
         </div>
         <div className="filter-field">
           <Label htmlFor="agenda-estado">Estado</Label>
@@ -354,7 +333,7 @@ export function ActividadesPage() {
                   setHasta("")
                   setResponsableId(null)
                   setTipo(null)
-                  setContactoId(null)
+                  setContacto(null)
                   setEstadoFiltro(null)
                   void reload({ desde: "", hasta: "", responsable_id: null })
                   // El mes elegido se conserva: «Limpiar» quita los demás filtros.
@@ -410,11 +389,11 @@ export function ActividadesPage() {
                   <TableCell className="text-ui">{formatDateTime(row.reportada_en)}</TableCell>
                   {mostrarAlcance ? (
                     <TableCell className="text-ui">
-                      {nombres.responsables.get(row.responsable_id) ?? "—"}
+                      {responsables.get(row.responsable_id) ?? "—"}
                     </TableCell>
                   ) : null}
                   <TableCell className="text-ui">
-                    {row.contacto_id ? (nombres.contactos.get(row.contacto_id) ?? "—") : "—"}
+                    {row.contacto_nombre ?? "—"}
                   </TableCell>
                 </TableRow>
               )

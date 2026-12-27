@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 
+import { ContactoBuscador } from "@/components/contactos/ContactoBuscador"
 import { CategoriaInteresPicker } from "@/components/pipeline/CategoriaInteresPicker"
 import { EmpresaCampo } from "@/components/pipeline/EmpresaCampo"
 import { CampoMontoTexto } from "@/components/campo-monto-texto"
@@ -13,14 +14,8 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
+import { escapeCierraLista } from "@/lib/lista-abierta"
 import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
@@ -29,7 +24,7 @@ import type { OportunidadCreate } from "@/types/oportunidad"
 
 type Draft = {
   nombre: string
-  contacto_id: string
+  contacto: Contacto | null
   empresa_id: string
   valor_referencial: string
   categoria_interes_id: string | null
@@ -37,7 +32,7 @@ type Draft = {
 
 const VACIO: Draft = {
   nombre: "",
-  contacto_id: "",
+  contacto: null,
   empresa_id: "",
   valor_referencial: "",
   categoria_interes_id: null,
@@ -46,7 +41,7 @@ const VACIO: Draft = {
 export function OportunidadAltaDialog({
   open,
   enviando,
-  contactos,
+  sinContactos,
   empresas,
   categorias,
   onConfirm,
@@ -54,7 +49,8 @@ export function OportunidadAltaDialog({
 }: {
   open: boolean
   enviando: boolean
-  contactos: Contacto[]
+  /** Todavía no hay ninguno registrado. */
+  sinContactos: boolean
   empresas: Empresa[]
   categorias: CategoriaServicio[]
   onConfirm: (input: OportunidadCreate) => void
@@ -71,24 +67,23 @@ export function OportunidadAltaDialog({
     }
   }, [open])
 
-  function elegirContacto(contactoId: string) {
-    const empresaDe = (id: string) => contactos.find((row) => row.id === id)?.empresa_id ?? null
+  function elegirContacto(contacto: Contacto | null) {
     setDraft((prev) => {
       // Vendiendo a personas, la empresa que trajo el contacto anterior no se le queda al nuevo; la elegida a mano, sí.
-      const heredada = sinEmpresa && prev.empresa_id === empresaDe(prev.contacto_id)
+      const heredada = sinEmpresa && prev.empresa_id === prev.contacto?.empresa_id
       return {
         ...prev,
-        contacto_id: contactoId,
-        empresa_id: empresaDe(contactoId) ?? (heredada ? "" : prev.empresa_id),
+        contacto,
+        empresa_id: contacto?.empresa_id ?? (heredada ? "" : prev.empresa_id),
       }
     })
   }
 
   const puedeCrear =
-    draft.contacto_id !== "" && (sinEmpresa || draft.empresa_id !== "") && !enviando
+    draft.contacto !== null && (sinEmpresa || draft.empresa_id !== "") && !enviando
 
   function confirmar() {
-    if (!puedeCrear) {
+    if (!puedeCrear || !draft.contacto) {
       return
     }
     const texto = draft.valor_referencial.trim()
@@ -105,7 +100,7 @@ export function OportunidadAltaDialog({
     }
     onConfirm({
       nombre: draft.nombre.trim() ? draft.nombre.trim() : null,
-      contacto_id: draft.contacto_id,
+      contacto_id: draft.contacto.id,
       empresa_id: draft.empresa_id || null,
       valor_referencial: valor,
       categoria_interes_id: draft.categoria_interes_id,
@@ -125,7 +120,7 @@ export function OportunidadAltaDialog({
         }
       }}
     >
-      <DialogContent className="rounded-2xl shadow-modal sm:max-w-lg">
+      <DialogContent className="rounded-2xl shadow-modal sm:max-w-lg" onEscapeKeyDown={escapeCierraLista}>
         <DialogHeader>
           <DialogTitle>Nueva oportunidad</DialogTitle>
         </DialogHeader>
@@ -145,19 +140,13 @@ export function OportunidadAltaDialog({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="opp-contacto">Contacto</Label>
-            <Select value={draft.contacto_id || undefined} onValueChange={elegirContacto}>
-              <SelectTrigger id="opp-contacto">
-                <SelectValue placeholder="Elige un contacto" />
-              </SelectTrigger>
-              <SelectContent>
-                {contactos.map((row) => (
-                  <SelectItem key={row.id} value={row.id}>
-                    {row.nombre_completo}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {contactos.length === 0 ? (
+            <ContactoBuscador
+              id="opp-contacto"
+              elegido={draft.contacto}
+              onElegir={elegirContacto}
+              disabled={enviando}
+            />
+            {sinContactos ? (
               <p className="text-xs text-muted-foreground">
                 Primero crea un contacto. La oportunidad entra en la primera etapa de tu proceso.
               </p>

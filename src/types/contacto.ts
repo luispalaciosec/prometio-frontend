@@ -75,4 +75,12 @@ export type ListContactosQuery = {
   etapa_ciclo_vida?: EtapaCicloVida
   empresa_id?: string
   incluir_inactivos?: boolean
+  /** De 1 a 100: las primeras, en orden. Sin él llegan todas. */
+  limite?: number
 }
+
+/** Cuántos contactos se piden al buscar uno para elegirlo. */
+export const LIMITE_BUSQUEDA_CONTACTOS = 20
+
+/** Lo mínimo para mostrar a alguien ya elegido, aunque no salga en la búsqueda. */
+export type ContactoElegido = Pick<Contacto, "id" | "nombre_completo">

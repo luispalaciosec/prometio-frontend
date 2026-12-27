@@ -1,7 +1,18 @@
 import { afterEach, expect, it, vi } from "vitest"
 
-import { createOportunidad, etiquetaEmpresa, getOportunidad, updateOportunidad } from "@/lib/api/oportunidad"
-import { OPORTUNIDAD, servidor, VENDEDOR } from "@/test/mover"
+import {
+  createOportunidad,
+  desactivarOportunidad,
+  etiquetaContacto,
+  etiquetaEmpresa,
+  getOportunidad,
+  marcarSinContrato,
+  moverOportunidad,
+  reactivarOportunidad,
+  reasignarOportunidad,
+  updateOportunidad,
+} from "@/lib/api/oportunidad"
+import { OPORTUNIDAD, servidor, SUPERVISOR, VENDEDOR } from "@/test/mover"
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -14,12 +25,9 @@ it.each([
   await expect(getOportunidad("o1", VENDEDOR)).rejects.toThrow(mensaje)
 })
 
-const CONTACTOS = () => ({ json: [{ id: "c1", nombre_completo: "Ana" }] })
-
 it("una venta a una persona no inventa una empresa", async () => {
   servidor({
-    "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, empresa_id: null } }),
-    "GET /contactos": CONTACTOS,
+    "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, contacto_nombre: "Ana", empresa_id: null } }),
   })
   const fila = await getOportunidad("o1", VENDEDOR)
   expect(fila.empresa).toBeNull()
@@ -37,4 +45,30 @@ it("crear y editar mandan la empresa vacía como null", async () => {
   const editada = await updateOportunidad("o1", { empresa_id: null }, VENDEDOR)
   expect(s.de("PATCH", "/oportunidades/o1")[0].cuerpo).toEqual({ empresa_id: null })
   expect(editada.empresa).toBeNull()
+})
+
+it.each([
+  ["editar", "PATCH /oportunidades/o1", () => updateOportunidad("o1", { contacto_id: "n1" }, SUPERVISOR)],
+  ["ganar", "PATCH /oportunidades/o1", () => moverOportunidad({ perfil: SUPERVISOR, id: "o1", etapa: "cierre_ganado" })],
+  ["pago único", "POST /oportunidades/o1/sin-contrato", () => marcarSinContrato("o1", SUPERVISOR)],
+  ["desactivar", "POST /oportunidades/o1/desactivar", () => desactivarOportunidad("o1", SUPERVISOR)],
+  ["reactivar", "POST /oportunidades/o1/reactivar", () => reactivarOportunidad("o1", SUPERVISOR)],
+  [
+    "reasignar",
+    "POST /oportunidades/o1/reasignar",
+    () => reasignarOportunidad({ perfil: SUPERVISOR, id: "o1", nuevo_ejecutivo_id: "p2" }),
+  ],
+])("%s: el nombre del contacto sale de la respuesta y no se piden los contactos", async (accion, ruta, llamar) => {
+  const nombre = `Nombre tras ${accion}`
+  const s = servidor({ [ruta]: () => ({ json: { ...OPORTUNIDAD, contacto_id: "n1", contacto_nombre: nombre } }) })
+  expect((await llamar()).contacto).toEqual({ id: "n1", nombre_completo: nombre })
+  expect(etiquetaContacto("n1")).toBe(nombre)
+  expect(s.de("GET", "/contactos")).toHaveLength(0)
+})
+
+it("crear anota el nombre, y uno que no se conoce nunca se muestra como código", async () => {
+  servidor({ "POST /oportunidades": () => ({ json: { ...OPORTUNIDAD, contacto_id: "n2", contacto_nombre: "Eva" } }) })
+  expect(etiquetaContacto("n2")).toBe("Contacto")
+  await createOportunidad({ contacto_id: "n2", empresa_id: null })
+  expect(etiquetaContacto("n2")).toBe("Eva")
 })

@@ -12,7 +12,7 @@ import { ExportarBoton } from "@/components/exportar/ExportarBoton"
 import { DuplicarCotizacionDialog } from "@/components/pipeline/DuplicarCotizacionDialog"
 import { PlantillaCotizacionDialog } from "@/components/pipeline/PlantillaCotizacionDialog"
 import { TvActividadReciente } from "@/components/tv/TvActividadReciente"
-import { refrescarEtiquetasOportunidad } from "@/lib/api/oportunidad"
+import { listOportunidadesLookup } from "@/lib/api/oportunidad"
 import { hoyEmpresa } from "@/lib/regional"
 import { resumenDetalle } from "@/lib/timeline-detalle"
 import { AlertasPage } from "@/pages/AlertasPage"
@@ -31,7 +31,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 /** Una venta a una persona y una a una empresa, con y sin nombre propio. */
 const venta = (id: string, nombre: string | null, contacto_id: string, empresa_id: string | null) =>
   ({
-    ...OPORTUNIDAD, id, nombre, contacto_id, empresa_id, etapa: "cierre_ganado",
+    ...OPORTUNIDAD, id, nombre, contacto_id, contacto_nombre: contacto_id === "c1" ? "Ana Ruiz" : "Marta Vera", empresa_id, etapa: "cierre_ganado",
     fecha_cierre: `${hoyEmpresa()}T12:00:00Z`, valor_cotizado: 100,
   }) as unknown as Oportunidad
 const VENTAS = [
@@ -75,9 +75,6 @@ beforeEach(async () => {
   sinRegional()
   useAuthStore.setState({ perfil: SUPERVISOR })
   s = servidor({
-    "GET /contactos": () => ({
-      json: [{ id: "c1", nombre_completo: "Ana Ruiz" }, { id: "c2", nombre_completo: "Marta Vera" }],
-    }),
     "GET /empresas": () => ({ json: [{ id: "e1", nombre: "Acme" }] }),
     "GET /oportunidades": () => ({ json: VENTAS }),
     "GET /cotizaciones": () => ({ json: COTIZACIONES }),
@@ -90,7 +87,7 @@ beforeEach(async () => {
         alerta("p3", "c9", null, "Luz Mora"), alerta("m3", "c2", "e9", "Beta")],
     }),
   })
-  await refrescarEtiquetasOportunidad()
+  await listOportunidadesLookup()
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -211,7 +208,8 @@ describe("listas con ventas a personas y a empresas", () => {
 
   it("Duplicar cotización: cada destino nombra al cliente una vez", async () => {
     montar(<DuplicarCotizacionDialog open enviando={false} onConfirm={() => {}} onCancel={() => {}} />)
-    await waitFor(() => expect(s.de("GET", "/oportunidades")).toHaveLength(1))
+    // La primera es la de `beforeEach`.
+    await waitFor(() => expect(s.de("GET", "/oportunidades")).toHaveLength(2))
     await act(async () => {})
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" })
     expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([

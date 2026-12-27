@@ -28,6 +28,8 @@ export type Actividad = {
   organizacion_id: string
   tipo: TipoActividad
   contacto_id: string | null
+  /** Lo calcula el servidor, también si el contacto está inactivo. */
+  contacto_nombre?: string | null
   oportunidad_id: string | null
   responsable_id: string
   programada_para: string | null

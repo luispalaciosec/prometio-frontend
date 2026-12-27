@@ -9,6 +9,7 @@ import {
   etiquetaContacto,
   etiquetaEjecutivo,
   etiquetaCliente,
+  listOportunidadesLookup,
   puedeVerEquipo,
 } from "@/lib/api/oportunidad"
 import { listEtapasPipeline } from "@/lib/config-api"
@@ -28,7 +29,12 @@ export function AlertasPage() {
     let cancelled = false
     void (async () => {
       try {
-        const [rows, etapas] = await Promise.all([listAlertas(perfil), listEtapasPipeline({ archivadas: true })])
+        const [rows, etapas] = await Promise.all([
+          listAlertas(perfil),
+          listEtapasPipeline({ archivadas: true }),
+          // Las alertas no traen el nombre del contacto ni el del ejecutivo. Sin ellos se ven igual.
+          listOportunidadesLookup().catch(() => []),
+        ])
         if (cancelled) {
           return
         }

@@ -15,7 +15,6 @@ import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { useMoverOportunidad } from "@/hooks/use-mover-oportunidad"
 import { ApiError } from "@/lib/api-client"
-import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
 import {
   OportunidadFueraDeAlcanceError,
@@ -41,7 +40,6 @@ import {
 } from "@/lib/oportunidad-presentacion"
 import { nombreEtapa } from "@/lib/etapa-tono"
 import { useAuthStore } from "@/store/auth-store"
-import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
 import type { OportunidadKanban, OportunidadUpdate } from "@/types/oportunidad"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
@@ -76,7 +74,6 @@ export function OportunidadPage() {
   const [editarOpen, setEditarOpen] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
-  const [contactos, setContactos] = useState<Contacto[]>([])
   const [empresas, setEmpresas] = useState<Empresa[]>([])
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
   // Sube al mover o al guardar una actividad: la ficha, el recorrido y las actividades se piden de nuevo.
@@ -202,12 +199,7 @@ export function OportunidadPage() {
 
   async function abrirEdicion() {
     try {
-      const [listaContactos, listaEmpresas] = await Promise.all([
-        listContactos(),
-        listEmpresas(),
-      ])
-      setContactos(listaContactos)
-      setEmpresas(listaEmpresas)
+      setEmpresas(await listEmpresas())
       setEditarOpen(true)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo abrir la edición.")
@@ -369,7 +361,6 @@ export function OportunidadPage() {
         open={editarOpen}
         enviando={guardando}
         oportunidad={state.oportunidad}
-        contactos={contactos}
         empresas={empresas}
         categorias={categorias}
         campos={state.campos}

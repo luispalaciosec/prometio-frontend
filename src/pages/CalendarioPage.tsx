@@ -9,7 +9,6 @@ import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import { getCalendario } from "@/lib/api/calendario"
 import { listActividades } from "@/lib/api/actividad"
-import { listContactos } from "@/lib/api/contacto"
 import { listPerfiles } from "@/lib/api/perfiles"
 import { useAuthStore } from "@/store/auth-store"
 import type { ContextoAgenda } from "@/components/calendario/CalendarioEventoFila"
@@ -67,19 +66,17 @@ export function CalendarioPage() {
         if (!perfil) {
           return
         }
-        const [actividades, contactos, perfiles] = await Promise.all([
+        const [actividades, perfiles] = await Promise.all([
           listActividades({
             perfil,
             desde: `${rango.desde}T00:00:00`,
             hasta: `${rango.hasta}T23:59:59`,
           }),
-          listContactos({ incluir_inactivos: true }),
           listPerfiles(),
         ])
         if (cancelled) {
           return
         }
-        const contactosMap = new Map(contactos.map((row) => [row.id, row.nombre_completo]))
         const responsablesMap = new Map(perfiles.map((row) => [row.id, row.nombre_completo]))
         setContexto({
           actividades: new Map(
@@ -87,7 +84,7 @@ export function CalendarioPage() {
               row.id,
               {
                 responsable: responsablesMap.get(row.responsable_id) ?? "—",
-                contacto: row.contacto_id ? (contactosMap.get(row.contacto_id) ?? "—") : "—",
+                contacto: row.contacto_nombre ?? "—",
               },
             ]),
           ),

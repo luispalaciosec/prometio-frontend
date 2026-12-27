@@ -39,7 +39,6 @@ import { useAuthStore } from "@/store/auth-store"
 import type { EstadoAlerta } from "@/types/alerta"
 import type { CausaPerdida } from "@/types/causa-perdida"
 import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
-import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
 import type { OportunidadCreate, OportunidadKanban, PipelineScope } from "@/types/oportunidad"
 import type { Perfil } from "@/types/perfil"
@@ -106,7 +105,7 @@ export function PipelinePage() {
   const [alertasPorId, setAlertasPorId] = useState<Map<string, EstadoAlerta>>(new Map())
   const [pendienteReasignar, setPendienteReasignar] = useState<string | null>(null)
   const [perfilesElegibles, setPerfilesElegibles] = useState<Perfil[]>([])
-  const [contactosAlta, setContactosAlta] = useState<Contacto[]>([])
+  const [sinContactos, setSinContactos] = useState(false)
   const [empresasAlta, setEmpresasAlta] = useState<Empresa[]>([])
   const [altaOpen, setAltaOpen] = useState(false)
   const [enviando, setEnviando] = useState(false)
@@ -381,9 +380,9 @@ export function PipelinePage() {
           <Button
             type="button"
             onClick={() => {
-              void Promise.all([listContactos(), listEmpresas()])
+              void Promise.all([listContactos({ limite: 1 }), listEmpresas()])
                 .then(([contactos, empresas]) => {
-                  setContactosAlta(contactos)
+                  setSinContactos(contactos.length === 0)
                   setEmpresasAlta(empresas)
                   setAltaOpen(true)
                 })
@@ -493,7 +492,7 @@ export function PipelinePage() {
       <OportunidadAltaDialog
         open={altaOpen}
         enviando={enviando}
-        contactos={contactosAlta}
+        sinContactos={sinContactos}
         empresas={empresasAlta}
         categorias={categorias}
         onConfirm={(input) => void crear(input)}
