@@ -13,6 +13,7 @@ import { SugerenciasCard } from "@/components/bienvenida/SugerenciasCard"
 import { EmptyState } from "@/components/empty-state"
 import { KindMark } from "@/components/kind-mark"
 import { PageHeader } from "@/components/page-header"
+import { TarjetaAvance } from "@/components/puesta-en-marcha/TarjetaAvance"
 import { TilesSkeleton } from "@/components/skeleton"
 import { useLeadsPendientes } from "@/hooks/use-leads-pendientes"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
@@ -148,6 +149,7 @@ export function BienvenidaPage() {
   return (
     <>
       <PageHeader title="Bienvenida" description="Tu día en el CRM." />
+      <TarjetaAvance />
       <div className="grid gap-4 sm:grid-cols-2">
         {leads ? <BloqueCard bloque={bloqueLeads(leads)} className="sm:col-span-2" /> : null}
         {bloques == null ? (

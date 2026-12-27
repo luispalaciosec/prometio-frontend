@@ -6,7 +6,9 @@ import { AppNav } from "@/components/app-nav"
 import { ThemeProvider } from "@/components/theme-provider"
 import type { ClaveModulo } from "@/lib/modulos"
 import { reiniciarModulos } from "@/lib/modulos-store"
+import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { esperarConfiguracion } from "@/test/modulos"
+import { estadoPuesta, puestaInactiva, todoListo } from "@/test/puesta-en-marcha"
 import { useAuthStore } from "@/store/auth-store"
 import type { Perfil } from "@/types/perfil"
 
@@ -22,6 +24,10 @@ const perfil = (equipo: Perfil["equipo"]) =>
 
 async function montar(config: Record<string, unknown>, equipo: Perfil["equipo"] = "administrativo") {
   apiFetch.mockImplementation((path: string) => Promise.resolve(path === "/config/general" ? config : []))
+  await montarCon(equipo)
+}
+
+async function montarCon(equipo: Perfil["equipo"]) {
   useAuthStore.setState({ perfil: perfil(equipo) })
   render(
     <ThemeProvider defaultTheme="light" storageKey="test-theme">
@@ -92,5 +98,41 @@ describe("AppNav y los módulos apagados", () => {
   it("el analista de proveedores pierde su enlace con el módulo apagado", async () => {
     await montar({ modulo_proveedores: false }, "proveedores")
     expect(enlace("/proveedores")).toBeNull()
+  })
+})
+
+describe("AppNav y la puesta en marcha", () => {
+  beforeEach(() => {
+    apiFetch.mockReset()
+    reiniciarModulos()
+    reiniciarPuestaEnMarcha()
+  })
+
+  const enlaces = async (datos: unknown, equipo: Perfil["equipo"] = "administrativo") => {
+    apiFetch.mockImplementation((path: string) =>
+      Promise.resolve(path === "/puesta-en-marcha" ? datos : path === "/config/general" ? {} : []),
+    )
+    await montarCon(equipo)
+    return Array.from(document.querySelectorAll('a[href="/puesta-en-marcha"]'))
+  }
+
+  it("mientras falte algo, está en el menú principal y en Configuración", async () => {
+    expect(await enlaces(estadoPuesta({ uso: "listo" }))).toHaveLength(2)
+  })
+
+  it("completada, queda solo en Configuración", async () => {
+    const quedan = await enlaces(todoListo())
+    expect(quedan).toHaveLength(1)
+    const configuracion = enlace("/configuracion")!
+    expect(configuracion.compareDocumentPosition(quedan[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("una empresa que no la usa no ve nada", async () => {
+    expect(await enlaces(puestaInactiva())).toHaveLength(0)
+  })
+
+  it("ventas no ve nada ni se pide el dato", async () => {
+    expect(await enlaces(estadoPuesta(), "ventas")).toHaveLength(0)
+    expect(apiFetch.mock.calls.some(([path]) => path === "/puesta-en-marcha")).toBe(false)
   })
 })

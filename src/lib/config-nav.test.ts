@@ -78,3 +78,16 @@ describe("gruposConfigNav sin Proveedores", () => {
     expect(margenes(["proveedores"]).body).toBe("Tasa de impuesto y aprobación de descuentos.")
   })
 })
+
+describe("gruposConfigNav y la puesta en marcha", () => {
+  const rutas = (activa?: boolean) =>
+    gruposConfigNav(true, TODOS_ENCENDIDOS, activa)
+      .flatMap((g) => g.items)
+      .map((i) => i.to)
+
+  it("solo sale en las empresas que la usan", () => {
+    expect(rutas()).not.toContain("/puesta-en-marcha")
+    expect(rutas(false)).not.toContain("/puesta-en-marcha")
+    expect(rutas(true)).toContain("/puesta-en-marcha")
+  })
+})

@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase"
 import { clearOrganizationTheme } from "@/lib/theme"
 import { reiniciarModulos } from "@/lib/modulos-store"
 import { reiniciarPilares } from "@/lib/pilares-store"
+import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { reiniciarRegional } from "@/lib/regional-store"
 import { reiniciarUsaPilares } from "@/lib/usa-pilares-store"
 import { reiniciarVendeAPersonas } from "@/lib/vende-a-personas-store"
@@ -35,6 +36,7 @@ export function limpiarSesion() {
   reiniciarUsaPilares()
   reiniciarVendeAPersonas()
   reiniciarPilares()
+  reiniciarPuestaEnMarcha()
   reiniciarModulos()
   reiniciarRegional()
 }
