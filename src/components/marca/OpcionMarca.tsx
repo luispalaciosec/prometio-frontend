@@ -9,6 +9,7 @@ export function OpcionMarca({
   value,
   titulo,
   detalle,
+  describe,
   casilla,
   children,
 }: {
@@ -16,13 +17,15 @@ export function OpcionMarca({
   value: string
   titulo: string
   detalle?: string
+  /** `id` de algo dentro de `children` que también describe la opción. */
+  describe?: string
   casilla?: { marcada: boolean; alCambiar: (marcada: boolean) => void }
   children?: ReactNode
 }) {
   const comunes = {
     id,
     "aria-labelledby": `${id}-titulo`,
-    "aria-describedby": detalle ? `${id}-detalle` : undefined,
+    "aria-describedby": [detalle && `${id}-detalle`, describe].filter(Boolean).join(" ") || undefined,
     className: "mt-0.5 border-muted-foreground",
   }
   return (

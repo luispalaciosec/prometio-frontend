@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { RadioGroup } from "@/components/ui/radio-group"
 import { ApiError } from "@/lib/api-client"
+import { listReglasEtapa } from "@/lib/api/requisitos"
 import { aplicarMetodo, listEtapasPipeline, listMetodos } from "@/lib/config-api"
 import { esCierre } from "@/lib/etapa-tono"
 import { sinOportunidades } from "@/lib/etapas-uso"
@@ -27,24 +28,37 @@ type Datos = {
   /** Los nombres de las etapas de ahora, en orden. */
   etapas: string[]
   actual: MetodoVenta["clave"] | typeof PROPIAS
-  /** Sin ninguna venta registrada: con una, el servidor no deja reemplazar las etapas. */
-  sePuedeCambiar: boolean
+  /** Con una venta registrada, el servidor no deja reemplazar las etapas. */
+  ventas: "ninguna" | "hay" | "sin-comprobar"
+  /** «Mover de etapa sola» está puesta en algún caso, o no se pudo saber. */
+  conReglas: boolean
 }
 
 async function leer(vigente: () => boolean = () => true): Promise<Datos> {
-  const [metodos, etapas] = await Promise.all([listMetodos(), listEtapasPipeline()])
+  const [metodos, etapas, conReglas] = await Promise.all([
+    listMetodos(),
+    listEtapasPipeline(),
+    listReglasEtapa().then(
+      (reglas) => reglas.some((r) => r.etapa_destino),
+      () => true,
+    ),
+  ])
   return {
     metodos,
     etapas: etapas.filter((e) => !esCierre(e.codigo)).map((e) => e.nombre),
     actual: metodos.find((m) => m.actual)?.clave ?? PROPIAS,
-    sePuedeCambiar: await sinOportunidades(etapas, vigente),
+    ventas: await sinOportunidades(etapas, vigente).then(
+      (ninguna) => (ninguna ? "ninguna" : "hay"),
+      () => "sin-comprobar",
+    ),
+    conReglas,
   }
 }
 
 /** Los nombres en fila, con una flecha que solo se ve. */
-function Recorrido({ etapas }: { etapas: string[] }) {
+function Recorrido({ id, etapas }: { id?: string; etapas: string[] }) {
   return (
-    <span className="block text-ui text-pretty">
+    <span id={id} className="block text-ui text-pretty">
       {etapas.map((nombre, i) => (
         <Fragment key={nombre}>
           {i > 0 ? (
@@ -105,8 +119,8 @@ export function ElegirMetodo({ partes }: { partes: number }) {
     )
   }
 
-  const { metodos, etapas, actual, sePuedeCambiar } = datos
-  const nuevo = sePuedeCambiar && elegido !== actual ? metodos.find((m) => m.clave === elegido) : undefined
+  const { metodos, etapas, actual, ventas, conReglas } = datos
+  const nuevo = ventas === "ninguna" && elegido !== actual ? metodos.find((m) => m.clave === elegido) : undefined
 
   function preguntar(metodo: MetodoVenta): Promise<boolean> {
     setPorAplicar(metodo)
@@ -144,9 +158,9 @@ export function ElegirMetodo({ partes }: { partes: number }) {
         throw error
       }
       const quedo = leidos.actual === nuevo.clave
-      const sigue = leidos.sePuedeCambiar && !(error instanceof ApiError && error.status === 409)
-      setDatos({ ...leidos, sePuedeCambiar: sigue })
-      setElegido(quedo || !sigue ? leidos.actual : nuevo.clave)
+      const ahora = error instanceof ApiError && error.status === 409 ? "hay" : leidos.ventas
+      setDatos({ ...leidos, ventas: ahora })
+      setElegido(quedo || ahora !== "ninguna" ? leidos.actual : nuevo.clave)
       if (!quedo) {
         throw error
       }
@@ -165,11 +179,16 @@ export function ElegirMetodo({ partes }: { partes: number }) {
       partes={partes}
       sinGuardar={nuevo !== undefined}
     >
-      {sePuedeCambiar ? (
+      {ventas === "sin-comprobar" ? (
+        <p className="mb-4 rounded-md bg-warning/15 px-3 py-2 text-ui">
+          No pudimos comprobar si ya tienes ventas, así que por ahora no puedes cambiar de método.
+        </p>
+      ) : null}
+      {ventas !== "hay" ? (
         <RadioGroup
           aria-label="Con qué etapas empiezas"
           value={elegido}
-          disabled={aplicando}
+          disabled={aplicando || ventas === "sin-comprobar"}
           onValueChange={(valor) => setElegido(valor as Datos["actual"])}
           className="gap-3"
         >
@@ -179,8 +198,9 @@ export function ElegirMetodo({ partes }: { partes: number }) {
               value={PROPIAS}
               titulo="Ya ajustaste tus etapas"
               detalle="Sigue con las que tienes ahora."
+              describe="metodo-propias-etapas"
             >
-              <Recorrido etapas={etapas} />
+              <Recorrido id="metodo-propias-etapas" etapas={etapas} />
             </OpcionMarca>
           ) : null}
           {metodos.map((metodo) => (
@@ -190,8 +210,9 @@ export function ElegirMetodo({ partes }: { partes: number }) {
               value={metodo.clave}
               titulo={metodo.clave === actual ? `${metodo.nombre} (el que usas ahora)` : metodo.nombre}
               detalle={metodo.descripcion}
+              describe={`metodo-${metodo.clave}-etapas`}
             >
-              <Recorrido etapas={metodo.clave === actual ? etapas : metodo.etapas} />
+              <Recorrido id={`metodo-${metodo.clave}-etapas`} etapas={metodo.clave === actual ? etapas : metodo.etapas} />
             </OpcionMarca>
           ))}
         </RadioGroup>
@@ -221,14 +242,14 @@ export function ElegirMetodo({ partes }: { partes: number }) {
             <DialogDescription>
               {`Las etapas que tienes ahora se borran, con todo lo que les hayas ajustado, y quedan las de «${porAplicar?.nombre ?? ""}». Tus campos propios se quedan. Los avisos contarán ${
                 porAplicar?.horas_habiles ? "solo tus horas de atención" : "todas las horas del día"
-              }.`}
+              }.${conReglas ? " «Mover de etapa sola» se apaga donde la etapa ya no exista." : ""} No se puede deshacer.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => responder(false)}>
               Dejar mis etapas
             </Button>
-            <Button type="button" onClick={() => responder(true)}>
+            <Button type="button" variant="destructive" onClick={() => responder(true)}>
               Reemplazar mis etapas
             </Button>
           </DialogFooter>

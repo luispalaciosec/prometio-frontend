@@ -18,7 +18,9 @@ import type { CausaPerdida } from "@/types/causa-perdida"
 const NUEVA = "causa-nueva"
 const ID_CAUSAS = "tus-causas"
 const SIN_RED = "No se pudo guardar. Revisa tu conexión e intenta de nuevo."
-const SIN_LISTA = "Tampoco pudimos leer tu lista: recarga la página para ver si quedó guardado."
+const SIN_LISTA = "Tampoco pudimos leer tu lista: al repetirlo, primero revisamos si ya quedó."
+const REPETIDA = "Ya tienes una causa con ese nombre."
+const SIN_CAUSAS = "Agrega al menos una causa: hace falta para marcar una venta como perdida."
 
 function Formulario({
   clave,
@@ -110,6 +112,8 @@ export function CausasPerdida({ partes }: { partes: number }) {
   /** Lo que se está guardando o quitando: de uno en uno. */
   const [ocupada, setOcupada] = useState<string | null>(null)
 
+  /** Falló un guardado y también la relectura: no se sabe qué quedó, y se vuelve a leer antes de mandar otra cosa. */
+  const sinSaber = useRef(false)
   const montado = useRef(true)
   /** `id` de lo que recibe el foco cuando ya esté pintado. */
   const porEnfocar = useRef<string | null>(null)
@@ -177,30 +181,49 @@ export function CausasPerdida({ partes }: { partes: number }) {
     }
   }
 
+  async function releer(): Promise<CausaPerdida[]> {
+    sinSaber.current = true
+    const actuales = await listCausasPerdida()
+    sinSaber.current = false
+    setCausas(actuales)
+    return actuales
+  }
+
   /**
    * Corre una escritura. Si falla vuelve a leer: pudo guardarse sin que llegara la respuesta, y entonces no hay nada
-   * que repetir. `quedo` dice si lo leído ya es lo que se pidió; `alQuedar` limpia la pantalla.
+   * que repetir. `quedo` dice si lo leído ya es lo que se pidió; `alQuedar` limpia la pantalla. `choca`: con lo recién
+   * leído, por qué ya no se puede mandar.
    */
   async function mandar(
     clave: string,
     nombre: string,
-    { pedir, quedo, alQuedar }: {
+    { pedir, quedo, alQuedar, choca }: {
       pedir: () => Promise<(antes: CausaPerdida[]) => CausaPerdida[]>
       quedo: (actuales: CausaPerdida[]) => boolean
       alQuedar: () => void
+      choca?: (actuales: CausaPerdida[]) => string | null
     },
   ) {
     setOcupada(clave)
     ponerError(clave, "")
     try {
+      if (sinSaber.current) {
+        const actuales = await releer()
+        if (quedo(actuales)) {
+          alQuedar()
+          return
+        }
+        const motivo = choca?.(actuales)
+        if (motivo) {
+          ponerError(clave, motivo)
+          return
+        }
+      }
       const aplicar = await pedir()
       setCausas((prev) => prev && aplicar(prev))
       alQuedar()
     } catch (error) {
-      const actuales = await listCausasPerdida().catch(() => null)
-      if (actuales) {
-        setCausas(actuales)
-      }
+      const actuales = await releer().catch(() => null)
       if (actuales && quedo(actuales)) {
         alQuedar()
       } else {
@@ -221,9 +244,10 @@ export function CausasPerdida({ partes }: { partes: number }) {
     }
     const nombre = texto.trim()
     const original = causas.find((c) => c.id === clave)
-    const repetida = causas.some((c) => c.id !== clave && claveNombre(c.nombre) === claveNombre(nombre))
-    if (!nombre || (repetida && nombre !== original?.nombre)) {
-      ponerError(clave, nombre ? "Ya tienes una causa con ese nombre." : "Escribe por qué se pierde la venta.")
+    const repetida = (filas: CausaPerdida[]) =>
+      nombre !== original?.nombre && filas.some((c) => c.id !== clave && claveNombre(c.nombre) === claveNombre(nombre))
+    if (!nombre || repetida(causas)) {
+      ponerError(clave, nombre ? REPETIDA : "Escribe por qué se pierde la venta.")
       document.getElementById(`${clave}-nombre`)?.focus()
       return
     }
@@ -254,6 +278,7 @@ export function CausasPerdida({ partes }: { partes: number }) {
       quedo: (actuales) =>
         actuales.some((c) => (original ? c.id === clave : !conocidas.has(c.id)) && c.nombre === nombre),
       alQuedar,
+      choca: (actuales) => (repetida(actuales) ? REPETIDA : null),
     })
   }
 
@@ -280,6 +305,11 @@ export function CausasPerdida({ partes }: { partes: number }) {
       document.getElementById(`${pendiente}-guardar`)?.focus()
       throw new Error("Tienes una causa sin guardar. Guárdala o borra lo que escribiste para continuar.")
     }
+    const actuales = sinSaber.current ? await releer() : causas
+    if (actuales?.length === 0) {
+      document.getElementById(`${NUEVA}-nombre`)?.focus()
+      throw new Error(SIN_CAUSAS)
+    }
   }
 
   const claseOcupado = cn(ocupada && "cursor-default opacity-50")
@@ -287,7 +317,9 @@ export function CausasPerdida({ partes }: { partes: number }) {
     <ArmazonPaso
       titulo="Por qué se pierden las ventas"
       ayuda="Cuando una venta se pierde, tu equipo elige la causa de esta lista. Así ves qué se repite y qué puedes mejorar."
-      sinCambios="tus causas quedan como están."
+      sinCambios={
+        causas.length === 0 ? "este paso queda pendiente." : "tus causas quedan como están."
+      }
       textoContinuar="Continuar"
       alContinuar={continuar}
       parte={4}
@@ -299,7 +331,7 @@ export function CausasPerdida({ partes }: { partes: number }) {
           Tus causas
         </h3>
         {causas.length === 0 ? (
-          <p className="mt-1 text-kicker">Todavía no tienes ninguna.</p>
+          <p className="mt-1 text-kicker">{SIN_CAUSAS}</p>
         ) : (
           <ul className="mt-2 divide-y divide-border border-y border-border">
             {causas.map((causa) => (

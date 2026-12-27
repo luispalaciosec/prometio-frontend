@@ -56,6 +56,7 @@ let config: Fila
 let etapas: EtapaPipeline[]
 let causas: Causa[]
 let oportunidades: number
+let reglas: { evento: string; etapa_destino: string | null }[]
 /** Fallos por «MÉTODO ruta», en orden. Con `alGuardar` el cambio sí quedó: solo se perdió la respuesta. */
 let fallos: Record<string, { error: Error; alGuardar?: boolean }[]>
 
@@ -134,6 +135,7 @@ beforeEach(() => {
   etapas = etapasDe("recomendado")
   causas = [{ id: "c1", nombre: "Precio" }, { id: "c2", nombre: "Sin respuesta" }]
   oportunidades = 0
+  reglas = []
   fallos = {}
   apiFetch.mockImplementation(async (path: string, init?: RequestInit) => {
     await new Promise((resolve) => setTimeout(resolve, DEMORA_MS))
@@ -158,6 +160,7 @@ function atender(verbo: string, path: string, cuerpo: Fila): unknown {
   }
   if (path === "/config/etapas-pipeline/metodo") return (etapas = etapasDe(cuerpo.metodo as Clave))
   if (path === "/config/etapas-pipeline") return etapas
+  if (path === "/config/reglas-etapa") return reglas
   if (path.endsWith("/uso")) return { oportunidades, usada: oportunidades > 0 }
   if (path.startsWith("/config/etapas-pipeline/")) {
     etapas = etapas.map((e) => (e.id === id ? { ...e, ...cuerpo } : e))
@@ -206,6 +209,8 @@ describe("Tu proceso de venta: con qué etapas empiezas", () => {
     const dialogo = await screen.findByRole("dialog")
     expect(dialogo.textContent).toContain("se borran")
     expect(dialogo.textContent).toContain("campos propios")
+    expect(dialogo.textContent).toContain("No se puede deshacer.")
+    expect(dialogo.textContent).not.toContain("Mover de etapa sola")
     fireEvent.click(within(dialogo).getByRole("button", { name: "Dejar mis etapas" }))
     await waitFor(() => expect(elegido(/Recomendado/)).toBe(true))
     expect(await screen.findByRole("button", { name: "Guardar y continuar" })).toBeTruthy()
@@ -213,6 +218,50 @@ describe("Tu proceso de venta: con qué etapas empiezas", () => {
     expect(url()).toBe("/puesta-en-marcha?paso=proceso")
     expect(enviados("POST", APLICAR)).toEqual([])
     expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("con una regla de «Mover de etapa sola», la pregunta dice que se puede apagar", async () => {
+    reglas = [{ evento: "reunion_agendada", etapa_destino: "contactado" }]
+    await montar()
+    fireEvent.click(metodo(/Clásico/))
+    continuar()
+    expect((await screen.findByRole("dialog")).textContent).toContain(
+      "«Mover de etapa sola» se apaga donde la etapa ya no exista.",
+    )
+  })
+
+  it("si no se pudieron leer las reglas, también lo dice", async () => {
+    fallos["GET /config/reglas-etapa"] = [{ error: new TypeError("Failed to fetch") }]
+    await montar()
+    fireEvent.click(metodo(/Clásico/))
+    continuar()
+    expect((await screen.findByRole("dialog")).textContent).toContain("«Mover de etapa sola»")
+  })
+
+  it("cada método se describe también con sus etapas", async () => {
+    await montar()
+    const descrito = (metodo(/Clásico/).getAttribute("aria-describedby") ?? "")
+      .split(" ").map((id) => document.getElementById(id)?.textContent).join(" ")
+    expect(descrito).toContain("Pasos generales de venta.")
+    expect(descrito).toContain("Clasificación")
+    expect(descrito).toContain("Propuesta")
+  })
+
+  it("si no se pudo comprobar si hay ventas, muestra los métodos, no deja cambiar y deja seguir", async () => {
+    fallos["GET /config/etapas-pipeline/id-potencial/uso"] = [{ error: new TypeError("Failed to fetch") }]
+    await montar()
+    expect(
+      screen.getByText(
+        "No pudimos comprobar si ya tienes ventas, así que por ahora no puedes cambiar de método.",
+      ),
+    ).toBeTruthy()
+    expect(elegido(/Recomendado/)).toBe(true)
+    expect(screen.getByText("Clasificación")).toBeTruthy()
+    expect((metodo(/Clásico/) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(metodo(/Clásico/))
+    continuar()
+    await titulo("Tus etapas")
+    expect(enviados("POST", APLICAR)).toEqual([])
   })
 
   it("al confirmar se aplica una vez y la parte siguiente trae las etapas nuevas", async () => {
@@ -371,6 +420,27 @@ describe("Tu proceso de venta: tus etapas", () => {
     expect(enviados("PATCH", /^\/config\/etapas-pipeline\//)).toEqual([])
   })
 
+  it("dos etapas que se intercambian el nombre: lo explica en las dos y no envía nada; al corregir una, se quita", async () => {
+    await montar(2)
+    abrir("Potencial")
+    abrir("Contactado")
+    escribir(editor("Potencial").getByLabelText("Nombre de la etapa"), "Contactado")
+    escribir(editor("Contactado").getByLabelText("Nombre de la etapa"), "Potencial")
+    continuar()
+    expect(await screen.findAllByText(/Ese nombre todavía lo tiene otra etapa/)).toHaveLength(2)
+    await waitFor(() => expect(document.activeElement).toBe(editor("Potencial").getByLabelText("Nombre de la etapa")))
+    expect(enviados("PATCH", /^\/config\/etapas-pipeline\//)).toEqual([])
+    escribir(editor("Potencial").getByLabelText("Nombre de la etapa"), "Curioso")
+    expect(screen.queryByText(/Ese nombre todavía/)).toBeNull()
+    continuar()
+    await titulo(TITULOS[2])
+    // Primero la que deja libre el nombre que la otra toma.
+    expect(enviados("PATCH", /^\/config\/etapas-pipeline\//)).toEqual([
+      ["/config/etapas-pipeline/id-potencial", { nombre: "Curioso" }],
+      ["/config/etapas-pipeline/id-contactado", { nombre: "Potencial" }],
+    ])
+  })
+
   it("un nombre que rechaza el servidor se marca en su campo", async () => {
     fallos["PATCH /config/etapas-pipeline/id-contactado"] = [
       { error: new ApiError(409, "Ya existe una etapa con ese nombre.") },
@@ -414,7 +484,7 @@ describe("Tu proceso de venta: tus etapas", () => {
 
 describe("Tu proceso de venta: qué quieres que haga solo", () => {
   const resumen = () => screen.getByRole("checkbox", { name: "Enviar un resumen diario por correo" })
-  const contrato = () => screen.getByRole("checkbox", { name: "Pasar el contacto a cliente y pedir el contrato" })
+  const contrato = () => screen.getByRole("checkbox", { name: "Al ganar una venta, pasar el contacto a cliente y pedir el contrato" })
   const marcada = (el: HTMLElement) => el.getAttribute("aria-checked") === "true"
 
   it("llegan con la propuesta, que no se envía hasta continuar", async () => {
@@ -452,10 +522,16 @@ describe("Tu proceso de venta: qué quieres que haga solo", () => {
     expect(enviados("PATCH", "/config/general")).toEqual([])
   })
 
-  it("avisa si el horario no deja salir el resumen", async () => {
+  it("si el horario no deja salir el resumen, avisa y lleva al paso que lo cambia, sin perder lo marcado", async () => {
     config.lead_horario_fin = 8
     await montar(3)
-    expect(screen.getByText(/Así no saldría: tu atención de leads termina a las 8:00/)).toBeTruthy()
+    expect(screen.getByText(/tu horario de atención a clientes nuevos termina a las 8:00/)).toBeTruthy()
+    const enlace = screen.getByRole("link", { name: "Tus clientes nuevos" })
+    expect(enlace.getAttribute("href")).toBe("/puesta-en-marcha?paso=leads")
+    fireEvent.click(contrato())
+    fireEvent.click(enlace)
+    expect(await screen.findByRole("dialog", { name: "¿Salir sin guardar?" })).toBeTruthy()
+    expect(url()).toBe("/puesta-en-marcha?paso=proceso&parte=3")
   })
 })
 
@@ -520,6 +596,66 @@ describe("Tu proceso de venta: por qué se pierden las ventas", () => {
     await waitFor(() => expect(nueva().value).toBe(""))
     expect(screen.queryByRole("alert")).toBeNull()
     expect(causas).toHaveLength(3)
+  })
+
+  const FALTA = "Agrega al menos una causa: hace falta para marcar una venta como perdida."
+
+  it("sin ninguna causa no se confirma: lo dice y lleva al campo; con una sí", async () => {
+    causas = []
+    await montar(4)
+    expect(screen.getAllByText(FALTA)).toHaveLength(1)
+    pulsar("Continuar")
+    expect((await screen.findByRole("alert")).textContent).toBe(FALTA)
+    expect(document.activeElement).toBe(nueva())
+    expect(enviados("PATCH", "/puesta-en-marcha/proceso")).toEqual([])
+    escribir(nueva(), "Precio")
+    pulsar("Agregar")
+    await within(lista()).findByText("Precio")
+    pulsar("Continuar")
+    await waitFor(() => expect(url()).toBe("/puesta-en-marcha?paso=meta"))
+  })
+
+  it("si fallaron el guardado y la relectura, vuelve a leer antes de repetir y no la agrega dos veces", async () => {
+    await montar(4)
+    fallos["POST /config/causas-perdida"] = [{ error: new TypeError("Failed to fetch"), alGuardar: true }]
+    fallos["GET /config/causas-perdida"] = [{ error: new TypeError("Failed to fetch") }]
+    escribir(nueva(), "Otro")
+    pulsar("Agregar")
+    expect((await screen.findByRole("alert")).textContent).toContain("Tampoco pudimos leer tu lista")
+    await screen.findByRole("button", { name: "Agregar" })
+    pulsar("Agregar")
+    expect(await within(lista()).findByText("Otro")).toBeTruthy()
+    await waitFor(() => expect(nueva().value).toBe(""))
+    expect(enviados("POST", "/config/causas-perdida")).toHaveLength(1)
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("tras el doble fallo, si se cambió lo escrito por otra forma del mismo nombre, tampoco la repite", async () => {
+    await montar(4)
+    fallos["POST /config/causas-perdida"] = [{ error: new TypeError("Failed to fetch"), alGuardar: true }]
+    fallos["GET /config/causas-perdida"] = [{ error: new TypeError("Failed to fetch") }]
+    escribir(nueva(), "Otro")
+    pulsar("Agregar")
+    await screen.findByRole("alert")
+    await screen.findByRole("button", { name: "Agregar" })
+    escribir(nueva(), "OTRO")
+    pulsar("Agregar")
+    expect(await screen.findByText("Ya tienes una causa con ese nombre.")).toBeTruthy()
+    expect(enviados("POST", "/config/causas-perdida")).toHaveLength(1)
+  })
+
+  it("tras quitar la última sin saber si se quitó, no confirma sin volver a leer", async () => {
+    causas = [{ id: "c1", nombre: "Precio" }]
+    await montar(4)
+    fallos["DELETE /config/causas-perdida/c1"] = [{ error: new TypeError("Failed to fetch"), alGuardar: true }]
+    fallos["GET /config/causas-perdida"] = [{ error: new TypeError("Failed to fetch") }]
+    pulsar("Quitar Precio")
+    await screen.findByRole("alert")
+    await screen.findByRole("button", { name: "Quitar Precio" })
+    pulsar("Continuar")
+    await waitFor(() => expect(screen.getAllByText(FALTA).length).toBeGreaterThan(0))
+    await screen.findByRole("button", { name: "Continuar" })
+    expect(enviados("PATCH", "/puesta-en-marcha/proceso")).toEqual([])
   })
 
   it("no sigue con uno a medio escribir", async () => {

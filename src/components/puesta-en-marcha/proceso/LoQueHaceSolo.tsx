@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 
 import { CasillaConAyuda } from "@/components/etapas/CampoEtapa"
 import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
 import { CargaPaso } from "@/components/puesta-en-marcha/CargaPaso"
+import { rutaPaso } from "@/hooks/use-paso-actual"
 import { usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import { getConfiguracionGeneral, updateParametrosGenerales } from "@/lib/config-api"
 import { propuestaPorUso } from "@/lib/propuesta-por-uso"
@@ -10,7 +12,7 @@ import { propuestaPorUso } from "@/lib/propuesta-por-uso"
 type Casillas = { resumen_diario: boolean; contrato_al_ganar: boolean }
 const CLAVES = ["resumen_diario", "contrato_al_ganar"] as const
 
-/** Los mismos textos que en Configuración → Etapas (`AutomatismosEmpresa`). */
+/** Los textos de Configuración → Etapas (`AutomatismosEmpresa`). Allá la sección ya dice «al ganar»; aquí, la etiqueta. */
 const TEXTOS: Record<(typeof CLAVES)[number], { etiqueta: string; ayuda: string }> = {
   resumen_diario: {
     etiqueta: "Enviar un resumen diario por correo",
@@ -18,7 +20,7 @@ const TEXTOS: Record<(typeof CLAVES)[number], { etiqueta: string; ayuda: string 
       "De lunes a viernes a partir de las 8:00, un solo correo por persona con lo que tiene que atender. Si no hay nada, no se envía.",
   },
   contrato_al_ganar: {
-    etiqueta: "Pasar el contacto a cliente y pedir el contrato",
+    etiqueta: "Al ganar una venta, pasar el contacto a cliente y pedir el contrato",
     ayuda:
       "El contrato se pide solo si la venta incluye un servicio recurrente: queda pendiente de completar.",
   },
@@ -42,7 +44,7 @@ export function LoQueHaceSolo({
     inicial: Casillas
     elegido: Casillas
     conPropuesta: boolean
-    /** Hora en que termina la atención de leads. */
+    /** Hora en que termina la atención a clientes nuevos. */
     fin: number
   } | null>(null)
   const [fallo, setFallo] = useState(false)
@@ -134,7 +136,11 @@ export function LoQueHaceSolo({
             />
             {clave === "resumen_diario" && elegido.resumen_diario && fin <= 8 ? (
               <p className="rounded-md bg-warning/15 px-3 py-2 text-ui">
-                {`Así no saldría: tu atención de leads termina a las ${fin}:00 y el resumen sale entre las 8:00 y esa hora. Cambia el horario en Parámetros generales.`}
+                {`Así no saldría: tu horario de atención a clientes nuevos termina a las ${fin}:00 y el resumen sale entre las 8:00 y esa hora. Cámbialo en el paso `}
+                <Link to={rutaPaso("leads")} className="underline underline-offset-4 hover:no-underline">
+                  Tus clientes nuevos
+                </Link>
+                .
               </p>
             ) : null}
           </div>
