@@ -10,6 +10,11 @@ export class ApiError extends Error {
   retryAfter: number | null
   /** 422 al mover una oportunidad: lo que impide el cambio de etapa. */
   faltantes?: Faltante[]
+  /**
+   * El servidor explicó el motivo en un texto, escrito para mostrarse. Una lista de validación o un cuerpo sin JSON
+   * también llenan `detail`, pero con texto técnico en inglés.
+   */
+  explicado = false
 
   /**
    * `detail` es siempre el texto del backend (hay pantallas que lo parsean, p. ej. el cooldown
@@ -62,10 +67,12 @@ function cerrarSesionDesactivada(detail: string) {
 async function errorDeRespuesta(response: Response): Promise<ApiError> {
   let detail = response.statusText
   let faltantes: Faltante[] | undefined
+  let explicado = false
   try {
     const body: unknown = await response.json()
     detail = leerDetail(body)
     faltantes = leerFaltantes(body)
+    explicado = typeof (body as { detail?: unknown } | null)?.detail === "string"
   } catch {
     /* cuerpo no JSON */
   }
@@ -85,6 +92,7 @@ async function errorDeRespuesta(response: Response): Promise<ApiError> {
   }
   const error = new ApiError(response.status, detail)
   error.faltantes = faltantes
+  error.explicado = explicado
   return error
 }
 

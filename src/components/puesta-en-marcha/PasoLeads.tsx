@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { rutaPaso } from "@/hooks/use-paso-actual"
-import { ApiError, SIN_DETALLE } from "@/lib/api-client"
+import { ApiError } from "@/lib/api-client"
 import { getAsignacionLeads, updateAsignacionLeads } from "@/lib/api/asignacion-leads"
 import { updatePerfilAdmin } from "@/lib/api/perfil-admin"
 import { etiquetaEquipo, motivoNoDisponible } from "@/lib/asignacion-leads"
@@ -78,21 +78,10 @@ function motivoDe(persona: PersonaAsignacion, hoy: string): string | null {
   })
 }
 
-/** Palabras que lleva cualquier explicación nuestra y ninguna de las que llegan en inglés. */
-const EN_ESPANOL = /\b(el|la|los|las|de|del|un|una|en|para|que)\b/i
-
-/**
- * Lo que explicó el servidor al rechazarlo, sin el punto final. Repetir igual no serviría: hay que decirlo. Un cuerpo
- * sin JSON o una lista de validación llegan como texto técnico en inglés, y eso no se muestra.
- */
+/** Lo que explicó el servidor al rechazarlo, sin el punto final. Repetir igual no serviría: hay que decirlo. */
 function motivoDelServidor(error: unknown): string | null {
-  const explicado =
-    error instanceof ApiError &&
-    error.status >= 400 &&
-    error.status < 500 &&
-    error.detail !== SIN_DETALLE &&
-    EN_ESPANOL.test(error.message)
-  return explicado ? error.message.replace(/\.$/, "") : null
+  const rechazado = error instanceof ApiError && (error.status === 409 || error.status === 422) && error.explicado
+  return rechazado ? error.message.replace(/\.$/, "") : null
 }
 
 const hayCambios = (a: Eleccion, b: Eleccion) =>

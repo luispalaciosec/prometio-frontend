@@ -65,7 +65,7 @@ const REPETIDO =
   "Ya hay alguien con ese correo en tu equipo. Si no aparece en la lista, puede estar desactivado: revísalo en Usuarios."
 // El correo pudo salir aunque no llegara la respuesta: nunca se propone repetir sin mirar antes.
 const SIN_CONFIRMAR =
-  "No se pudo confirmar la invitación. Mira si la persona ya aparece en la lista antes de repetirla."
+  "No se pudo confirmar la invitación. Antes de repetirla, mira si la persona ya aparece en la lista y revisa que su equipo y su rol sean los correctos."
 const SIN_CONFIRMAR_NI_LISTA =
   "No se pudo confirmar la invitación y tampoco pudimos leer la lista. Recarga la página y mira si la persona aparece antes de repetirla."
 

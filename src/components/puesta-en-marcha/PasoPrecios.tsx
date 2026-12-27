@@ -7,6 +7,7 @@ import { MensajeError } from "@/components/marca/MensajeError"
 import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
 import { CargaPaso } from "@/components/puesta-en-marcha/CargaPaso"
 import { FormTarifa, type BorradorTarifa, type ProblemasTarifa } from "@/components/puesta-en-marcha/FormTarifa"
+import { SIN_RED } from "@/components/puesta-en-marcha/textos"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -32,7 +33,6 @@ import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 import { COSTO_TARIFA_CAMPO, type TarifaInterna } from "@/types/tarifa-interna"
 
 const PARTES = 2
-const SIN_RED = "No se pudo guardar. Revisa tu conexión e intenta de nuevo."
 const SIN_LISTA = "Tampoco pudimos leer tu lista: recarga la página para ver si quedó guardado."
 
 export function PasoPrecios() {

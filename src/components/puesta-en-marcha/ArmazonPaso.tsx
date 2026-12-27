@@ -3,14 +3,13 @@ import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
 import { AvisoSalida, type ControlAvisoSalida } from "@/components/aviso-salida"
+import { SIN_RED } from "@/components/puesta-en-marcha/textos"
 import { Button } from "@/components/ui/button"
 import { RUTA_PUESTA_EN_MARCHA, alDejarPantalla, pantallaActual, usePasoActual } from "@/hooks/use-paso-actual"
 import { marcarPaso } from "@/hooks/use-puesta-en-marcha"
 import { leerEnvio, sesionPuestaEnMarcha, setEnvio, suscribirPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { cn } from "@/lib/utils"
 import type { ClavePaso, DatosConfirmacion, EstadoPuestaEnMarcha } from "@/types/puesta-en-marcha"
-
-const SIN_RED = "No se pudo guardar. Revisa tu conexión e intenta de nuevo."
 
 /** Un `TypeError` es la red caída («Failed to fetch», en inglés): no se muestra tal cual. */
 function mensajeDe(error: unknown): string {

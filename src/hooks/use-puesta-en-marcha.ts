@@ -47,10 +47,13 @@ export function usePuestaEnMarcha(): {
   return administrativo ? { datos, fallo, recargar } : { datos: null, fallo: false, recargar }
 }
 
-/** Igual, y al entrar se pone al día: un paso puede quedar listo desde otra pantalla. */
-export function usePuestaEnMarchaAlDia() {
+/**
+ * Igual, y al entrar se pone al día: un paso puede quedar listo desde otra pantalla. Con `soloSiFalta` no se vuelve a
+ * pedir a una empresa que no usa el asistente o que ya lo terminó.
+ */
+export function usePuestaEnMarchaAlDia({ soloSiFalta = false } = {}) {
   const estado = usePuestaEnMarcha()
-  const yaSeSabia = useRef(estado.datos != null)
+  const yaSeSabia = useRef(soloSiFalta ? faltaPuestaEnMarcha(estado.datos) : estado.datos != null)
   const { recargar } = estado
 
   useEffect(() => {

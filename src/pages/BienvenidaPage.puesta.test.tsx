@@ -69,4 +69,14 @@ describe("la tarjeta de avance en Inicio", () => {
     await montar(estadoPuesta({ uso: "listo", empresa: "listo" }))
     expect(screen.getByText("Vas 2 de 10")).toBeTruthy()
   })
+
+  // Es el caso de una empresa que ya usaba la app: Inicio no debe pedirlo cada vez.
+  it.each([
+    ["no usa el asistente", puestaInactiva()],
+    ["ya terminó", todoListo()],
+  ])("si %s, volver a Inicio no lo vuelve a pedir", async (_caso, datos) => {
+    setPuestaEnMarcha(datos)
+    await montar(datos)
+    expect(lecturas()).toHaveLength(0)
+  })
 })

@@ -5,6 +5,7 @@ import { EtapaEditor } from "@/components/etapas/EtapaEditor"
 import { EtapaFila } from "@/components/etapas/EtapaFila"
 import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
 import { CargaPaso } from "@/components/puesta-en-marcha/CargaPaso"
+import { SIN_RED } from "@/components/puesta-en-marcha/textos"
 import { VOLVER_A_PUESTA_EN_MARCHA } from "@/hooks/use-paso-actual"
 import { ApiError } from "@/lib/api-client"
 import {
@@ -32,7 +33,6 @@ import type { EtapaPipeline } from "@/types/etapa-pipeline"
 
 type Borradores = Record<string, BorradorEtapa>
 
-const SIN_RED = "No se pudo guardar. Revisa tu conexión e intenta de nuevo."
 const ERROR_INTERCAMBIO =
   "Ese nombre todavía lo tiene otra etapa. Ponle a una un nombre distinto, guarda y vuelve a cambiarlos."
 

@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ApiError } from "@/lib/api-client"
 import {
   MOCK_ORGANIZACION_ID,
   deleteCausaPerdida,
@@ -90,6 +91,21 @@ export function CausasPerdidaPage() {
     }
     toast.success("Causa guardada.")
     setOpen(false)
+    await reload()
+  }
+
+  async function eliminar(id: string) {
+    try {
+      await deleteCausaPerdida(id)
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "No se pudo eliminar la causa. Revisa tu conexión e intenta de nuevo.",
+      )
+      return
+    }
+    toast.success("Causa eliminada.")
     await reload()
   }
 
@@ -168,12 +184,7 @@ export function CausasPerdidaPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    void deleteCausaPerdida(row.id).then(async () => {
-                      toast.success("Causa eliminada.")
-                      await reload()
-                    })
-                  }}
+                  onClick={() => void eliminar(row.id)}
                 >
                   Eliminar
                 </Button>

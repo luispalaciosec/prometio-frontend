@@ -9,7 +9,7 @@ import { faltaPuestaEnMarcha, usePuestaEnMarchaAlDia } from "@/hooks/use-puesta-
 
 /** En Inicio, mientras falte algo de la puesta en marcha. Si no aplica, o no se pudo leer, no ocupa lugar. */
 export function TarjetaAvance() {
-  const { datos } = usePuestaEnMarchaAlDia()
+  const { datos } = usePuestaEnMarchaAlDia({ soloSiFalta: true })
   if (!faltaPuestaEnMarcha(datos) || !datos.siguiente) {
     return null
   }

@@ -144,7 +144,7 @@ beforeEach(() => {
 })
 
 const SIN_CONFIRMAR =
-  "No se pudo confirmar la invitación. Mira si la persona ya aparece en la lista antes de repetirla."
+  "No se pudo confirmar la invitación. Antes de repetirla, mira si la persona ya aparece en la lista y revisa que su equipo y su rol sean los correctos."
 const MIRA_ANTES =
   "No pudimos confirmar esta invitación. Mira si la persona ya aparece en la lista: si está, borra lo que escribiste; si no, puedes enviarla otra vez."
 const REPETIDO =

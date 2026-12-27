@@ -10,6 +10,7 @@ import { ArmazonPaso } from "@/components/puesta-en-marcha/ArmazonPaso"
 import { CargaPaso } from "@/components/puesta-en-marcha/CargaPaso"
 import { COBROS } from "@/components/puesta-en-marcha/cobros"
 import { FilaServicio } from "@/components/puesta-en-marcha/FilaServicio"
+import { SIN_RED } from "@/components/puesta-en-marcha/textos"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { pantallaActual } from "@/hooks/use-paso-actual"
@@ -38,11 +39,12 @@ import { cn } from "@/lib/utils"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Servicio } from "@/types/servicio"
 
-const SIN_RED = "No se pudo guardar. Revisa tu conexión e intenta de nuevo."
 const ID_TITULO = "tus-servicios"
 const ID_A_MANO = "agregar-a-mano"
 const ID_AGREGAR = "agregar-servicios"
 const ID_CATEGORIAS = "categorias-existentes"
+const ID_AVISO_PILARES = "aviso-pilares"
+const ID_FALTAN_PILARES = "faltan-pilares"
 const idActivar = (servicio: Servicio) => `activar-${servicio.id}`
 
 type Datos = { servicios: Servicio[]; categorias: CategoriaServicio[]; conPilares: boolean }
@@ -133,6 +135,8 @@ export function PasoServicios() {
   const enFilas = new Set(filas.map((f) => f.creado?.id))
   const servicios = datos.servicios.filter((s) => s.estado !== "archivado" && !enFilas.has(s.id))
   const elegibles = conPilares ? pilares.activos : []
+  // Sin saber si hay pilares no se agrega: el servicio quedaría sin el suyo.
+  const sinPilares = conPilares && pilares.fallo
   const escritas = filas.filter((f) => !estaVacia(f))
   // Agregar y activar van por turnos: los dos cambian la misma lista.
   const ocupado = guardando || activando !== null
@@ -207,6 +211,10 @@ export function PasoServicios() {
 
   async function agregar() {
     if (ocupado) {
+      return
+    }
+    if (sinPilares) {
+      document.querySelector<HTMLElement>(`#${ID_AVISO_PILARES} button`)?.focus()
       return
     }
     // Una fila en blanco entre otras escritas se descarta; si no hay más, se pide el nombre.
@@ -365,12 +373,12 @@ export function PasoServicios() {
         )}
       </section>
 
-      {conPilares && pilares.fallo ? (
-        <div className="mt-4">
+      {sinPilares ? (
+        <div id={ID_AVISO_PILARES} className="mt-4">
           <AvisoPilares onReintentar={pilares.reintentar} />
         </div>
       ) : null}
-      {conPilares && !pilares.fallo && elegibles.length === 0 ? (
+      {conPilares && !sinPilares && elegibles.length === 0 ? (
         <p className="mt-4 max-w-[65ch] text-kicker">
           Tu empresa agrupa sus servicios en pilares y todavía no tiene ninguno activo.{" "}
           <Link
@@ -410,12 +418,18 @@ export function PasoServicios() {
           <Button
             id={ID_AGREGAR}
             type="button"
-            className={cn("mt-4 w-full sm:w-auto", ocupado && "cursor-default opacity-50")}
-            aria-disabled={ocupado}
+            className={cn("mt-4 w-full sm:w-auto", (ocupado || sinPilares) && "cursor-default opacity-50")}
+            aria-disabled={ocupado || sinPilares}
+            aria-describedby={sinPilares ? ID_FALTAN_PILARES : undefined}
             onClick={() => void agregar()}
           >
             {guardando ? "Agregando…" : filas.length === 1 ? "Agregar este servicio" : "Agregar estos servicios"}
           </Button>
+          {sinPilares ? (
+            <p id={ID_FALTAN_PILARES} className="mt-2 text-kicker">
+              Para agregar, primero hay que cargar los pilares de tu empresa.
+            </p>
+          ) : null}
         </section>
       ) : null}
 

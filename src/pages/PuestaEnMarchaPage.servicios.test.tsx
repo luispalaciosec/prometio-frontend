@@ -301,6 +301,35 @@ describe("Qué vendes", () => {
     expect(categorias[0]).toMatchObject({ nombre: "Muebles", pilar: "obra" })
   })
 
+  it("si los pilares no cargan, no agrega sin pilar: lo dice y lleva a «Reintentar»", async () => {
+    usaPilares = true
+    pilares = [{ id: "1", clave: "obra", nombre: "Obra", orden: 1, activo: true }]
+    const normal = apiFetch.getMockImplementation()!
+    let falla = true
+    apiFetch.mockImplementation((path: string, init?: RequestInit) =>
+      path === "/config/pilares" && falla ? Promise.reject(new TypeError("Failed to fetch")) : normal(path, init),
+    )
+    await montar()
+    pulsar("Agregar a mano")
+    escribir(screen.getByLabelText("Nombre"), "Mesas")
+    const agregar = boton("Agregar este servicio")
+    expect(agregar.getAttribute("aria-disabled")).toBe("true")
+    expect(document.getElementById(agregar.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Para agregar, primero hay que cargar los pilares de tu empresa.",
+    )
+    fireEvent.click(agregar)
+    expect(document.activeElement).toBe(boton("Reintentar"))
+    expect(escrituras()).toEqual([])
+
+    falla = false
+    pulsar("Reintentar")
+    fireEvent.pointerDown(await screen.findByRole("combobox", { name: "Pilar" }), { button: 0, ctrlKey: false, pointerType: "mouse" })
+    fireEvent.click(await screen.findByRole("option", { name: "Obra" }))
+    expect((screen.getByLabelText("Nombre") as HTMLInputElement).value).toBe("Mesas")
+    pulsar("Agregar este servicio")
+    await waitFor(() => expect(servicios[0]).toMatchObject({ nombre: "Mesas", pilar: "obra", estado: "activo" }))
+  })
+
   it("si usa pilares y no tiene ninguno, enlaza a donde se crean y no lo exige", async () => {
     usaPilares = true
     await montar()

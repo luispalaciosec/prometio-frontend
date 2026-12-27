@@ -468,9 +468,9 @@ describe("salir con algo escrito", () => {
     await pregunta()
     salir()
     const titulo = await screen.findByRole("heading", { name: "Pantalla meta" })
-    await act(() => new Promise((r) => setTimeout(r, 20)))
+    // Al terminar de cerrarse, el diálogo podría devolver el foco a donde estaba.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(document.activeElement).toBe(titulo)
-    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("salir por un enlace del menú que se queda en pantalla tampoco le quita el foco al título", async () => {
@@ -483,7 +483,8 @@ describe("salir con algo escrito", () => {
     await pregunta()
     salir()
     const titulo = await screen.findByRole("heading", { name: "Pantalla marca" })
-    await act(() => new Promise((r) => setTimeout(r, 20)))
+    // Al terminar de cerrarse, el diálogo podría devolver el foco a donde estaba.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(document.activeElement).toBe(titulo)
   })
 

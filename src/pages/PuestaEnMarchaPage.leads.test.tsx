@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { AppRoutes } from "@/App"
 import { ThemeProvider } from "@/components/theme-provider"
-import { ApiError, SIN_DETALLE } from "@/lib/api-client"
+import { ApiError } from "@/lib/api-client"
 import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { useAuthStore } from "@/store/auth-store"
 import { estadoPuesta } from "@/test/puesta-en-marcha"
@@ -50,6 +50,8 @@ const escrituras = () =>
   apiFetch.mock.calls
     .filter(([, init]) => (init as RequestInit | undefined)?.method)
     .map(([path, init]) => `${(init as RequestInit).method} ${path}`)
+/** Un rechazo con el motivo escrito por nuestro servidor. */
+const explicado = (estado: number, motivo: string) => Object.assign(new ApiError(estado, motivo), { explicado: true })
 const url = () => window.location.pathname + window.location.search
 const continuar = () => {
   const boton = screen.getByRole("button", { name: "Guardar y continuar" })
@@ -252,8 +254,8 @@ describe("Tus clientes nuevos", () => {
   })
 
   it.each([
-    [new ApiError(422, "Solo los equipos ventas y administrativo pueden recibir leads"), "Solo los equipos ventas y administrativo pueden recibir leads."],
-    [new ApiError(429, "Too many", 20, "Hiciste muchas solicitudes seguidas. Prueba de nuevo en 20 s."), "Hiciste muchas solicitudes seguidas. Prueba de nuevo en 20 s."],
+    [explicado(422, "Solo los equipos ventas y administrativo pueden recibir leads"), "Solo los equipos ventas y administrativo pueden recibir leads."],
+    [explicado(409, "Recarga primero."), "Recarga primero."],
   ])("si el servidor rechaza a una persona, dice el motivo junto a su nombre", async (error, motivo) => {
     fallos["PATCH /perfiles/p1"] = error
     await montar()
@@ -267,12 +269,15 @@ describe("Tus clientes nuevos", () => {
 
   it.each([
     new ApiError(500, "Error interno"),
-    new ApiError(400, SIN_DETALLE),
+    new ApiError(400, "No se pudo completar la petición."),
     // Lo que queda de un cuerpo sin JSON y de una lista de validación.
     new ApiError(404, "Not Found"),
     new ApiError(422, "Unprocessable Entity"),
     new ApiError(422, "Input should be a valid boolean, unable to interpret input Field required"),
+    // La palabra suelta «de» no basta para darlo por escrito por nosotros.
+    new ApiError(422, "Value error, de facto"),
     new ApiError(400, ""),
+    new ApiError(429, "Too many", 20, "Hiciste muchas solicitudes seguidas. Prueba de nuevo en 20 s."),
   ])(
     "sin un motivo legible del servidor, pide continuar otra vez",
     async (error) => {
