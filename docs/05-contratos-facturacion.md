@@ -17,7 +17,7 @@ Todos los montos de esta página son **sin IVA**.
 
 | Pantalla | Ruta | Qué muestra |
 |---|---|---|
-| Contratos | `/contratos` | Lista de contratos con vigencia, fecha de fin y subtotal mensual. Filtros: búsqueda (contrato o empresa), vigencia y activos/desactivados |
+| Contratos | `/contratos` | Lista de contratos con vigencia, fecha de fin y subtotal mensual. Filtros: búsqueda (contrato o cliente), vigencia y activos/desactivados |
 | Ficha del contrato | `/contratos/{id}` | Subtotal mensual, vigencia, días para renovar, líneas, meses generados y notas |
 | Renovaciones | `/contratos/renovaciones` | Contratos que vencen dentro de una ventana, o que ya vencieron sin renovar |
 | Proyección | `/contratos/proyeccion` | Piso contratado mes a mes, con lo facturado y lo pendiente |
@@ -34,7 +34,7 @@ mes de un fee pasa por el mismo flujo de facturación que cualquier otra cotizac
 
 ```mermaid
 flowchart LR
-  E[Empresa + contacto] --> C[contrato_recurrente]
+  E[Empresa + contacto, o solo contacto] --> C[contrato_recurrente]
   O[Oportunidad] --> C
   C --> L[contrato_recurrente_linea<br/>descripción + monto mensual]
   C -- generar mes --> Q1[Cotización Enero<br/>por_facturar]
@@ -50,8 +50,9 @@ Desde **Nuevo contrato** se carga:
 
 | Campo | Regla |
 |---|---|
-| Empresa y contacto | Obligatorios |
-| Oportunidad | Una oportunidad existente de esa empresa, o **Crear una oportunidad ganada** |
+| Empresa | Obligatoria. Con «También vendemos a personas» encendido, opcional |
+| Contacto | Obligatorio. Con empresa, uno de los suyos; sin ella, cualquiera: si tiene empresa, se propone y se puede quitar |
+| Oportunidad | Una oportunidad existente de esa empresa (sin empresa, una de ese contacto que tampoco la tenga), o **Crear una oportunidad ganada** |
 | Nombre del contrato | Obligatorio (ej. "Fee de marketing digital 2027") |
 | Inicio y fin | Obligatorias. El fin no puede ser anterior al inicio |
 | Notas | Opcional |
@@ -66,7 +67,13 @@ valor_referencial = Σ monto_mensual de las líneas × meses del contrato (inici
 ```
 
 Un contrato firmado ya es un negocio ganado: no tiene sentido hacerlo recorrer el pipeline. Si la
-oportunidad elegida no es de la misma empresa, el alta se rechaza con 422.
+oportunidad elegida no es de la misma empresa, el alta se rechaza con 422. Sin empresa, tiene que ser de la misma
+persona y no tener empresa.
+
+**Contratos de una persona.** `empresa_id` es `null` y el cliente es el contacto. Al ganar una venta recurrente sin
+empresa, el diálogo llega con el contacto y el nombre puestos, y se guarda también con el interruptor apagado. La ficha
+enlaza a la persona, su nombre sale una sola vez en las listas y, al editar, el contacto no se cambia: es el de la
+oportunidad.
 
 ### Líneas
 

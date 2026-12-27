@@ -4,14 +4,15 @@ export function oportunidadNombreLibre(nombre: string | null | undefined): strin
   return trimmed ? trimmed : null
 }
 
-export function subtituloContactoEmpresa(contacto: string, empresa: string): string {
-  return `${contacto} · ${empresa}`
+/** Sin empresa se le vende a la persona: su nombre va una sola vez. */
+export function subtituloContactoEmpresa(contacto: string, empresa: string | null | undefined): string {
+  return empresa ? `${contacto} · ${empresa}` : contacto
 }
 
 type OportunidadEtiquetas = {
   nombre?: string | null
   contacto: { nombre_completo: string }
-  empresa: { nombre: string }
+  empresa: { nombre: string } | null
 }
 
 /** Título principal en tarjetas Kanban / detalle sin nombre libre (contacto, como hoy). */

@@ -7,6 +7,13 @@ import {
 import { cn } from "@/lib/utils"
 import type { LeadScoreDesglose } from "@/types/oportunidad"
 
+/** Componentes que pueden no aplicar (`null`) y por qué. */
+const NO_APLICA: Partial<Record<keyof LeadScoreDesglose, string>> = {
+  primera_respuesta: "Sin conversación por Bandeja — este componente no penaliza el total.",
+  tamano_deal: "No aplica: define los montos en Parámetros generales",
+  fit_empresa: "Se le vende a una persona: este componente no penaliza el total.",
+}
+
 const COMPONENTES: (keyof LeadScoreDesglose)[] = [
   "frescura",
   "seguimiento",
@@ -35,7 +42,7 @@ export function LeadScoreDesglosePanel({
         {COMPONENTES.map((clave) => {
           const max = LEAD_SCORE_COMPONENTE_MAX[clave]
           const valor = desglose[clave]
-          const noAplica = (clave === "primera_respuesta" || clave === "tamano_deal") && valor == null
+          const noAplica = clave in NO_APLICA && valor == null
           const puntos = valor ?? 0
           const pct = noAplica ? 0 : max > 0 ? Math.round((puntos / max) * 100) : 0
 
@@ -60,11 +67,7 @@ export function LeadScoreDesglosePanel({
                   />
                 </div>
               ) : (
-                <p className="text-micro text-muted-foreground">
-                  {clave === "tamano_deal"
-                    ? "No aplica: define los montos en Parámetros generales"
-                    : "Sin conversación por Bandeja — este componente no penaliza el total."}
-                </p>
+                <p className="text-micro text-muted-foreground">{NO_APLICA[clave]}</p>
               )}
             </div>
           )

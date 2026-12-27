@@ -68,10 +68,14 @@ export function OportunidadCard({
           </p>
           <LeadScoreBadge score={oportunidad.lead_score} className="shrink-0" />
         </div>
-        <div className="text-kicker">
-          {nombreLibre ? <p className="truncate">{oportunidad.contacto.nombre_completo}</p> : null}
-          <p className="truncate text-muted-foreground">{oportunidad.empresa.nombre}</p>
-        </div>
+        {nombreLibre || oportunidad.empresa ? (
+          <div className="text-kicker">
+            {nombreLibre ? <p className="truncate">{oportunidad.contacto.nombre_completo}</p> : null}
+            {oportunidad.empresa ? (
+              <p className="truncate text-muted-foreground">{oportunidad.empresa.nombre}</p>
+            ) : null}
+          </div>
+        ) : null}
         {cerrada ? null : (
           <p className="flex flex-wrap items-center gap-1.5 text-kicker">
             <span className={cn("tabular-nums", estadoAlerta ? "text-foreground" : "text-muted-foreground")}>

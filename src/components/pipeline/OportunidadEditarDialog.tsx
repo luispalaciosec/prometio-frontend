@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { CampoPropioInput } from "@/components/pipeline/CamposPropios"
 import { CategoriaInteresPicker } from "@/components/pipeline/CategoriaInteresPicker"
+import { EmpresaCampo } from "@/components/pipeline/EmpresaCampo"
 import { CampoMontoTexto } from "@/components/campo-monto-texto"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { FECHA_A_MEDIAS, fechaAMedias, leerCampo, textoEditableCampo } from "@/lib/campos-propios"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
@@ -42,7 +44,7 @@ function draftDesde(oportunidad: OportunidadKanban): Draft {
   return {
     nombre: oportunidad.nombre ?? "",
     contacto_id: oportunidad.contacto_id,
-    empresa_id: oportunidad.empresa_id,
+    empresa_id: oportunidad.empresa_id ?? "",
     valor_referencial:
       oportunidad.valor_referencial != null ? textoEditableMonto(oportunidad.valor_referencial) : "",
     categoria_interes_id: oportunidad.categoria_interes_id,
@@ -78,6 +80,9 @@ export function OportunidadEditarDialog({
   onConfirm: (input: OportunidadUpdate) => void
   onCancel: () => void
 }) {
+  const vendeAPersonas = useVendeAPersonas()
+  // Una que ya no tiene empresa se sigue pudiendo guardar así, aunque ya no se venda a personas.
+  const sinEmpresa = vendeAPersonas || (oportunidad != null && oportunidad.empresa_id == null)
   const [draft, setDraft] = useState<Draft>({
     nombre: "",
     contacto_id: "",
@@ -99,10 +104,11 @@ export function OportunidadEditarDialog({
     ]
   }, [contactos, oportunidad])
   const empresasOpciones = useMemo(() => {
-    if (!oportunidad || empresas.some((row) => row.id === oportunidad.empresa_id)) {
+    const actual = oportunidad?.empresa
+    if (!actual || empresas.some((row) => row.id === actual.id)) {
       return empresas
     }
-    return [{ id: oportunidad.empresa_id, nombre: oportunidad.empresa.nombre }, ...empresas]
+    return [actual, ...empresas]
   }, [empresas, oportunidad])
 
   // Si la ficha se recarga con el diálogo abierto, no pisa lo que se está escribiendo.
@@ -126,7 +132,7 @@ export function OportunidadEditarDialog({
   }
 
   const puedeGuardar =
-    draft.contacto_id !== "" && draft.empresa_id !== "" && !enviando
+    draft.contacto_id !== "" && (sinEmpresa || draft.empresa_id !== "") && !enviando
 
   function confirmar() {
     if (!puedeGuardar) {
@@ -175,7 +181,7 @@ export function OportunidadEditarDialog({
     onConfirm({
       nombre: draft.nombre.trim() ? draft.nombre.trim() : null,
       contacto_id: draft.contacto_id,
-      empresa_id: draft.empresa_id,
+      empresa_id: draft.empresa_id || null,
       valor_referencial: valor,
       categoria_interes_id: draft.categoria_interes_id,
       ...(Object.keys(propios).length > 0 ? { propiedades_custom: propios } : {}),
@@ -224,24 +230,13 @@ export function OportunidadEditarDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="opp-edit-empresa">Empresa</Label>
-            <Select
-              value={draft.empresa_id || undefined}
-              onValueChange={(value) => setDraft((prev) => ({ ...prev, empresa_id: value }))}
-            >
-              <SelectTrigger id="opp-edit-empresa">
-                <SelectValue placeholder="Elige una empresa" />
-              </SelectTrigger>
-              <SelectContent>
-                {empresasOpciones.map((row) => (
-                  <SelectItem key={row.id} value={row.id}>
-                    {row.nombre}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <EmpresaCampo
+            id="opp-edit-empresa"
+            value={draft.empresa_id}
+            empresas={empresasOpciones}
+            opcional={sinEmpresa}
+            onChange={(empresa_id) => setDraft((prev) => ({ ...prev, empresa_id }))}
+          />
           <div className="flex flex-col gap-2">
             <Label htmlFor="opp-edit-valor">Valor estimado</Label>
             <CampoMontoTexto

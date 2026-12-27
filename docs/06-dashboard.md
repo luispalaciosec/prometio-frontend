@@ -256,6 +256,9 @@ Cada modal trae la tabla de oportunidades (empresa, contacto, ejecutivo, etapa, 
 actividad para las abiertas, causa para las perdidas) y agrupaciones por etapa y, para el equipo, por
 vendedor.
 
+En una venta a una persona, su nombre va una sola vez: en la columna Empresa del modal, con «—» en Contacto, y sin
+segunda línea en los demás detalles y en Cotizaciones a seguir.
+
 **Ojo con la meta de agencia:** el detalle de la meta lista las oportunidades ganadas en el período
 según el CRM. Para la agencia, el "Cerrado" de la tarjeta viene de Contífico, así que el total del
 modal puede no coincidir con la tarjeta.

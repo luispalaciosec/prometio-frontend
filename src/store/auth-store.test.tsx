@@ -6,6 +6,7 @@ import { usePilares } from "@/hooks/use-pilares"
 import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { listPilares } from "@/lib/api/pilar"
 import { leerConfigGeneralCompartida } from "@/lib/config-general-compartida"
+import { leerVendeAPersonas, setVendeAPersonas } from "@/lib/vende-a-personas-store"
 import { leerSnapshotPilares, reiniciarPilares } from "@/lib/pilares-store"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -44,6 +45,7 @@ describe("cierre de sesión", () => {
   it("olvida los pilares y ninguna pantalla que estaba montada los vuelve a pedir", async () => {
     render(<Puerta />)
     await screen.findByText("pilares: 1")
+    setVendeAPersonas(true)
     await waitFor(() => expect(leerConfigGeneralCompartida).toHaveBeenCalled())
     vi.mocked(listPilares).mockClear()
     vi.mocked(leerConfigGeneralCompartida).mockClear()
@@ -54,5 +56,6 @@ describe("cierre de sesión", () => {
     expect(listPilares).not.toHaveBeenCalled()
     expect(leerConfigGeneralCompartida).not.toHaveBeenCalled()
     expect(leerSnapshotPilares().pilares).toBeNull()
+    expect(leerVendeAPersonas()).toBe(false)
   })
 })

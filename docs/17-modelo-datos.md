@@ -71,13 +71,13 @@ Al crearse un usuario en Supabase Auth, el trigger `on_auth_user_created` (`hand
 | Tabla | Para qué | Columnas clave |
 |---|---|---|
 | `empresa` | Cuenta cliente o prospecto | `nombre`, `ruc`, `web`, `sector`, `tamano_estimado`, `linkedin_url`, `logo_url`, `datos_enriquecidos` (JSONB, del enriquecimiento automático), `propiedades_custom`, `activo` |
-| `contacto` | Persona. También es el lead | `nombre_completo`, `email_trabajo`, `telefono_movil`, `empresa_id`, `cargo`, `etapa_ciclo_vida`, `elegible_marketing`, `fuente`, `utm_*`, `gclid`, `fclid`, `fecha_nacimiento`, `foto_url`, `creado_por`, `propiedades_custom`, `activo` |
+| `contacto` | Persona. También es el lead | `nombre_completo`, `email_trabajo`, `telefono_movil`, `empresa_id`, `cargo`, `identificacion_fiscal` (hasta 40), `etapa_ciclo_vida`, `elegible_marketing`, `fuente`, `utm_*`, `gclid`, `fclid`, `fecha_nacimiento`, `foto_url`, `creado_por`, `propiedades_custom`, `activo` |
 
 ### Pipeline
 
 | Tabla | Para qué | Columnas clave |
 |---|---|---|
-| `oportunidad` | Un negocio en el pipeline | `nombre`, `contacto_id`, `empresa_id`, `ejecutivo_id`, `etapa`, `valor_referencial` (estimado), `valor_cotizado` (en firme), `cotizacion_valor_activa_id`, `probabilidad_cierre`, `categoria_interes_id`, `causa_perdida_principal_id` / `_secundaria_id`, `competidor_mencionado`, `fecha_ultima_actividad`, `fecha_cierre`, `activo` |
+| `oportunidad` | Un negocio en el pipeline | `nombre`, `contacto_id`, `empresa_id` (NULL = venta a una persona), `ejecutivo_id`, `etapa`, `valor_referencial` (estimado), `valor_cotizado` (en firme), `cotizacion_valor_activa_id`, `probabilidad_cierre`, `categoria_interes_id`, `causa_perdida_principal_id` / `_secundaria_id`, `competidor_mencionado`, `fecha_ultima_actividad`, `fecha_cierre`, `activo` |
 | `etapa_pipeline` | Las etapas de la empresa y sus parámetros | `codigo`, `nombre`, `orden`, `probabilidad_cierre_default_pct`, `umbral_alerta_horas` (NULL en cierres) |
 | `causa_perdida` | Catálogo de causas de Cierre Perdido | `nombre` |
 | `cuenta_contrato` | Referencia post-cierre (no es gestión de proyectos) | `oportunidad_id`, `fase_actual`, `basecamp_url`, `es_recurrente`, `monto_recurrente`, `fecha_renovacion` |
@@ -129,7 +129,7 @@ Detalle funcional en [Cotizaciones y motor de márgenes](./03-cotizaciones.md).
 
 | Tabla | Para qué | Columnas clave |
 |---|---|---|
-| `contrato_recurrente` | Cliente con fee mensual y vigencia | `empresa_id`, `contacto_id`, `oportunidad_id`, `nombre`, `fecha_inicio`, `fecha_fin` (≥ inicio), `activo`, `notas`, `creado_por` |
+| `contrato_recurrente` | Cliente con fee mensual y vigencia | `empresa_id` (NULL = contrato con una persona), `contacto_id`, `oportunidad_id`, `nombre`, `fecha_inicio`, `fecha_fin` (≥ inicio), `activo`, `notas`, `creado_por` |
 | `contrato_recurrente_linea` | Montos mensuales del contrato | `contrato_id` (borrado en cascada), `servicio_id` o `categoria_servicio_id` (al menos uno), `descripcion`, `monto_mensual` (> 0) |
 
 Cada mes se genera una `cotizacion` con `contrato_recurrente_id` y `periodo_contrato` (siempre el día 1 del mes). Un
@@ -179,6 +179,7 @@ impuesto real (`POST /config/general`; `GET` responde 404 antes, `POST` responde
 | Alertas | `multiplicador_escalamiento_supervisor` (2, global) |
 | Cotización | `dias_validez_cotizacion` (30), `condiciones_comerciales_texto` |
 | Documento de Alcance | `requiere_documento_alcance`, textos por defecto (`condiciones_pago_default_texto`, `exclusiones_default_texto`, `consideraciones_default_texto`, `por_que_geeks_default_texto`) |
+| Ventas a personas | `vende_a_personas` (false) |
 | Costeo | `horas_laborales_mes` (240) |
 | Leads | `metodo_asignacion_leads` (`round_robin` / `carga_trabajo`), `respaldo_perfil_id`, cursor de turnos |
 | Otros | `dias_anticipacion_cumpleanos` (7), `contrato_dias_aviso_renovacion` (30), `linkedin_cooldown_horas` (6), `linkedin_max_criterios_por_corrida` (5), `linkedin_max_perfiles_por_corrida` (25) |

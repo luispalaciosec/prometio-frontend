@@ -53,7 +53,8 @@ import type { DocumentoAlcanceParaIndicador } from "@/types/documento-alcance"
 
 type FilaCotizacion = CotizacionConLineas & {
   contactoNombre: string
-  empresaNombre: string
+  /** `null` si se le vende a una persona. */
+  empresaNombre: string | null
 }
 
 export function CotizacionesPage() {
@@ -99,7 +100,7 @@ export function CotizacionesPage() {
             return {
               ...row,
               contactoNombre: opp ? etiquetaContacto(opp.contacto_id) : "—",
-              empresaNombre: opp ? etiquetaEmpresa(opp.empresa_id) : "—",
+              empresaNombre: opp?.empresa_id ? etiquetaEmpresa(opp.empresa_id) : null,
             }
           }),
         )
@@ -264,7 +265,9 @@ export function CotizacionesPage() {
                 </TableCell>
                 <TableCell className="whitespace-normal">
                   <p className="text-ui-medium">{row.contactoNombre}</p>
-                  <p className="text-kicker text-muted-foreground">{row.empresaNombre}</p>
+                  {row.empresaNombre ? (
+                    <p className="text-kicker text-muted-foreground">{row.empresaNombre}</p>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   <CotizacionEstadoBadge estado={row.estado} />

@@ -87,7 +87,7 @@ export function PipelineLista({
                   <p className="text-kicker text-muted-foreground">{row.contacto.nombre_completo}</p>
                 ) : null}
               </TableCell>
-              <TableCell className="whitespace-normal text-ui">{row.empresa.nombre}</TableCell>
+              <TableCell className="whitespace-normal text-ui">{row.empresa?.nombre ?? "—"}</TableCell>
               <TableCell className="text-center">
                 <LeadScoreBadge score={row.lead_score} />
               </TableCell>

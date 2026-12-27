@@ -50,6 +50,11 @@ export function ContratoEditarDialog({
     setFechaInicio(contrato.fecha_inicio)
     setFechaFin(contrato.fecha_fin)
     setNotas(contrato.notas ?? "")
+    setContactos([])
+    if (!contrato.empresa_id) {
+      // De una persona: el contacto es el de su oportunidad y no se cambia.
+      return
+    }
     let cancelled = false
     void listContactos({ empresa_id: contrato.empresa_id })
       .then((rows) => {
@@ -133,7 +138,11 @@ export function ContratoEditarDialog({
             </div>
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor="editar-contrato-contacto">Contacto</Label>
-              <Select value={contactoId} onValueChange={setContactoId} disabled={enviando}>
+              <Select
+                value={contactoId}
+                onValueChange={setContactoId}
+                disabled={enviando || !contrato?.empresa_id}
+              >
                 <SelectTrigger id="editar-contrato-contacto">
                   <SelectValue />
                 </SelectTrigger>

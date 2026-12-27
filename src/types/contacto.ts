@@ -21,6 +21,8 @@ export type Contacto = {
   linkedin_url: string | null
   fecha_nacimiento: string | null
   cargo: string | null
+  /** Migración 0116: su número de identificación, para cotizarle como persona. Ausente en un servidor anterior. */
+  identificacion_fiscal?: string | null
   foto_url: string | null
   etapa_ciclo_vida: EtapaCicloVida
   elegible_marketing: boolean
@@ -46,6 +48,7 @@ export type ContactoCreate = {
   linkedin_url?: string | null
   fecha_nacimiento?: string | null
   cargo?: string | null
+  identificacion_fiscal?: string | null
   etapa_ciclo_vida?: EtapaCicloVida
   elegible_marketing?: boolean
   fuente?: string | null
@@ -62,6 +65,7 @@ export type ContactoUpdate = {
   linkedin_url?: string | null
   fecha_nacimiento?: string | null
   cargo?: string | null
+  identificacion_fiscal?: string | null
   etapa_ciclo_vida?: EtapaCicloVida | null
   elegible_marketing?: boolean | null
 }

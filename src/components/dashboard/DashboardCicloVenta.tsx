@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { etiquetaContacto, etiquetaEmpresa } from "@/lib/api/oportunidad"
+import { lineasOportunidad } from "@/lib/api/oportunidad"
 import { sumarMeses } from "@/lib/contrato-recurrente"
 import { formatMoney, hoyEmpresa } from "@/lib/regional"
 import { cicloVenta, diasHasta, ganadasEnRango, valorEfectivo } from "@/lib/dashboard-comercial"
@@ -121,12 +121,13 @@ export function DashboardCicloVenta({ oportunidades }: { oportunidades: Oportuni
               <TableBody>
                 {ganadas.map((row) => {
                   const dias = diasCiclo(row)
+                  const { titulo, detalle } = lineasOportunidad(row)
                   return (
                     <TableRow key={row.id}>
                       <TableCell className="whitespace-normal">
                         <Link to={`/pipeline/${row.id}`} onClick={() => setAbierto(false)} className="block hover:underline">
-                          <p className="text-ui-medium">{row.nombre ?? etiquetaContacto(row.contacto_id)}</p>
-                          <p className="text-kicker text-muted-foreground">{etiquetaEmpresa(row.empresa_id)}</p>
+                          <p className="text-ui-medium">{titulo}</p>
+                          {detalle ? <p className="text-kicker text-muted-foreground">{detalle}</p> : null}
                         </Link>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{formatDateOnly(row.fecha_cierre ?? null)}</TableCell>

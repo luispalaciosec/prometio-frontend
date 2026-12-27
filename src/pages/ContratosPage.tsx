@@ -157,7 +157,10 @@ export function ContratosPage() {
                   <p className="text-ui-medium">{row.nombre}</p>
                   <p className="text-kicker text-muted-foreground">{row.empresa_nombre ?? "—"}</p>
                 </TableCell>
-                <TableCell className="text-muted-foreground">{row.contacto_nombre ?? "—"}</TableCell>
+                {/* Sin empresa, el cliente es la persona y ya va bajo el nombre del contrato. */}
+                <TableCell className="text-muted-foreground">
+                  {(row.empresa_id && row.contacto_nombre) || "—"}
+                </TableCell>
                 <TableCell>
                   <span className="inline-flex items-center gap-1.5">
                     <ContratoVigenciaBadge vigencia={row.vigencia} />

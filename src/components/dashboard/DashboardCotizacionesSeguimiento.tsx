@@ -121,9 +121,9 @@ export function DashboardCotizacionesSeguimiento({
                     <p className="truncate text-ui-medium">
                       {fila.cotizacion.numero} · {opp ? etiquetaContacto(opp.contacto_id) : "—"}
                     </p>
-                    <p className="truncate text-kicker text-muted-foreground">
-                      {opp ? etiquetaEmpresa(opp.empresa_id) : "—"}
-                    </p>
+                    {opp?.empresa_id ? (
+                      <p className="truncate text-kicker text-muted-foreground">{etiquetaEmpresa(opp.empresa_id)}</p>
+                    ) : null}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="text-ui tabular-nums">{formatMoney(fila.cotizacion.subtotal_cotizacion)}</span>

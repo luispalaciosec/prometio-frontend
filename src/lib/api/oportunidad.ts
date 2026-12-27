@@ -106,10 +106,9 @@ function toKanban(item: Oportunidad, perfil: Perfil): OportunidadKanban {
       id: row.contacto_id,
       nombre_completo: nombresContacto.get(row.contacto_id) ?? "Contacto",
     },
-    empresa: {
-      id: row.empresa_id,
-      nombre: nombresEmpresa.get(row.empresa_id) ?? "Empresa",
-    },
+    empresa: row.empresa_id
+      ? { id: row.empresa_id, nombre: nombresEmpresa.get(row.empresa_id) ?? "Empresa" }
+      : null,
     ejecutivo: {
       id: row.ejecutivo_id,
       nombre_completo:
@@ -124,8 +123,26 @@ export function etiquetaContacto(id: string): string {
   return nombresContacto.get(id) ?? id
 }
 
-export function etiquetaEmpresa(id: string): string {
+export function etiquetaEmpresa(id: string | null): string {
+  if (!id) {
+    return "—"
+  }
   return nombresEmpresa.get(id) ?? id
+}
+
+/** La empresa o, si se le vende a una persona, su nombre. */
+export function etiquetaCliente(op: Pick<Oportunidad, "contacto_id" | "empresa_id">): string {
+  return op.empresa_id ? etiquetaEmpresa(op.empresa_id) : etiquetaContacto(op.contacto_id)
+}
+
+/** Título y segunda línea de una oportunidad en una lista. Sin empresa, el nombre de la persona va una sola vez. */
+export function lineasOportunidad(
+  op: Pick<Oportunidad, "nombre" | "contacto_id" | "empresa_id">,
+): { titulo: string; detalle: string | null } {
+  if (op.nombre) {
+    return { titulo: op.nombre, detalle: etiquetaCliente(op) }
+  }
+  return { titulo: etiquetaContacto(op.contacto_id), detalle: op.empresa_id ? etiquetaEmpresa(op.empresa_id) : null }
 }
 
 export function etiquetaEjecutivo(id: string, perfil: Perfil): string {

@@ -31,7 +31,7 @@ import {
   getVistaPrevia,
   parametrosExportacion,
 } from "@/lib/api/exportar"
-import { etiquetaEmpresa, listOportunidadesLookup } from "@/lib/api/oportunidad"
+import { etiquetaCliente, listOportunidadesLookup } from "@/lib/api/oportunidad"
 import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
 import { listServicios } from "@/lib/config-api"
 import {
@@ -61,7 +61,7 @@ const CARGAR_UUID: Record<string, () => Promise<SearchComboboxOption[]>> = {
   oportunidad_id: async () =>
     (await listOportunidadesLookup()).map((row) => ({
       value: row.id,
-      label: row.nombre ? `${row.nombre} · ${etiquetaEmpresa(row.empresa_id)}` : etiquetaEmpresa(row.empresa_id),
+      label: row.nombre ? `${row.nombre} · ${etiquetaCliente(row)}` : etiquetaCliente(row),
     })),
 }
 

@@ -18,6 +18,7 @@ import { formatMoney } from "@/lib/regional"
 import { useRegional } from "@/hooks/use-regional"
 import { useModulo } from "@/hooks/use-modulos"
 import { setUsaPilares } from "@/lib/usa-pilares-store"
+import { setVendeAPersonas } from "@/lib/vende-a-personas-store"
 import { useOrgStore } from "@/store/org-store"
 import type { ConfiguracionGeneral, ParametrosGeneralesUpdate } from "@/types/configuracion-general"
 
@@ -50,6 +51,7 @@ type Form = Record<CampoEntero, string> &
   Record<CampoMonto, string> & {
     requiere_documento_alcance: boolean
     usa_pilares: boolean
+    vende_a_personas: boolean
   }
 
 /** Mínimo aceptado por campo: el cooldown puede ser 0 (sin espera); el resto, al menos 1. */
@@ -103,6 +105,7 @@ function formDesde(row: ConfiguracionGeneral): Form {
     por_que_nosotros_default_texto: row.por_que_nosotros_default_texto ?? "",
     requiere_documento_alcance: row.requiere_documento_alcance === true,
     usa_pilares: usaPilares(row),
+    vende_a_personas: row.vende_a_personas === true,
   }
 }
 
@@ -301,6 +304,9 @@ export function ParametrosGeneralesPage() {
     if (form.usa_pilares !== usaPilares(original)) {
       patch.usa_pilares = form.usa_pilares
     }
+    if (form.vende_a_personas !== (original.vende_a_personas === true)) {
+      patch.vende_a_personas = form.vende_a_personas
+    }
     if (Object.keys(patch).length === 0) {
       toast.message("No hay cambios para guardar.")
       return
@@ -312,6 +318,9 @@ export function ParametrosGeneralesPage() {
       setForm(formDesde(row))
       if ("usa_pilares" in patch) {
         setUsaPilares(usaPilares(row))
+      }
+      if ("vende_a_personas" in patch) {
+        setVendeAPersonas(row.vende_a_personas === true)
       }
       toast.success("Parámetros guardados.")
     } catch (error) {
@@ -355,6 +364,27 @@ export function ParametrosGeneralesPage() {
         />
       ) : (
         <>
+          <Seccion titulo="A quién le vendes" descripcion="Cada oportunidad lleva una empresa, salvo que actives esta opción.">
+            <label className="flex items-start gap-2 text-ui">
+              <Checkbox
+                checked={form.vende_a_personas}
+                onCheckedChange={(value) =>
+                  setForm((prev) => (prev ? { ...prev, vende_a_personas: value === true } : prev))
+                }
+                className="mt-0.5"
+              />
+              <span>
+                También vendemos a personas
+                <span className="block text-kicker">
+                  Podrás crear oportunidades solo con el contacto, sin una empresa.
+                </span>
+                {!form.vende_a_personas && original?.vende_a_personas ? (
+                  <span className="block text-kicker">Las que ya existen sin empresa siguen funcionando.</span>
+                ) : null}
+              </span>
+            </label>
+          </Seccion>
+
           <Seccion titulo="Cotizaciones" descripcion="Lo que se imprime en el PDF y cuánto dura la oferta.">
             {campoEntero("dias_validez_cotizacion", "Define la fecha «válida hasta» de cada cotización al enviarla.")}
             {campoTexto(

@@ -290,8 +290,12 @@ export function CotizacionPage() {
               >
                 {dealLabel}
               </Link>
-              <span className="text-muted-foreground">·</span>
-              <span>{oportunidad.empresa.nombre}</span>
+              {oportunidad.empresa ? (
+                <>
+                  <span className="text-muted-foreground">·</span>
+                  <span>{oportunidad.empresa.nombre}</span>
+                </>
+              ) : null}
               {oportunidadNombreLibre(oportunidad.nombre) ? (
                 <>
                   <span className="text-muted-foreground">·</span>
@@ -370,7 +374,7 @@ export function CotizacionPage() {
         <h2 className="text-section">Contexto del deal</h2>
         <dl className="space-y-3">
           <ContextField label="Contacto" value={oportunidad.contacto.nombre_completo} />
-          <ContextField label="Empresa" value={oportunidad.empresa.nombre} />
+          {oportunidad.empresa ? <ContextField label="Empresa" value={oportunidad.empresa.nombre} /> : null}
           <ContextField label="Ejecutivo" value={oportunidad.ejecutivo.nombre_completo} />
           <ContextField
             label="Interés comercial"

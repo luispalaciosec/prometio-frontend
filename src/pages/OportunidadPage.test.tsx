@@ -189,3 +189,25 @@ describe("ficha: la venta pasó a otra persona", () => {
     expect(screen.queryByText(TRASPASADA)).toBeNull()
   })
 })
+
+describe("ficha: encabezado según a quién se vende", () => {
+  const encabezado = () => screen.getByRole("heading", { level: 1 }).parentElement!.textContent
+  const nombres = {
+    "GET /contactos": () => ({ json: [{ id: "c1", nombre_completo: "Ana Ruiz" }] }),
+    "GET /empresas": () => ({ json: [{ id: "e1", nombre: "Acme" }] }),
+  }
+  const venta = (extra: object) => ({
+    ...nombres,
+    "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, ...extra } }),
+  })
+
+  it.each([
+    ["a una persona, con nombre propio", { empresa_id: null }, "Venta de pruebaAna Ruiz"],
+    ["a una persona, sin nombre propio", { empresa_id: null, nombre: null }, "Ana Ruiz"],
+    ["a una empresa", {}, "Venta de pruebaAna Ruiz · Acme"],
+    ["a una empresa, sin nombre propio", { nombre: null }, "Ana RuizAcme"],
+  ])("%s", async (_, extra, esperado) => {
+    await ficha(venta(extra))
+    expect(encabezado()).toBe(esperado)
+  })
+})

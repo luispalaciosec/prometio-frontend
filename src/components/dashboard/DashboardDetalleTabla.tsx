@@ -152,6 +152,8 @@ export function DashboardDetalleTabla({
             const alerta =
               row.dias_sin_actividad != null && row.dias_sin_actividad >= DIAS_SIN_ACTIVIDAD_ALERTA
             const nombreLibre = oportunidadNombreLibre(row.nombre)
+            // Venta a una persona: el servidor manda su nombre también como empresa.
+            const esPersona = row.empresa === row.contacto
             return (
               <TableRow
                 key={row.oportunidad_id}
@@ -171,12 +173,12 @@ export function DashboardDetalleTabla({
                   {nombreLibre ?? row.empresa ?? "—"}
                   {nombreLibre && row.contacto && row.empresa ? (
                     <p className="mt-0.5 text-kicker font-normal text-muted-foreground">
-                      {subtituloContactoEmpresa(row.contacto, row.empresa)}
+                      {subtituloContactoEmpresa(row.contacto, esPersona ? null : row.empresa)}
                     </p>
                   ) : null}
                 </TableCell>
                 <TableCell className="text-kicker">
-                  {nombreLibre ? "—" : (row.contacto ?? "—")}
+                  {nombreLibre || esPersona ? "—" : (row.contacto ?? "—")}
                 </TableCell>
                 <TableCell className="text-kicker">{row.ejecutivo ?? "—"}</TableCell>
                 <TableCell className="text-kicker">{row.etapa_nombre}</TableCell>
