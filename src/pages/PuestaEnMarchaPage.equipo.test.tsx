@@ -199,6 +199,8 @@ describe("Tu equipo", () => {
       ["ventas", "supervisor", true],
       ["administrativo", null, false],
     ])
+    // Si termina antes de la respuesta, esta se lleva el fallo que prepara la prueba siguiente.
+    await waitFor(() => expect(campo("Nombre").value).toBe(""))
   })
 
   it("un correo repetido muestra el motivo en su campo y no borra lo escrito", async () => {
