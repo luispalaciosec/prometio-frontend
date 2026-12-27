@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { Fragment, useEffect, useState } from "react"
-import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
+import { BrowserRouter, MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppRoutes } from "@/App"
@@ -12,15 +12,20 @@ import { reiniciarModulos } from "@/lib/modulos-store"
 import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { useAuthStore } from "@/store/auth-store"
 import { estadoPuesta, puestaInactiva, todoListo } from "@/test/puesta-en-marcha"
-import type { EstadoPuestaEnMarcha } from "@/types/puesta-en-marcha"
+import { CLAVES_PASO, type EstadoPuestaEnMarcha } from "@/types/puesta-en-marcha"
 import type { Perfil } from "@/types/perfil"
 
 const apiFetch = vi.hoisted(() => vi.fn())
 const guardarDatos = vi.hoisted(() => vi.fn())
+const avisoError = vi.hoisted(() => vi.fn())
 
 vi.mock("@/lib/api-client", async (original) => ({
   ...(await original<typeof import("@/lib/api-client")>()),
   apiFetch,
+}))
+vi.mock("sonner", async (original) => ({
+  ...(await original<typeof import("sonner")>()),
+  toast: { error: avisoError },
 }))
 vi.mock("@/pages/HomePage", () => ({ HomePage: () => <p>pagina inicio</p> }))
 
@@ -37,6 +42,7 @@ vi.mock("@/components/puesta-en-marcha/registro-pasos", async (original) => {
         sinCambios="se queda como está."
         alContinuar={() => guardarDatos(texto)}
         confirmacion={paso === "equipo" ? { solo_yo: true } : undefined}
+        sinGuardar={texto !== ""}
       >
         <input aria-label="Campo" value={texto} onChange={(e) => setTexto(e.target.value)} />
       </ArmazonPaso>
@@ -68,6 +74,8 @@ vi.mock("@/components/puesta-en-marcha/registro-pasos", async (original) => {
   }
 })
 
+const soloListos = () => Object.fromEntries(CLAVES_PASO.map((clave) => [clave, "listo" as const]))
+
 let servidor: EstadoPuestaEnMarcha
 let patch: (clave: string, cuerpo: Record<string, unknown>) => Promise<EstadoPuestaEnMarcha>
 let ir: (ruta: string) => void = () => {}
@@ -98,26 +106,53 @@ function Remontable() {
   )
 }
 
-function montar(ruta: string, equipo: Perfil["equipo"] = "administrativo") {
+function montar(ruta: string, equipo: Perfil["equipo"] = "administrativo", enNavegador = false) {
   useAuthStore.setState({
     session: { user: { id: "p1" } } as never,
     user: { id: "p1" } as never,
     perfil: { id: "p1", equipo, nombre_completo: "Ana", email: "a@x.com", rol_ventas: null } as Perfil,
     loading: false,
   })
+  const contenido = (
+    <>
+      <Remontable />
+      <Ubicacion />
+    </>
+  )
   render(
     <ThemeProvider defaultTheme="light" storageKey="test-theme">
-      <MemoryRouter initialEntries={[ruta]}>
-        <Remontable />
-        <Ubicacion />
-      </MemoryRouter>
+      {enNavegador ? (
+        <BrowserRouter>{contenido}</BrowserRouter>
+      ) : (
+        <MemoryRouter initialEntries={[ruta]}>{contenido}</MemoryRouter>
+      )}
     </ThemeProvider>,
   )
+}
+
+/** El aviso de salida mira la dirección y el historial de verdad, no los de `MemoryRouter`. */
+function montarEnNavegador(ruta: string) {
+  window.history.replaceState(null, "", ruta)
+  montar(ruta, "administrativo", true)
+}
+
+/** Deja el guardado de los datos a medias hasta que la prueba decida cómo termina. */
+function guardadoLento() {
+  let soltar: () => void = () => {}
+  let fallar: (error: Error) => void = () => {}
+  guardarDatos.mockReturnValue(
+    new Promise<void>((bien, mal) => {
+      soltar = bien
+      fallar = mal
+    }),
+  )
+  return { soltar: () => act(async () => soltar()), fallar: (e: Error) => act(async () => fallar(e)) }
 }
 
 beforeEach(() => {
   apiFetch.mockReset()
   guardarDatos.mockReset()
+  avisoError.mockReset()
   guardarDatos.mockResolvedValue(undefined)
   reiniciarModulos()
   reiniciarPuestaEnMarcha()
@@ -347,5 +382,223 @@ describe("lo hago después", () => {
     await screen.findByRole("heading", { name: "Pantalla meta" })
     fireEvent.click(despues())
     expect(await screen.findByText("pagina inicio")).toBeTruthy()
+  })
+})
+
+describe("posponer no da vueltas", () => {
+  it("con dos pospuestos y nada pendiente, posponer sale a Inicio", async () => {
+    servidor = estadoPuesta({ ...soloListos(), marca: "despues", meta: "despues" })
+    montar("/puesta-en-marcha?paso=marca")
+    await screen.findByLabelText("Campo")
+    fireEvent.click(despues())
+    expect(await screen.findByText("pagina inicio")).toBeTruthy()
+  })
+
+  it("confirmar sí ofrece lo pospuesto", async () => {
+    servidor = estadoPuesta({ ...soloListos(), marca: "despues", meta: "despues" })
+    montar("/puesta-en-marcha?paso=marca")
+    await screen.findByLabelText("Campo")
+    fireEvent.click(continuar())
+    expect(await screen.findByRole("heading", { name: "Pantalla meta" })).toBeTruthy()
+  })
+
+  it("posponer los diez los recorre una vez y termina en Inicio", async () => {
+    servidor = estadoPuesta()
+    montar("/puesta-en-marcha?paso=marca")
+    await screen.findByLabelText("Campo")
+    for (let i = 1; i <= 10; i++) {
+      fireEvent.click(despues())
+      await waitFor(() => expect(envios()).toHaveLength(i))
+      if (i < 10) {
+        await waitFor(() => expect(despues().getAttribute("aria-disabled")).toBe("false"))
+      }
+    }
+    expect(await screen.findByText("pagina inicio")).toBeTruthy()
+    expect(new Set(envios().map(([path]) => path)).size).toBe(10)
+  })
+})
+
+describe("salir con algo escrito", () => {
+  const escribir = async () =>
+    fireEvent.change(await screen.findByLabelText("Campo"), { target: { value: "hola" } })
+  const pregunta = () => screen.findByRole("dialog", { name: "¿Salir sin guardar?" })
+  const quedarse = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Seguir editando" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect((screen.getByLabelText("Campo") as HTMLInputElement).value).toBe("hola")
+  }
+  const salir = () => fireEvent.click(screen.getByRole("button", { name: "Salir sin guardar" }))
+
+  it("posponer pregunta: quedarse no envía nada, salir pospone", async () => {
+    montarEnNavegador("/puesta-en-marcha?paso=marca")
+    await escribir()
+    fireEvent.click(despues())
+    await pregunta()
+    await quedarse()
+    expect(envios()).toHaveLength(0)
+    fireEvent.click(despues())
+    await pregunta()
+    salir()
+    expect(await screen.findByRole("heading", { name: "Pantalla modulos" })).toBeTruthy()
+    expect(JSON.parse(envios()[0][1].body)).toEqual({ estado: "despues" })
+  })
+
+  it("si posponer falla se queda con lo escrito y sigue preguntando", async () => {
+    patch = () => Promise.reject(new ApiError(503, "Ahora no."))
+    montarEnNavegador("/puesta-en-marcha?paso=marca")
+    await escribir()
+    fireEvent.click(despues())
+    await pregunta()
+    salir()
+    expect((await screen.findByRole("alert")).textContent).toBe("Ahora no.")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    fireEvent.click(despues())
+    await pregunta()
+    await quedarse()
+  })
+
+  it("un enlace de la lista pregunta; al salir, el foco queda en el título del paso nuevo", async () => {
+    montarEnNavegador("/puesta-en-marcha?paso=marca")
+    await escribir()
+    const enlace = screen.getByRole("link", { name: /Tu meta/ })
+    enlace.focus()
+    fireEvent.click(enlace)
+    await pregunta()
+    expect(url()).toBe("/puesta-en-marcha?paso=marca")
+    await quedarse()
+    fireEvent.click(screen.getByRole("link", { name: /Tu meta/ }))
+    await pregunta()
+    salir()
+    const titulo = await screen.findByRole("heading", { name: "Pantalla meta" })
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(document.activeElement).toBe(titulo)
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("salir por un enlace del menú que se queda en pantalla tampoco le quita el foco al título", async () => {
+    servidor = estadoPuesta({ uso: "listo", empresa: "listo" })
+    montarEnNavegador("/puesta-en-marcha?paso=meta")
+    await escribir()
+    const enlace = document.querySelector<HTMLAnchorElement>('a[href="/puesta-en-marcha"]')!
+    enlace.focus()
+    fireEvent.click(enlace)
+    await pregunta()
+    salir()
+    const titulo = await screen.findByRole("heading", { name: "Pantalla marca" })
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+    expect(document.activeElement).toBe(titulo)
+  })
+
+  it("Atrás pregunta", async () => {
+    montarEnNavegador("/puesta-en-marcha?paso=marca")
+    await screen.findByRole("heading", { name: "Pantalla marca" })
+    act(() => ir("/puesta-en-marcha?paso=meta"))
+    await screen.findByRole("heading", { name: "Pantalla meta" })
+    await escribir()
+    await act(async () => window.history.back())
+    await pregunta()
+    await waitFor(() => expect(window.location.search).toBe("?paso=meta"))
+    await quedarse()
+    await act(async () => window.history.back())
+    await pregunta()
+    await waitFor(() => expect(window.location.search).toBe("?paso=meta"))
+    salir()
+    expect(await screen.findByRole("heading", { name: "Pantalla marca" })).toBeTruthy()
+  })
+
+  it("guardar bien no pregunta, y sin cambios tampoco", async () => {
+    montarEnNavegador("/puesta-en-marcha?paso=marca")
+    await escribir()
+    fireEvent.click(continuar())
+    await screen.findByRole("heading", { name: "Pantalla modulos" })
+    expect(screen.queryByRole("dialog")).toBeNull()
+    fireEvent.click(screen.getByRole("link", { name: /Tu meta/ }))
+    await screen.findByRole("heading", { name: "Pantalla meta" })
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+})
+
+describe("mientras guarda", () => {
+  it("si alContinuar responde false se queda, sin error y sin confirmar", async () => {
+    guardarDatos.mockResolvedValue(false)
+    montar("/puesta-en-marcha?paso=marca")
+    await screen.findByLabelText("Campo")
+    fireEvent.click(continuar())
+    await waitFor(() => expect(guardarDatos).toHaveBeenCalled())
+    expect(await screen.findByRole("button", { name: "Guardar y continuar" })).toBeTruthy()
+    expect(envios()).toHaveLength(0)
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(url()).toBe("/puesta-en-marcha?paso=marca")
+  })
+
+  it("si la app se vuelve a montar, sigue bloqueado y el error se ve", async () => {
+    const guardado = guardadoLento()
+    montar("/puesta-en-marcha?paso=marca")
+    await screen.findByLabelText("Campo")
+    fireEvent.click(continuar())
+    act(() => remontar())
+    fireEvent.click(await screen.findByRole("button", { name: "Guardando…" }))
+    fireEvent.click(despues())
+    expect(guardarDatos).toHaveBeenCalledTimes(1)
+    expect(envios()).toHaveLength(0)
+    await guardado.fallar(new ApiError(422, "No se pudo."))
+    expect(screen.getByRole("alert").textContent).toBe("No se pudo.")
+    expect(continuar().getAttribute("aria-disabled")).toBe("false")
+  })
+
+  it("el error de una parte no sale en la otra: avisa con un toast", async () => {
+    const guardado = guardadoLento()
+    montar("/puesta-en-marcha?paso=empresa")
+    await screen.findByRole("heading", { name: "Empresa 1" })
+    fireEvent.click(continuar())
+    act(() => ir("/puesta-en-marcha?paso=empresa&parte=2"))
+    await screen.findByRole("heading", { name: "Empresa 2" })
+    await guardado.fallar(new ApiError(422, "Ese nombre no sirve."))
+    expect(screen.queryByRole("alert")).toBeNull()
+    expect(avisoError).toHaveBeenCalledExactlyOnceWith("Empresa 1: Ese nombre no sirve.")
+  })
+
+  it("si la sesión cambia mientras guarda, no confirma con la nueva ni avisa", async () => {
+    const guardado = guardadoLento()
+    montar("/puesta-en-marcha?paso=marca")
+    await screen.findByLabelText("Campo")
+    fireEvent.click(continuar())
+    act(() => reiniciarPuestaEnMarcha())
+    expect(await screen.findByRole("button", { name: "Guardar y continuar" })).toBeTruthy()
+    await guardado.soltar()
+    expect(envios()).toHaveLength(0)
+    expect(url()).toBe("/puesta-en-marcha?paso=marca")
+  })
+})
+
+describe("foco", () => {
+  it("la pantalla final lleva el foco a su título", async () => {
+    servidor = { ...estadoPuesta({ ...soloListos(), meta: "pendiente" }) }
+    montar("/puesta-en-marcha")
+    await screen.findByRole("heading", { name: "Pantalla meta" })
+    fireEvent.click(continuar())
+    const titulo = await screen.findByRole("heading", { name: "Terminaste la puesta en marcha" })
+    expect(document.activeElement).toBe(titulo)
+  })
+
+  it("elegir en la lista plegable el paso donde ya estás deja el foco en su botón", async () => {
+    montar("/puesta-en-marcha?paso=marca")
+    const boton = await screen.findByRole("button", { name: "Ver todos los pasos" })
+    fireEvent.click(boton)
+    const enlace = screen.getByRole("link", { name: /Tu marca/ })
+    enlace.focus()
+    fireEvent.click(enlace)
+    expect(boton.getAttribute("aria-expanded")).toBe("false")
+    expect(document.activeElement).toBe(boton)
+  })
+
+  it("salir por la lista plegable con algo escrito también la cierra", async () => {
+    montarEnNavegador("/puesta-en-marcha?paso=marca")
+    fireEvent.change(await screen.findByLabelText("Campo"), { target: { value: "hola" } })
+    fireEvent.click(screen.getByRole("button", { name: "Ver todos los pasos" }))
+    fireEvent.click(screen.getByRole("link", { name: /Tu meta/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Salir sin guardar" }))
+    await screen.findByRole("heading", { name: "Pantalla meta" })
+    expect(await screen.findByRole("button", { name: "Ver todos los pasos" })).toBeTruthy()
   })
 })

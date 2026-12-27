@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react"
 import { useNavigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
@@ -11,18 +11,41 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
+/** Para preguntar antes de una salida que no es un enlace ni Atrás: la dispara el propio código. */
+export type ControlAvisoSalida = { preguntar: (accion: () => void) => void }
+
 /** Posición en el historial que React Router guarda en cada entrada. */
 const indice = (estado: unknown) => (estado as { idx?: number } | null)?.idx
 
 /**
  * Con cambios sin guardar pregunta antes de salir: al recargar o cerrar (aviso del navegador), al seguir un enlace de
  * la app y con Atrás o Adelante. La app usa `BrowserRouter`, donde `useBlocker` de React Router no funciona.
+ *
+ * Un enlace a la misma ruta no cuenta como salida, salvo con `conBusqueda`: para pantallas donde lo que va tras el
+ * `?` cambia el contenido.
  */
-export function AvisoSalida({ activo }: { activo: boolean }) {
+export function AvisoSalida({
+  activo,
+  conBusqueda = false,
+  control,
+}: {
+  activo: boolean
+  conBusqueda?: boolean
+  control?: RefObject<ControlAvisoSalida | null>
+}) {
   const navigate = useNavigate()
   const [abierto, setAbierto] = useState(false)
   const salir = useRef<(() => void) | null>(null)
   const foco = useRef<HTMLElement | null>(null)
+  const busqueda = useRef("")
+
+  const preguntar = useCallback((accion: () => void) => {
+    salir.current = accion
+    foco.current = document.activeElement as HTMLElement | null
+    busqueda.current = window.location.search
+    setAbierto(true)
+  }, [])
+  useImperativeHandle(control, () => ({ preguntar }), [preguntar])
 
   useEffect(() => {
     if (!activo) {
@@ -32,13 +55,11 @@ export function AvisoSalida({ activo }: { activo: boolean }) {
     let devolviendo = false
     let saliendo = false
 
-    function preguntar(accion: () => void) {
-      salir.current = () => {
+    function preguntarYSalir(accion: () => void) {
+      preguntar(() => {
         saliendo = true
         accion()
-      }
-      foco.current = document.activeElement as HTMLElement | null
-      setAbierto(true)
+      })
     }
     function alDescargar(event: BeforeUnloadEvent) {
       event.preventDefault()
@@ -54,14 +75,15 @@ export function AvisoSalida({ activo }: { activo: boolean }) {
         event.altKey ||
         (enlace.target && enlace.target !== "_self") ||
         enlace.origin !== window.location.origin ||
-        enlace.pathname === window.location.pathname
+        (enlace.pathname === window.location.pathname &&
+          (!conBusqueda || enlace.search === window.location.search))
       ) {
         return
       }
       event.preventDefault()
       event.stopPropagation()
       const destino = enlace.pathname + enlace.search + enlace.hash
-      preguntar(() => navigate(destino))
+      preguntarYSalir(() => navigate(destino))
     }
     // En captura: corre antes que el de React Router, que así no llega a cambiar de pantalla.
     function alRetroceder(event: PopStateEvent) {
@@ -80,7 +102,7 @@ export function AvisoSalida({ activo }: { activo: boolean }) {
       event.stopImmediatePropagation()
       devolviendo = true
       window.history.go(aqui - destino)
-      preguntar(() => window.history.go(destino - aqui))
+      preguntarYSalir(() => window.history.go(destino - aqui))
     }
     window.addEventListener("beforeunload", alDescargar)
     window.addEventListener("popstate", alRetroceder, true)
@@ -90,7 +112,7 @@ export function AvisoSalida({ activo }: { activo: boolean }) {
       window.removeEventListener("popstate", alRetroceder, true)
       document.removeEventListener("click", alPulsar, true)
     }
-  }, [activo, navigate])
+  }, [activo, conBusqueda, navigate, preguntar])
 
   return (
     <Dialog open={abierto} onOpenChange={setAbierto}>
@@ -98,7 +120,10 @@ export function AvisoSalida({ activo }: { activo: boolean }) {
         showCloseButton={false}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          foco.current?.focus()
+          // Si ya se ve otra pantalla de la misma ruta, el foco es de su título.
+          if (!conBusqueda || window.location.search === busqueda.current) {
+            foco.current?.focus()
+          }
         }}
       >
         <DialogHeader>

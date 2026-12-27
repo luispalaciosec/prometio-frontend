@@ -1,5 +1,5 @@
-import { useEffect } from "react"
-import { Navigate } from "react-router-dom"
+import { useEffect, useRef } from "react"
+import { Navigate, useLocation } from "react-router-dom"
 import { ListChecks } from "lucide-react"
 
 import { EmptyState } from "@/components/empty-state"
@@ -11,9 +11,23 @@ import { Button } from "@/components/ui/button"
 import { olvidarPantalla, rutaPaso, usePasoActual } from "@/hooks/use-paso-actual"
 import { usePuestaEnMarchaAlDia } from "@/hooks/use-puesta-en-marcha"
 
+function Final() {
+  const refTitulo = useRef<HTMLHeadingElement>(null)
+  useEffect(() => refTitulo.current?.focus(), [])
+  return (
+    <section className="surface-card p-4 sm:p-6">
+      <h2 ref={refTitulo} tabIndex={-1} className="scroll-mt-4 text-section outline-none">
+        Terminaste la puesta en marcha
+      </h2>
+      <p className="mt-2 text-ui">Puedes volver a cualquier paso cuando quieras cambiar algo.</p>
+    </section>
+  )
+}
+
 export function PuestaEnMarchaPage() {
   const { datos, fallo, recargar } = usePuestaEnMarchaAlDia()
   const { paso } = usePasoActual()
+  const { search } = useLocation()
 
   useEffect(() => olvidarPantalla, [])
 
@@ -46,17 +60,9 @@ export function PuestaEnMarchaPage() {
     <>
       <PageHeader title="Puesta en marcha" description={`Vas ${datos.listos} de ${datos.total}`} />
       <div className="grid items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
-        <ListaPasos pasos={datos.pasos} actual={paso} />
-        {Paso ? (
-          <Paso key={paso} />
-        ) : (
-          <section className="surface-card p-4 sm:p-6">
-            <h2 className="text-section">Terminaste la puesta en marcha</h2>
-            <p className="mt-2 text-ui">
-              Puedes volver a cualquier paso cuando quieras cambiar algo.
-            </p>
-          </section>
-        )}
+        {/* Con `key`, la lista plegable se cierra al cambiar de pantalla, se haya llegado como se haya llegado. */}
+        <ListaPasos key={search} pasos={datos.pasos} actual={paso} />
+        {Paso ? <Paso key={paso} /> : <Final />}
       </div>
     </>
   )

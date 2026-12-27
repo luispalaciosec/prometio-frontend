@@ -64,7 +64,7 @@ export function usePuestaEnMarchaAlDia() {
 
 /** Confirma o pospone un paso y publica el avance nuevo en toda la app. */
 export function marcarPaso(clave: ClavePaso, cuerpo: GuardarPaso): Promise<EstadoPuestaEnMarcha> {
-  return guardarEnPuestaEnMarcha(() => guardarPaso(clave, cuerpo))
+  return guardarEnPuestaEnMarcha(() => guardarPaso(clave, cuerpo), getPuestaEnMarcha)
 }
 
 /** ¿Hay algo que hacer todavía? Al completarse una vez, no vuelve a pedirse. */

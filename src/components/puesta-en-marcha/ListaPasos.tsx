@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { ChevronDown, Circle, CircleCheck, Clock, type LucideIcon } from "lucide-react"
 
@@ -25,10 +25,19 @@ function textoEstado({ estado, motivo }: PasoPuestaEnMarcha): string {
 export function ListaPasos({ pasos, actual }: { pasos: PasoPuestaEnMarcha[]; actual: ClavePaso | null }) {
   const [abierta, setAbierta] = useState(false)
   const id = useId()
+  const refBoton = useRef<HTMLButtonElement>(null)
+
+  // Al plegarse, el enlace elegido desaparece: el foco pasa al botón (en pantallas anchas no se ve y no lo recibe). Si
+  // cambia el paso, su título lo toma después.
+  function plegar() {
+    setAbierta(false)
+    refBoton.current?.focus()
+  }
 
   return (
     <nav aria-label="Pasos de la puesta en marcha">
       <Button
+        ref={refBoton}
         type="button"
         variant="outline"
         className="w-full justify-between lg:hidden"
@@ -52,7 +61,7 @@ export function ListaPasos({ pasos, actual }: { pasos: PasoPuestaEnMarcha[]; act
               <Link
                 to={rutaPaso(paso.clave)}
                 aria-current={esActual ? "step" : undefined}
-                onClick={() => setAbierta(false)}
+                onClick={plegar}
                 className={cn(
                   "flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors duration-150",
                   esActual ? "bg-primary/10" : "hover:bg-muted/50",

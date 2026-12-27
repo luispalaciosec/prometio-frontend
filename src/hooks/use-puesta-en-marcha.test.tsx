@@ -92,6 +92,25 @@ describe("usePuestaEnMarcha", () => {
     expect(screen.getByText("vas 2")).toBeTruthy()
   })
 
+  it("dos confirmaciones que responden en desorden: la vieja no pisa a la nueva y se vuelve a leer", async () => {
+    apiFetch.mockResolvedValueOnce(estadoPuesta())
+    render(<Sonda />)
+    await screen.findByText("vas 0")
+    const primera = diferido()
+    const segunda = diferido()
+    const lectura = diferido()
+    apiFetch.mockReturnValueOnce(primera.promesa).mockReturnValueOnce(segunda.promesa).mockReturnValueOnce(lectura.promesa)
+    void marcarPaso("empresa", { estado: "confirmado" })
+    void marcarPaso("marca", { estado: "confirmado" })
+    await act(async () => segunda.resolver(estadoPuesta({ empresa: "listo", marca: "listo" })))
+    expect(screen.getByText("vas 2")).toBeTruthy()
+    await act(async () => primera.resolver(estadoPuesta({ empresa: "listo" })))
+    expect(screen.getByText("vas 2")).toBeTruthy()
+    // Cuál de las dos vio primero el servidor no se sabe desde aquí: decide una lectura nueva.
+    await act(async () => lectura.resolver(estadoPuesta({ empresa: "listo", marca: "listo", meta: "listo" })))
+    expect(screen.getByText("vas 3")).toBeTruthy()
+  })
+
   it("cerrar sesión borra el estado, también si había una confirmación en camino", async () => {
     apiFetch.mockResolvedValueOnce(estadoPuesta({ uso: "listo" }))
     const { unmount } = render(<Sonda />)
