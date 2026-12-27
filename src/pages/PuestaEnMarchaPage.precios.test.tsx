@@ -223,6 +223,35 @@ describe("Tus precios: impuesto y descuentos", () => {
     expect(enviados("PATCH", "/config/general")).toHaveLength(1)
   })
 
+  const AVISO_FABRICA = /viene puesto de fábrica/
+
+  it("fuera de Ecuador, con el 15 % de fábrica, avisa junto al campo y no bloquea", async () => {
+    Object.assign(config, PRUEBA_PERU)
+    await montar()
+    const aviso = await screen.findByText(
+      "Este 15 % viene puesto de fábrica y es el de Ecuador. Escribe el IGV que cobras en Perú.",
+    )
+    expect(campo(/^IGV/).getAttribute("aria-describedby")?.split(" ")).toContain(aviso.id)
+    expect(screen.queryByText(/Si no cambias nada, se usan los porcentajes/)).toBeNull()
+    expect(screen.getByText(/^Si no cambias nada, se suma un 15 % de IGV/)).toBeTruthy()
+    escribir(campo(/^IGV/), "18")
+    expect(screen.queryByText(AVISO_FABRICA)).toBeNull()
+    expect(screen.getByText(/Si no cambias nada, se usan los porcentajes/)).toBeTruthy()
+    escribir(campo(/^IGV/), "15")
+    expect(screen.getByText(AVISO_FABRICA)).toBeTruthy()
+    pulsar("Guardar y continuar")
+    await waitFor(() => expect(url()).toContain("parte=2"))
+  })
+
+  it.each([
+    ["en Ecuador", {}],
+    ["en otro país con su propia tasa", { ...PRUEBA_PERU, tasa_impuesto_pct: 18 }],
+  ])("%s no avisa del 15 %% de fábrica", async (_caso, cambios) => {
+    Object.assign(config, cambios)
+    await montar()
+    expect(screen.queryByText(AVISO_FABRICA)).toBeNull()
+  })
+
   it("en Perú pide el IGV y muestra los decimales con punto", async () => {
     Object.assign(config, PRUEBA_PERU, { tasa_impuesto_pct: 10.5 })
     await montar()

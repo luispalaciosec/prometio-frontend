@@ -4,6 +4,7 @@ import { MensajeError } from "@/components/marca/MensajeError"
 import type { Nivel } from "@/components/marca/nivel"
 import { Button } from "@/components/ui/button"
 import { useVisorPdf } from "@/hooks/use-visor-pdf"
+import { cn } from "@/lib/utils"
 
 export function VistaPreviaDocumento({
   nivel: Titulo = "h2",
@@ -35,7 +36,14 @@ export function VistaPreviaDocumento({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" disabled={cargando} onClick={onPedir}>
+        {/* `aria-disabled` y no `disabled`: así no pierde el foco del teclado mientras prepara el PDF. */}
+        <Button
+          type="button"
+          variant="outline"
+          aria-disabled={cargando}
+          className={cn(cargando && "pointer-events-none opacity-50")}
+          onClick={() => !cargando && onPedir()}
+        >
           {cargando ? "Preparando ejemplo…" : url ? "Actualizar ejemplo" : "Ver ejemplo"}
         </Button>
         {url ? (

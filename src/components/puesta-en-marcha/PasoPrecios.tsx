@@ -56,6 +56,9 @@ const CAMPOS = {
   margen: "margen_agencia_default_pct",
 } as const satisfies Record<Porcentaje, keyof ConfiguracionGeneral>
 
+/** El impuesto con que nace toda empresa: es el de Ecuador y al elegir otro país no cambia. */
+const IMPUESTO_DE_FABRICA = 15
+
 const idCampo = (campo: Porcentaje) => `precios-${campo}`
 const sinSigno = (texto: string) => texto.replace("%", "").trim()
 const leerPorcentaje = (texto: string) => leerMonto(sinSigno(texto)).valor
@@ -91,7 +94,7 @@ function reglasDe(config: ConfiguracionGeneral): Reglas {
 }
 
 function ImpuestoYDescuentos() {
-  const { nombre_impuesto } = useRegional()
+  const { nombre_impuesto, pais, pais_nombre } = useRegional()
   const [estado, setEstado] = useState<EstadoReglas | null>(null)
   const [problemas, setProblemas] = useState<Partial<Porcentajes>>({})
   const [fallo, setFallo] = useState(false)
@@ -143,7 +146,11 @@ function ImpuestoYDescuentos() {
   const visibles: Porcentaje[] = conProveedores ? ["impuesto", "descuento", "margen"] : ["impuesto", "descuento"]
   const cambiados = visibles.filter((campo) => elegido.textos[campo] !== guardado.textos[campo])
   const cambioCatalogo = elegido.porCatalogo !== guardado.porCatalogo
-  const margen = cambiados.includes("margen") ? leerPorcentaje(elegido.textos.margen) : valores.margen
+  const actual = (campo: Porcentaje) =>
+    cambiados.includes(campo) ? leerPorcentaje(elegido.textos[campo]) : valores[campo]
+  const margen = actual("margen")
+  // Solo avisa: hay otros países con 15 %.
+  const impuestoDeFabrica = pais !== "EC" && actual("impuesto") === IMPUESTO_DE_FABRICA
   // Sin proveedores, el límite solo se revisa contra el precio del catálogo.
   const seControla = conProveedores || elegido.porCatalogo === true
 
@@ -181,7 +188,7 @@ function ImpuestoYDescuentos() {
     setEstado((prev) => prev && { ...prev, guardado: elegido, valores: nuevos })
   }
 
-  const campo = (clave: Porcentaje, etiqueta: string, ayuda: string) => (
+  const campo = (clave: Porcentaje, etiqueta: string, ayuda: string, aviso: string | null = null) => (
     <div className="flex flex-col gap-2 [&>input]:max-w-40">
       <Label htmlFor={idCampo(clave)} className="leading-snug">
         {etiqueta}
@@ -191,9 +198,14 @@ function ImpuestoYDescuentos() {
         value={elegido.textos[clave]}
         onChange={(texto) => escribir(clave, texto)}
         mensaje={problemas[clave] ?? null}
-        describedBy={`${idCampo(clave)}-ayuda`}
+        describedBy={`${aviso ? `${idCampo(clave)}-aviso ` : ""}${idCampo(clave)}-ayuda`}
         required
       />
+      {aviso ? (
+        <p id={`${idCampo(clave)}-aviso`} className="max-w-[65ch] rounded-md bg-warning/15 px-3 py-2 text-ui text-pretty">
+          {aviso}
+        </p>
+      ) : null}
       <p id={`${idCampo(clave)}-ayuda`} className="max-w-[65ch] text-pretty text-kicker">
         {ayuda}
       </p>
@@ -204,14 +216,25 @@ function ImpuestoYDescuentos() {
     <ArmazonPaso
       titulo="Tus precios"
       ayuda="Con esto prometIO calcula tus cotizaciones y avisa cuando un descuento necesita permiso."
-      sinCambios="se usan los porcentajes que ves aquí."
+      sinCambios={
+        impuestoDeFabrica
+          ? `se suma un 15\u00a0% de ${nombre_impuesto} a cada cotización y se usan los demás porcentajes que ves aquí.`
+          : "se usan los porcentajes que ves aquí."
+      }
       alContinuar={guardar}
       parte={1}
       partes={PARTES}
       sinGuardar={cambiados.length > 0 || cambioCatalogo}
     >
       <div className="space-y-6">
-        {campo("impuesto", `${nombre_impuesto} (%)`, "Se suma al final de cada cotización. Si no cobras impuesto, escribe 0.")}
+        {campo(
+          "impuesto",
+          `${nombre_impuesto} (%)`,
+          "Se suma al final de cada cotización. Si no cobras impuesto, escribe 0.",
+          impuestoDeFabrica
+            ? `Este 15\u00a0% viene puesto de fábrica y es el de Ecuador. Escribe el ${nombre_impuesto} que cobras en ${pais_nombre}.`
+            : null,
+        )}
         {campo(
           "descuento",
           "Descuento máximo sin pedir permiso (%)",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { toast } from "sonner"
 
 import { MensajeError } from "@/components/marca/MensajeError"
@@ -15,6 +15,7 @@ import { pantallaActual } from "@/hooks/use-paso-actual"
 import { usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import { ApiError } from "@/lib/api-client"
 import { invitarPerfil, listPerfilesAdmin } from "@/lib/api/perfil-admin"
+import { focoLibre } from "@/lib/foco-libre"
 import { frenarEnter } from "@/lib/frenar-enter"
 import { claveNombre } from "@/lib/guardar-servicio-nuevo"
 import { EMAIL, mensajeDe } from "@/lib/marca-borrador"
@@ -195,6 +196,9 @@ export function PasoEquipo() {
     }
 
     const conocidas = new Set(personas.map((p) => p.id))
+    // Con Enter el foco estaba en un campo que se bloquea al enviar: al terminar se le devuelve.
+    const conEnter = document.activeElement?.id === ID_CORREO
+    let salioBien = false
     setEnviando(true)
     // Manda un correo de verdad: se intenta una vez y, si falla, decide la persona.
     try {
@@ -208,6 +212,7 @@ export function PasoEquipo() {
       setPersonas((prev) => prev && [...prev.filter((p) => p.id !== nueva.id), nueva])
       setInvitados((prev) => ({ ...prev, [nueva.id]: nueva.email }))
       terminar(`Le enviamos la invitación a ${nueva.email}.`)
+      salioBien = true
     } catch (reason) {
       const estado = reason instanceof ApiError ? reason.status : null
       const repetido = estado === 409
@@ -225,6 +230,7 @@ export function PasoEquipo() {
         if (sinConfirmar && suyos.some((p) => !conocidas.has(p.id))) {
           // El servidor pudo no llegar a poner el rol elegido.
           terminar(`${nombre} ya aparece en tu equipo. Revisa en Usuarios su rol y si recibe clientes nuevos.`)
+          salioBien = true
           return
         }
         if (repetido) {
@@ -235,8 +241,7 @@ export function PasoEquipo() {
       }
       if (repetido) {
         setProblemas({ correo: motivo })
-        const conFoco = document.activeElement
-        if (!conFoco || conFoco === document.body || conFoco.id === ID_ENVIAR) {
+        if (focoLibre(ID_ENVIAR)) {
           porEnfocar.current = ID_CORREO
         }
       } else {
@@ -246,7 +251,16 @@ export function PasoEquipo() {
         toast.error(`${nombre}: ${motivo}`)
       }
     } finally {
+      if (conEnter && focoLibre(ID_CORREO)) {
+        porEnfocar.current = salioBien ? ID_NOMBRE : ID_CORREO
+      }
       setEnviando(false)
+    }
+  }
+
+  function alTeclearCorreo(event: KeyboardEvent) {
+    if (event.key === "Enter" && !event.repeat && !event.nativeEvent.isComposing) {
+      void invitar()
     }
   }
 
@@ -360,6 +374,7 @@ export function PasoEquipo() {
                   aria-invalid={problemas.correo ? true : undefined}
                   aria-describedby={problemas.correo ? `${ID_CORREO}-error` : undefined}
                   onChange={(event) => cambiar({ correo: event.target.value })}
+                  onKeyDown={alTeclearCorreo}
                 />
                 {problemas.correo ? (
                   <p id={`${ID_CORREO}-error`} className="text-kicker text-destructive">
@@ -418,7 +433,7 @@ export function PasoEquipo() {
             {enviando ? "Enviando…" : "Enviar invitación"}
           </Button>
           {/* Siempre montado: un lector de pantalla solo anuncia lo que cambia dentro de algo que ya estaba. */}
-          <p role="status" className="mt-2 text-kicker">
+          <p role="status" className="mt-2 text-kicker break-words">
             {aviso}
           </p>
         </section>

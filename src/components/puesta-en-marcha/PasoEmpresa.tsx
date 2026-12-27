@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { MensajeError } from "@/components/marca/MensajeError"
 import { SeccionContacto } from "@/components/marca/SeccionContacto"
@@ -20,6 +20,7 @@ import {
   type BorradorMarca,
   type ErrorCampo,
 } from "@/lib/marca-borrador"
+import { leerEnvio, setEnvio } from "@/lib/puesta-en-marcha-store"
 import { useOrgStore } from "@/store/org-store"
 import type { Organizacion } from "@/types/organizacion"
 
@@ -150,14 +151,27 @@ function Datos() {
   )
 }
 
+/** El armazón guarda el error de cada pantalla con esta clave. */
+const PANTALLA_PAIS = `empresa/${PARTES}`
+const SIN_DATOS = "No tenemos los datos de tu país. Si ves «Reintentar», púlsalo; si no, espera un momento."
+
 function PaisYMoneda() {
   const { pais_nombre: pais, moneda } = useRegional()
   const control = useRef<ControlPaisMoneda>(null)
   const [hayCambios, setHayCambios] = useState(false)
 
+  // También corre al llegar los datos: desde ahí ese error ya no es cierto.
+  const alCambiar = useCallback((hay: boolean) => {
+    setHayCambios(hay)
+    const envio = leerEnvio(PANTALLA_PAIS)
+    if (envio.error === SIN_DATOS) {
+      setEnvio(PANTALLA_PAIS, { ...envio, error: null })
+    }
+  }, [])
+
   async function guardar(): Promise<void | false> {
     if (!control.current) {
-      throw new Error("No tenemos los datos de tu país. Si ves «Reintentar», púlsalo; si no, espera un momento.")
+      throw new Error(SIN_DATOS)
     }
     return control.current.guardar()
   }
@@ -179,7 +193,7 @@ function PaisYMoneda() {
       partes={PARTES}
       sinGuardar={hayCambios}
     >
-      <FormularioPaisMoneda control={control} alCambiar={setHayCambios} />
+      <FormularioPaisMoneda control={control} alCambiar={alCambiar} />
     </ArmazonPaso>
   )
 }

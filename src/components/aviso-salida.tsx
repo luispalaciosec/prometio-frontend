@@ -41,10 +41,10 @@ export function AvisoSalida({
   const foco = useRef<HTMLElement | null>(null)
   const busqueda = useRef("")
 
-  const preguntar = useCallback((accion: () => void) => {
+  const preguntar = useCallback((accion: () => void, desde = window.location.search) => {
     salir.current = accion
     foco.current = document.activeElement as HTMLElement | null
-    busqueda.current = window.location.search
+    busqueda.current = desde
     setAbierto(true)
   }, [])
   useImperativeHandle(control, () => ({ preguntar }), [preguntar])
@@ -54,14 +54,16 @@ export function AvisoSalida({
       return
     }
     const aqui = indice(window.history.state)
+    const busquedaAqui = window.location.search
     let devolviendo = false
     let saliendo = false
 
     function preguntarYSalir(accion: () => void) {
+      // Con Atrás la dirección todavía es la del destino: `history.go` la devuelve un instante después.
       preguntar(() => {
         saliendo = true
         accion()
-      })
+      }, busquedaAqui)
     }
     function alDescargar(event: BeforeUnloadEvent) {
       event.preventDefault()

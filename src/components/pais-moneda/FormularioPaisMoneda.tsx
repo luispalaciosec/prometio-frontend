@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label"
 import { SearchCombobox, type SearchComboboxOption } from "@/components/ui/search-combobox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useModulos } from "@/hooks/use-modulos"
+import { rutaPaso } from "@/hooks/use-paso-actual"
 import { ApiError } from "@/lib/api-client"
 import {
   getCatalogoPaises,
@@ -601,6 +602,16 @@ function Campos({ catalogo, alGuardar, control, alCambiar, ...inicial }: Props &
           )}
         </section>
       )}
+
+      {enAsistente && (actual.pais !== "EC" || borrador.pais !== "EC") ? (
+        <p className="text-kicker text-muted-foreground">
+          La tasa de {impuesto} no cambia sola: se revisa en{" "}
+          <Link to={rutaPaso("precios")} className="underline underline-offset-2">
+            Tus precios
+          </Link>
+          .
+        </p>
+      ) : null}
 
       <Dialog open={confirmando} onOpenChange={(abierto) => !abierto && responder(false)}>
         <DialogContent>

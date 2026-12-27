@@ -264,6 +264,40 @@ describe("Tu proceso de venta: con qué etapas empiezas", () => {
     expect(enviados("POST", APLICAR)).toEqual([])
   })
 
+  const USO_POTENCIAL = "GET /config/etapas-pipeline/id-potencial/uso"
+  const pulsarReintentar = () => {
+    const reintentar = screen.getByRole("button", { name: "Reintentar" })
+    reintentar.focus()
+    fireEvent.click(reintentar)
+  }
+
+  it("«Reintentar» comprueba otra vez si hay ventas y deja elegir, con el foco en la opción de ahora", async () => {
+    fallos[USO_POTENCIAL] = [{ error: new TypeError("Failed to fetch") }]
+    await montar()
+    pulsarReintentar()
+    await waitFor(() => expect((metodo(/Clásico/) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.queryByText(/No pudimos comprobar/)).toBeNull()
+    expect(document.activeElement).toBe(metodo(/Recomendado/))
+  })
+
+  it("si vuelve a fallar, el aviso y el foco siguen en su sitio", async () => {
+    fallos[USO_POTENCIAL] = [{ error: new TypeError("Failed to fetch") }, { error: new TypeError("Failed to fetch") }]
+    await montar()
+    pulsarReintentar()
+    expect(screen.getByRole("button", { name: "Comprobando…" })).toBe(document.activeElement)
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBe(document.activeElement)
+    expect(screen.getByText(/No pudimos comprobar/)).toBeTruthy()
+  })
+
+  it("si al reintentar resulta que hay ventas, el foco va a las etapas de ahora", async () => {
+    fallos[USO_POTENCIAL] = [{ error: new TypeError("Failed to fetch") }]
+    oportunidades = 1
+    await montar()
+    pulsarReintentar()
+    const titulo3 = await screen.findByRole("heading", { name: "Las etapas que usas ahora" })
+    expect(document.activeElement).toBe(titulo3)
+  })
+
   it("al confirmar se aplica una vez y la parte siguiente trae las etapas nuevas", async () => {
     await montar()
     fireEvent.click(metodo(/Clásico/))

@@ -358,6 +358,40 @@ describe("Tu empresa", () => {
     )
   })
 
+  it("ese error se borra solo cuando llegan los datos", async () => {
+    let falla = true
+    const normal = apiFetch.getMockImplementation()!
+    apiFetch.mockImplementation((path: string, init?: RequestInit) =>
+      path === "/config/paises" && falla ? Promise.reject(new Error("x")) : normal(path, init),
+    )
+    montar("/puesta-en-marcha?paso=empresa&parte=2")
+    await screen.findByRole("button", { name: "Reintentar" })
+    continuar()
+    await screen.findByRole("alert")
+    falla = false
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }))
+    await screen.findByRole("combobox", { name: "País" })
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+  })
+
+  it("fuera de Ecuador dice que la tasa no cambia sola y lleva a «Tus precios»", async () => {
+    montar("/puesta-en-marcha?paso=empresa&parte=2")
+    await screen.findByRole("combobox", { name: "País" })
+    expect(screen.queryByText(/no cambia sola/)).toBeNull()
+    await elegirColombia()
+    expect((await screen.findByText(/no cambia sola/)).textContent).toBe(
+      "La tasa de IVA no cambia sola: se revisa en Tus precios.",
+    )
+    expect(screen.getByRole("link", { name: "Tus precios" }).getAttribute("href")).toBe("/puesta-en-marcha?paso=precios")
+    expect(screen.queryByRole("link", { name: "Márgenes e impuestos" })).toBeNull()
+  })
+
+  it("la nota sigue ahí cuando el país ya está guardado", async () => {
+    config = { ...config, pais: "CO", pais_nombre: "Colombia", moneda: "COP" }
+    montar("/puesta-en-marcha?paso=empresa&parte=2")
+    expect(await screen.findByText(/no cambia sola/)).toBeTruthy()
+  })
+
   it("«Contacto» es un subtítulo del paso", async () => {
     montar("/puesta-en-marcha?paso=empresa")
     expect(await screen.findByRole("heading", { level: 3, name: "Contacto" })).toBeTruthy()

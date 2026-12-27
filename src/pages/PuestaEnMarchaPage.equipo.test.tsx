@@ -278,6 +278,45 @@ describe("Tu equipo", () => {
     expect(campo("Nombre").value).toBe("Luz Mora")
   })
 
+  const enter = (extra: object = {}) => fireEvent.keyDown(campo("Correo"), { key: "Enter", ...extra })
+
+  it("Enter en el correo envía la invitación una sola vez y no el paso", async () => {
+    await montar()
+    llenar()
+    campo("Correo").focus()
+    expect(enter()).toBe(false)
+    enter()
+    enter({ repeat: true })
+    expect(await equipo().findByText("Luz Mora")).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(campo("Nombre")))
+    expect(invitaciones()).toHaveLength(1)
+    expect(confirmaciones()).toEqual([])
+  })
+
+  it("Enter en el correo valida igual que el botón", async () => {
+    await montar()
+    escribir("Correo", "luz@")
+    campo("Correo").focus()
+    enter()
+    expect(screen.getByText("Escribe el nombre.")).toBeTruthy()
+    expect(screen.getByText("Escribe un correo válido.")).toBeTruthy()
+    expect(document.activeElement).toBe(campo("Nombre"))
+    expect(invitaciones()).toEqual([])
+  })
+
+  it("si Enter falla, el foco vuelve al correo; mientras se compone un texto no envía", async () => {
+    fallos = [new ApiError(422, "Ese correo no se puede usar.")]
+    await montar()
+    llenar()
+    campo("Correo").focus()
+    enter({ isComposing: true })
+    expect(invitaciones()).toEqual([])
+    enter()
+    expect((await screen.findByRole("alert")).textContent).toBe("Ese correo no se puede usar.")
+    await waitFor(() => expect(document.activeElement).toBe(campo("Correo")))
+    expect(campo("Correo").value.trim()).toBe("Luz@X.com")
+  })
+
   it("un doble clic manda una sola invitación", async () => {
     await montar()
     llenar()

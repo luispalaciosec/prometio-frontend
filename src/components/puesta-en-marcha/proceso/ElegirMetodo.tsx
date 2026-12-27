@@ -18,10 +18,15 @@ import { listReglasEtapa } from "@/lib/api/requisitos"
 import { aplicarMetodo, listEtapasPipeline, listMetodos } from "@/lib/config-api"
 import { esCierre } from "@/lib/etapa-tono"
 import { sinOportunidades } from "@/lib/etapas-uso"
+import { focoLibre } from "@/lib/foco-libre"
+import { cn } from "@/lib/utils"
 import type { MetodoVenta } from "@/types/etapa-pipeline"
 
 /** Las etapas que la empresa ya ajustó: no son las de ningún método. */
 const PROPIAS = "propias"
+const ID_REINTENTAR = "metodo-reintentar"
+const ID_TUS_ETAPAS = "metodo-tus-etapas"
+const idOpcion = (clave: string) => `metodo-${clave}`
 
 type Datos = {
   metodos: MetodoVenta[]
@@ -85,9 +90,27 @@ export function ElegirMetodo({ partes }: { partes: number }) {
   /** Por cuál se pregunta. Se queda al cerrar: el texto sigue a la vista mientras el diálogo se va. */
   const [porAplicar, setPorAplicar] = useState<MetodoVenta | null>(null)
   const [aplicando, setAplicando] = useState(false)
+  const [comprobando, setComprobando] = useState(false)
   const respuesta = useRef<((si: boolean) => void) | null>(null)
   /** Quien tenía el foco al abrir la pregunta: lo recupera al cerrarla. */
   const origen = useRef<HTMLElement | null>(null)
+  const montado = useRef(true)
+  /** `id` de lo que recibe el foco cuando ya esté pintado. */
+  const porEnfocar = useRef<string | null>(null)
+
+  useEffect(() => {
+    montado.current = true
+    return () => {
+      montado.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (porEnfocar.current) {
+      document.getElementById(porEnfocar.current)?.focus()
+      porEnfocar.current = null
+    }
+  })
 
   useEffect(() => {
     let vigente = true
@@ -121,6 +144,28 @@ export function ElegirMetodo({ partes }: { partes: number }) {
 
   const { metodos, etapas, actual, ventas, conReglas } = datos
   const nuevo = ventas === "ninguna" && elegido !== actual ? metodos.find((m) => m.clave === elegido) : undefined
+
+  /** Otra vez si ya hay ventas, sin quitar la pantalla. Si vuelve a fallar, el aviso sigue ahí. */
+  async function comprobar() {
+    if (comprobando) {
+      return
+    }
+    setComprobando(true)
+    const leidos = await leer(() => montado.current).catch(() => null)
+    if (!montado.current) {
+      return
+    }
+    setComprobando(false)
+    if (!leidos || leidos.ventas === "sin-comprobar") {
+      return
+    }
+    // El botón va a desaparecer.
+    if (focoLibre(ID_REINTENTAR)) {
+      porEnfocar.current = leidos.ventas === "hay" ? ID_TUS_ETAPAS : idOpcion(leidos.actual)
+    }
+    setDatos(leidos)
+    setElegido(leidos.actual)
+  }
 
   function preguntar(metodo: MetodoVenta): Promise<boolean> {
     setPorAplicar(metodo)
@@ -180,9 +225,22 @@ export function ElegirMetodo({ partes }: { partes: number }) {
       sinGuardar={nuevo !== undefined}
     >
       {ventas === "sin-comprobar" ? (
-        <p className="mb-4 rounded-md bg-warning/15 px-3 py-2 text-ui">
-          No pudimos comprobar si ya tienes ventas, así que por ahora no puedes cambiar de método.
-        </p>
+        <div className="mb-4 flex flex-col items-start gap-2 rounded-md bg-warning/15 px-3 py-2">
+          <p className="text-ui">
+            No pudimos comprobar si ya tienes ventas, así que por ahora no puedes cambiar de método.
+          </p>
+          <Button
+            id={ID_REINTENTAR}
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-disabled={comprobando}
+            className={cn(comprobando && "cursor-default opacity-50")}
+            onClick={() => void comprobar()}
+          >
+            {comprobando ? "Comprobando…" : "Reintentar"}
+          </Button>
+        </div>
       ) : null}
       {ventas !== "hay" ? (
         <RadioGroup
@@ -194,7 +252,7 @@ export function ElegirMetodo({ partes }: { partes: number }) {
         >
           {actual === PROPIAS ? (
             <OpcionMarca
-              id="metodo-propias"
+              id={idOpcion(PROPIAS)}
               value={PROPIAS}
               titulo="Ya ajustaste tus etapas"
               detalle="Sigue con las que tienes ahora."
@@ -206,7 +264,7 @@ export function ElegirMetodo({ partes }: { partes: number }) {
           {metodos.map((metodo) => (
             <OpcionMarca
               key={metodo.clave}
-              id={`metodo-${metodo.clave}`}
+              id={idOpcion(metodo.clave)}
               value={metodo.clave}
               titulo={metodo.clave === actual ? `${metodo.nombre} (el que usas ahora)` : metodo.nombre}
               detalle={metodo.descripcion}
@@ -217,8 +275,8 @@ export function ElegirMetodo({ partes }: { partes: number }) {
           ))}
         </RadioGroup>
       ) : (
-        <section aria-labelledby="metodo-tus-etapas" className="space-y-2">
-          <h3 id="metodo-tus-etapas" className="text-section">
+        <section aria-labelledby={ID_TUS_ETAPAS} className="space-y-2">
+          <h3 id={ID_TUS_ETAPAS} tabIndex={-1} className="scroll-mt-4 text-section outline-none">
             Las etapas que usas ahora
           </h3>
           <Recorrido etapas={etapas} />

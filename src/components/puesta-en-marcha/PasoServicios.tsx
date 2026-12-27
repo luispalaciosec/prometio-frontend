@@ -13,10 +13,11 @@ import { FilaServicio } from "@/components/puesta-en-marcha/FilaServicio"
 import { SIN_RED } from "@/components/puesta-en-marcha/textos"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { pantallaActual } from "@/hooks/use-paso-actual"
+import { pantallaActual, rutaPaso } from "@/hooks/use-paso-actual"
 import { usePilares } from "@/hooks/use-pilares"
 import { usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import { sugerirServicios } from "@/lib/api/puesta-en-marcha"
+import { ApiError } from "@/lib/api-client"
 import { precioDirectoServicio } from "@/lib/calculo-cotizacion"
 import { activarServicio, listCategoriasServicio, listServicios } from "@/lib/config-api"
 import { leerConfigGeneralCompartida } from "@/lib/config-general-compartida"
@@ -32,6 +33,7 @@ import {
   type ProblemasFila,
 } from "@/lib/guardar-servicio-nuevo"
 import { usaPilares } from "@/lib/instancia"
+import { focoLibre } from "@/lib/foco-libre"
 import { mensajeDe } from "@/lib/marca-borrador"
 import { propuestaPorUso } from "@/lib/propuesta-por-uso"
 import { formatMoney } from "@/lib/regional"
@@ -42,6 +44,8 @@ import type { Servicio } from "@/types/servicio"
 const ID_TITULO = "tus-servicios"
 const ID_A_MANO = "agregar-a-mano"
 const ID_AGREGAR = "agregar-servicios"
+const ID_PROPONER = "proponer-con-ia"
+const ID_POR_AGREGAR = "por-agregar"
 const ID_CATEGORIAS = "categorias-existentes"
 const ID_AVISO_PILARES = "aviso-pilares"
 const ID_FALTAN_PILARES = "faltan-pilares"
@@ -74,7 +78,8 @@ export function PasoServicios() {
   const [guardando, setGuardando] = useState(false)
   const [activando, setActivando] = useState<string | null>(null)
   const [proponiendo, setProponiendo] = useState(false)
-  const [avisoIa, setAvisoIa] = useState<{ texto: string; fallo: boolean } | null>(null)
+  /** `faltaDescripcion`: la IA necesita saber a qué se dedica la empresa, y eso se escribe en otro paso. */
+  const [avisoIa, setAvisoIa] = useState<{ texto: string; fallo: boolean; faltaDescripcion?: boolean } | null>(null)
 
   const montado = useRef(true)
   /**
@@ -192,6 +197,9 @@ export function PasoServicios() {
       const nuevas = sugeridos
         .filter((s) => !nombresAhora.current.includes(claveNombre(s.nombre)))
         .map(filaDePropuesta)
+      if (nuevas.length > 0 && focoLibre(ID_PROPONER)) {
+        porEnfocar.current = ID_POR_AGREGAR
+      }
       setFilas((prev) => [...prev, ...nuevas])
       setAvisoIa({
         texto:
@@ -201,7 +209,12 @@ export function PasoServicios() {
         fallo: false,
       })
     } catch (error) {
-      setAvisoIa({ texto: mensajeDe(error, "La IA no pudo proponer servicios. Agrégalos a mano."), fallo: true })
+      setAvisoIa({
+        texto: mensajeDe(error, "La IA no pudo proponer servicios. Agrégalos a mano."),
+        fallo: true,
+        // El único motivo por el que esta ruta responde 422.
+        faltaDescripcion: error instanceof ApiError && error.status === 422,
+      })
       const vacia = filaNueva()
       setFilas((prev) => (prev.length > 0 ? prev : [vacia]))
     } finally {
@@ -286,9 +299,8 @@ export function PasoServicios() {
     setErrores((prev) => ({ ...prev, [servicio.id]: "" }))
     try {
       const activo = await activarServicio(servicio.id)
-      // El botón va a desaparecer. Si la persona ya está en otro campo, el foco se queda ahí.
-      const conFoco = document.activeElement
-      if (!conFoco || conFoco === document.body || conFoco.id === idActivar(servicio)) {
+      // El botón va a desaparecer.
+      if (focoLibre(idActivar(servicio))) {
         porEnfocar.current = ID_TITULO
       }
       ponerServicio({ ...servicio, ...activo })
@@ -396,8 +408,8 @@ export function PasoServicios() {
         ))}
       </datalist>
       {filas.length > 0 ? (
-        <section aria-labelledby="por-agregar" className="mt-6">
-          <h3 id="por-agregar" className="text-section">
+        <section aria-labelledby={ID_POR_AGREGAR} className="mt-6">
+          <h3 id={ID_POR_AGREGAR} tabIndex={-1} className="scroll-mt-4 text-section outline-none">
             Por agregar
           </h3>
           <div className="mt-2 divide-y divide-border border-y border-border">
@@ -435,6 +447,7 @@ export function PasoServicios() {
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Button
+          id={ID_PROPONER}
           type="button"
           variant="outline"
           aria-disabled={proponiendo || guardando}
@@ -463,6 +476,16 @@ export function PasoServicios() {
             : null}
       </p>
       {avisoIa?.fallo ? <MensajeError>{avisoIa.texto}</MensajeError> : null}
+      {avisoIa?.faltaDescripcion ? (
+        <p className="mt-1 text-kicker">
+          <Link
+            to={rutaPaso("empresa")}
+            className="text-foreground underline underline-offset-4 hover:no-underline"
+          >
+            Ir a «Tu empresa»
+          </Link>
+        </p>
+      ) : null}
     </ArmazonPaso>
   )
 }

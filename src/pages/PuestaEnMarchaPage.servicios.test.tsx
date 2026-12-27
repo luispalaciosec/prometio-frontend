@@ -241,6 +241,44 @@ describe("Qué vendes", () => {
     expect(nombres()).toEqual([""])
   })
 
+  it("al llegar la propuesta, el foco va a «Por agregar»", async () => {
+    await montar()
+    boton("Proponer con IA").focus()
+    await proponer()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Por agregar" })))
+  })
+
+  it("si mientras tanto se escribe en otro campo, la propuesta no le quita el foco", async () => {
+    let responder!: (r: { servicios: ServicioSugerido[] }) => void
+    ia = () => new Promise((resolve) => (responder = resolve))
+    await montar()
+    boton("Proponer con IA").focus()
+    pulsar("Proponer con IA")
+    pulsar("Agregar a mano")
+    const nombre = screen.getByLabelText("Nombre")
+    nombre.focus()
+    await waitFor(() => expect(responder).toBeTruthy())
+    await act(async () => responder({ servicios: [sugerido("Sillas")] }))
+    await waitFor(() => expect(nombres()).toHaveLength(2))
+    expect(document.activeElement).toBe(nombre)
+  })
+
+  it("si falta decir a qué se dedica la empresa, enlaza a «Tu empresa»", async () => {
+    ia = () => Promise.reject(new ApiError(422, "Escribe primero a qué se dedica tu empresa."))
+    await montar()
+    pulsar("Proponer con IA")
+    expect((await screen.findByRole("alert")).textContent).toBe("Escribe primero a qué se dedica tu empresa.")
+    expect(screen.getByRole("link", { name: "Ir a «Tu empresa»" }).getAttribute("href")).toBe("/puesta-en-marcha?paso=empresa")
+  })
+
+  it("con otro fallo de la IA no enlaza a «Tu empresa»", async () => {
+    ia = () => Promise.reject(new ApiError(502, "La IA no pudo proponer servicios."))
+    await montar()
+    pulsar("Proponer con IA")
+    await screen.findByRole("alert")
+    expect(screen.queryByRole("link", { name: "Ir a «Tu empresa»" })).toBeNull()
+  })
+
   it("la fila en blanco tras un fallo de la IA también empieza con la forma de cobro que se eligió", async () => {
     puesta = { ...puesta, respuestas: respuestas(["mes"]) }
     ia = () => Promise.reject(new ApiError(502, "La IA no pudo proponer servicios."))

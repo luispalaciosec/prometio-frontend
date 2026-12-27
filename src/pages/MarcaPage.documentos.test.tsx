@@ -644,3 +644,21 @@ describe("MarcaPage: lo que no cambia", () => {
     expect(opcion("Inter").getAttribute("aria-checked")).toBe("true")
   })
 })
+
+describe("MarcaPage: «Ver ejemplo» con teclado", () => {
+  it("conserva el foco mientras prepara el PDF y no lo pide dos veces", async () => {
+    let responder!: (blob: Blob) => void
+    api.getVistaPreviaMarca.mockImplementation(() => new Promise<Blob>((resolve) => (responder = resolve)))
+    await montar()
+    const boton = screen.getByRole("button", { name: "Ver ejemplo" })
+    boton.focus()
+    fireEvent.click(boton)
+    const preparando = screen.getByRole("button", { name: "Preparando ejemplo…" })
+    expect((preparando as HTMLButtonElement).disabled).toBe(false)
+    expect(preparando.getAttribute("aria-disabled")).toBe("true")
+    fireEvent.click(preparando)
+    expect(api.getVistaPreviaMarca).toHaveBeenCalledTimes(1)
+    await act(async () => responder(pdf()))
+    expect(document.activeElement).toBe(await screen.findByRole("button", { name: "Actualizar ejemplo" }))
+  })
+})
