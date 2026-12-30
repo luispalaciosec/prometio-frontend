@@ -1,6 +1,9 @@
+import { UserPlus } from "lucide-react"
+
 import { EntityAvatar } from "@/components/entity-avatar"
 import { EtapaCicloBadge } from "@/components/contactos/EtapaCicloBadge"
 import { LinkedInLink } from "@/components/linkedin-link"
+import { fechaIngreso, ingresadoPor } from "@/lib/contactos-lista"
 import type { Contacto } from "@/types/contacto"
 
 export function ContactoCard({
@@ -39,6 +42,12 @@ export function ContactoCard({
             <EtapaCicloBadge etapa={contacto.etapa_ciclo_vida} />
             {!contacto.activo ? <span className="text-kicker">inactivo</span> : null}
           </div>
+          <p className="mt-2 flex items-center gap-1.5 text-kicker">
+            <UserPlus className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span className="sr-only">Ingresado por</span>
+            <span className="truncate">{ingresadoPor(contacto)}</span>
+            <span className="shrink-0">· {fechaIngreso(contacto)}</span>
+          </p>
         </div>
       </div>
     </button>

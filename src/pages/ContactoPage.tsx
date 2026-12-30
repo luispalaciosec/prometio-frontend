@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link, useParams, useSearchParams } from "react-router-dom"
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { useModulo } from "@/hooks/use-modulos"
@@ -33,6 +33,7 @@ import {
   reactivarContacto,
   updateContacto,
 } from "@/lib/api/contacto"
+import { fraseIngreso } from "@/lib/contactos-lista"
 import { useAuthStore } from "@/store/auth-store"
 import { TIPOS_ACTIVIDAD_MANUALES, type TipoActividad } from "@/types/actividad"
 import {
@@ -45,6 +46,9 @@ import {
 export function ContactoPage() {
   const { id } = useParams()
   const [searchParams] = useSearchParams()
+  // Con los filtros que había en la lista, si se llegó desde ella.
+  const estado = useLocation().state as { volver?: unknown } | null
+  const lista = `/contactos${typeof estado?.volver === "string" ? estado.volver : ""}`
   const reportar = searchParams.get("reportar")
   const perfil = useAuthStore((state) => state.perfil)
   const conLinkedin = useModulo("linkedin")
@@ -216,7 +220,7 @@ export function ContactoPage() {
         <h1 className="text-page">No se pudo cargar</h1>
         <p className="text-kicker">{error}</p>
         <Button asChild variant="outline">
-          <Link to="/contactos">Volver a contactos</Link>
+          <Link to={lista}>Volver a contactos</Link>
         </Button>
       </div>
     )
@@ -239,12 +243,11 @@ export function ContactoPage() {
         }
         title={contacto.nombre_completo}
         description={
-          contacto.linkedin_url || !contacto.activo ? (
-            <>
-              {!contacto.activo ? <span>Inactivo</span> : null}
-              <LinkedInLink href={contacto.linkedin_url} />
-            </>
-          ) : undefined
+          <>
+            {!contacto.activo ? <span>Inactivo</span> : null}
+            <span>{fraseIngreso(contacto)}</span>
+            <LinkedInLink href={contacto.linkedin_url} />
+          </>
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -276,7 +279,7 @@ export function ContactoPage() {
               </Button>
             ) : null}
             <Button asChild variant="outline">
-              <Link to="/contactos">Volver</Link>
+              <Link to={lista}>Volver</Link>
             </Button>
           </div>
         }

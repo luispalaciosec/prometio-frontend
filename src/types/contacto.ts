@@ -34,6 +34,9 @@ export type Contacto = {
   utm_campaign: string | null
   propiedades_custom: Record<string, unknown>
   activo: boolean
+  /** Quién lo ingresó; `null` si llegó solo (formulario web, anuncios) o es anterior a que se guardara. */
+  creado_por?: string | null
+  creado_por_nombre?: string | null
   created_at: string
 }
 
