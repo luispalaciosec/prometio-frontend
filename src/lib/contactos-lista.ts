@@ -215,12 +215,17 @@ const DIGITOS_LOCALES: Record<string, number> = { EC: 9, CO: 10, PE: 9, MX: 10, 
 
 /** El primer teléfono de lo escrito: sin extensión ni un segundo número. `null` si no parece uno solo. */
 function primerNumero(telefono: string | null): { digitos: string; conCodigo: boolean } | null {
-  const texto = /[+(]*\d[\d\s().-]*/.exec(telefono ?? "")?.[0]
-  const digitos = soloDigitos(texto ?? "")
-  if (!texto || digitos.length < 3 || digitos.length > 15) {
+  const escrito = /[+(]*\d[\d\s().-]*/.exec(telefono ?? "")?.[0]
+  if (!escrito) {
     return null
   }
-  return { digitos, conCodigo: /^[+(]*\+/.test(texto) }
+  const conCodigo = /^[+(]*\+/.test(escrito)
+  // «2234567 - 2234568» son dos números; «099 - 123 - 4567», uno.
+  const [primero] = escrito.split(/\s-\s/)
+  const texto = soloDigitos(primero).length >= 7 ? primero : escrito
+  // «+593 (0)99…»: ese 0 no se marca con el código de país.
+  const digitos = soloDigitos(conCodigo ? texto.replace(/\(0\)/, "") : texto)
+  return digitos.length >= 3 && digitos.length <= 15 ? { digitos, conCodigo } : null
 }
 
 export function enlaceLlamar(telefono: string | null): string | null {
@@ -245,9 +250,12 @@ export function enlaceWhatsApp(telefono: string | null, reg: Regional = leerRegi
     const local = digitos.replace(/^0/, "")
     const largo = DIGITOS_LOCALES[reg.pais]
     // En un país fuera del catálogo no se sabe el largo: hasta 10 dígitos se toma como local.
-    if (largo ? local.length === largo : digitos.length <= 10) {
+    // En Ecuador los móviles empiezan en 9; en Argentina se escriben con un 15 que no va en el número internacional.
+    const dudoso =
+      (reg.pais === "EC" && !local.startsWith("9")) || (reg.pais === "AR" && local.startsWith("15"))
+    if (largo ? local.length === largo && !dudoso : digitos.length <= 10) {
       digitos = prefijo + local
-    } else if (digitos.length < 11 || digitos.startsWith("0")) {
+    } else if (digitos.length < 11 || digitos.startsWith("0") || (reg.pais === "AR" && !digitos.startsWith("54"))) {
       return null
     }
   }

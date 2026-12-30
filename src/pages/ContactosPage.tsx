@@ -127,7 +127,8 @@ export function ContactosPage() {
     () => (datos ? ordenarContactos(filtrarContactos(datos, aplicados), aplicados.orden) : null),
     [datos, aplicados],
   )
-  const filtrando = cuantosFiltros(filtros) > 0 || filtros.q.trim() !== ""
+  // Con los filtros de las filas que se ven, para no decir «Sin contactos» mientras se limpian.
+  const filtrando = cuantosFiltros(aplicados) > 0 || aplicados.q.trim() !== ""
   const query = filtrosAUrl(aplicados).toString()
   const volver = query ? `?${query}` : ""
 
