@@ -33,7 +33,7 @@ import {
   reactivarContacto,
   updateContacto,
 } from "@/lib/api/contacto"
-import { fraseIngreso } from "@/lib/contactos-lista"
+import { fraseIngreso } from "@/lib/lista-ingresos"
 import { useAuthStore } from "@/store/auth-store"
 import { TIPOS_ACTIVIDAD_MANUALES, type TipoActividad } from "@/types/actividad"
 import {

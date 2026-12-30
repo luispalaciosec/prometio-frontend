@@ -3,12 +3,12 @@ import { Link, useNavigate } from "react-router-dom"
 
 import { ContactoCard } from "@/components/contactos/ContactoCard"
 import { ContactosAgenda } from "@/components/contactos/ContactosAgenda"
-import type { VistaContactos } from "@/components/contactos/ContactosFiltros"
 import { EtapaCicloBadge } from "@/components/contactos/EtapaCicloBadge"
 import { EntityAvatar } from "@/components/entity-avatar"
 import { LinkedInLink } from "@/components/linkedin-link"
+import type { VistaLista } from "@/components/lista/FiltrosLista"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { fechaIngreso, ingresadoPor } from "@/lib/contactos-lista"
+import { fechaIngreso, ingresadoPor } from "@/lib/lista-ingresos"
 import type { Contacto } from "@/types/contacto"
 
 /** Los contactos ya filtrados, en la vista elegida. Con `memo`: no se repinta mientras se escribe en la búsqueda. */
@@ -19,7 +19,7 @@ export const ContactosResultados = memo(function ContactosResultados({
   volver,
 }: {
   filas: Contacto[]
-  vista: VistaContactos
+  vista: VistaLista
   empresaDe: (contacto: Contacto) => string | null
   /** Los filtros puestos, para que «Volver» en la ficha los conserve. */
   volver: string
