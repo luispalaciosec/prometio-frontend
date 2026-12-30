@@ -87,6 +87,30 @@ describe("«Mover a…» en cada tarjeta", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: MENU })))
   })
 
+  it.each([
+    ["vuelve a su columna", { status: 409, json: { detail: "Otra persona la movió." } }, "Inicio"],
+    ["se queda en la nueva", { json: null }, "Demo"],
+  ])("devuelve el foco aunque la pantalla se pinte después de terminar todo: %s", async (_, respuesta, final) => {
+    let responder!: () => void
+    const espera = new Promise<void>((r) => (responder = r))
+    tablero(() => respuesta)
+    await screen.findByText("Venta de prueba")
+    const real = globalThis.fetch
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") await espera
+      return real(url, init)
+    })
+    await elegirEtapa("Demo", MENU)
+
+    // `act` no pinta hasta que termina: es un navegador lento.
+    await act(async () => {
+      responder()
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(enColumna(final)).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: MENU }))
+  })
+
   it("si falta algo, la tarjeta no se queda en la columna nueva", async () => {
     tablero(() => ({ json: null }), requisitos([falta("valor", "Valor estimado")]))
     await screen.findByText("Venta de prueba")
