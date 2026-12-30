@@ -37,6 +37,7 @@ export type ProspeccionLinkedinLead = {
   empresa_sitio_web: string | null
   resumen_ia: string | null
   mensaje_sugerido_ia: string | null
+  created_at?: string
 }
 
 export type ProspeccionLinkedinMesesEnCargo = 3 | 6 | 12
@@ -55,6 +56,28 @@ export type ProspeccionLinkedinBuscarResultado = {
   perfiles_revisados: number
   criterios_usados: number
   proximo_intento_en: string | null
+  /** Algo que no se pudo completar sin que la búsqueda fallara. Un servidor anterior no lo manda. */
+  aviso?: string | null
+}
+
+/** La búsqueda en curso o la última que terminó, de cualquier persona de la empresa. */
+export type ProspeccionLinkedinAvance = {
+  estado: "nada" | "buscando" | "terminada" | "fallida"
+  tipo: "criterios" | "empresa" | null
+  fase: "perfiles" | "revision" | null
+  porcentaje: number
+  /** Cargo o nombre de la empresa que se busca. */
+  buscando: string | null
+  paso: number | null
+  pasos: number | null
+  revisados: number
+  total: number | null
+  leads_nuevos: number
+  /** Ya redactado para la persona. Fallida: por qué y cuántos se guardaron. Terminada: un aviso, si lo hay. */
+  mensaje: string | null
+  iniciada_por: string | null
+  iniciada_en: string | null
+  terminada_en: string | null
 }
 
 export type ProspeccionLinkedinConvertirResultado = {
