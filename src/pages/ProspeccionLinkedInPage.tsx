@@ -355,6 +355,12 @@ export function ProspeccionLinkedInPage() {
     }
   }
 
+  /** Terminó la suya, pero en pantalla ya está la de otra persona: se dice aparte y se muestran sus leads. */
+  function avisarAparte(resumen: ProspeccionLinkedinBuscarResultado) {
+    toastExitoBusqueda(resumen)
+    void recargar.current({ quieta: true }).catch(() => {})
+  }
+
   function manejarErrorBusqueda(error: unknown, opts: { manejarCooldown429: boolean }): void {
     if (error instanceof ApiError) {
       if (opts.manejarCooldown429 && error.status === 429) {
@@ -395,7 +401,7 @@ export function ProspeccionLinkedInPage() {
     }
     const fin = await busqueda.iniciar({ tipo: "criterios", nombre: null }, buscarProspeccionLinkedin)
     if (fin.resultado && fin.avisar) {
-      toastExitoBusqueda(fin.resultado)
+      avisarAparte(fin.resultado)
     }
     if (fin.resultado && fin.enPantalla) {
       aplicarProximoIntento(fin.resultado.proximo_intento_en)
@@ -428,7 +434,7 @@ export function ProspeccionLinkedInPage() {
       setBuscarEmpresaAbierto(false)
       setEmpresaNombre("")
       if (fin.avisar) {
-        toastExitoBusqueda(fin.resultado)
+        avisarAparte(fin.resultado)
       }
       if (!fin.enPantalla) {
         await aplicarResultadoBusqueda(fin.resultado, { actualizarCooldown: false })
@@ -629,7 +635,7 @@ export function ProspeccionLinkedInPage() {
         onValueChange={(value) => setEstado(value as ProspeccionLinkedinEstado)}
         className="gap-4"
       >
-        <TabsList className="w-full sm:w-auto">
+        <TabsList className="grid h-auto grid-cols-2 rounded-2xl sm:inline-flex sm:h-9 sm:rounded-full">
           {PROSPECCION_LINKEDIN_ESTADOS.map((key) => (
             <TabsTrigger key={key} value={key}>
               {PROSPECCION_ESTADO_LABELS[key]}

@@ -573,6 +573,19 @@ describe("Casos límite de la búsqueda", () => {
     expect(toast.success).toHaveBeenCalledExactlyOnceWith("Se encontraron 25 leads nuevos.")
   })
 
+  it("la de otra persona sigue en pantalla aunque se vea antes de mi respuesta, y mis leads aparecen ya", async () => {
+    await abrir()
+    await pulsar("Buscar ahora")
+    await llega(revision(1))
+    await llega({ ...PERFILES, buscando: "Director", iniciada_por: "Ana Pérez", iniciada_en: hace(-5) })
+    lista = () => ({ json: [lead(9)] })
+    await responder({ json: RESPUESTA })
+    hay("Buscando “Director” (1 de 2)")
+    hay(/La inició Ana Pérez\./)
+    hay("Persona 9")
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Se encontraron 25 leads nuevos.")
+  })
+
   it("servidor anterior: al terminar lee con los filtros de ahora, y si falla lo dice", async () => {
     avance = { status: 404, json: { detail: "Not Found" } }
     await abrir()

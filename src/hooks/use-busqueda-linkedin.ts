@@ -200,7 +200,8 @@ export function useBusquedaLinkedin() {
       const p = pedidaRef.current
       if (leido.estado === "buscando") {
         if (p) {
-          p.vista = leido.iniciada_en
+          // La primera que se ve es la suya; otra posterior ya es de otra persona.
+          p.vista ??= leido.iniciada_en
           p.sinVerla = 0
         }
         setResumen(null)
