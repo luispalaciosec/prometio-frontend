@@ -1,79 +1,71 @@
-import { useEffect, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
+import { Users } from "lucide-react"
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
-import { EmptyState } from "@/components/empty-state"
-import { TableSkeleton, TilesSkeleton } from "@/components/skeleton"
 import { ContactoAltaDialog } from "@/components/contactos/ContactoAltaDialog"
-import { ContactoCard } from "@/components/contactos/ContactoCard"
-import { EtapaCicloBadge } from "@/components/contactos/EtapaCicloBadge"
-import { EntityAvatar } from "@/components/entity-avatar"
-import { LinkedInLink } from "@/components/linkedin-link"
+import { ContactosFiltros, type VistaContactos } from "@/components/contactos/ContactosFiltros"
+import { ContactosResultados } from "@/components/contactos/ContactosResultados"
+import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
-import { VistaToggle } from "@/components/vista-toggle"
+import { TableSkeleton, TilesSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { useCarga } from "@/hooks/use-carga"
 import { createContacto, listContactos, listEmpresasParaContacto } from "@/lib/api/contacto"
 import {
-  guardarVistaLocal,
-  leerVistaLocal,
-  VISTA_LISTA_CUADRICULA,
-  type VistaListaCuadricula,
-} from "@/lib/vista-preferida"
+  cuantosFiltros,
+  filtrarContactos,
+  filtrosAUrl,
+  filtrosDesdeUrl,
+  ingresadoPor,
+  NINGUNA,
+  ordenarContactos,
+  SIN_FILTROS,
+  type FiltrosContactos,
+} from "@/lib/contactos-lista"
+import { compareTextoLocale } from "@/lib/lista-filtros"
+import { formatNumero } from "@/lib/regional"
+import { guardarVistaLocal, leerVistaLocal } from "@/lib/vista-preferida"
 import { useAuthStore } from "@/store/auth-store"
-import { Users } from "lucide-react"
-import {
-  ETAPAS_CICLO_VIDA,
-  ETAPA_CICLO_LABELS,
-  type Contacto,
-  type ContactoCreate,
-  type EtapaCicloVida,
-} from "@/types/contacto"
+import type { Contacto, ContactoCreate } from "@/types/contacto"
 
 const VISTA_KEY = "prometio-contactos-vista"
 
+type Opcion = { value: string; label: string }
+
+/** Lo elegido siempre está entre las opciones, aunque ningún contacto cargado lo tenga: el campo no queda en blanco. */
+function conElegida(opciones: Opcion[], valor: string, label: string): Opcion[] {
+  const falta = valor && valor !== NINGUNA && !opciones.some((o) => o.value === valor)
+  return falta ? [...opciones, { value: valor, label }] : opciones
+}
+
 export function ContactosPage() {
   const navigate = useNavigate()
-  const perfil = useAuthStore((state) => state.perfil)
-  const esAdmin = perfil?.equipo === "administrativo"
-  const [rows, setRows] = useState<Contacto[] | null>(null)
-  const [empresas, setEmpresas] = useState<{ id: string; nombre: string }[]>([])
-  const [busqueda, setBusqueda] = useState("")
-  const [qDebounced, setQDebounced] = useState("")
-  const [etapa, setEtapa] = useState<EtapaCicloVida | null>(null)
-  const [incluirInactivos, setIncluirInactivos] = useState(false)
-  const [vista, setVista] = useState<VistaListaCuadricula>(() =>
-    leerVistaLocal(VISTA_KEY, VISTA_LISTA_CUADRICULA, "lista"),
+  const esAdmin = useAuthStore((state) => state.perfil?.equipo === "administrativo")
+  const [params, setParams] = useSearchParams()
+  const direccion = useLocation()
+  const tipoNavegacion = useNavigationType()
+  // Los filtros viven aquí y pasan a la dirección al dejar de cambiarlos: así responden al instante.
+  const [puestos, setPuestos] = useState(() => filtrosDesdeUrl(params))
+  const filtros = useMemo<FiltrosContactos>(
+    () => ({ ...puestos, inactivos: esAdmin && puestos.inactivos }),
+    [puestos, esAdmin],
   )
+  // Con miles de contactos, la lista se pinta después de lo que se está escribiendo.
+  const aplicados = useDeferredValue(filtros)
+  const [vista, setVista] = useState<VistaContactos>(() =>
+    leerVistaLocal(VISTA_KEY, ["lista", "cuadricula", "agenda"] as const, "lista"),
+  )
+  const [intento, setIntento] = useState(0)
+  const [empresas, setEmpresas] = useState<{ id: string; nombre: string }[]>([])
   const [altaOpen, setAltaOpen] = useState(false)
   const [enviando, setEnviando] = useState(false)
 
-  function cambiarVista(next: VistaListaCuadricula) {
-    setVista(next)
-    guardarVistaLocal(VISTA_KEY, next)
-  }
-
-  useEffect(() => {
-    const t = window.setTimeout(() => setQDebounced(busqueda), 300)
-    return () => window.clearTimeout(t)
-  }, [busqueda])
+  const { datos, error } = useCarga(
+    `${filtros.inactivos}|${intento}`,
+    () => listContactos({ incluir_inactivos: filtros.inactivos }),
+    "No se pudieron cargar los contactos.",
+  )
 
   useEffect(() => {
     void listEmpresasParaContacto()
@@ -81,31 +73,64 @@ export function ContactosPage() {
       .catch(() => setEmpresas([]))
   }, [])
 
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      try {
-        const data = await listContactos({
-          q: qDebounced,
-          etapa_ciclo_vida: etapa ?? undefined,
-          incluir_inactivos: esAdmin && incluirInactivos,
-        })
-        if (!cancelled) {
-          setRows(data)
-        }
-      } catch (error) {
-        if (!cancelled) {
-          toast.error(error instanceof Error ? error.message : "No se pudieron cargar los contactos.")
-          setRows([])
-        }
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [qDebounced, etapa, esAdmin, incluirInactivos])
+  const cambiar = (cambios: Partial<FiltrosContactos>) => setPuestos((actual) => ({ ...actual, ...cambios }))
+  const limpiar = () => setPuestos((actual) => ({ ...SIN_FILTROS, orden: actual.orden }))
 
-  const empresaNombre = new Map(empresas.map((row) => [row.id, row.nombre]))
+  const texto = filtrosAUrl(puestos).toString()
+  const enUrl = filtrosAUrl(filtrosDesdeUrl(params)).toString()
+  useEffect(() => {
+    if (texto === enUrl) {
+      return
+    }
+    const t = window.setTimeout(() => setParams(texto, { replace: true, state: { deLosFiltros: true } }), 300)
+    return () => window.clearTimeout(t)
+    // `setParams` cambia con cada dirección; `enUrl` ya lo cubre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [texto, enUrl])
+  const propia = tipoNavegacion === "REPLACE" && (direccion.state as { deLosFiltros?: boolean } | null)?.deLosFiltros
+  useEffect(() => {
+    // La dirección cambió desde fuera (p. ej. «Contactos» en el menú o «atrás»).
+    if (!propia) {
+      setPuestos(filtrosDesdeUrl(new URLSearchParams(direccion.search)))
+    }
+    // Solo cuando se navega, no cuando cambian los filtros.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [direccion])
+
+  const nombresEmpresa = useMemo(() => new Map(empresas.map((e) => [e.id, e.nombre])), [empresas])
+  const empresaDe = useCallback(
+    (c: Contacto) => (c.empresa_id ? (nombresEmpresa.get(c.empresa_id) ?? "—") : null),
+    [nombresEmpresa],
+  )
+  const opcionesEmpresa = useMemo(() => {
+    const usadas = new Set(datos?.map((c) => c.empresa_id))
+    return conElegida(
+      empresas.filter((e) => usadas.has(e.id)).map((e) => ({ value: e.id, label: e.nombre })),
+      filtros.empresa,
+      nombresEmpresa.get(filtros.empresa) ?? "La empresa elegida",
+    )
+  }, [empresas, datos, filtros.empresa, nombresEmpresa])
+  const personas = useMemo(() => {
+    const nombres = new Map<string, string>()
+    for (const c of datos ?? []) {
+      if (c.creado_por) {
+        nombres.set(c.creado_por, ingresadoPor(c))
+      }
+    }
+    const opciones = [...nombres]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => compareTextoLocale(a.label, b.label))
+    return conElegida(opciones, filtros.persona, "La persona elegida")
+  }, [datos, filtros.persona])
+
+  const filas = useMemo(
+    () => (datos ? ordenarContactos(filtrarContactos(datos, aplicados), aplicados.orden) : null),
+    [datos, aplicados],
+  )
+  // Con los filtros de las filas que se ven, para no decir «Sin contactos» mientras se limpian.
+  const filtrando = cuantosFiltros(aplicados) > 0 || aplicados.q.trim() !== ""
+  const query = filtrosAUrl(aplicados).toString()
+  const volver = query ? `?${query}` : ""
 
   async function crear(input: ContactoCreate) {
     setEnviando(true)
@@ -113,12 +138,54 @@ export function ContactosPage() {
       const created = await createContacto(input)
       setAltaOpen(false)
       toast.success("Contacto creado.")
-      navigate(`/contactos/${created.id}`)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo crear.")
+      navigate(`/contactos/${created.id}`, { state: { volver } })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo crear.")
     } finally {
       setEnviando(false)
     }
+  }
+
+  function contenido() {
+    if (error) {
+      return (
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="text-ui">{error}</p>
+          <Button type="button" variant="outline" onClick={() => setIntento((n) => n + 1)}>
+            Reintentar
+          </Button>
+        </div>
+      )
+    }
+    if (!filas) {
+      return vista === "cuadricula" ? <TilesSkeleton count={6} className="lg:grid-cols-3" /> : <TableSkeleton />
+    }
+    if (filas.length === 0) {
+      return filtrando ? (
+        <EmptyState
+          icon={Users}
+          title="Nada coincide"
+          body="Ningún contacto cumple con lo que buscas. Quita algún filtro."
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={limpiar}>
+              Limpiar filtros
+            </Button>
+          }
+        />
+      ) : (
+        <EmptyState
+          icon={Users}
+          title="Sin contactos"
+          body="Crea el primero para empezar a darle seguimiento."
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={() => setAltaOpen(true)}>
+              Nuevo contacto
+            </Button>
+          }
+        />
+      )
+    }
+    return <ContactosResultados filas={filas} vista={vista} empresaDe={empresaDe} volver={volver} />
   }
 
   return (
@@ -131,133 +198,29 @@ export function ContactosPage() {
           </Button>
         }
       />
-      <div className="filter-bar">
-        <div className="filter-field sm:min-w-56 sm:flex-1">
-          <Label htmlFor="contacto-busqueda">Buscar</Label>
-          <Input
-            id="contacto-busqueda"
-            value={busqueda}
-            onChange={(event) => setBusqueda(event.target.value)}
-            placeholder="Nombre, email o teléfono"
-          />
-        </div>
-        <div className="filter-field">
-          <Label htmlFor="contacto-etapa">Etapa</Label>
-          <Select
-            value={etapa ?? "all"}
-            onValueChange={(value) => setEtapa(value === "all" ? null : (value as EtapaCicloVida))}
-          >
-            <SelectTrigger id="contacto-etapa">
-              <SelectValue placeholder="Todas" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas</SelectItem>
-              {ETAPAS_CICLO_VIDA.map((codigo) => (
-                <SelectItem key={codigo} value={codigo}>
-                  {ETAPA_CICLO_LABELS[codigo]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {esAdmin ? (
-          <label className="flex items-center gap-2 pb-2 text-ui">
-            <Checkbox
-              checked={incluirInactivos}
-              onCheckedChange={(value) => setIncluirInactivos(value === true)}
-            />
-            Mostrar inactivos
-          </label>
+      <ContactosFiltros
+        filtros={filtros}
+        onCambiar={cambiar}
+        empresas={opcionesEmpresa}
+        personas={personas}
+        conInactivos={esAdmin}
+        vista={vista}
+        onVista={(next) => {
+          setVista(next)
+          guardarVistaLocal(VISTA_KEY, next)
+        }}
+      />
+      <div className="mb-3 flex min-h-8 items-center gap-3">
+        <p role="status" className="text-kicker">
+          {filas ? `${formatNumero(filas.length)} ${filas.length === 1 ? "contacto" : "contactos"}` : ""}
+        </p>
+        {filtrando && filas?.length ? (
+          <Button type="button" variant="ghost" size="sm" onClick={limpiar}>
+            Limpiar filtros
+          </Button>
         ) : null}
-        <VistaToggle
-          value={vista}
-          onChange={cambiarVista}
-          opciones={[
-            { value: "lista", label: "Lista" },
-            { value: "cuadricula", label: "Cuadrícula" },
-          ]}
-        />
       </div>
-      {rows == null ? (
-        vista === "cuadricula" ? (
-          <TilesSkeleton count={6} className="lg:grid-cols-3" />
-        ) : (
-          <TableSkeleton />
-        )
-      ) : rows.length === 0 ? (
-        <EmptyState
-          icon={Users}
-          title={qDebounced || etapa || incluirInactivos ? "Nada coincide" : "Sin contactos"}
-          body={
-            qDebounced || etapa || incluirInactivos
-              ? "Ningún contacto pasa esos filtros. Prueba limpiar búsqueda o etapa."
-              : "Crea el primero para que el CRM deje de estar vacío."
-          }
-          action={
-            !qDebounced && !etapa ? (
-              <Button type="button" variant="ghost" size="sm" onClick={() => setAltaOpen(true)}>
-                Nuevo contacto
-              </Button>
-            ) : null
-          }
-        />
-      ) : vista === "cuadricula" ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.map((row) => (
-            <ContactoCard
-              key={row.id}
-              contacto={row}
-              empresaNombre={row.empresa_id ? (empresaNombre.get(row.empresa_id) ?? null) : null}
-              onOpen={() => navigate(`/contactos/${row.id}`)}
-            />
-          ))}
-        </div>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nombre</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Teléfono</TableHead>
-              <TableHead>Empresa</TableHead>
-              <TableHead>Etapa</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow
-                key={row.id}
-                className="cursor-pointer"
-                onClick={() => navigate(`/contactos/${row.id}`)}
-              >
-                <TableCell>
-                  <div className="flex items-center gap-2.5">
-                    <EntityAvatar
-                      name={row.nombre_completo}
-                      seed={row.id}
-                      size="sm"
-                      src={row.foto_url}
-                    />
-                    <span className="text-ui-medium">{row.nombre_completo}</span>
-                    <LinkedInLink href={row.linkedin_url} compact />
-                    {!row.activo ? (
-                      <span className="text-kicker">inactivo</span>
-                    ) : null}
-                  </div>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{row.email_trabajo ?? "—"}</TableCell>
-                <TableCell className="text-muted-foreground">{row.telefono_movil ?? "—"}</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {row.empresa_id ? (empresaNombre.get(row.empresa_id) ?? "—") : "—"}
-                </TableCell>
-                <TableCell>
-                  <EtapaCicloBadge etapa={row.etapa_ciclo_vida} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      {contenido()}
       <ContactoAltaDialog
         open={altaOpen}
         enviando={enviando}
