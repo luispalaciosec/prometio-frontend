@@ -96,6 +96,7 @@ export function ProspeccionLinkedInPage() {
   const [empresaNombre, setEmpresaNombre] = useState("")
 
   const { enCurso, resumen } = busqueda
+  const zonaBusqueda = useRef<HTMLDivElement>(null)
   const buscando = !conAvance && busqueda.pedida?.tipo === "criterios"
   const buscandoEmpresa = busqueda.pedida?.tipo === "empresa"
   const enCooldown = prospeccionEnCooldown(proximoIntentoEn)
@@ -138,10 +139,15 @@ export function ProspeccionLinkedInPage() {
     marcaBusqueda = `${busqueda.avance.iniciada_en} ${busqueda.avance.leads_nuevos}`
   }
   const [marcaLeida, setMarcaLeida] = useState<string | null>(null)
+  const [marcaFallida, setMarcaFallida] = useState<string | null>(null)
+  /** La búsqueda terminó y la lista con sus últimos leads viene en camino. */
+  const releyendo =
+    resumen != null && estado === "nuevo" && marcaLeida !== marcaBusqueda && marcaFallida !== marcaBusqueda
   const marcaRef = useRef(marcaBusqueda)
   const queryRef = useRef(queryLeads)
   const pedidas = useRef(0)
   const aplicada = useRef(0)
+  const queryAplicada = useRef<typeof queryLeads | null>(null)
   useEffect(() => {
     marcaRef.current = marcaBusqueda
     queryRef.current = queryLeads
@@ -152,17 +158,33 @@ export function ProspeccionLinkedInPage() {
     async ({ quieta = false } = {}) => {
       const mia = ++pedidas.current
       const marca = marcaRef.current
-      const filas = await listProspeccionLinkedinLeads(queryLeads)
+      let filas: ProspeccionLinkedinLead[]
+      try {
+        filas = await listProspeccionLinkedinLeads(queryLeads)
+      } catch (error) {
+        // Si ya se pidió otra, esa dirá cómo queda la lista.
+        if (queryRef.current !== queryLeads || mia < pedidas.current) {
+          return
+        }
+        setMarcaFallida(marca)
+        throw error
+      }
       // Se piden varias mientras se busca: una respuesta vieja, o de otros filtros, no pisa a la actual.
       if (queryRef.current !== queryLeads || mia < aplicada.current) {
         return
       }
       aplicada.current = mia
+      queryAplicada.current = queryLeads
       setMarcaLeida(marca)
       setLeads((prev) => (quieta && prev ? enElMismoOrden(prev, filas) : filas))
     },
     [queryLeads],
   )
+  /** Para lo que termina después de una espera: los filtros pudieron cambiar mientras tanto. */
+  const recargar = useRef(reloadLeads)
+  useEffect(() => {
+    recargar.current = reloadLeads
+  }, [reloadLeads])
 
   function actualizarLeadEnLista(next: ProspeccionLinkedinLead) {
     setLeads((prev) => prev?.map((row) => (row.id === next.id ? next : row)) ?? prev)
@@ -185,7 +207,11 @@ export function ProspeccionLinkedInPage() {
     // Al terminar se ordena por prioridad, salvo que la persona esté usando una tarjeta.
     const enUnaTarjeta = document.activeElement?.closest("[id^='prospeccion-lead-']") != null
     void reloadLeads({ quieta: !termino || enUnaTarjeta }).catch(() => {
-      if (termino) {
+      const sinLista = queryAplicada.current !== queryRef.current
+      if (sinLista) {
+        setLeads([])
+      }
+      if (termino || sinLista) {
         toast.error("No se pudieron cargar los leads nuevos. Actualiza la pantalla.")
       }
     })
@@ -219,6 +245,7 @@ export function ProspeccionLinkedInPage() {
   }, [ultima])
 
   function quitarFiltros() {
+    zonaBusqueda.current?.focus()
     setFiltroCiudad("")
     setFiltroCiudadDebounced("")
     setFiltroCategoriaId("all")
@@ -275,8 +302,10 @@ export function ProspeccionLinkedInPage() {
   }, [leadDestacadoId, leadsVisibles, estado])
 
   // Solo si la lista en pantalla ya se leyó después de terminar y se sabe cuándo entró cada lead.
-  let leadsDeLaBusqueda: number | null = null
-  if (resumen?.iniciada_en && enNuevos && leadsVisibles && marcaLeida === marcaBusqueda) {
+  let leadsDeLaBusqueda: number | null | undefined = null
+  if (releyendo || (resumen && leadsVisibles == null)) {
+    leadsDeLaBusqueda = undefined
+  } else if (resumen?.iniciada_en && enNuevos && leadsVisibles && marcaLeida === marcaBusqueda) {
     const inicio = Date.parse(resumen.iniciada_en)
     leadsDeLaBusqueda = leadsVisibles.every((lead) => lead.created_at)
       ? leadsVisibles.filter((lead) => Date.parse(lead.created_at ?? "") >= inicio).length
@@ -315,10 +344,14 @@ export function ProspeccionLinkedInPage() {
       aplicarProximoIntento(resumen.proximo_intento_en)
     }
     toastExitoBusqueda(resumen)
-    if (estado === "nuevo") {
-      await reloadLeads()
-    } else {
+    if (queryRef.current.estado !== "nuevo") {
       setEstado("nuevo")
+      return
+    }
+    try {
+      await recargar.current()
+    } catch {
+      toast.error("No se pudieron cargar los leads nuevos. Actualiza la pantalla.")
     }
   }
 
@@ -356,10 +389,14 @@ export function ProspeccionLinkedInPage() {
       return
     }
     setFaltaCriterios(false)
+    zonaBusqueda.current?.focus()
     if (conAvance) {
       setEstado("nuevo")
     }
     const fin = await busqueda.iniciar({ tipo: "criterios", nombre: null }, buscarProspeccionLinkedin)
+    if (fin.resultado && fin.avisar) {
+      toastExitoBusqueda(fin.resultado)
+    }
     if (fin.resultado && fin.enPantalla) {
       aplicarProximoIntento(fin.resultado.proximo_intento_en)
     } else if (fin.resultado) {
@@ -390,6 +427,9 @@ export function ProspeccionLinkedInPage() {
     if (fin.resultado) {
       setBuscarEmpresaAbierto(false)
       setEmpresaNombre("")
+      if (fin.avisar) {
+        toastExitoBusqueda(fin.resultado)
+      }
       if (!fin.enPantalla) {
         await aplicarResultadoBusqueda(fin.resultado, { actualizarCooldown: false })
       }
@@ -405,7 +445,7 @@ export function ProspeccionLinkedInPage() {
       actualizarLeadEnLista(next)
       if (enCursoRef.current) {
         // Una lectura de la lista que ya venía en camino traería la tarjeta sin la investigación.
-        void reloadLeads({ quieta: true }).catch(() => {})
+        void recargar.current({ quieta: true }).catch(() => {})
       }
       toast.success("Investigación completada.")
     } catch (error) {
@@ -420,7 +460,7 @@ export function ProspeccionLinkedInPage() {
     try {
       await patchProspeccionLinkedinLead(leadId, { estado: next })
       toast.success(next === "revisado" ? "Marcado como revisado." : "Lead descartado.")
-      await reloadLeads()
+      await recargar.current()
     } catch (error) {
       toast.error(error instanceof ApiError ? error.detail : "No se pudo actualizar.")
     } finally {
@@ -508,6 +548,7 @@ export function ProspeccionLinkedInPage() {
       ) : null}
 
       <BusquedaLinkedInEstado
+        zonaRef={zonaBusqueda}
         buscando={conAvance && enCurso}
         avance={busqueda.avance}
         empresa={busqueda.pedida?.nombre ?? null}
@@ -515,7 +556,10 @@ export function ProspeccionLinkedInPage() {
         miNombre={perfil?.nombre_completo}
         filtrados={hayFiltros ? leadsDeLaBusqueda : undefined}
         onQuitarFiltros={quitarFiltros}
-        onCerrar={busqueda.cerrarResumen}
+        onCerrar={() => {
+          zonaBusqueda.current?.focus()
+          busqueda.cerrarResumen()
+        }}
       />
 
       {ultimoResumen ? (
@@ -596,7 +640,8 @@ export function ProspeccionLinkedInPage() {
           <TabsContent key={key} value={key} className="mt-0 space-y-3">
             {leadsVisibles == null ? (
               <TableSkeleton rows={4} />
-            ) : leadsVisibles.length === 0 && key === "nuevo" && conAvance && enCurso ? (
+            ) : leadsVisibles.length === 0 && key === "nuevo"
+              && ((conAvance && enCurso) || (releyendo && resumen.leads_nuevos > 0)) ? (
               <EmptyState
                 icon={UserSearch}
                 title="Buscando leads"
@@ -663,7 +708,16 @@ export function ProspeccionLinkedInPage() {
           }
         }}
       >
-        <DialogContent className="rounded-2xl shadow-modal sm:max-w-md">
+        <DialogContent
+          className="rounded-2xl shadow-modal sm:max-w-md"
+          onCloseAutoFocus={(event) => {
+            // El botón que lo abrió queda deshabilitado mientras se busca.
+            if (enCurso) {
+              event.preventDefault()
+              zonaBusqueda.current?.focus()
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Buscar por empresa</DialogTitle>
           </DialogHeader>

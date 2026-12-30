@@ -88,8 +88,9 @@ Se ve también al volver durante los 30 minutos siguientes, salvo que se haya ce
 cambian lo que se ve en la lista, no lo que se busca.
 
 La pantalla consulta `GET /prospeccion-linkedin/avance` cada 3 s solo mientras hay una búsqueda
-(`use-busqueda-linkedin.ts`). Ese avance manda sobre la respuesta de la búsqueda, que puede cortarse antes
-de terminar. Con un servidor anterior, sin esa ruta, la pantalla funciona sin barra.
+(`use-busqueda-linkedin.ts`). Si la respuesta de la búsqueda se corta antes de terminar, el avance dice cómo
+acabó; si llega bien, manda la respuesta. Si en cerca de un minuto de lecturas la búsqueda pedida no aparece
+en curso, la pantalla deja de esperarla y lo dice. Con un servidor anterior, sin esa ruta, la pantalla funciona sin barra.
 
 ### Buscar por empresa
 

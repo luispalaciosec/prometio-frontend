@@ -11,6 +11,8 @@ const INTERVALO_MS = 3_000
 const RECIENTE_MS = 30 * 60_000
 const INTENTOS_AL_ENTRAR = 3
 const CLAVE_CERRADO = "prometio.linkedin-resumen-cerrado"
+/** Lecturas correctas (cerca de un minuto) sin ver en curso la búsqueda pedida antes de dejar de esperarla. */
+const LECTURAS_SIN_VERLA = 20
 /** Con estos el servidor rechaza la petición sin empezar a buscar. */
 const SIN_EMPEZAR = [409, 422, 429]
 
@@ -18,11 +20,18 @@ type Que = { tipo: "criterios" | "empresa"; nombre: string | null }
 
 /** Una búsqueda pedida desde esta pantalla cuya respuesta aún no llega. */
 type Pedida = Que & {
-  /** Ya se vio en curso: la próxima lectura terminada es la suya. */
-  vista: boolean
+  /** `iniciada_en` con el que se vio en curso. */
+  vista?: string | null
   /** `iniciada_en` de la búsqueda anterior, que el avance sigue contando hasta que empieza la nueva. */
   anterior?: string | null
+  /** Lecturas correctas seguidas en las que no aparece en curso. */
+  sinVerla: number
+  /** Se dejó de esperar sin saber cómo terminó: si la respuesta llega, manda ella. */
+  abandonada?: boolean
 }
+
+/** `sinConfirmar`: no se sabe si la búsqueda pedida llegó a empezar. */
+export type ResumenBusqueda = Avance & { sinConfirmar?: boolean }
 
 type Fin = {
   resultado?: Resultado
@@ -30,16 +39,59 @@ type Fin = {
   error?: unknown
   /** El resumen de la pantalla ya cuenta cómo terminó. */
   enPantalla: boolean
+  /** La pantalla sigue ya la búsqueda de otra persona: el resultado solo cabe en un aviso. */
+  avisar?: boolean
 }
 
 /** Pantallas abiertas: si la persona salió y volvió, el final lo cuenta la que está viendo. */
 let abiertas = 0
 
+type Cerrado = Pick<Avance, "tipo" | "leads_nuevos" | "iniciada_en" | "terminada_en">
+
+function guardarCerrado({ tipo, leads_nuevos, iniciada_en, terminada_en }: Avance) {
+  try {
+    localStorage.setItem(CLAVE_CERRADO, JSON.stringify({ tipo, leads_nuevos, iniciada_en, terminada_en }))
+  } catch {
+    // Sin almacenamiento, se cierra solo hasta la próxima visita.
+  }
+}
+
 function fueCerrado(avance: Avance): boolean {
   try {
-    return avance.terminada_en != null && localStorage.getItem(CLAVE_CERRADO) === avance.terminada_en
+    const cerrado = JSON.parse(localStorage.getItem(CLAVE_CERRADO) ?? "null") as Cerrado | null
+    if (!cerrado?.terminada_en || !avance.terminada_en) {
+      return false
+    }
+    if (cerrado.iniciada_en) {
+      return cerrado.iniciada_en === avance.iniciada_en
+    }
+    // Se armó con la respuesta, sin el inicio y con la hora de este equipo: se reconoce por lo demás.
+    return (
+      cerrado.tipo === avance.tipo &&
+      cerrado.leads_nuevos === avance.leads_nuevos &&
+      Math.abs(Date.parse(cerrado.terminada_en) - Date.parse(avance.terminada_en)) < 10 * 60_000
+    )
   } catch {
     return false
+  }
+}
+
+function deLaRespuesta(p: Pedida, resultado: Resultado): Avance {
+  return {
+    estado: "terminada",
+    tipo: p.tipo,
+    fase: "revision",
+    porcentaje: 100,
+    buscando: p.nombre,
+    paso: null,
+    pasos: null,
+    revisados: resultado.perfiles_revisados,
+    total: resultado.perfiles_revisados,
+    leads_nuevos: resultado.leads_nuevos,
+    mensaje: resultado.aviso ?? null,
+    iniciada_por: null,
+    iniciada_en: p.vista ?? null,
+    terminada_en: new Date().toISOString(),
   }
 }
 
@@ -48,8 +100,15 @@ function esReciente(avance: Avance): boolean {
 }
 
 /** ¿Es el final de la búsqueda pedida, y no el de la anterior? */
-const esDeLaPedida = (p: Pedida, a: Avance) =>
-  a.estado !== "nada" && (p.vista || (p.anterior !== undefined && a.iniciada_en !== p.anterior))
+function esDeLaPedida(p: Pedida, a: Avance): boolean {
+  if (a.estado === "nada" || !a.iniciada_en) {
+    return false
+  }
+  // Un rechazo puede verse «buscando» un instante y volver a la anterior: haberla visto no basta.
+  return p.vista
+    ? Date.parse(a.iniciada_en) >= Date.parse(p.vista)
+    : p.anterior !== undefined && a.iniciada_en !== p.anterior
+}
 
 /**
  * Avance de la búsqueda de LinkedIn, que es de toda la empresa: puede haberla iniciado otra persona. Se consulta al
@@ -60,7 +119,7 @@ export function useBusquedaLinkedin() {
   const [disponible, setDisponible] = useState<boolean | null>(null)
   const [pedida, setPedida] = useState<Que | null>(null)
   const [avance, setAvance] = useState<Avance | null>(null)
-  const [resumen, setResumen] = useState<Avance | null>(null)
+  const [resumen, setResumen] = useState<ResumenBusqueda | null>(null)
   /** La última que terminó, aunque su resumen no se muestre. */
   const [ultima, setUltima] = useState<Avance | null>(null)
 
@@ -108,7 +167,7 @@ export function useBusquedaLinkedin() {
   }, [seguir])
 
   const terminar = useCallback(
-    (a: Avance) => {
+    (a: Avance, { propia = false } = {}) => {
       const enVivo = siguiendo.current != null || pedidaRef.current != null
       soltarPedida()
       seguir(null)
@@ -116,7 +175,7 @@ export function useBusquedaLinkedin() {
         return
       }
       setUltima(a)
-      if (!fueCerrado(a) && (enVivo || esReciente(a))) {
+      if (propia || enVivo || (!fueCerrado(a) && esReciente(a))) {
         setResumen(a)
       }
     },
@@ -138,21 +197,51 @@ export function useBusquedaLinkedin() {
 
   const recibir = useCallback(
     (leido: Avance) => {
-      const a = interpretar(leido)
       const p = pedidaRef.current
-      if (a.estado === "buscando") {
+      if (leido.estado === "buscando") {
         if (p) {
-          p.vista = true
+          p.vista = leido.iniciada_en
+          p.sinVerla = 0
         }
         setResumen(null)
-        seguir(a)
-      } else if (!p || esDeLaPedida(p, a)) {
-        terminar(a)
-      } else {
-        p.anterior ??= a.iniciada_en
+        seguir(leido)
+        return
       }
+      if (!p) {
+        terminar(interpretar(leido))
+        return
+      }
+      if (esDeLaPedida(p, leido)) {
+        terminar(leido)
+        return
+      }
+      // Lo normal es que la respuesta diga qué pasó; si no llega, no se espera para siempre.
+      p.anterior ??= leido.iniciada_en
+      p.sinVerla += 1
+      if (p.sinVerla < LECTURAS_SIN_VERLA) {
+        return
+      }
+      p.abandonada = true
+      const a = interpretar(leido)
+      if (a !== leido) {
+        terminar(a)
+        return
+      }
+      soltarPedida()
+      seguir(null)
+      setResumen({
+        ...leido,
+        estado: "fallida",
+        tipo: p.tipo,
+        leads_nuevos: 0,
+        mensaje: "Espera un momento e inténtalo de nuevo.",
+        iniciada_por: null,
+        iniciada_en: null,
+        terminada_en: new Date().toISOString(),
+        sinConfirmar: true,
+      })
     },
-    [interpretar, seguir, terminar],
+    [interpretar, seguir, soltarPedida, terminar],
   )
 
   const leer = useCallback(async () => {
@@ -201,9 +290,13 @@ export function useBusquedaLinkedin() {
     }
   }, [consultando, leer])
 
+  /** La respuesta aún hace falta: nadie contó ya el final ni se pidió o se sigue otra búsqueda. */
+  const esperandola = (p: Pedida) =>
+    pedidaRef.current === p || (p.abandonada && !pedidaRef.current && !siguiendo.current)
+
   /** Pide la búsqueda (la respuesta tarda minutos) y dice qué falta contarle a la persona cuando llega. */
   async function iniciar(que: Que, pedir: () => Promise<Resultado>): Promise<Fin> {
-    const p: Pedida = { ...que, vista: false }
+    const p: Pedida = { ...que, sinVerla: 0 }
     pedidaRef.current = p
     setPedida(que)
     setResumen(null)
@@ -213,7 +306,7 @@ export function useBusquedaLinkedin() {
       if (!vivo.current) {
         return { resultado, enPantalla: abiertas > 0 && disponibleRef.current !== false }
       }
-      if (pedidaRef.current !== p) {
+      if (!esperandola(p)) {
         return { resultado, enPantalla: true }
       }
       const leido = await consultar()
@@ -221,30 +314,20 @@ export function useBusquedaLinkedin() {
         soltarPedida()
         return { resultado, enPantalla: false }
       }
-      if (pedidaRef.current === p) {
-        const final = leido && interpretar(leido)
-        if (final?.estado === "terminada" || final?.estado === "fallida") {
-          terminar(final)
-        } else {
-          // Terminó, pero el avance no se pudo leer: la respuesta dice lo mismo.
-          terminar({
-            estado: "terminada",
-            tipo: que.tipo,
-            fase: "revision",
-            porcentaje: 100,
-            buscando: que.nombre,
-            paso: null,
-            pasos: null,
-            revisados: resultado.perfiles_revisados,
-            total: resultado.perfiles_revisados,
-            leads_nuevos: resultado.leads_nuevos,
-            mensaje: resultado.aviso ?? null,
-            iniciada_por: null,
-            iniciada_en: siguiendo.current?.iniciada_en ?? null,
-            terminada_en: new Date().toISOString(),
-          })
-        }
+      if (!esperandola(p)) {
+        return { resultado, enPantalla: true }
       }
+      if (leido?.estado === "buscando" && leido.iniciada_en !== p.vista) {
+        soltarPedida()
+        setResumen(null)
+        seguir(leido)
+        return { resultado, enPantalla: true, avisar: true }
+      }
+      // La respuesta confirma que terminó bien: el avance solo aporta si cuenta lo mismo.
+      const esElFinal =
+        leido?.estado === "terminada" &&
+        (p.vista ? leido.iniciada_en === p.vista : leido.iniciada_en !== p.anterior)
+      terminar(esElFinal ? leido : deLaRespuesta(p, resultado), { propia: true })
       return { resultado, enPantalla: true }
     } catch (error) {
       return cerrarConError(p, error)
@@ -260,8 +343,14 @@ export function useBusquedaLinkedin() {
         soltarPedida()
         if (api.status === 409 && vivo.current) {
           await leer()
+        } else {
+          // Nunca empezó: ni lo leído ni la lectura en camino hablan de ella.
+          turno.current += 1
+          ocupada.current = false
+          seguir(null)
         }
       }
+      setResumen((prev) => (prev?.sinConfirmar ? null : prev))
       return decirlo
     }
     if (!vivo.current) {
@@ -269,7 +358,7 @@ export function useBusquedaLinkedin() {
       return disponibleRef.current === false || (api?.explicado && abiertas === 0) ? decirlo : callar
     }
     if (pedidaRef.current !== p) {
-      return callar
+      return p.abandonada && api?.explicado ? decirlo : callar
     }
     const leido = await consultar()
     if (pedidaRef.current !== p) {
@@ -280,14 +369,15 @@ export function useBusquedaLinkedin() {
       // Se vio en curso: se sigue preguntando hasta saber cómo terminó.
       return siguiendo.current ? callar : decirlo
     }
-    const a = interpretar(leido)
+    // Con una explicación del servidor no hubo corte: que el avance no la conozca no es una interrupción.
+    const a = api?.explicado ? leido : interpretar(leido)
     if (a.estado === "buscando") {
       soltarPedida()
       seguir(a)
       // Una explicación del servidor es el final de la pedida: la que corre es de otra persona.
       return api?.explicado ? decirlo : callar
     }
-    if (esDeLaPedida(p, a) || (api != null && a.mensaje === api.detail)) {
+    if (a !== leido || esDeLaPedida(p, a) || (api != null && a.mensaje === api.detail)) {
       terminar(a)
       return callar
     }
@@ -297,12 +387,8 @@ export function useBusquedaLinkedin() {
   }
 
   const cerrarResumen = useCallback(() => {
-    if (resumen?.terminada_en) {
-      try {
-        localStorage.setItem(CLAVE_CERRADO, resumen.terminada_en)
-      } catch {
-        // Sin almacenamiento, se cierra solo hasta la próxima visita.
-      }
+    if (resumen && !resumen.sinConfirmar) {
+      guardarCerrado(resumen)
     }
     setResumen(null)
   }, [resumen])

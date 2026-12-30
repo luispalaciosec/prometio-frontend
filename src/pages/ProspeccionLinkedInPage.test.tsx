@@ -72,10 +72,15 @@ const lead = (n: number, extra: Partial<ProspeccionLinkedinLead> = {}) =>
 
 type Respuesta = { status?: number; json: unknown }
 
+const enZona = () =>
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Búsqueda en LinkedIn" }))
+
 let avance: Respuesta | "sin red"
 let horas: number
 let leads: ProspeccionLinkedinLead[]
 let filtrados: ProspeccionLinkedinLead[]
+/** Si está, responde la lista en lugar de `leads` y `filtrados`. */
+let lista: ((q: URLSearchParams) => Respuesta | Promise<Respuesta>) | null
 let responder: (r: Respuesta | "sin red") => Promise<void>
 let api: ReturnType<typeof servidor>
 
@@ -128,6 +133,7 @@ beforeEach(() => {
   horas = 6
   leads = []
   filtrados = []
+  lista = null
   const post = () =>
     new Promise<Respuesta>((ok, mal) => {
       responder = (r) =>
@@ -147,9 +153,8 @@ beforeEach(() => {
       }
       return avance
     },
-    "GET /prospeccion-linkedin/leads": (_, q) => ({
-      json: q.get("estado") !== "nuevo" ? [] : q.has("ciudad") ? filtrados : leads,
-    }),
+    "GET /prospeccion-linkedin/leads": (_, q) =>
+      lista?.(q) ?? { json: q.get("estado") !== "nuevo" ? [] : q.has("ciudad") ? filtrados : leads },
     "GET /config/general": () => ({ json: { linkedin_cooldown_horas: horas } }),
     "POST /prospeccion-linkedin/buscar": post,
     "POST /prospeccion-linkedin/buscar-empresa": post,
@@ -419,5 +424,214 @@ describe("Buscar por empresa", () => {
     expect(toast.error).toHaveBeenCalledExactlyOnceWith("Espera un momento.")
     noHay("7 leads nuevos.")
     expect(barra()).toBeNull()
+  })
+})
+
+/** Una respuesta que la prueba suelta cuando quiere. */
+function aplazada() {
+  let soltar!: (r: Respuesta) => void
+  const promesa = new Promise<Respuesta>((ok) => (soltar = ok))
+  return { promesa, llega: (r: Respuesta) => act(async () => void (soltar(r), await vi.advanceTimersByTimeAsync(0))) }
+}
+
+describe("Casos límite de la búsqueda", () => {
+  for (const [status, que] of [
+    [422, "criterios"],
+    [429, "empresa"],
+  ] as const) {
+    for (const previa of [ANTERIOR, NADA]) {
+      it(`${status}: un «buscando» pasajero no deja barra ni resumen (antes: ${previa.estado})`, async () => {
+        horas = 1
+        avance = { json: previa }
+        await abrir()
+        avance = { json: { ...PERFILES, tipo: que } }
+        await (que === "empresa" ? buscarEmpresa("Acme") : pulsar("Buscar ahora"))
+        expect(barra()).toBeTruthy()
+        await llega(previa)
+        noHay("7 leads nuevos.")
+        noHay(/se interrumpió/)
+        // La respuesta llega con otra lectura en camino que aún dice «buscando».
+        const enCamino = aplazada()
+        avance = enCamino.promesa as unknown as Respuesta
+        await pasan(3_000)
+        await responder({ status, json: { detail: "No se puede." } })
+        await enCamino.llega({ json: PERFILES })
+        avance = { json: previa }
+        const total = consultas()
+        await pasan(9_000)
+        expect(consultas()).toBe(total)
+        expect(barra()).toBeNull()
+        noHay("7 leads nuevos.")
+        noHay(/se interrumpió/)
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith("No se puede.")
+        expect(deshabilitado("Buscar ahora")).toBe(false)
+      })
+    }
+  }
+
+  it("un 200 gana a un avance que ya no la conoce", async () => {
+    await abrir()
+    await pulsar("Buscar ahora")
+    await llega(revision(3))
+    await llega(NADA)
+    await responder({ json: RESPUESTA })
+    hay("25 leads nuevos.")
+    noHay(/se interrumpió/)
+  })
+
+  it("un 200 tardío reemplaza a «se interrumpió»", async () => {
+    await abrir()
+    await pulsar("Buscar ahora")
+    await llega(revision(3))
+    avance = { json: NADA }
+    await pasan(61_000)
+    hay(/^La búsqueda se interrumpió/)
+    await responder({ json: RESPUESTA })
+    hay("25 leads nuevos.")
+    noHay(/se interrumpió/)
+  })
+
+  it("si nunca aparece en curso, deja de esperarla; si luego responde, manda la respuesta", async () => {
+    await abrir()
+    await pulsar("Buscar ahora")
+    await pasan(45_000)
+    expect(barra()).toBeTruthy()
+    await pasan(18_000)
+    expect(barra()).toBeNull()
+    hay("No se pudo confirmar que la búsqueda empezó.")
+    expect(deshabilitado("Buscar ahora")).toBe(false)
+    const total = consultas()
+    await pasan(9_000)
+    expect(consultas()).toBe(total)
+    avance = { json: TERMINADA }
+    await responder({ json: RESPUESTA })
+    hay("25 leads nuevos.")
+    noHay("No se pudo confirmar que la búsqueda empezó.")
+  })
+
+  it("el foco no se pierde al buscar, quitar filtros ni cerrar el resumen", async () => {
+    await abrir()
+    escribir("Ciudad", "Quito")
+    await pasan(400)
+    screen.getAllByRole("button", { name: "Buscar ahora" })[0].focus()
+    await pulsar("Buscar ahora")
+    enZona()
+    await llega(revision(1))
+    avance = { json: TERMINADA }
+    await responder({ json: RESPUESTA })
+    enZona()
+    screen.getByRole("button", { name: "Quitar filtros" }).focus()
+    await pulsar("Quitar filtros")
+    await pasan(400)
+    enZona()
+    screen.getByRole("button", { name: "Cerrar resumen" }).focus()
+    await pulsar("Cerrar resumen")
+    enZona()
+  })
+
+  it("el foco no se pierde al cerrarse el diálogo de empresa", async () => {
+    await abrir()
+    screen.getByRole("button", { name: "Buscar por empresa" }).focus()
+    await buscarEmpresa("Acme")
+    await pasan(50)
+    enZona()
+  })
+
+  it("el fallo tardío de una lectura vieja no vacía la lista ni avisa", async () => {
+    const vieja = aplazada()
+    lista = () => vieja.promesa
+    avance = { json: PERFILES }
+    await abrir()
+    lista = null
+    leads = [lead(1)]
+    await llega(revision(1))
+    hay("Persona 1")
+    await vieja.llega({ status: 500, json: { detail: "Falló" } })
+    hay("Persona 1")
+
+    const deFiltros = aplazada()
+    lista = () => deFiltros.promesa
+    escribir("Ciudad", "Quito")
+    await pasan(400)
+    lista = null
+    filtrados = [lead(2)]
+    escribir("Ciudad", "Quit")
+    await pasan(400)
+    await deFiltros.llega({ status: 500, json: { detail: "Falló" } })
+    hay("Persona 2")
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("si al terminar la mía ya corre la de otra persona, sigue esa", async () => {
+    await abrir()
+    await pulsar("Buscar ahora")
+    await llega(revision(25))
+    avance = { json: { ...PERFILES, buscando: "Director", iniciada_por: "Ana Pérez", iniciada_en: hace(-5) } }
+    await responder({ json: RESPUESTA })
+    hay("Buscando “Director” (1 de 2)")
+    hay(/La inició Ana Pérez\./)
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Se encontraron 25 leads nuevos.")
+  })
+
+  it("servidor anterior: al terminar lee con los filtros de ahora, y si falla lo dice", async () => {
+    avance = { status: 404, json: { detail: "Not Found" } }
+    await abrir()
+    await pulsar("Buscar ahora")
+    escribir("Ciudad", "Quito")
+    await pasan(400)
+    filtrados = [lead(8)]
+    await responder({ json: RESPUESTA })
+    hay("Persona 8")
+
+    horas = 0
+    cleanup()
+    await abrir()
+    await pulsar("Buscar ahora")
+    lista = () => ({ status: 500, json: { detail: "Falló" } })
+    await responder({ json: RESPUESTA })
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      "No se pudieron cargar los leads nuevos. Actualiza la pantalla.",
+    )
+  })
+
+  it("mientras relee la lista con filtros no dice que no se sabe; si falla, sí", async () => {
+    await abrir()
+    escribir("Ciudad", "Quito")
+    await pasan(400)
+    await pulsar("Buscar ahora")
+    await llega({ ...PERFILES })
+    const lectura = aplazada()
+    lista = () => lectura.promesa
+    await llega(TERMINADA)
+    hay("25 leads nuevos.")
+    noHay(/puede que no los veas todos/)
+    noHay("Ningún lead con estos filtros")
+    await lectura.llega({ status: 500, json: { detail: "Falló" } })
+    hay("Tienes filtros puestos: puede que no los veas todos.")
+  })
+
+  it("un resumen armado con la respuesta y cerrado no reaparece al volver", async () => {
+    horas = 0
+    await abrir()
+    await pulsar("Buscar ahora")
+    avance = "sin red"
+    await responder({ json: RESPUESTA })
+    hay("25 leads nuevos.")
+    await pulsar("Cerrar resumen")
+    cleanup()
+    avance = { json: { ...TERMINADA, terminada_en: hace(1) } }
+    await abrir()
+    noHay("25 leads nuevos.")
+    // Otra búsqueda con el mismo resultado, vista en curso, sí se cuenta.
+    await pulsar("Buscar ahora")
+    await llega({ ...PERFILES, iniciada_en: hace(0) })
+    await llega({ ...TERMINADA, iniciada_en: hace(0), terminada_en: hace(0) })
+    hay("25 leads nuevos.")
+  })
+
+  it("en una falla se anuncia también el motivo", async () => {
+    avance = { json: { ...revision(3), estado: "fallida", mensaje: "LinkedIn no respondió.", terminada_en: hace(1) } }
+    await abrir()
+    expect(screen.getByRole("status").textContent).toBe("La búsqueda no se completó. LinkedIn no respondió.")
   })
 })

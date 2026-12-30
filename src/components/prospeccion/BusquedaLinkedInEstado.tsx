@@ -1,7 +1,8 @@
-import { useId } from "react"
+import { useId, type RefObject } from "react"
 import { CircleAlert, CircleCheck, Loader2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import type { ResumenBusqueda } from "@/hooks/use-busqueda-linkedin"
 import type { ProspeccionLinkedinAvance } from "@/types/prospeccion-linkedin"
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
@@ -28,7 +29,10 @@ function lineaDeAvance(avance: ProspeccionLinkedinAvance | null, empresa: string
   return `Buscando “${nombre}”${paso}`
 }
 
-function tituloDeResumen(resumen: ProspeccionLinkedinAvance): string {
+function tituloDeResumen(resumen: ResumenBusqueda): string {
+  if (resumen.sinConfirmar) {
+    return "No se pudo confirmar que la búsqueda empezó."
+  }
   if (resumen.estado === "fallida") {
     return "La búsqueda no se completó."
   }
@@ -37,8 +41,12 @@ function tituloDeResumen(resumen: ProspeccionLinkedinAvance): string {
     : "La búsqueda terminó sin leads nuevos."
 }
 
+const motivoDeFalla = (resumen: ResumenBusqueda) =>
+  conPunto(resumen.mensaje?.trim() || "Inténtalo de nuevo en unos minutos")
+
 /** La barra mientras se busca y el resumen que queda al terminar. */
 export function BusquedaLinkedInEstado({
+  zonaRef,
   buscando,
   avance,
   empresa,
@@ -48,14 +56,16 @@ export function BusquedaLinkedInEstado({
   onQuitarFiltros,
   onCerrar,
 }: {
+  /** Siempre en la página: recibe el foco cuando el botón pulsado se deshabilita o desaparece. */
+  zonaRef: RefObject<HTMLDivElement>
   buscando: boolean
   /** `null` hasta la primera lectura de la búsqueda recién pedida. */
   avance: ProspeccionLinkedinAvance | null
   /** La empresa recién pedida, para nombrarla antes de esa lectura. */
   empresa: string | null
-  resumen: ProspeccionLinkedinAvance | null
+  resumen: ResumenBusqueda | null
   miNombre: string | undefined
-  /** Leads de esta búsqueda a la vista con los filtros puestos; `null` si no se sabe, `undefined` sin filtros. */
+  /** Leads de esta búsqueda a la vista con los filtros puestos; `null` si no se sabe, `undefined` si no hay nada que decir. */
   filtrados: number | null | undefined
   onQuitarFiltros: () => void
   onCerrar: () => void
@@ -71,6 +81,9 @@ export function BusquedaLinkedInEstado({
     anuncio = avance?.fase === "revision" ? "Revisando los perfiles encontrados" : linea
   } else if (resumen) {
     anuncio = tituloDeResumen(resumen)
+    if (resumen.estado === "fallida") {
+      anuncio += ` ${motivoDeFalla(resumen)}`
+    }
   }
 
   const fallida = resumen?.estado === "fallida"
@@ -82,7 +95,7 @@ export function BusquedaLinkedInEstado({
     (filtrados === null || filtrados < resumen.leads_nuevos)
 
   return (
-    <>
+    <div ref={zonaRef} tabIndex={-1} role="group" aria-label="Búsqueda en LinkedIn" className="outline-none">
       <p role="status" className="sr-only">
         {anuncio}
       </p>
@@ -121,9 +134,7 @@ export function BusquedaLinkedInEstado({
               {tituloDeResumen(resumen)}
             </h2>
             {fallida ? (
-              <p className="text-ui break-words">
-                {conPunto(resumen.mensaje?.trim() || "Inténtalo de nuevo en unos minutos")}
-              </p>
+              <p className="text-ui break-words">{motivoDeFalla(resumen)}</p>
             ) : null}
             {hayOcultos ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -147,6 +158,6 @@ export function BusquedaLinkedInEstado({
           </Button>
         </section>
       ) : null}
-    </>
+    </div>
   )
 }
