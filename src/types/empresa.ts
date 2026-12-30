@@ -25,6 +25,10 @@ export type Empresa = {
   datos_enriquecidos: DatosEnriquecidos
   propiedades_custom: Record<string, unknown>
   activo: boolean
+  /** Quién la ingresó y por dónde llegó (los valores de `fuente` en contacto). Ausentes en un servidor anterior. */
+  creado_por?: string | null
+  creado_por_nombre?: string | null
+  origen?: string | null
   created_at: string
 }
 

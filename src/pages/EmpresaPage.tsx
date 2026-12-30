@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, useLocation, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { useRegional } from "@/hooks/use-regional"
@@ -12,12 +12,17 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { enriquecerEmpresa, getEmpresa, updateEmpresa, desactivarEmpresa, reactivarEmpresa } from "@/lib/api/empresa"
+import { ingresoDe } from "@/lib/empresas-lista"
+import { fraseIngreso } from "@/lib/lista-ingresos"
 import { puedeEnriquecer, type Empresa } from "@/types/empresa"
 import { Sparkles } from "lucide-react"
 
 export function EmpresaPage() {
   const { nombre_id_fiscal: idFiscal } = useRegional()
   const { id } = useParams()
+  // Los filtros con los que se llegó desde la lista.
+  const estado = useLocation().state as { volver?: unknown } | null
+  const lista = `/empresas${typeof estado?.volver === "string" ? estado.volver : ""}`
   const [empresa, setEmpresa] = useState<Empresa | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [nombre, setNombre] = useState("")
@@ -107,7 +112,7 @@ export function EmpresaPage() {
         <h1 className="text-page">No se pudo cargar</h1>
         <p className="text-kicker">{error}</p>
         <Button asChild variant="outline">
-          <Link to="/empresas">Volver a empresas</Link>
+          <Link to={lista}>Volver a empresas</Link>
         </Button>
       </div>
     )
@@ -135,12 +140,11 @@ export function EmpresaPage() {
         }
         title={empresa.nombre}
         description={
-          empresa.linkedin_url || !empresa.activo ? (
-            <>
-              {!empresa.activo ? <span>Inactiva</span> : null}
-              <LinkedInLink href={empresa.linkedin_url} />
-            </>
-          ) : undefined
+          <>
+            {!empresa.activo ? <span>Inactiva</span> : null}
+            <span>{fraseIngreso(ingresoDe(empresa), true)}</span>
+            <LinkedInLink href={empresa.linkedin_url} />
+          </>
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -158,7 +162,7 @@ export function EmpresaPage() {
               {empresa.activo ? "Desactivar" : "Reactivar"}
             </Button>
             <Button asChild variant="outline">
-              <Link to="/empresas">Volver</Link>
+              <Link to={lista}>Volver</Link>
             </Button>
           </div>
         }

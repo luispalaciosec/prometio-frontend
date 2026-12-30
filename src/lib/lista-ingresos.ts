@@ -46,11 +46,12 @@ export const fechaDesdeUrl = (params: URLSearchParams): FiltroPorFecha => ({
   hasta: dia(params.get("hasta")),
 })
 
-/** Arma la dirección con los pares que tienen valor. Las fechas sueltas solo van con «Elegir fechas». */
+/** Arma la dirección con los pares que tienen valor. */
 export function paramsDe(pares: [string, string | null][]): URLSearchParams {
   return new URLSearchParams(pares.filter((par): par is [string, string] => Boolean(par[1])))
 }
 
+/** «Desde» y «hasta» solo van con «Elegir fechas». */
 export const fechaAUrl = (f: FiltroPorFecha): [string, string | null][] => [
   ["fecha", f.fecha],
   ["desde", f.fecha === "rango" ? f.desde : null],
