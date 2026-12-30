@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
-  agruparPorLetra, cuantosFiltros, enlaceLlamar, enlaceWhatsApp, fechaIngreso, filtrarContactos, filtrosAUrl,
-  filtrosDesdeUrl, fraseIngreso, ingresadoPor, NINGUNA, ordenarContactos, SIN_FILTROS, type FiltrosContactos,
+  agruparPorLetra, cuantosFiltros, enlaceLlamar, enlaceWhatsApp, filtrarContactos, filtrosAUrl, filtrosDesdeUrl,
+  ordenarContactos, SIN_FILTROS, type FiltrosContactos,
 } from "@/lib/contactos-lista"
+import { fechaIngreso, fraseIngreso, ingresadoPor, NINGUNA } from "@/lib/lista-ingresos"
 import { ECUADOR } from "@/lib/regional"
 import { PRUEBA_COLOMBIA, PRUEBA_ESPANA, PRUEBA_PERU, sinRegional } from "@/test/regional"
 import type { Contacto } from "@/types/contacto"

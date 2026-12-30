@@ -1,7 +1,9 @@
 import { useRegional } from "@/hooks/use-regional"
 import { EntityAvatar } from "@/components/entity-avatar"
 import { LinkedInLink } from "@/components/linkedin-link"
+import { IngresoLinea } from "@/components/lista/IngresoLinea"
 import { Badge } from "@/components/ui/badge"
+import { ingresoDe } from "@/lib/empresas-lista"
 import { puedeEnriquecer, type Empresa } from "@/types/empresa"
 
 export function EmpresaCard({ empresa, onOpen }: { empresa: Empresa; onOpen: () => void }) {
@@ -27,7 +29,7 @@ export function EmpresaCard({ empresa, onOpen }: { empresa: Empresa; onOpen: () 
           </div>
           <p className="mt-1 truncate text-kicker">{empresa.web ?? "Sin web"}</p>
           <p className="truncate text-kicker">{empresa.ruc ?? `Sin ${idFiscal}`}</p>
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             {puedeEnriquecer(empresa) ? (
               <Badge variant="outline">No enriquecida</Badge>
             ) : (
@@ -35,6 +37,7 @@ export function EmpresaCard({ empresa, onOpen }: { empresa: Empresa; onOpen: () 
             )}
             {empresa.activo === false ? <span className="text-kicker">inactiva</span> : null}
           </div>
+          <IngresoLinea ingreso={ingresoDe(empresa)} etiqueta="Ingresada por" />
         </div>
       </div>
     </button>

@@ -1,65 +1,44 @@
-import { formatDateOnly } from "@/lib/datetime-local"
-import { coincideTexto, compareTextoLocale, normalizarParaBusqueda } from "@/lib/lista-filtros"
-import { diaEmpresa, hoyEmpresa, sumarDias, type Regional } from "@/lib/regional"
+import { coincideTexto } from "@/lib/lista-filtros"
+import {
+  agruparPorInicial,
+  enFecha,
+  fechaAUrl,
+  fechaDesdeUrl,
+  filtraPorFecha,
+  NINGUNA,
+  ordenarPor,
+  ordenDesdeUrl,
+  origenDe,
+  ORIGENES,
+  paramsDe,
+  una,
+  type FiltroPorFecha,
+  type OrdenLista,
+  type Origen,
+} from "@/lib/lista-ingresos"
+import type { Regional } from "@/lib/regional"
 import { leerRegional } from "@/lib/regional-store"
 import { ETAPAS_CICLO_VIDA, type Contacto, type EtapaCicloVida } from "@/types/contacto"
 
 // Filtros, orden y agrupación de la pantalla de Contactos. La lista llega entera: todo se resuelve aquí.
 
-export const ORIGENES = [
-  { value: "manual", label: "A mano" },
-  { value: "formulario_web", label: "Formulario web" },
-  { value: "bandeja", label: "Bandeja" },
-  { value: "linkedin", label: "LinkedIn" },
-  { value: "anuncios", label: "Anuncios" },
-  { value: "otro", label: "Otro o sin registro" },
-] as const
-export type OrigenContacto = (typeof ORIGENES)[number]["value"]
-
-export const ORDENES = [
-  { value: "recientes", label: "Más recientes" },
-  { value: "antiguos", label: "Más antiguos" },
-  { value: "nombre", label: "Nombre A–Z" },
-  { value: "nombre_desc", label: "Nombre Z–A" },
-] as const
-export type OrdenContactos = (typeof ORDENES)[number]["value"]
-
-export const FECHAS = [
-  { value: "hoy", label: "Hoy" },
-  { value: "7d", label: "Últimos 7 días" },
-  { value: "mes", label: "Este mes" },
-  { value: "rango", label: "Elegir fechas" },
-] as const
-export type FechaIngreso = (typeof FECHAS)[number]["value"]
-
-/** Valor de `empresa` y de `persona` para los que no tienen. */
-export const NINGUNA = "ninguna"
-
-export type FiltrosContactos = {
+export type FiltrosContactos = FiltroPorFecha & {
   q: string
   etapa: EtapaCicloVida | null
   /** Id de la empresa, `NINGUNA` o vacío (todas). */
   empresa: string
   /** Id de quien lo ingresó, `NINGUNA` o vacío (todas las personas). */
   persona: string
-  origen: OrigenContacto | null
-  fecha: FechaIngreso | null
-  /** `AAAA-MM-DD`; solo cuentan con `fecha: "rango"`. */
-  desde: string
-  hasta: string
+  origen: Origen | null
   conTelefono: boolean
   inactivos: boolean
-  orden: OrdenContactos
+  orden: OrdenLista
 }
 
 export const SIN_FILTROS: FiltrosContactos = {
   q: "", etapa: null, empresa: "", persona: "", origen: null, fecha: null, desde: "", hasta: "",
   conTelefono: false, inactivos: false, orden: "recientes",
 }
-
-const una = <T extends string>(valores: readonly T[], valor: string | null): T | null =>
-  valores.find((v) => v === valor) ?? null
-const dia = (valor: string | null) => (valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : "")
 
 /** Los filtros viven en la dirección: así siguen ahí al abrir un contacto y volver. */
 export function filtrosDesdeUrl(params: URLSearchParams): FiltrosContactos {
@@ -69,91 +48,30 @@ export function filtrosDesdeUrl(params: URLSearchParams): FiltrosContactos {
     empresa: params.get("empresa") ?? "",
     persona: params.get("persona") ?? "",
     origen: una(ORIGENES.map((o) => o.value), params.get("origen")),
-    fecha: una(FECHAS.map((f) => f.value), params.get("fecha")),
-    desde: dia(params.get("desde")),
-    hasta: dia(params.get("hasta")),
+    ...fechaDesdeUrl(params),
     conTelefono: params.get("telefono") === "1",
     inactivos: params.get("inactivos") === "1",
-    orden: una(ORDENES.map((o) => o.value), params.get("orden")) ?? SIN_FILTROS.orden,
+    orden: ordenDesdeUrl(params),
   }
 }
 
 export function filtrosAUrl(f: FiltrosContactos): URLSearchParams {
-  const params = new URLSearchParams()
-  const poner = (clave: string, valor: string | null) => valor && params.set(clave, valor)
-  poner("q", f.q.trim())
-  poner("etapa", f.etapa)
-  poner("empresa", f.empresa)
-  poner("persona", f.persona)
-  poner("origen", f.origen)
-  poner("fecha", f.fecha)
-  if (f.fecha === "rango") {
-    poner("desde", f.desde)
-    poner("hasta", f.hasta)
-  }
-  poner("telefono", f.conTelefono ? "1" : null)
-  poner("inactivos", f.inactivos ? "1" : null)
-  poner("orden", f.orden === SIN_FILTROS.orden ? null : f.orden)
-  return params
+  return paramsDe([
+    ["q", f.q.trim()],
+    ["etapa", f.etapa],
+    ["empresa", f.empresa],
+    ["persona", f.persona],
+    ["origen", f.origen],
+    ...fechaAUrl(f),
+    ["telefono", f.conTelefono ? "1" : null],
+    ["inactivos", f.inactivos ? "1" : null],
+    ["orden", f.orden === SIN_FILTROS.orden ? null : f.orden],
+  ])
 }
 
-/** Cuántos filtros hay puestos, sin contar la búsqueda ni el orden. Un rango sin fechas no filtra. */
+/** Cuántos filtros hay puestos, sin contar la búsqueda ni el orden. */
 export function cuantosFiltros(f: FiltrosContactos): number {
-  const conFecha = f.fecha === "rango" ? Boolean(f.desde || f.hasta) : f.fecha !== null
-  return [f.etapa, f.empresa, f.persona, f.origen, conFecha, f.conTelefono, f.inactivos].filter(Boolean).length
-}
-
-export function origenDe(contacto: Pick<Contacto, "fuente">): OrigenContacto {
-  const fuente = contacto.fuente ?? ""
-  if (fuente === "prospeccion_linkedin") {
-    return "linkedin"
-  }
-  if (fuente.endsWith("_ads")) {
-    return "anuncios"
-  }
-  return fuente === "manual" || fuente === "formulario_web" || fuente === "bandeja" ? fuente : "otro"
-}
-
-type Ingreso = Pick<Contacto, "fuente" | "creado_por" | "creado_por_nombre">
-
-/** Quién lo ingresó; si llegó solo, por dónde. */
-export function ingresadoPor(contacto: Ingreso): string {
-  if (contacto.creado_por) {
-    return contacto.creado_por_nombre || "Alguien del equipo"
-  }
-  const origen = origenDe(contacto)
-  return origen === "formulario_web" ? "Formulario web" : origen === "anuncios" ? "Anuncios" : "Sin registro"
-}
-
-/** Lo mismo como frase, para la ficha del contacto. */
-export function fraseIngreso(contacto: Ingreso & Pick<Contacto, "created_at">): string {
-  const fecha = fechaIngreso(contacto)
-  const quien = ingresadoPor(contacto)
-  if (contacto.creado_por) {
-    return `Ingresado por ${quien} · ${fecha}`
-  }
-  return quien === "Sin registro" ? `Ingresó el ${fecha} · Sin registro de quién lo ingresó` : `Ingresó por ${quien} · ${fecha}`
-}
-
-/** El día en que entró, en la hora de la empresa. */
-export function fechaIngreso(contacto: Pick<Contacto, "created_at">): string {
-  return Number.isNaN(Date.parse(contacto.created_at)) ? "—" : formatDateOnly(diaEmpresa(contacto.created_at))
-}
-
-function rangoDeFecha(f: FiltrosContactos): { desde: string; hasta: string } | null {
-  const hoy = hoyEmpresa()
-  switch (f.fecha) {
-    case "hoy":
-      return { desde: hoy, hasta: hoy }
-    case "7d":
-      return { desde: sumarDias(hoy, -6), hasta: hoy }
-    case "mes":
-      return { desde: `${hoy.slice(0, 7)}-01`, hasta: hoy }
-    case "rango":
-      return f.desde || f.hasta ? { desde: f.desde || "0000-01-01", hasta: f.hasta || "9999-12-31" } : null
-    default:
-      return null
-  }
+  return [f.etapa, f.empresa, f.persona, f.origen, filtraPorFecha(f), f.conTelefono, f.inactivos].filter(Boolean).length
 }
 
 const soloDigitos = (valor: string) => valor.replace(/\D/g, "")
@@ -168,46 +86,24 @@ function coincideBusqueda(q: string, c: Contacto): boolean {
 }
 
 export function filtrarContactos(contactos: Contacto[], f: FiltrosContactos): Contacto[] {
-  const rango = rangoDeFecha(f)
+  const entro = enFecha(f)
   return contactos.filter((c) => {
     if (f.etapa && c.etapa_ciclo_vida !== f.etapa) return false
     if (f.empresa && (f.empresa === NINGUNA ? c.empresa_id != null : c.empresa_id !== f.empresa)) return false
     if (f.persona && (f.persona === NINGUNA ? c.creado_por != null : c.creado_por !== f.persona)) return false
     if (f.origen && origenDe(c) !== f.origen) return false
     if (f.conTelefono && !c.telefono_movil?.trim()) return false
-    if (rango) {
-      if (Number.isNaN(Date.parse(c.created_at))) return false
-      const ingreso = diaEmpresa(c.created_at)
-      if (ingreso < rango.desde || ingreso > rango.hasta) return false
-    }
-    return coincideBusqueda(f.q, c)
+    return entro(c.created_at) && coincideBusqueda(f.q, c)
   })
 }
 
-export function ordenarContactos(contactos: Contacto[], orden: OrdenContactos): Contacto[] {
-  const porNombre = (a: Contacto, b: Contacto) => compareTextoLocale(a.nombre_completo, b.nombre_completo)
-  const porFecha = (a: Contacto, b: Contacto) => Date.parse(a.created_at) - Date.parse(b.created_at)
-  const comparar = {
-    nombre: porNombre,
-    nombre_desc: (a: Contacto, b: Contacto) => porNombre(b, a),
-    antiguos: (a: Contacto, b: Contacto) => porFecha(a, b) || porNombre(a, b),
-    recientes: (a: Contacto, b: Contacto) => porFecha(b, a) || porNombre(a, b),
-  }[orden]
-  return [...contactos].sort(comparar)
-}
+const nombreDe = (c: Contacto) => c.nombre_completo
 
-/** Agenda: por letra inicial, de la A a la Z; lo que no empieza con una letra de la A a la Z va al final, en «#». */
-export function agruparPorLetra(contactos: Contacto[]): { letra: string; contactos: Contacto[] }[] {
-  const grupos = new Map<string, Contacto[]>()
-  for (const contacto of ordenarContactos(contactos, "nombre")) {
-    const inicial = normalizarParaBusqueda(contacto.nombre_completo.trim()).charAt(0).toUpperCase()
-    const letra = /^[A-Z]$/.test(inicial) ? inicial : "#"
-    grupos.set(letra, [...(grupos.get(letra) ?? []), contacto])
-  }
-  return [...grupos]
-    .map(([letra, filas]) => ({ letra, contactos: filas }))
-    .sort((a, b) => (a.letra === "#" ? 1 : b.letra === "#" ? -1 : a.letra < b.letra ? -1 : 1))
-}
+export const ordenarContactos = (contactos: Contacto[], orden: OrdenLista): Contacto[] =>
+  ordenarPor(contactos, orden, nombreDe)
+
+export const agruparPorLetra = (contactos: Contacto[]): { letra: string; contactos: Contacto[] }[] =>
+  agruparPorInicial(contactos, nombreDe).map(({ letra, filas }) => ({ letra, contactos: filas }))
 
 // Cuántos dígitos tiene un número local sin el 0 inicial. Los mismos que `digitos_locales` en
 // prometio-backend/app/core/paises.py.
