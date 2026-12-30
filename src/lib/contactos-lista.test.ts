@@ -117,13 +117,28 @@ it.each([
   ["300 123 4567", PRUEBA_COLOMBIA, "573001234567"],
   ["987 654 321", PRUEBA_PERU, "51987654321"],
   ["612 34 56 78", PRUEBA_ESPANA, "34612345678"],
+  // De otro país, aunque no traiga el «+» delante de todo.
+  ["573001234567", ECUADOR, "573001234567"],
+  ["13055550100", ECUADOR, "13055550100"],
+  ["(+57) 300 123 4567", ECUADOR, "573001234567"],
+  ["+593 (0)99 123 4567", ECUADOR, "593991234567"],
+  ["0991234567 / 022345678", ECUADOR, "593991234567"],
+  ["0991234567 ext 12", ECUADOR, "593991234567"],
+  ["11 2345 6789", { ...ECUADOR, pais: "AR", prefijo_telefono: "54" }, "5491123456789"],
+  ["+54 11 2345 6789", ECUADOR, "5491123456789"],
+  ["090 1234 5678", { ...ECUADOR, pais: "OTRO", prefijo_telefono: "81" }, null],
+  ["022345678", ECUADOR, null],
+  ["3055550100", ECUADOR, null],
 ])("WhatsApp: %s", (texto, reg, numero) => {
-  expect(enlaceWhatsApp(texto, reg)).toBe(`https://wa.me/${numero}`)
+  expect(enlaceWhatsApp(texto, reg)).toBe(numero && `https://wa.me/${numero}`)
 })
 
 it("sin un número usable no ofrece llamar ni WhatsApp", () => {
   expect(enlaceWhatsApp(null)).toBeNull()
-  expect(enlaceWhatsApp("0991234567 / 0987654321")).toBeNull()
+  expect(enlaceWhatsApp("0991234567 0987654321")).toBeNull()
+  expect(enlaceLlamar("0991234567 0987654321")).toBeNull()
+  expect(enlaceLlamar("0991234567/022345678")).toBe("tel:0991234567")
+  expect(enlaceLlamar("+593 99 123 4567")).toBe("tel:+593991234567")
   expect(enlaceWhatsApp("ext 12")).toBeNull()
   expect(enlaceLlamar("no tiene")).toBeNull()
   expect(enlaceLlamar("(04) 212-3456")).toBe("tel:042123456")

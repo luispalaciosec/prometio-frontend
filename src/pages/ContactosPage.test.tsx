@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react"
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { beforeEach, expect, it, vi } from "vitest"
 
 import { ContactoPage } from "@/pages/ContactoPage"
@@ -42,6 +42,7 @@ async function abrir(ruta = "/contactos") {
   render(
     <MemoryRouter initialEntries={[ruta]}>
       <Donde />
+      <Link to="/contactos">Menú</Link>
       <Routes>
         <Route path="/contactos" element={<ContactosPage />} />
         <Route path="/contactos/:id" element={<ContactoPage />} />
@@ -77,7 +78,7 @@ it("buscar filtra al instante, sin pedir de nuevo, y limpiar lo quita todo menos
   expect(nombres()).toEqual(["Zoe Mora"])
   await vi.waitFor(() => expect(donde()).toBe("?q=mora&orden=nombre"))
   fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }))
-  expect(donde()).toBe("?orden=nombre")
+  await vi.waitFor(() => expect(donde()).toBe("?orden=nombre"))
   expect(nombres()).toEqual(["Areana Lima", "Zoe Mora"])
   expect(s.de("GET", "/contactos")).toHaveLength(1)
 })
@@ -114,4 +115,30 @@ it("si la carga falla lo dice y deja reintentar, sin parecer que no hay contacto
   falla = false
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Reintentar" })))
   expect(nombres()).toHaveLength(2)
+})
+
+it("dos filtros seguidos quedan los dos, y el menú los quita", async () => {
+  useAuthStore.setState({ perfil: { ...VENDEDOR, equipo: "administrativo" } as Perfil })
+  await abrir()
+  fireEvent.click(screen.getByRole("checkbox", { name: "Solo con teléfono" }))
+  fireEvent.click(screen.getByRole("checkbox", { name: "Mostrar inactivos" }))
+  await vi.waitFor(() => expect(donde()).toBe("?telefono=1&inactivos=1"))
+  await act(async () => void fireEvent.click(screen.getByRole("link", { name: "Menú" })))
+  expect(donde()).toBe("")
+  expect(nombres()).toEqual(["Zoe Mora", "Areana Lima"])
+})
+
+it("una fecha a medio escribir no se borra", async () => {
+  await abrir("/contactos?fecha=rango")
+  const desde = screen.getByLabelText("Desde") as HTMLInputElement
+  fireEvent.change(desde, { target: { value: "0002-12-05" } })
+  expect(desde.value).toBe("0002-12-05")
+  fireEvent.change(desde, { target: { value: "2026-12-05" } })
+  expect(nombres()).toEqual(["Zoe Mora"])
+  await vi.waitFor(() => expect(donde()).toBe("?fecha=rango&desde=2026-12-05"))
+})
+
+it("una persona sin contactos en la lista no deja el filtro en blanco", async () => {
+  await abrir("/contactos?persona=otra")
+  expect(screen.getByRole("combobox", { name: "Ingresado por" }).textContent).toBe("La persona elegida")
 })

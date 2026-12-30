@@ -34,8 +34,6 @@ type Opcion = { value: string; label: string }
 export function ContactosFiltros({
   filtros,
   onCambiar,
-  busqueda,
-  onBuscar,
   empresas,
   personas,
   conInactivos,
@@ -44,8 +42,6 @@ export function ContactosFiltros({
 }: {
   filtros: FiltrosContactos
   onCambiar: (cambios: Partial<FiltrosContactos>) => void
-  busqueda: string
-  onBuscar: (texto: string) => void
   empresas: Opcion[]
   personas: Opcion[]
   /** Solo administración puede ver los inactivos. */
@@ -65,13 +61,13 @@ export function ContactosFiltros({
           <Input
             id="contacto-busqueda"
             type="search"
-            value={busqueda}
-            onChange={(event) => onBuscar(event.target.value)}
+            value={filtros.q}
+            onChange={(event) => onCambiar({ q: event.target.value })}
             placeholder="Nombre, email o teléfono"
           />
         </div>
         {vista === "agenda" ? null : (
-          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-44">
+          <div className="flex min-w-36 flex-1 flex-col gap-2 sm:max-w-44">
             <Label htmlFor="contacto-orden">Ordenar</Label>
             <Select value={filtros.orden} onValueChange={(v) => onCambiar({ orden: v as OrdenContactos })}>
               <SelectTrigger id="contacto-orden" className="w-full">

@@ -209,22 +209,54 @@ export function agruparPorLetra(contactos: Contacto[]): { letra: string; contact
     .sort((a, b) => (a.letra === "#" ? 1 : b.letra === "#" ? -1 : a.letra < b.letra ? -1 : 1))
 }
 
+// Cuántos dígitos tiene un número local sin el 0 inicial. Los mismos que `digitos_locales` en
+// prometio-backend/app/core/paises.py.
+const DIGITOS_LOCALES: Record<string, number> = { EC: 9, CO: 10, PE: 9, MX: 10, CL: 9, AR: 10, PA: 8, ES: 9, US: 10 }
+
+/** El primer teléfono de lo escrito: sin extensión ni un segundo número. `null` si no parece uno solo. */
+function primerNumero(telefono: string | null): { digitos: string; conCodigo: boolean } | null {
+  const texto = /[+(]*\d[\d\s().-]*/.exec(telefono ?? "")?.[0]
+  const digitos = soloDigitos(texto ?? "")
+  if (!texto || digitos.length < 3 || digitos.length > 15) {
+    return null
+  }
+  return { digitos, conCodigo: /^[+(]*\+/.test(texto) }
+}
+
 export function enlaceLlamar(telefono: string | null): string | null {
-  const numero = (telefono ?? "").replace(/[^\d+]/g, "")
-  return soloDigitos(numero).length >= 3 ? `tel:${numero}` : null
+  const numero = primerNumero(telefono)
+  return numero && `tel:${numero.conCodigo ? "+" : ""}${numero.digitos}`
 }
 
 /**
- * El chat de WhatsApp necesita el número con código de país. Uno local toma el de la empresa y pierde el 0 inicial.
- * `null` si lo escrito no puede ser un solo número de teléfono.
+ * El chat de WhatsApp necesita el número con código de país. Uno local toma el de la empresa solo si tiene el largo de
+ * un número de su país; si no se sabe de dónde es, `null`: mejor sin botón que el chat de otra persona.
  */
 export function enlaceWhatsApp(telefono: string | null, reg: Regional = leerRegional()): string | null {
-  const texto = (telefono ?? "").trim()
-  let numero = soloDigitos(texto)
-  if (numero.startsWith("00")) {
-    numero = numero.slice(2)
-  } else if (!texto.startsWith("+") && !(numero.length >= 11 && numero.startsWith(reg.prefijo_telefono))) {
-    numero = reg.prefijo_telefono + numero.replace(/^0/, "")
+  const numero = primerNumero(telefono)
+  if (!numero) {
+    return null
   }
-  return numero.length >= 10 && numero.length <= 15 ? `https://wa.me/${numero}` : null
+  const prefijo = reg.prefijo_telefono
+  let { digitos } = numero
+  if (!numero.conCodigo && digitos.startsWith("00")) {
+    digitos = digitos.slice(2)
+  } else if (!numero.conCodigo) {
+    const local = digitos.replace(/^0/, "")
+    const largo = DIGITOS_LOCALES[reg.pais]
+    // En un país fuera del catálogo no se sabe el largo: hasta 10 dígitos se toma como local.
+    if (largo ? local.length === largo : digitos.length <= 10) {
+      digitos = prefijo + local
+    } else if (digitos.length < 11 || digitos.startsWith("0")) {
+      return null
+    }
+  }
+  // «+593 099…» y los móviles de Argentina, que llevan un 9 después del 54.
+  if (digitos.startsWith(`${prefijo}0`)) {
+    digitos = prefijo + digitos.slice(prefijo.length + 1)
+  }
+  if (digitos.startsWith("54") && !digitos.startsWith("549") && digitos.length === 12) {
+    digitos = `549${digitos.slice(2)}`
+  }
+  return digitos.length >= 8 ? `https://wa.me/${digitos}` : null
 }
