@@ -12,6 +12,7 @@ import { SALUD_ESTADO_PUNTO, visualSaludServicio } from "@/lib/salud-visual"
 import { cn } from "@/lib/utils"
 import {
   etiquetaSaludServicio,
+  motivoSalud,
   SALUD_ESTADO_LABELS,
   type SaludSistema,
 } from "@/types/salud"
@@ -83,6 +84,7 @@ export function SaludPage() {
               servicio.estado === "no_configurado"
                 ? { ...visualSaludServicio(servicio.nombre), tone: "bg-muted text-muted-foreground" }
                 : visualSaludServicio(servicio.nombre)
+            const motivo = motivoSalud(servicio.motivo)
             return (
               <article
                 key={servicio.nombre}
@@ -96,9 +98,10 @@ export function SaludPage() {
                       aria-hidden
                       className={cn("size-2.5 shrink-0 rounded-full", SALUD_ESTADO_PUNTO[servicio.estado])}
                     />
-                    {SALUD_ESTADO_LABELS[servicio.estado]}
-                    {servicio.latencia_ms != null ? ` · ${servicio.latencia_ms} ms` : ""}
+                    {motivo ? motivo.titulo : SALUD_ESTADO_LABELS[servicio.estado]}
+                    {!motivo && servicio.latencia_ms != null ? ` · ${servicio.latencia_ms} ms` : ""}
                   </p>
+                  {motivo ? <p className="mt-1 text-kicker">{motivo.ayuda}</p> : null}
                 </div>
               </article>
             )
