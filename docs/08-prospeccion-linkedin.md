@@ -76,6 +76,21 @@ Sin ningún criterio activo, la búsqueda responde 422 y la pantalla pide config
 en los últimos 30 días dio 0 resultados: la intersección Ecuador + posteo reciente + coincidencia por
 texto era demasiado angosta. El post reciente quedó como contexto opcional del lead, no como filtro.
 
+### Avance de la búsqueda
+
+Mientras se busca (por cargos o por empresa), una barra dice por dónde va y los leads aparecen en
+**Nuevos** según se guardan. La búsqueda corre en el servidor: se puede salir de la pantalla y, al volver,
+la barra sigue donde va. Como es de toda la empresa, también la ven los demás, con el nombre de quien la
+inició, y nadie puede empezar otra hasta que termine (409).
+
+Al terminar queda un resumen con los leads nuevos, un aviso si algo no se pudo leer o el motivo si falló.
+Se ve también al volver durante los 30 minutos siguientes, salvo que se haya cerrado. Los filtros solo
+cambian lo que se ve en la lista, no lo que se busca.
+
+La pantalla consulta `GET /prospeccion-linkedin/avance` cada 3 s solo mientras hay una búsqueda
+(`use-busqueda-linkedin.ts`). Ese avance manda sobre la respuesta de la búsqueda, que puede cortarse antes
+de terminar. Con un servidor anterior, sin esa ruta, la pantalla funciona sin barra.
+
 ### Buscar por empresa
 
 **Buscar por empresa** trae a la gente que trabaja hoy en una empresa puntual. Es para un vendedor que

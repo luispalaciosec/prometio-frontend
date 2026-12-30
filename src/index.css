@@ -267,6 +267,29 @@
     animation: skeleton-pulse 1.2s ease-in-out infinite;
   }
 
+  /* <progress> con los colores de la app. Sin `value` (aún no hay porcentaje) un tramo recorre la barra. */
+  .barra-avance {
+    @apply block h-2 w-full appearance-none overflow-clip rounded-full border-0 bg-border;
+    container-type: inline-size;
+    --barra-recorrido: 1.5s;
+  }
+  .barra-avance:indeterminate {
+    --barra-animacion: barra-avance-recorrido var(--barra-recorrido) infinite linear;
+  }
+  .barra-avance::-webkit-progress-bar {
+    background: transparent;
+  }
+  /* Separadas a propósito: juntas en una regla, el navegador que no conoce una descarta las dos. */
+  .barra-avance::-webkit-progress-value {
+    @apply rounded-full bg-primary;
+    transition: inline-size 0.4s ease-out;
+    animation: var(--barra-animacion, none);
+  }
+  .barra-avance::-moz-progress-bar {
+    @apply rounded-full bg-primary;
+    animation: var(--barra-animacion, none);
+  }
+
   /* Previews cliente / widget: usa colores de organizacion (--brand-*). */
   .surface-card {
     @apply rounded-xl border border-border bg-card dark:shadow-none;
@@ -302,6 +325,27 @@
 @media (prefers-reduced-motion: reduce) {
   .surface-interactive {
     transition: none;
+  }
+  /* Más lenta, no detenida: sin animación, Chromium deja el tramo sin ancho. */
+  .barra-avance {
+    --barra-recorrido: 10s;
+  }
+  .barra-avance::-webkit-progress-value {
+    transition: none;
+  }
+}
+
+@keyframes barra-avance-recorrido {
+  from,
+  to {
+    inline-size: 30%;
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
   }
 }
 

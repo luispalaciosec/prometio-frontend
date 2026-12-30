@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api-client"
 import type {
   ListProspeccionLinkedinLeadsQuery,
+  ProspeccionLinkedinAvance,
   ProspeccionLinkedinBuscarResultado,
   ProspeccionLinkedinConvertirResultado,
   ProspeccionLinkedinCriterioResumen,
@@ -20,6 +21,11 @@ export function buscarProspeccionLinkedinEmpresa(
     method: "POST",
     body: JSON.stringify({ empresa_nombre }),
   })
+}
+
+/** No consulta a LinkedIn: solo dice por dónde va. Con tope, para que una lectura colgada no detenga las demás. */
+export function getAvanceProspeccionLinkedin(): Promise<ProspeccionLinkedinAvance> {
+  return apiFetch("/prospeccion-linkedin/avance", { signal: AbortSignal.timeout(15_000) })
 }
 
 export function listProspeccionLinkedinCriteriosResumen(): Promise<
