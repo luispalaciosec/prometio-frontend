@@ -16,10 +16,14 @@ export const SALUD_ESTADOS = ["operativo", "degradado", "caido", "no_configurado
 
 export type SaludEstado = (typeof SALUD_ESTADOS)[number]
 
+export type SaludMotivo = "clave_rechazada" | "sin_saldo"
+
 export type SaludServicio = {
   nombre: SaludServicioNombre
   estado: SaludEstado
   latencia_ms: number | null
+  /** El servicio responde, pero no se puede usar (hoy, Apify). Un backend anterior no lo manda. */
+  motivo?: SaludMotivo | null
 }
 
 export type SaludSistema = {
@@ -50,4 +54,20 @@ export const SALUD_ESTADO_LABELS: Record<SaludEstado, string> = {
   degradado: "Degradado",
   caido: "Caído",
   no_configurado: "No configurado",
+}
+
+const SALUD_MOTIVOS: Record<SaludMotivo, { titulo: string; ayuda: string }> = {
+  clave_rechazada: {
+    titulo: "Clave rechazada",
+    ayuda: "No acepta la clave de prometIO. Crea una nueva en el servicio y cámbiala en el servidor.",
+  },
+  sin_saldo: {
+    titulo: "Sin saldo",
+    ayuda: "La cuenta llegó al límite de uso de este mes. Revisa el plan o el saldo en el servicio.",
+  },
+}
+
+/** Qué pasa y qué hacer; null si no hay motivo o si el backend manda uno que esta versión no conoce. */
+export function motivoSalud(motivo: string | null | undefined) {
+  return motivo && Object.hasOwn(SALUD_MOTIVOS, motivo) ? SALUD_MOTIVOS[motivo as SaludMotivo] : null
 }
