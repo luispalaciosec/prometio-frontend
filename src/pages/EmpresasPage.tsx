@@ -96,9 +96,11 @@ export function EmpresasPage() {
     }
   }
 
+  // La agenda es para llamar: espera a los contactos en vez de decir que nadie tiene teléfono.
+  const esperando = !filas || (vista === "agenda" && !porEmpresa && !errorContactos)
+
   function resultados() {
-    // La agenda es para llamar: espera a los contactos en vez de decir que nadie tiene teléfono.
-    if (!filas || (vista === "agenda" && !porEmpresa && !errorContactos)) {
+    if (!filas || esperando) {
       return vista === "cuadricula" ? <TilesSkeleton count={6} className="lg:grid-cols-3" /> : <TableSkeleton />
     }
     if (filas.length === 0) {
@@ -170,7 +172,7 @@ export function EmpresasPage() {
       />
       <div className="mb-3 flex min-h-8 items-center gap-3">
         <p role="status" className="text-kicker">
-          {filas ? `${formatNumero(filas.length)} ${filas.length === 1 ? "empresa" : "empresas"}` : ""}
+          {filas && !esperando ? `${formatNumero(filas.length)} ${filas.length === 1 ? "empresa" : "empresas"}` : ""}
         </p>
         {filtrando && (filas?.length || errorContactos) ? (
           <Button type="button" variant="ghost" size="sm" onClick={limpiar}>

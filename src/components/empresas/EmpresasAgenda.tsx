@@ -66,7 +66,11 @@ function Fila({ empresa, personas, volver }: { empresa: Empresa; personas: Conta
           {personas.map((persona) => (
             <li key={persona.id} className="flex items-center gap-3 py-1">
               <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
-                <Link to={`/contactos/${persona.id}`} className={`${ENLACE} text-ui sm:flex-1`}>
+                <Link
+                  to={`/contactos/${persona.id}`}
+                  state={{ volver: `/empresas${volver}` }}
+                  className={`${ENLACE} text-ui sm:flex-1`}
+                >
                   {persona.nombre_completo}
                 </Link>
                 <p className="truncate text-kicker tabular-nums">{persona.telefono_movil}</p>

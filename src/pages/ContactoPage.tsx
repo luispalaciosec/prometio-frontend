@@ -46,9 +46,10 @@ import {
 export function ContactoPage() {
   const { id } = useParams()
   const [searchParams] = useSearchParams()
-  // Con los filtros que había en la lista, si se llegó desde ella.
+  // Con los filtros que había en la lista, si se llegó desde ella; una ruta completa viene de otra (la agenda de Empresas).
   const estado = useLocation().state as { volver?: unknown } | null
-  const lista = `/contactos${typeof estado?.volver === "string" ? estado.volver : ""}`
+  const volver = typeof estado?.volver === "string" ? estado.volver : ""
+  const lista = volver.startsWith("/") ? volver : `/contactos${volver}`
   const reportar = searchParams.get("reportar")
   const perfil = useAuthStore((state) => state.perfil)
   const conLinkedin = useModulo("linkedin")

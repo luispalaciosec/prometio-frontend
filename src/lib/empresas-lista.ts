@@ -62,7 +62,8 @@ export function filtrosDesdeUrl(params: URLSearchParams): FiltrosEmpresas {
   return {
     q: params.get("q") ?? "",
     sector: params.get("sector") ?? "",
-    persona: params.get("persona") ?? "",
+    // «ninguna» es de Contactos: aquí esa opción no existe y el campo quedaría en blanco.
+    persona: params.get("persona") === NINGUNA ? "" : (params.get("persona") ?? ""),
     contactos: una(CON_CONTACTOS.map((o) => o.value), params.get("contactos")),
     enriquecida: una(ENRIQUECIDA.map((o) => o.value), params.get("enriquecida")),
     ...fechaDesdeUrl(params),

@@ -36,7 +36,7 @@ export const EmpresasResultados = memo(function EmpresasResultados({
   }
   if (vista === "cuadricula") {
     return (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {filas.map((row) => (
           <EmpresaCard key={row.id} empresa={row} onOpen={() => abrir(row.id)} />
         ))}

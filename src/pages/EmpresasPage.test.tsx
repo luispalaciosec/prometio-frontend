@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { beforeEach, expect, it, vi } from "vitest"
 
+import { ContactoPage } from "@/pages/ContactoPage"
 import { EmpresaPage } from "@/pages/EmpresaPage"
 import { EmpresasPage } from "@/pages/EmpresasPage"
 import { useAuthStore } from "@/store/auth-store"
@@ -40,6 +41,7 @@ beforeEach(() => {
   s = servidor({
     "GET /empresas": () => o500("/empresas", EMPRESAS),
     "GET /empresas/e1": () => ({ json: EMPRESAS[0] }),
+    "GET /contactos/c1": () => ({ json: { ...CONTACTOS[0], etapa_ciclo_vida: "contacto", propiedades_custom: {} } }),
     "GET /contactos": async () => {
       await contactosListos
       return o500("/contactos", CONTACTOS)
@@ -57,6 +59,7 @@ async function abrir(ruta = "/empresas") {
       <Routes>
         <Route path="/empresas" element={<EmpresasPage />} />
         <Route path="/empresas/:id" element={<EmpresaPage />} />
+        <Route path="/contactos/:id" element={<ContactoPage />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -171,4 +174,28 @@ it("la cuadrícula dice quién la ingresó, y la identificación se llama como e
   expect(screen.getByRole("columnheader", { name: "Web y NIT" })).toBeTruthy()
   await clic("button", "Cuadrícula")
   expect(screen.getByRole("button", { name: /Acme.*Ingresada por.*Ana Pérez/ })).toBeTruthy()
+})
+
+it("de la agenda se abre un contacto y «Volver» regresa a Empresas con sus filtros", async () => {
+  localStorage.setItem("prometio-empresas-vista", "agenda")
+  await abrir("/empresas?sector=Salud")
+  await clic("link", "Beto Ruiz")
+  await act(async () => void fireEvent.click(await screen.findByRole("link", { name: "Volver" })))
+  expect(donde()).toBe("?sector=Salud")
+  expect(nombres()).toEqual(["Acme"])
+})
+
+it("la agenda no anuncia cuántas hay hasta tener los contactos", async () => {
+  localStorage.setItem("prometio-empresas-vista", "agenda")
+  let listos = () => {}
+  contactosListos = new Promise((r) => (listos = r))
+  await abrir()
+  expect(screen.queryByText("2 empresas")).toBeNull()
+  await act(async () => listos())
+  expect(await screen.findByText("2 empresas")).toBeTruthy()
+})
+
+it("una dirección copiada de Contactos no deja un filtro invisible", async () => {
+  await abrir("/empresas?persona=ninguna")
+  expect(nombres()).toEqual(["Zeta", "Acme"])
 })
