@@ -55,6 +55,11 @@ describe("encendida", () => {
     expect(texto()).toContain("pueden variar")
     expect(texto()).toContain("No se envían costos ni márgenes, ni los campos de correo y teléfono.")
     expect(texto()).toContain("Las notas del equipo sí se envían")
+    expect(texto()).toContain(
+      "Podrán consultar lo mismo que tú ves en prometIO: ventas, metas, actividades, contactos, empresas, cotizaciones y alertas. No podrán crear, cambiar ni borrar nada.",
+    )
+    expect(texto()).toContain("Una conexión que pasa 30 días sin usarse se cierra sola.")
+    expect(chatgpt.textContent).toContain("prometIO solo le permite consultar")
   })
 
   it("copia la dirección", async () => {
@@ -94,12 +99,14 @@ describe("apagada", () => {
     montar()
     await screen.findByText(/Pídele a quien administra que la encienda/)
     expect(screen.queryByRole("link")).toBeNull()
+    expect(texto()).not.toContain("30 días")
   })
 
   it("las conexiones que ya tenía se ven en pausa y se pueden quitar", async () => {
     leer = () => Promise.resolve(estadoIa({ encendida: false, conexiones: [MIA] }))
     montar()
     expect(await screen.findByText("En pausa")).toBeTruthy()
+    expect(texto()).toContain("Si pasan 30 días sin usarla, tendrás que conectar de nuevo.")
     expect(screen.getByRole("button", { name: "Desconectar Claude" })).toBeTruthy()
   })
 })
@@ -109,6 +116,24 @@ describe("lectura", () => {
     leer = () => Promise.reject(new ApiError(404, "Not Found"))
     const { container } = montar()
     await waitFor(() => expect(container.textContent).toBe(""))
+  })
+
+  it("mientras lee, lo anuncia", async () => {
+    leer = () => new Promise(() => {})
+    montar()
+    expect((await screen.findByRole("status")).textContent).toBe("Leyendo el estado…")
+  })
+
+  it("un 404 posterior no borra lo que ya se veía", async () => {
+    leer = () => Promise.resolve(estadoIa({ conexiones: [MIA] }))
+    montar()
+    await screen.findByRole("button", { name: "Desconectar Claude" })
+    leer = () => Promise.reject(new ApiError(404, "Not Found"))
+    await act(async () => {
+      fireEvent(document, new Event("visibilitychange"))
+    })
+    expect(lecturas()).toHaveLength(2)
+    expect(screen.getByRole("button", { name: "Desconectar Claude" })).toBeTruthy()
   })
 
   it("si falla lo dice, sin texto técnico, y deja reintentar sin perder el foco", async () => {
@@ -180,6 +205,9 @@ describe("mis conexiones", () => {
     fireEvent.click(boton)
     fireEvent.click(boton)
     expect(borrados()).toEqual(["/conexion-ia/c1"])
+    const cancelar = screen.getByRole("button", { name: "Cancelar" })
+    expect(cancelar.getAttribute("aria-disabled")).toBe("true")
+    expect(cancelar.className).toContain("aria-disabled:opacity-50")
     await act(async () => terminar())
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(screen.queryByRole("button", { name: "Desconectar Claude" })).toBeNull()

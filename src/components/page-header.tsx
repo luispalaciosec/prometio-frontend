@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ReactNode, RefObject } from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -7,11 +7,14 @@ export function PageHeader({
   description,
   action,
   leading,
+  refTitulo,
 }: {
   title: string
   description?: ReactNode
   action?: ReactNode
   leading?: ReactNode
+  /** Para llevar el foco al título cuando desaparece el control que lo tenía. */
+  refTitulo?: RefObject<HTMLHeadingElement>
 }) {
   return (
     <div className="mb-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -19,7 +22,13 @@ export function PageHeader({
         {leading}
         <div className="min-w-0 space-y-1">
           <div className="mb-0.5 h-1 w-11 rounded-full bg-linear-to-r from-primary to-highlight" aria-hidden />
-          <h1 className="text-page break-words tracking-tight">{title}</h1>
+          <h1
+            ref={refTitulo}
+            tabIndex={-1}
+            className="text-page break-words tracking-tight outline-none"
+          >
+            {title}
+          </h1>
           {description ? (
             typeof description === "string" ? (
               <p className="text-kicker">{description}</p>

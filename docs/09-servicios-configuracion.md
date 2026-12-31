@@ -272,7 +272,8 @@ llevan su marca; la herramienta de trabajo mantiene un lenguaje visual estable. 
 
 Configuración → Conectores tiene el interruptor que permite al equipo conectar **Claude** o **ChatGPT** (migración 0119,
 apagado al nacer) y la lista de conexiones de todos, que se pueden desconectar. Encender y apagar piden confirmación:
-apagado, las conexiones quedan en pausa y siguen al volver a encenderlo.
+apagado, las conexiones quedan en pausa y vuelven a funcionar al encenderlo de nuevo. Una conexión que pasa 30 días sin
+usarse se cierra, también en pausa, y esa persona tiene que conectar otra vez.
 
 Cada persona de Administrativo o Ventas conecta la suya en **Mi cuenta → Tu asistente de IA**: ahí están la dirección
 para copiar, los pasos de cada programa y sus conexiones. Solo consulta, con el mismo alcance que la persona tiene en

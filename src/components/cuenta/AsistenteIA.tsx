@@ -8,7 +8,7 @@ import { CopyBlock } from "@/components/conectores/CopyBlock"
 import { Button } from "@/components/ui/button"
 import { useConexionIa } from "@/hooks/use-conexion-ia"
 import { getConexionIa } from "@/lib/api/conexion-ia"
-import { PROGRAMAS_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
+import { PROGRAMAS_IA, QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
 import type { ProgramaIa } from "@/types/conexion-ia"
 
 const CLASE_ENLACE = "rounded-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
@@ -68,8 +68,8 @@ const GUIAS: { programa: ProgramaIa; pasos: ReactNode[]; planes: string }[] = [
         copiaste.
       </>,
       <>
-        En <B>Autenticación</B>, elige <B>OAuth</B>. Marca la casilla que dice que entiendes el riesgo y pulsa el botón
-        para crearlo.
+        En <B>Autenticación</B>, elige <B>OAuth</B>. Marca la casilla que dice que entiendes el riesgo: prometIO solo le
+        permite consultar, no cambiar nada. Luego pulsa el botón para crearlo.
       </>,
       <>
         Se abre prometIO. Revisa lo que dice y pulsa <B>Permitir</B>.
@@ -114,7 +114,7 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
   const titulo = useRef<HTMLHeadingElement>(null)
   if (sinRuta) return null
 
-  let contenido: ReactNode
+  let contenido: ReactNode = null
   if (fallo) {
     contenido = (
       <div className="mt-2 space-y-3">
@@ -134,14 +134,12 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
         </Button>
       </div>
     )
-  } else if (!datos) {
-    contenido = <p className="mt-2 text-kicker">Leyendo el estado…</p>
-  } else {
+  } else if (datos) {
     contenido = (
       <>
         <p className="mt-2 max-w-[65ch] text-ui text-pretty">
-          Pregunta por tus ventas desde Claude o ChatGPT. Ven lo mismo que tú en prometIO y no pueden crear, cambiar ni
-          borrar nada.
+          Pregunta por tus ventas desde Claude o ChatGPT. Podrán consultar lo mismo que tú ves en prometIO:{" "}
+          {QUE_CONSULTA_IA}. No podrán crear, cambiar ni borrar nada.
         </p>
         {datos.encendida ? null : (
           <p className="mt-3 max-w-[65ch] text-ui text-pretty">
@@ -155,6 +153,9 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
             )}
           </p>
         )}
+        {!datos.encendida && datos.conexiones.length > 0 ? (
+          <p className="mt-1 text-kicker">Si pasan 30 días sin usarla, tendrás que conectar de nuevo.</p>
+        ) : null}
         <div className={datos.conexiones.length > 0 ? "mt-3 border-y border-border" : undefined}>
           <ConexionesIa
             conexiones={datos.conexiones}
@@ -177,7 +178,8 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
               </div>
             </div>
             <p className="max-w-[65ch] text-kicker text-pretty">
-              Lo que consultes se enviará a Claude, de Anthropic, o a ChatGPT, de OpenAI. {QUE_NO_SE_ENVIA_IA}
+              Lo que consultes se enviará a Claude, de Anthropic, o a ChatGPT, de OpenAI. {QUE_NO_SE_ENVIA_IA} Una
+              conexión que pasa 30 días sin usarse se cierra sola.
             </p>
           </div>
         ) : (
@@ -192,6 +194,10 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
       <h2 ref={titulo} id="asistente-ia" tabIndex={-1} className="text-section outline-none">
         Tu asistente de IA
       </h2>
+      {/* Siempre presente: un lector de pantalla solo anuncia lo que cambia dentro. */}
+      <p role="status" className="mt-2 text-kicker empty:sr-only">
+        {datos || fallo ? null : "Leyendo el estado…"}
+      </p>
       {contenido}
     </section>
   )

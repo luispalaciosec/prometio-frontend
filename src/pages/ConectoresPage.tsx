@@ -11,8 +11,9 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { useConexionIa } from "@/hooks/use-conexion-ia"
-import { getConexionIaEquipo } from "@/lib/api/conexion-ia"
-import { QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
+import { ApiError } from "@/lib/api-client"
+import { getConexionIaEquipo, PLAZO_MS } from "@/lib/api/conexion-ia"
+import { motivoPasajero, QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
 import { updateParametrosGenerales } from "@/lib/config-api"
 
 const ID_INTERRUPTOR = "conexion-ia"
@@ -27,29 +28,42 @@ const DIALOGO = {
   apagar: {
     titulo: "¿Apagar la conexión con Claude y ChatGPT?",
     descripcion:
-      "Nadie podrá consultar prometIO desde ahí. Las conexiones quedan en pausa: si la vuelves a encender, siguen funcionando.",
+      "Nadie podrá consultar prometIO desde ahí. Las conexiones quedan en pausa y vuelven a funcionar si la enciendes de nuevo. Las que pasen 30 días sin usarse se cierran, y esas personas tendrán que conectar otra vez.",
     boton: "Apagar",
     botonOcupado: "Guardando…",
   },
 }
 
+/** Sin respuesta, o con un 5xx, el cambio pudo quedar guardado. */
+const sinConfirmar = (error: unknown) => !(error instanceof ApiError) || error.status >= 500
+
 export function ConectoresPage() {
-  const { datos, fallo, sinRuta, reintentar, quitar, marcarEncendida } = useConexionIa(getConexionIaEquipo)
+  const { datos, fallo, sinRuta, reintentar, releer, quitar, marcarEncendida } = useConexionIa(getConexionIaEquipo)
   const [abierto, setAbierto] = useState(false)
   // Se conserva al cerrar, para que el diálogo no cambie de texto mientras desaparece.
   const [accion, setAccion] = useState<keyof typeof DIALOGO>("encender")
   const titulo = useRef<HTMLHeadingElement>(null)
+  const tituloPagina = useRef<HTMLHeadingElement>(null)
 
   async function guardar() {
     const encendida = accion === "encender"
-    await updateParametrosGenerales({ conexion_ia: encendida })
+    try {
+      await updateParametrosGenerales({ conexion_ia: encendida }, AbortSignal.timeout(PLAZO_MS))
+    } catch (error) {
+      if (sinConfirmar(error)) releer()
+      throw error
+    }
     marcarEncendida(encendida)
     setAbierto(false)
   }
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Conectores" description="El equipo pregunta por sus ventas desde Claude o ChatGPT." />
+      <PageHeader
+        title="Conectores"
+        description="El equipo pregunta por sus ventas desde Claude o ChatGPT."
+        refTitulo={tituloPagina}
+      />
       {sinRuta ? (
         <EmptyState
           icon={Plug}
@@ -62,7 +76,14 @@ export function ConectoresPage() {
           title="No se pudo cargar la conexión"
           body={fallo}
           action={
-            <Button variant="outline" onClick={reintentar}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                // El botón desaparece.
+                tituloPagina.current?.focus()
+                reintentar()
+              }}
+            >
               Reintentar
             </Button>
           }
@@ -88,7 +109,8 @@ export function ConectoresPage() {
                 Permitir que el equipo conecte Claude o ChatGPT
               </Label>
               <p id={`${ID_INTERRUPTOR}-desc`} className="max-w-[65ch] text-kicker text-pretty">
-                Cada persona consulta desde ahí lo mismo que ve en prometIO, sin poder crear, cambiar ni borrar nada.
+                Cada persona podrá consultar desde ahí lo mismo que ve en prometIO: {QUE_CONSULTA_IA}. No podrá crear,
+                cambiar ni borrar nada.
               </p>
               {datos.encendida ? (
                 <p className="text-kicker">
@@ -132,6 +154,7 @@ export function ConectoresPage() {
         open={abierto}
         {...DIALOGO[accion]}
         onConfirmar={guardar}
+        motivo={(error) => (sinConfirmar(error) ? "No pudimos confirmar el cambio." : motivoPasajero(error))}
         onCerrar={() => setAbierto(false)}
         onFoco={() => document.getElementById(ID_INTERRUPTOR)?.focus()}
       >

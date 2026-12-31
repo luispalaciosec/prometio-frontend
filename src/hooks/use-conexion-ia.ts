@@ -13,6 +13,7 @@ export function useConexionIa<C extends ConexionIa>(pedir: () => Promise<EstadoC
   const [fallo, setFallo] = useState<string | null>(null)
   /** El servidor todavía no tiene estas rutas. */
   const [sinRuta, setSinRuta] = useState(false)
+  const hayDatos = useRef(false)
   // Una lectura vieja que llega tarde no pisa a otra más nueva ni a un cambio hecho aquí.
   const turno = useRef(0)
 
@@ -21,11 +22,13 @@ export function useConexionIa<C extends ConexionIa>(pedir: () => Promise<EstadoC
     try {
       const leidos = await pedir()
       if (mio !== turno.current) return
+      hayDatos.current = true
       setDatos(leidos)
       setFallo(null)
       setSinRuta(false)
     } catch (error) {
       if (mio !== turno.current) return
+      if (hayDatos.current) return
       if (error instanceof ApiError && error.status === 404) setSinRuta(true)
       else setFallo(motivoPasajero(error))
     }
@@ -50,8 +53,10 @@ export function useConexionIa<C extends ConexionIa>(pedir: () => Promise<EstadoC
 
   return {
     datos,
-    fallo: datos ? null : fallo,
+    fallo,
     sinRuta,
+    /** Vuelve a leer sin quitar lo que se ve. */
+    releer: () => void leer(),
     reintentar: () => {
       setFallo(null)
       void leer()

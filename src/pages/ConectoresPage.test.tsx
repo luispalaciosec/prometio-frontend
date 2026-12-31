@@ -94,13 +94,42 @@ describe("el interruptor", () => {
     expect(await marcado()).toBe("false")
   })
 
+  it.each([
+    ["sin respuesta", () => new DOMException("signal timed out", "TimeoutError")],
+    ["con un 500", () => explicado(500, "Error interno")],
+  ])("%s no se sabe si se guardó: lo dice, vuelve a leer y deja salir", async (_caso, error) => {
+    const plazo = vi.spyOn(AbortSignal, "timeout")
+    guardar = () => Promise.reject(error())
+    montar()
+    const dialogo = await pulsarInterruptor()
+    plazo.mockClear()
+    // El servidor sí lo guardó: la lectura siguiente trae el estado real.
+    leer = () => Promise.resolve(estadoIa({ encendida: true }))
+    fireEvent.click(dialogo.getByRole("button", { name: "Permitir" }))
+    expect((await dialogo.findByRole("alert")).textContent).toBe("No pudimos confirmar el cambio.")
+    expect(plazo.mock.calls[0]).toEqual([20_000])
+    expect(updateParametrosGenerales.mock.calls[0][1]).toBe(plazo.mock.results[0].value)
+    plazo.mockRestore()
+    fireEvent.click(dialogo.getByRole("button", { name: "Cancelar" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(await marcado()).toBe("true")
+  })
+
+  it("dice el alcance exacto", async () => {
+    montar()
+    await interruptor()
+    expect(texto()).toContain("prometIO: ventas, metas, actividades, contactos, empresas, cotizaciones y alertas. No podrá crear, cambiar ni borrar nada.")
+  })
+
   it("apagar dice que las conexiones se pausan; dos clics envían una vez", async () => {
     leer = () => Promise.resolve(estadoIa({ conexiones: [DE_ANA] }))
     let terminar = () => {}
     guardar = () => new Promise<void>((listo) => (terminar = listo))
     montar()
     const dialogo = await pulsarInterruptor()
-    expect(screen.getByRole("dialog").textContent).toContain("en pausa")
+    expect(screen.getByRole("dialog").textContent).toContain(
+      "Las conexiones quedan en pausa y vuelven a funcionar si la enciendes de nuevo. Las que pasen 30 días sin usarse se cierran, y esas personas tendrán que conectar otra vez.",
+    )
     const boton = dialogo.getByRole("button", { name: "Apagar" })
     fireEvent.click(boton)
     fireEvent.click(boton)
@@ -151,8 +180,12 @@ describe("lectura", () => {
     montar()
     const boton = await screen.findByRole("button", { name: "Reintentar" })
     leer = () => Promise.resolve(estadoIa())
+    boton.focus()
     fireEvent.click(boton)
+    const titulo = screen.getByRole("heading", { name: "Conectores" })
+    expect(document.activeElement).toBe(titulo)
     await interruptor()
+    expect(document.activeElement).toBe(titulo)
   })
 
   it("ya no quedan las instrucciones del archivo ni del código de sesión", async () => {

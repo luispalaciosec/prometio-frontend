@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/dialog"
 import { motivoPasajero } from "@/lib/conexion-ia-textos"
 
+const CLASE_OCUPADO = "aria-disabled:cursor-progress aria-disabled:opacity-50"
+
 type Props = {
   titulo: string
   descripcion: string
@@ -21,6 +23,8 @@ type Props = {
   destructivo?: boolean
   /** Hace el cambio. Si falla, el diálogo sigue abierto y dice por qué. */
   onConfirmar: () => Promise<void>
+  /** El texto de un fallo. */
+  motivo?: (error: unknown) => string
   onCerrar: () => void
 }
 
@@ -64,6 +68,7 @@ function Contenido({
   ocupado,
   setOcupado,
   onConfirmar,
+  motivo = motivoPasajero,
   onCerrar,
 }: Props & { ocupado: boolean; setOcupado: (ocupado: boolean) => void }) {
   const [error, setError] = useState<string | null>(null)
@@ -75,7 +80,7 @@ function Contenido({
     try {
       await onConfirmar()
     } catch (fallo) {
-      setError(motivoPasajero(fallo))
+      setError(motivo(fallo))
     }
     setOcupado(false)
   }
@@ -90,13 +95,19 @@ function Contenido({
       {error ? <MensajeError>{error}</MensajeError> : null}
       {/* `aria-disabled` y no `disabled`: si falla, el foco sigue en el botón para repetir. */}
       <DialogFooter>
-        <Button type="button" variant="outline" aria-disabled={ocupado || undefined} onClick={onCerrar}>
+        <Button
+          type="button"
+          variant="outline"
+          className={CLASE_OCUPADO}
+          aria-disabled={ocupado || undefined}
+          onClick={onCerrar}
+        >
           Cancelar
         </Button>
         <Button
           type="button"
           variant={destructivo ? "destructive" : "default"}
-          className="aria-disabled:cursor-progress aria-disabled:opacity-50"
+          className={CLASE_OCUPADO}
           aria-disabled={ocupado || undefined}
           onClick={() => void confirmar()}
         >

@@ -8,7 +8,7 @@ import type {
 } from "@/types/conexion-ia"
 
 /** Sin respuesta en este plazo, la petición falla como si no hubiera red. */
-const PLAZO_MS = 20_000
+export const PLAZO_MS = 20_000
 
 const ruta = (id: string) => `/conexion-ia/solicitudes/${encodeURIComponent(id)}`
 
