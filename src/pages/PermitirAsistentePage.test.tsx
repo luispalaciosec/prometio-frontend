@@ -222,7 +222,7 @@ describe("decidir", () => {
       expect(abrirPrograma).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole("link", { name: "Volver a Claude" })).toBeNull()
       await act(() => vi.advanceTimersByTimeAsync(200))
-      expect(document.body.textContent).toContain("¿No volviste a Claude?")
+      expect(document.body.textContent).toContain("¿No volviste a Claude? Si ya aparece conectado, no tienes que hacer nada. Volver a Claude")
       expect(screen.getByRole("link", { name: "Volver a Claude" }).getAttribute("href")).toBe(REGRESO)
       fireEvent.click(permitir)
       expect(envios()).toHaveLength(1)

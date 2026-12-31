@@ -68,6 +68,8 @@ export type ConfiguracionGeneral = {
   intentos_dias?: number
   /** Migración 0116: se puede vender a una persona, sin empresa. Ausente = `false`. */
   vende_a_personas?: boolean
+  /** Migración 0119: el equipo puede conectar Claude o ChatGPT. Ausente = `false`. */
+  conexion_ia?: boolean
 }
 
 /** Desde la migración 0102, "geografia" ya no es un método: las provincias son reglas de Asignación de leads. */
@@ -122,5 +124,6 @@ export type ParametrosGeneralesUpdate = Partial<
     | "intentos_email"
     | "intentos_dias"
     | "vende_a_personas"
+    | "conexion_ia"
   >
 >

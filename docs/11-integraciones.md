@@ -311,7 +311,7 @@ bandeja no salen a ningún canal.
 |---|---|
 | Google Ads (conversión server-side) | En pausa por decisión explícita; diseño aprobado, sin construir |
 | Emisión de facturas en Contífico | Diferida |
-| Conectores para ChatGPT y Gemini | "Próximamente" en Configuración → Conectores. Necesitan OAuth por usuario antes de construirse |
+| Conector para Gemini | Sin construir |
 
-El conector de **Claude** (servidor MCP de solo lectura, que corre en la máquina de cada usuario con su
-propio token) está documentado en Configuración → Conectores.
+La conexión con **Claude** y **ChatGPT** (solo consulta, con el permiso de cada persona) está en
+[Servicios y configuración](./09-servicios-configuracion.md#conectores).

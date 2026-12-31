@@ -305,7 +305,7 @@ describe("recomendados", () => {
   })
 
   it("lleva cada uno a su pantalla y no muestra uno que no conoce", async () => {
-    recomendados = ["contifico", "medicion_meta", "formularios_meta", "ga4", "algo_nuevo"].map((clave) => ({ clave, hecho: false }))
+    recomendados = ["contifico", "medicion_meta", "formularios_meta", "ga4", "asistente_ia", "algo_nuevo"].map((clave) => ({ clave, hecho: false }))
     montar()
     await fila("Contífico")
     expect(within(await zona()).getAllByRole("link").map((e) => e.getAttribute("href"))).toEqual([
@@ -313,7 +313,9 @@ describe("recomendados", () => {
       "/configuracion/formulario-web?tab=medicion",
       "/configuracion/formulario-web?tab=medicion",
       "/configuracion/formulario-web?tab=medicion",
+      "/cuenta",
     ])
+    expect((await fila("Tu asistente de IA")).textContent).toContain("Pregunta por tus ventas desde Claude o ChatGPT.")
   })
 
   it("si fallan, el resto se ve igual, lo dice sin alarma y deja repetir", async () => {

@@ -3,6 +3,8 @@ import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CuentaPage } from "@/pages/CuentaPage"
+import { getEstadoBasecamp } from "@/lib/api/basecamp"
+import { getEstadoCalendar } from "@/lib/api/google-calendar"
 import { useAuthStore } from "@/store/auth-store"
 
 vi.mock("@/lib/supabase", () => ({
@@ -11,6 +13,9 @@ vi.mock("@/lib/supabase", () => ({
 }))
 vi.mock("@/lib/api/basecamp", () => ({ getEstadoBasecamp: vi.fn() }))
 vi.mock("@/lib/api/google-calendar", () => ({ getEstadoCalendar: vi.fn() }))
+vi.mock("@/components/cuenta/AsistenteIA", () => ({
+  AsistenteIA: ({ administra }: { administra: boolean }) => <p>asistente {administra ? "administra" : "usa"}</p>,
+}))
 
 const { getMiPerfil, actualizarMiPerfil } = vi.hoisted(() => ({
   getMiPerfil: vi.fn(),
@@ -73,5 +78,28 @@ describe("CuentaPage: teléfono y LinkedIn", () => {
     fireEvent.change(campo, { target: { value: "http://linkedin.com/in/yo" } })
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }))
     expect((await screen.findByRole("alert")).textContent).toContain("El LinkedIn debe empezar con https://")
+  })
+})
+
+describe("CuentaPage: asistente de IA", () => {
+  beforeEach(() => {
+    getMiPerfil.mockResolvedValue({ telefono: null, linkedin_url: null })
+    vi.mocked(getEstadoCalendar).mockReturnValue(new Promise(() => {}))
+    vi.mocked(getEstadoBasecamp).mockReturnValue(new Promise(() => {}))
+  })
+
+  it.each([
+    ["administrativo", "asistente administra"],
+    ["ventas", "asistente usa"],
+    ["marketing", null],
+    ["proveedores", null],
+  ])("equipo %s: %s", (equipo, esperado) => {
+    useAuthStore.setState({ user: null, perfil: { id: "u1", equipo, rol_ventas: null } as never })
+    render(
+      <MemoryRouter>
+        <CuentaPage />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText(/^asistente/)?.textContent ?? null).toBe(esperado)
   })
 })

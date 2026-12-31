@@ -1,6 +1,11 @@
-/** Conexión con Claude y ChatGPT (`/conexion-ia`). */
+/** Conexión con Claude y ChatGPT (`/conexion-ia`). El interruptor va en `updateParametrosGenerales`. */
 import { apiFetch } from "@/lib/api-client"
-import type { DecisionConexionIa, SolicitudConexionIa } from "@/types/conexion-ia"
+import type {
+  ConexionIaDeEquipo,
+  DecisionConexionIa,
+  EstadoConexionIa,
+  SolicitudConexionIa,
+} from "@/types/conexion-ia"
 
 /** Sin respuesta en este plazo, la petición falla como si no hubiera red. */
 const PLAZO_MS = 20_000
@@ -15,6 +20,24 @@ export function decidirSolicitudConexionIa(id: string, permitir: boolean): Promi
   return apiFetch(ruta(id), {
     method: "POST",
     body: JSON.stringify({ permitir }),
+    signal: AbortSignal.timeout(PLAZO_MS),
+  })
+}
+
+/** Las conexiones propias. */
+export function getConexionIa(): Promise<EstadoConexionIa> {
+  return apiFetch("/conexion-ia", { signal: AbortSignal.timeout(PLAZO_MS) })
+}
+
+/** Las de todo el equipo. Solo administrativo. */
+export function getConexionIaEquipo(): Promise<EstadoConexionIa<ConexionIaDeEquipo>> {
+  return apiFetch("/conexion-ia/todas", { signal: AbortSignal.timeout(PLAZO_MS) })
+}
+
+/** Corta el acceso al instante. */
+export function desconectarIa(id: string): Promise<void> {
+  return apiFetch(`/conexion-ia/${encodeURIComponent(id)}`, {
+    method: "DELETE",
     signal: AbortSignal.timeout(PLAZO_MS),
   })
 }

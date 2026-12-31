@@ -8,15 +8,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ApiError } from "@/lib/api-client"
 import { decidirSolicitudConexionIa, getSolicitudConexionIa } from "@/lib/api/conexion-ia"
+import { motivoPasajero, PROGRAMAS_IA, QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
 import { abrirPrograma, regresoAlPrograma } from "@/lib/regreso-programa"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
-import type { ProgramaIa, SolicitudConexionIa } from "@/types/conexion-ia"
-
-const PROGRAMAS: Record<ProgramaIa, { nombre: string; empresa: string }> = {
-  claude: { nombre: "Claude", empresa: "Anthropic" },
-  chatgpt: { nombre: "ChatGPT", empresa: "OpenAI" },
-}
+import type { SolicitudConexionIa } from "@/types/conexion-ia"
 
 const HABLA_CON_ADMIN = "Habla con quien administra prometIO en tu empresa."
 /** Lo que se espera a que el navegador salga antes de ofrecer el enlace. */
@@ -58,14 +54,6 @@ function falloDefinitivo(error: unknown, programa = "Claude o ChatGPT"): Fallo |
     default:
       return null
   }
-}
-
-/** Qué pasó cuando se puede repetir. Un fallo de red llega en inglés («Failed to fetch»): no se muestra tal cual. */
-function motivoPasajero(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.status === 429 || error.explicado ? error.message : "prometIO no pudo responder. Prueba de nuevo en un momento."
-  }
-  return "Revisa tu conexión a internet y prueba de nuevo."
 }
 
 function Cuenta({
@@ -135,7 +123,7 @@ function Permiso({ id }: { id: string }) {
       .then(
         (leida) => {
           if (!vigente) return
-          if (PROGRAMAS[leida.programa]) {
+          if (PROGRAMAS_IA[leida.programa]) {
             setSolicitud(leida)
             setFallo(null)
           } else {
@@ -168,9 +156,9 @@ function Permiso({ id }: { id: string }) {
 
   useEffect(() => () => window.clearTimeout(espera.current), [])
 
-  const nombrePrograma = solicitud ? PROGRAMAS[solicitud.programa].nombre : "Claude o ChatGPT"
+  const nombrePrograma = solicitud ? PROGRAMAS_IA[solicitud.programa].nombre : "Claude o ChatGPT"
   let estado = ""
-  if (regreso) estado = `¿No volviste a ${nombrePrograma}? Usa el enlace para volver.`
+  if (regreso) estado = `¿No volviste a ${nombrePrograma}? Si ya aparece conectado, no tienes que hacer nada. Si no, usa el enlace para volver.`
   else if (ocupada === "abrir") estado = "Abriendo la solicitud…"
   else if (ocupada === "cerrar") estado = "Cerrando tu sesión…"
   else if (ocupada) estado = `Enviando tu respuesta y volviendo a ${nombrePrograma}…`
@@ -278,12 +266,12 @@ function Permiso({ id }: { id: string }) {
         </h1>
         <div className="flex flex-col gap-3 text-ui text-pretty">
           <p>
-            Podrá consultar lo mismo que tú ves en prometIO: ventas, metas, actividades, contactos, empresas, cotizaciones y
-            alertas. <strong className="font-medium">No podrá crear, cambiar ni borrar nada.</strong>
+            Podrá consultar lo mismo que tú ves en prometIO: {QUE_CONSULTA_IA}.{" "}
+            <strong className="font-medium">No podrá crear, cambiar ni borrar nada.</strong>
           </p>
           <p>
-            Lo que consultes se enviará a {nombrePrograma}, de {PROGRAMAS[solicitud.programa].empresa}. No se envían costos ni
-            márgenes, ni los campos de correo y teléfono. Las notas del equipo sí se envían y pueden contener esos datos.
+            Lo que consultes se enviará a {nombrePrograma}, de {PROGRAMAS_IA[solicitud.programa].empresa}.{" "}
+            {QUE_NO_SE_ENVIA_IA}
           </p>
         </div>
         <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-ui-medium">
@@ -315,7 +303,7 @@ function Permiso({ id }: { id: string }) {
           </div>
           {regreso ? (
             <p className="text-ui">
-              ¿No volviste a {nombrePrograma}?{" "}
+              ¿No volviste a {nombrePrograma}? Si ya aparece conectado, no tienes que hacer nada.{" "}
               <a
                 href={regreso}
                 className="rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/40"

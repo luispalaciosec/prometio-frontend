@@ -4,6 +4,7 @@ import { CalendarDays, Tent } from "lucide-react"
 import { toast } from "sonner"
 
 import { NuevaContrasenaForm } from "@/components/auth/NuevaContrasenaForm"
+import { AsistenteIA } from "@/components/cuenta/AsistenteIA"
 import { KindMark } from "@/components/kind-mark"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
@@ -190,7 +191,7 @@ export function CuentaPage() {
     <>
       <PageHeader
         title="Mi cuenta"
-        description="Datos de tu perfil. Calendar y Basecamp son tuyos, no de la organización."
+        description="Datos de tu perfil. Lo que conectas aquí es tuyo, no de la organización."
       />
       <div className="space-y-4">
         <section className="surface-card p-4">
@@ -353,6 +354,8 @@ export function CuentaPage() {
             </div>
           </section>
         ) : null}
+
+        {puedeIntegraciones ? <AsistenteIA administra={perfil?.equipo === "administrativo"} /> : null}
       </div>
     </>
   )

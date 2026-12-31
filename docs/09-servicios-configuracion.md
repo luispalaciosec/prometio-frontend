@@ -28,7 +28,7 @@ las necesitan.
 | | Meta comercial | Meta de la agencia y por vendedor (también supervisor de ventas) |
 | | Causas de pérdida | Catálogo para Cierre Perdido |
 | Marca e integraciones | Marca | Logos, colores y datos de contacto de la organización |
-| | Conectores | Conexión de Claude por MCP |
+| | Conectores | Permiso para conectar Claude y ChatGPT, y las conexiones del equipo |
 | | Formulario web | Campos, apariencia, webhooks y snippet del widget (ver [Bandeja y formulario web](./07-bandeja-formulario.md)) |
 | Organización | Usuarios | Invitar, editar roles, activar y desactivar (ver [Roles y permisos](./01-roles-permisos.md)) |
 
@@ -270,12 +270,14 @@ llevan su marca; la herramienta de trabajo mantiene un lenguaje visual estable. 
 
 ## Conectores
 
-Configuración → Conectores explica cómo conectar **Claude** a prometIO por MCP. El servidor MCP corre local, en la
-máquina de cada persona (stdio), atado a la sesión de quien lo configura: ve exactamente lo que esa persona ve en la
-API, y es de solo lectura.
+Configuración → Conectores tiene el interruptor que permite al equipo conectar **Claude** o **ChatGPT** (migración 0119,
+apagado al nacer) y la lista de conexiones de todos, que se pueden desconectar. Encender y apagar piden confirmación:
+apagado, las conexiones quedan en pausa y siguen al volver a encenderlo.
 
-ChatGPT y Gemini aparecen como **Próximamente**: todavía no tienen integración. Ver
-[Integraciones](./11-integraciones.md).
+Cada persona de Administrativo o Ventas conecta la suya en **Mi cuenta → Tu asistente de IA**: ahí están la dirección
+para copiar, los pasos de cada programa y sus conexiones. Solo consulta, con el mismo alcance que la persona tiene en
+prometIO. Los textos sobre lo que se comparte viven en `src/lib/conexion-ia-textos.ts`, los mismos de la pantalla de
+permiso. Con un backend sin `/conexion-ia` (404), la sección de Mi cuenta no sale.
 
 ## Endpoints
 

@@ -12,3 +12,24 @@ export type DecisionConexionIa = {
   /** Dirección de regreso al programa. Antes de abrirla, `regresoAlPrograma()`. */
   ir_a: string
 }
+
+/** Una conexión abierta: el permiso que una persona le dio a su Claude o su ChatGPT. */
+export type ConexionIa = {
+  id: string
+  programa: ProgramaIa
+  creada_en: string
+  /** `null`: todavía no consultó nada. */
+  ultimo_uso_en: string | null
+}
+
+/** Con el nombre de su dueño: solo la recibe quien administra. */
+export type ConexionIaDeEquipo = ConexionIa & { persona: string }
+
+export type EstadoConexionIa<C extends ConexionIa = ConexionIa> = {
+  /** El interruptor de la empresa. Apagado, las conexiones quedan en pausa. */
+  encendida: boolean
+  puede_conectar: boolean
+  /** Lo que se pega en Claude o ChatGPT. */
+  direccion: string
+  conexiones: C[]
+}
