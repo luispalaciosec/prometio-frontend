@@ -92,12 +92,15 @@ describe("volver a donde ibas después de entrar", () => {
     expect(ruta()).toBe(PERMITIR)
   })
 
-  it("guarda el destino al salir hacia Google, sin cambiar la dirección de regreso", async () => {
+  it("guarda el destino al salir hacia Google y deja elegir la cuenta, sin cambiar la dirección de regreso", async () => {
     renderApp(PERMITIR)
     await entrarConGoogle()
     expect(auth.signInWithOAuth).toHaveBeenCalledWith({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+        queryParams: { prompt: "select_account" },
+      },
     })
     expect(window.sessionStorage.getItem(GUARDADO)).toBe(PERMITIR)
   })
@@ -121,6 +124,10 @@ describe("volver a donde ibas después de entrar", () => {
     renderApp("/login")
     await entrarConGoogle()
     expect(window.sessionStorage.length).toBe(0)
+    expect(auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    })
   })
 
   it("no deja nada guardado si Google no llega a abrirse", async () => {
@@ -146,5 +153,20 @@ describe("volver a donde ibas después de entrar", () => {
     window.sessionStorage.setItem(GUARDADO, PERMITIR)
     await act(() => useAuthStore.getState().signOut())
     expect(window.sessionStorage.length).toBe(0)
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "global" })
+  })
+
+  it("un cierre local que tarda no borra la sesión de quien entró mientras tanto", async () => {
+    let terminar = () => {}
+    auth.signOut.mockReturnValue(new Promise((listo) => (terminar = () => listo({ error: null }))))
+    useAuthStore.setState({ session: { user: { id: "u0" } } as never })
+    const cierre = useAuthStore.getState().signOut("local")
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" })
+    act(() => useAuthStore.getState().setSession(SESION))
+    window.sessionStorage.setItem(GUARDADO, PERMITIR)
+    terminar()
+    await act(() => cierre)
+    expect(useAuthStore.getState().session).toBe(SESION)
+    expect(window.sessionStorage.getItem(GUARDADO)).toBe(PERMITIR)
   })
 })

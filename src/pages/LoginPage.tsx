@@ -157,11 +157,14 @@ export function LoginPage() {
     }
 
     setSubmitting("google")
-    guardarDestino(regresoDesdeEstado(location.state))
+    const destino = regresoDesdeEstado(location.state)
+    guardarDestino(destino)
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
+        // Quien viene de «Cambiar de cuenta» debe poder elegir: si no, Google entra solo con la misma.
+        ...(destino ? { queryParams: { prompt: "select_account" } } : {}),
       },
     })
     setSubmitting(null)

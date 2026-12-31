@@ -108,13 +108,15 @@ describe("lo que se muestra", () => {
     expect(await screen.findByRole("heading", { level: 1, name: `${nombre} quiere consultar tu prometIO` })).toBeTruthy()
     const texto = document.body.textContent ?? ""
     expect(texto).toContain(
-      "Podrá consultar lo mismo que tú ves en prometIO: ventas, actividades, contactos, empresas, cotizaciones y alertas.",
+      "Podrá consultar lo mismo que tú ves en prometIO: ventas, metas, actividades, contactos, empresas, cotizaciones y alertas.",
     )
     expect(texto).toContain("No podrá crear, cambiar ni borrar nada.")
     expect(texto).toContain(`Lo que consultes se enviará a ${empresa}.`)
-    expect(texto).toContain("No se envían costos, márgenes, correos ni teléfonos.")
+    expect(texto).toContain(
+      "No se envían costos ni márgenes, ni los campos de correo y teléfono. Las notas del equipo sí se envían y pueden contener esos datos.",
+    )
     expect(texto).toContain(`Permite esto solo si tú acabas de pedirlo en ${nombre}.`)
-    expect(texto).toContain("Entraste como Ana Pérez")
+    expect(texto).toContain("Entraste como Ana Pérez (ana@example.com)")
     // Fuera del armazón.
     expect(screen.queryByText("armazón de la app")).toBeNull()
   })
@@ -176,6 +178,7 @@ describe("decidir", () => {
     permitir.focus()
     fireEvent.click(permitir)
     const alerta = await screen.findByRole("alert")
+    expect(alerta.textContent).toContain("No pudimos confirmar tu respuesta.")
     expect(alerta.textContent).toContain("Revisa tu conexión")
     expect(alerta.textContent).not.toContain("Failed to fetch")
     expect(document.activeElement).toBe(permitir)
@@ -184,6 +187,48 @@ describe("decidir", () => {
     fireEvent.click(permitir)
     await waitFor(() => expect(abrirPrograma).toHaveBeenCalledWith(REGRESO))
     expect(envios()).toHaveLength(2)
+  })
+
+  it("con un fallo del servidor no afirma que no se envió, y se puede repetir", async () => {
+    decidir = () => Promise.reject(noExplicado(502, "Bad Gateway"))
+    abrir()
+    fireEvent.click(await boton("Permitir"))
+    expect((await screen.findByRole("alert")).textContent).toContain("No pudimos confirmar tu respuesta.")
+    decidir = () => Promise.reject(explicado(409, "Esta solicitud ya se respondió."))
+    fireEvent.click(await boton("Permitir"))
+    await screen.findByText("Si Claude ya aparece conectado, no tienes que hacer nada. Si no, vuelve y conecta de nuevo.")
+  })
+
+  it("si el servidor no contesta a tiempo, se puede repetir", async () => {
+    abrir()
+    const permitir = await boton("Permitir")
+    const plazo = new AbortController()
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(plazo.signal)
+    decidir = () => new Promise((_, falla) => plazo.signal.addEventListener("abort", () => falla(plazo.signal.reason)))
+    fireEvent.click(permitir)
+    expect(envios()[0][1].signal).toBe(plazo.signal)
+    plazo.abort(new DOMException("signal timed out", "TimeoutError"))
+    expect((await screen.findByRole("alert")).textContent).toContain("Revisa tu conexión")
+    expect(permitir.getAttribute("aria-disabled")).toBeNull()
+  })
+
+  it("si el navegador no sale, a los 5 segundos ofrece el enlace de regreso", async () => {
+    abrir()
+    const permitir = await boton("Permitir")
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(permitir)
+      await act(() => vi.advanceTimersByTimeAsync(4_900))
+      expect(abrirPrograma).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole("link", { name: "Volver a Claude" })).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      expect(document.body.textContent).toContain("¿No volviste a Claude?")
+      expect(screen.getByRole("link", { name: "Volver a Claude" }).getAttribute("href")).toBe(REGRESO)
+      fireEvent.click(permitir)
+      expect(envios()).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("si vence antes de pulsar, muestra el motivo y ya no deja decidir", async () => {
@@ -204,8 +249,12 @@ describe("cuando no se puede", () => {
   it.each([
     [403, "La conexión con Claude y ChatGPT está apagada.", ADMIN],
     [403, "Tu equipo no puede conectar un asistente.", ADMIN],
-    [404, "No encontramos esta solicitud.", VOLVER],
-    [409, "Ya respondiste esta solicitud.", VOLVER],
+    [404, "Esta solicitud no existe o la abrió otra cuenta.", VOLVER],
+    [
+      409,
+      "Ya respondiste esta solicitud.",
+      "Si Claude o ChatGPT ya aparece conectado, no tienes que hacer nada. Si no, vuelve y conecta de nuevo.",
+    ],
     [410, "La solicitud venció.", VOLVER],
   ])("%s: «%s» y qué hacer", async (status, detail, paso) => {
     leer = () => Promise.reject(explicado(status, detail))
@@ -244,10 +293,12 @@ describe("cuando no se puede", () => {
   it.each([
     ["sin red", new TypeError("Failed to fetch")],
     ["con un fallo del servidor", noExplicado(500, "Internal Server Error")],
+    ["sin respuesta a tiempo", new DOMException("signal timed out", "TimeoutError")],
   ])("%s al abrir se puede reintentar", async (_caso, error) => {
     leer = () => Promise.reject(error)
     abrir()
     const reintentar = await boton("Reintentar")
+    expect(lecturas()[0][1].signal).toBeInstanceOf(AbortSignal)
     expect(document.body.textContent).not.toContain(error.message)
     leer = () => Promise.resolve({ programa: "chatgpt", persona: "Ana Pérez", vence_en: "" })
     fireEvent.click(reintentar)
@@ -255,11 +306,38 @@ describe("cuando no se puede", () => {
     expect(document.activeElement).toBe(titulo())
   })
 
+  it("al reintentar, el foco no se pierde mientras espera ni si vuelve a fallar", async () => {
+    leer = () => Promise.reject(new TypeError("Failed to fetch"))
+    abrir()
+    const reintentar = await boton("Reintentar")
+    let fallar = () => {}
+    leer = () => new Promise((_, falla) => (fallar = () => falla(new TypeError("Failed to fetch"))))
+    reintentar.focus()
+    fireEvent.click(reintentar)
+    fireEvent.click(reintentar)
+    expect(document.activeElement).toBe(reintentar)
+    expect(reintentar.getAttribute("aria-disabled")).toBe("true")
+    expect(lecturas()).toHaveLength(2)
+    await act(async () => fallar())
+    expect(document.activeElement).toBe(titulo())
+    expect(reintentar.getAttribute("aria-disabled")).toBeNull()
+  })
+
+  it("anuncia la carga en una región que ya existía vacía", async () => {
+    leer = () => new Promise(() => {})
+    abrir()
+    const region = screen.getByRole("status")
+    expect(region.textContent).toBe("")
+    await waitFor(() => expect(region.textContent).toBe("Abriendo la solicitud…"))
+    expect(screen.getByRole("status")).toBe(region)
+  })
+
   it("con la sesión vencida ofrece entrar de nuevo", async () => {
     leer = () => Promise.reject(explicado(401, "Token inválido."))
     abrir()
     fireEvent.click(await boton("Entrar de nuevo"))
     await waitFor(() => expect(ruta()).toBe("/login"))
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" })
   })
 })
 
@@ -279,6 +357,7 @@ describe("la cuenta", () => {
     fireEvent.click(await boton("Cambiar de cuenta"))
     await waitFor(() => expect(ruta()).toBe("/login"))
     expect(auth.signOut).toHaveBeenCalledTimes(1)
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" })
     leer = () => Promise.reject(explicado(404, "No encontramos esta solicitud."))
     await entrar()
     await screen.findByText("No encontramos esta solicitud.")
@@ -287,6 +366,33 @@ describe("la cuenta", () => {
     // Sin respuesta del servidor, la cuenta sale de la sesión.
     expect(document.body.textContent).toContain("Entraste como beto@example.com")
     expect(envios()).toHaveLength(0)
+  })
+
+  it("mientras se cierra la sesión no se puede decidir ni cerrar otra vez", async () => {
+    let terminar = () => {}
+    auth.signOut.mockReturnValue(new Promise((listo) => (terminar = () => listo({ error: null }))))
+    abrir()
+    const cambiar = await boton("Cambiar de cuenta")
+    fireEvent.click(cambiar)
+    for (const nombre of ["Cambiar de cuenta", "Permitir", "Cancelar"]) {
+      const b = screen.getByRole("button", { name: nombre })
+      expect(b.getAttribute("aria-disabled")).toBe("true")
+      fireEvent.click(b)
+    }
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Cerrando tu sesión…"))
+    expect(auth.signOut).toHaveBeenCalledTimes(1)
+    expect(envios()).toHaveLength(0)
+    await act(async () => terminar())
+    await waitFor(() => expect(ruta()).toBe("/login"))
+  })
+
+  it("no mezcla el nombre de una cuenta con el correo de otra", async () => {
+    leer = () => Promise.reject(explicado(410, "La solicitud venció."))
+    useAuthStore.setState({ ...sesion("beto"), perfil: { id: "ana", nombre_completo: "Ana Pérez" } as never })
+    abrir()
+    await screen.findByText("La solicitud venció.")
+    expect(document.body.textContent).toContain("Entraste como beto@example.com")
+    expect(document.body.textContent).not.toContain("Ana Pérez")
   })
 
   it("si la cuenta cambia en otra pestaña, vuelve a leer: nunca decide con un nombre que ya no es", async () => {
