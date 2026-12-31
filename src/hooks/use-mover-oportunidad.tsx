@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useReducer, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { ContratoNuevoDialog, type FalloContrato } from "@/components/contratos/ContratoNuevoDialog"
@@ -132,11 +132,30 @@ export function useMoverOportunidad({
 
   // Al cambiar de columna la tarjeta se monta de nuevo y se pierde el foco: se devuelve a su menú.
   const enfocada = useRef<string | null>(null)
+  const terminada = useRef<string | null>(null)
+  const [, pintar] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
     if (enfocada.current && document.activeElement === document.body) {
       enfocar(enfocada.current)
     }
+    if (terminada.current) {
+      enfocada.current = null
+      terminada.current = null
+    }
   })
+
+  function cuidarFoco(id: string) {
+    enfocada.current = id
+    terminada.current = null
+  }
+
+  /** Deja de cuidar el foco cuando ya se pintó el final del movimiento: un temporizador puede adelantarse. */
+  function dejarDeEnfocar(id: string) {
+    if (enfocada.current === id) {
+      terminada.current = id
+      pintar()
+    }
+  }
 
   function soltar(id: string) {
     ocupadas.current.delete(id)
@@ -307,7 +326,7 @@ export function useMoverOportunidad({
       return
     }
     if (desdeMenu) {
-      enfocada.current = oportunidad.id
+      cuidarFoco(oportunidad.id)
     }
     ocupadas.current.add(oportunidad.id)
     setEnCurso((prev) => ({ ...prev, [oportunidad.id]: etapa }))
@@ -331,12 +350,7 @@ export function useMoverOportunidad({
       toast.error(mensajeDe(error))
       await avisos.current.onRecargar()
     } finally {
-      // Después del último render del movimiento.
-      window.setTimeout(() => {
-        if (enfocada.current === oportunidad.id) {
-          enfocada.current = null
-        }
-      })
+      dejarDeEnfocar(oportunidad.id)
     }
   }
 
@@ -372,7 +386,7 @@ export function useMoverOportunidad({
   }
 
   async function avanzar(m: Pendiente, extra: Parameters<typeof enviar>[1], guardado: string) {
-    enfocada.current = m.oportunidad.id
+    cuidarFoco(m.oportunidad.id)
     try {
       await enviar(m, extra)
       return null
@@ -385,19 +399,19 @@ export function useMoverOportunidad({
       }
       return resolverFallo(m.oportunidad.id, error, guardado)
     } finally {
-      window.setTimeout(() => (enfocada.current = null))
+      dejarDeEnfocar(m.oportunidad.id)
     }
   }
 
   async function confirmarPerdida(m: Movimiento, input: CierrePerdidoInput) {
-    enfocada.current = m.oportunidad.id
+    cuidarFoco(m.oportunidad.id)
     try {
       await enviar(m, input)
       return null
     } catch (error) {
       return { mensaje: await resolverFallo(m.oportunidad.id, error), faltantes: faltantesDe(error) }
     } finally {
-      window.setTimeout(() => (enfocada.current = null))
+      dejarDeEnfocar(m.oportunidad.id)
     }
   }
 
