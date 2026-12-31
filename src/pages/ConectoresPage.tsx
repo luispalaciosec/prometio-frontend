@@ -154,7 +154,7 @@ export function ConectoresPage() {
         open={abierto}
         {...DIALOGO[accion]}
         onConfirmar={guardar}
-        motivo={(error) => (sinConfirmar(error) ? "No pudimos confirmar el cambio." : motivoPasajero(error))}
+        motivo={(error) => (sinConfirmar(error) ? "No pudimos confirmar el cambio. Puede que sí se haya guardado: cierra esta ventana y mira cómo quedó el interruptor." : motivoPasajero(error))}
         onCerrar={() => setAbierto(false)}
         onFoco={() => document.getElementById(ID_INTERRUPTOR)?.focus()}
       >

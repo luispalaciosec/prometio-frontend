@@ -106,7 +106,7 @@ describe("el interruptor", () => {
     // El servidor sí lo guardó: la lectura siguiente trae el estado real.
     leer = () => Promise.resolve(estadoIa({ encendida: true }))
     fireEvent.click(dialogo.getByRole("button", { name: "Permitir" }))
-    expect((await dialogo.findByRole("alert")).textContent).toBe("No pudimos confirmar el cambio.")
+    expect((await dialogo.findByRole("alert")).textContent).toBe("No pudimos confirmar el cambio. Puede que sí se haya guardado: cierra esta ventana y mira cómo quedó el interruptor.")
     expect(plazo.mock.calls[0]).toEqual([20_000])
     expect(updateParametrosGenerales.mock.calls[0][1]).toBe(plazo.mock.results[0].value)
     plazo.mockRestore()
