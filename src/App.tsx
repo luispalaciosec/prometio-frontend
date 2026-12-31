@@ -62,6 +62,7 @@ import { MargenesConfigPage } from "@/pages/MargenesConfigPage"
 import { ParametrosGeneralesPage } from "@/pages/ParametrosGeneralesPage"
 import { AsignacionLeadsPage } from "@/pages/AsignacionLeadsPage"
 import { MetaComercialPage } from "@/pages/MetaComercialPage"
+import { PermitirAsistentePage } from "@/pages/PermitirAsistentePage"
 import { PipelinePage } from "@/pages/PipelinePage"
 import { ProveedoresPage } from "@/pages/ProveedoresPage"
 import { PuestaEnMarchaPage } from "@/pages/PuestaEnMarchaPage"
@@ -541,6 +542,14 @@ export function AppRoutes() {
           }
         />
       </Route>
+      <Route
+        path="/permitir-asistente"
+        element={
+          <ProtectedRoute>
+            <PermitirAsistentePage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/tv"
         element={

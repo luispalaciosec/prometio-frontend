@@ -1,0 +1,301 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { MemoryRouter, useLocation } from "react-router-dom"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { AppRoutes } from "@/App"
+import { ApiError } from "@/lib/api-client"
+import { useAuthStore } from "@/store/auth-store"
+
+const apiFetch = vi.hoisted(() => vi.fn())
+const abrirPrograma = vi.hoisted(() => vi.fn())
+const auth = vi.hoisted(() => ({ signInWithPassword: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn() }))
+
+vi.mock("@/lib/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api-client")>()),
+  apiFetch,
+}))
+vi.mock("@/lib/regreso-programa", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/regreso-programa")>()),
+  abrirPrograma,
+}))
+vi.mock("@/lib/supabase", () => ({ isSupabaseConfigured: true, supabase: { auth } }))
+vi.mock("@/lib/formulario-web-urls", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/formulario-web-urls")>()),
+  getMarcaPublica: () => Promise.resolve({}),
+}))
+vi.mock("@/components/mode-toggle", () => ({ ModeToggle: () => null }))
+vi.mock("@/components/app-shell", () => ({ AppShell: () => <p>armazón de la app</p> }))
+
+const RUTA = "/permitir-asistente?solicitud=sol-1"
+const API = "/conexion-ia/solicitudes/sol-1"
+const REGRESO = "https://claude.ai/api/mcp/auth_callback?code=c1&state=s1"
+
+function sesion(id: string) {
+  return {
+    session: { user: { id, email: `${id}@example.com` } } as never,
+    user: { id, email: `${id}@example.com` } as never,
+    perfil: null,
+    loading: false,
+  }
+}
+
+let leer: () => Promise<unknown>
+let decidir: () => Promise<unknown>
+
+function noExplicado(status: number, detail: string) {
+  return new ApiError(status, detail)
+}
+function explicado(status: number, detail: string) {
+  const error = new ApiError(status, detail)
+  error.explicado = true
+  return error
+}
+
+const envios = () => apiFetch.mock.calls.filter(([, init]) => init?.method === "POST")
+const lecturas = () => apiFetch.mock.calls.filter(([ruta, init]) => ruta === API && !init?.method)
+
+function Aqui() {
+  const location = useLocation()
+  return <p data-testid="ruta">{location.pathname + location.search}</p>
+}
+const ruta = () => screen.getByTestId("ruta").textContent
+
+function abrir(entrada = RUTA) {
+  return render(
+    <MemoryRouter initialEntries={[entrada]}>
+      <AppRoutes />
+      <Aqui />
+    </MemoryRouter>,
+  )
+}
+
+const boton = (name: string) => screen.findByRole("button", { name })
+const titulo = () => screen.getByRole("heading", { level: 1 })
+
+beforeEach(() => {
+  leer = () => Promise.resolve({ programa: "claude", persona: "Ana Pérez", vence_en: "2026-12-31T12:00:00Z" })
+  decidir = () => Promise.resolve({ ir_a: REGRESO })
+  apiFetch.mockReset()
+  apiFetch.mockImplementation((path: string, init?: RequestInit) => {
+    if (path !== API) return Promise.resolve([])
+    return init?.method === "POST" ? decidir() : leer()
+  })
+  abrirPrograma.mockReset()
+  window.sessionStorage.clear()
+  useAuthStore.setState(sesion("ana"))
+  auth.signOut.mockReset()
+  auth.signOut.mockResolvedValue({ error: null })
+  auth.signInWithPassword.mockReset()
+  auth.signInWithPassword.mockImplementation(async () => {
+    act(() => useAuthStore.setState(sesion("beto")))
+    return { error: null }
+  })
+})
+
+async function entrar() {
+  fireEvent.change(await screen.findByLabelText("Correo"), { target: { value: "b@example.com" } })
+  fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "clave-de-prueba" } })
+  fireEvent.click(screen.getByRole("button", { name: "Entrar" }))
+}
+
+describe("lo que se muestra", () => {
+  it.each([
+    ["claude", "Claude", "Claude, de Anthropic"],
+    ["chatgpt", "ChatGPT", "ChatGPT, de OpenAI"],
+  ])("dice quién pide, qué podrá ver y a quién se envía (%s)", async (programa, nombre, empresa) => {
+    leer = () => Promise.resolve({ programa, persona: "Ana Pérez", vence_en: "" })
+    abrir()
+    expect(await screen.findByRole("heading", { level: 1, name: `${nombre} quiere consultar tu prometIO` })).toBeTruthy()
+    const texto = document.body.textContent ?? ""
+    expect(texto).toContain(
+      "Podrá consultar lo mismo que tú ves en prometIO: ventas, actividades, contactos, empresas, cotizaciones y alertas.",
+    )
+    expect(texto).toContain("No podrá crear, cambiar ni borrar nada.")
+    expect(texto).toContain(`Lo que consultes se enviará a ${empresa}.`)
+    expect(texto).toContain("No se envían costos, márgenes, correos ni teléfonos.")
+    expect(texto).toContain(`Permite esto solo si tú acabas de pedirlo en ${nombre}.`)
+    expect(texto).toContain("Entraste como Ana Pérez")
+    // Fuera del armazón.
+    expect(screen.queryByText("armazón de la app")).toBeNull()
+  })
+
+  it("empieza con el foco en el título y no envía ni abre nada sin pulsar", async () => {
+    abrir()
+    await boton("Permitir")
+    expect(document.activeElement).toBe(titulo())
+    expect(envios()).toHaveLength(0)
+    expect(abrirPrograma).not.toHaveBeenCalled()
+  })
+})
+
+describe("decidir", () => {
+  it.each([
+    ["Permitir", true],
+    ["Cancelar", false],
+  ])("«%s» envía la decisión y vuelve al programa", async (nombre, permitir) => {
+    abrir()
+    fireEvent.click(await boton(nombre))
+    await waitFor(() => expect(abrirPrograma).toHaveBeenCalledWith(REGRESO))
+    expect(envios()).toHaveLength(1)
+    expect(JSON.parse(envios()[0][1].body)).toEqual({ permitir })
+  })
+
+  it("con doble clic, o pulsando los dos, hay un solo envío", async () => {
+    abrir()
+    const permitir = await boton("Permitir")
+    const cancelar = await boton("Cancelar")
+    fireEvent.click(permitir)
+    fireEvent.click(permitir)
+    fireEvent.click(cancelar)
+    await waitFor(() => expect(abrirPrograma).toHaveBeenCalledTimes(1))
+    // Tampoco mientras el navegador sale hacia el programa.
+    fireEvent.click(permitir)
+    fireEvent.click(cancelar)
+    await act(async () => {})
+    expect(envios()).toHaveLength(1)
+  })
+
+  it.each(["https://claude.ai.otro.com/x", "http://claude.ai/x", "https://ana@claude.ai/x", undefined])(
+    "no abre una dirección de regreso ajena (%s) y lo dice",
+    async (ir_a) => {
+      decidir = () => Promise.resolve({ ir_a })
+      abrir()
+      fireEvent.click(await boton("Permitir"))
+      await screen.findByRole("heading", { level: 1, name: "No se completó la conexión" })
+      expect(document.body.textContent).toContain("no es de Claude ni de ChatGPT")
+      expect(document.body.textContent).toContain("Vuelve a Claude y conecta de nuevo.")
+      expect(abrirPrograma).not.toHaveBeenCalled()
+      expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
+    },
+  )
+
+  it("si se cae la red, lo dice, conserva el foco y se puede repetir", async () => {
+    decidir = () => Promise.reject(new TypeError("Failed to fetch"))
+    abrir()
+    const permitir = await boton("Permitir")
+    permitir.focus()
+    fireEvent.click(permitir)
+    const alerta = await screen.findByRole("alert")
+    expect(alerta.textContent).toContain("Revisa tu conexión")
+    expect(alerta.textContent).not.toContain("Failed to fetch")
+    expect(document.activeElement).toBe(permitir)
+
+    decidir = () => Promise.resolve({ ir_a: REGRESO })
+    fireEvent.click(permitir)
+    await waitFor(() => expect(abrirPrograma).toHaveBeenCalledWith(REGRESO))
+    expect(envios()).toHaveLength(2)
+  })
+
+  it("si vence antes de pulsar, muestra el motivo y ya no deja decidir", async () => {
+    decidir = () => Promise.reject(explicado(410, "La solicitud venció."))
+    abrir()
+    fireEvent.click(await boton("Permitir"))
+    await screen.findByText("La solicitud venció.")
+    expect(document.body.textContent).toContain("Vuelve a Claude y conecta de nuevo.")
+    expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
+    expect(document.activeElement).toBe(titulo())
+  })
+})
+
+describe("cuando no se puede", () => {
+  const VOLVER = "Vuelve a Claude o ChatGPT y conecta de nuevo."
+  const ADMIN = "Habla con quien administra prometIO en tu empresa."
+
+  it.each([
+    [403, "La conexión con Claude y ChatGPT está apagada.", ADMIN],
+    [403, "Tu equipo no puede conectar un asistente.", ADMIN],
+    [404, "No encontramos esta solicitud.", VOLVER],
+    [409, "Ya respondiste esta solicitud.", VOLVER],
+    [410, "La solicitud venció.", VOLVER],
+  ])("%s: «%s» y qué hacer", async (status, detail, paso) => {
+    leer = () => Promise.reject(explicado(status, detail))
+    abrir()
+    expect(await screen.findByText(detail)).toBeTruthy()
+    expect(document.body.textContent).toContain(paso)
+    expect(document.activeElement).toBe(titulo())
+    expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
+    expect(screen.getByRole("link", { name: "Ir a prometIO" }).getAttribute("href")).toBe("/")
+    expect(envios()).toHaveLength(0)
+  })
+
+  it("con un servidor anterior no muestra «Not Found»", async () => {
+    leer = () => Promise.reject(explicado(404, "Not Found"))
+    abrir()
+    await screen.findByText(ADMIN)
+    expect(document.body.textContent).not.toContain("Not Found")
+  })
+
+  it("con una solicitud mal escrita no muestra el texto técnico", async () => {
+    leer = () => Promise.reject(noExplicado(422, "Input should be a valid UUID"))
+    abrir()
+    await screen.findByText(VOLVER)
+    expect(document.body.textContent).not.toContain("UUID")
+  })
+
+  it.each(["/permitir-asistente", "/permitir-asistente?solicitud=", "/permitir-asistente?solicitud=%20"])(
+    "sin solicitud en la dirección (%s) no pregunta al servidor",
+    async (entrada) => {
+      abrir(entrada)
+      await screen.findByText(VOLVER)
+      expect(apiFetch.mock.calls.filter(([r]) => String(r).startsWith("/conexion-ia"))).toHaveLength(0)
+    },
+  )
+
+  it.each([
+    ["sin red", new TypeError("Failed to fetch")],
+    ["con un fallo del servidor", noExplicado(500, "Internal Server Error")],
+  ])("%s al abrir se puede reintentar", async (_caso, error) => {
+    leer = () => Promise.reject(error)
+    abrir()
+    const reintentar = await boton("Reintentar")
+    expect(document.body.textContent).not.toContain(error.message)
+    leer = () => Promise.resolve({ programa: "chatgpt", persona: "Ana Pérez", vence_en: "" })
+    fireEvent.click(reintentar)
+    expect(await boton("Permitir")).toBeTruthy()
+    expect(document.activeElement).toBe(titulo())
+  })
+
+  it("con la sesión vencida ofrece entrar de nuevo", async () => {
+    leer = () => Promise.reject(explicado(401, "Token inválido."))
+    abrir()
+    fireEvent.click(await boton("Entrar de nuevo"))
+    await waitFor(() => expect(ruta()).toBe("/login"))
+  })
+})
+
+describe("la cuenta", () => {
+  it("sin sesión pasa por el login y vuelve a la misma solicitud", async () => {
+    useAuthStore.setState({ session: null, user: null, perfil: null, loading: false })
+    abrir()
+    await waitFor(() => expect(ruta()).toBe("/login"))
+    expect(lecturas()).toHaveLength(0)
+    await entrar()
+    expect(await boton("Permitir")).toBeTruthy()
+    expect(ruta()).toBe(RUTA)
+  })
+
+  it("«Cambiar de cuenta» cierra la sesión y vuelve a la misma solicitud, que ya es de la primera persona", async () => {
+    abrir()
+    fireEvent.click(await boton("Cambiar de cuenta"))
+    await waitFor(() => expect(ruta()).toBe("/login"))
+    expect(auth.signOut).toHaveBeenCalledTimes(1)
+    leer = () => Promise.reject(explicado(404, "No encontramos esta solicitud."))
+    await entrar()
+    await screen.findByText("No encontramos esta solicitud.")
+    expect(ruta()).toBe(RUTA)
+    expect(document.body.textContent).toContain("Vuelve a Claude o ChatGPT y conecta de nuevo.")
+    // Sin respuesta del servidor, la cuenta sale de la sesión.
+    expect(document.body.textContent).toContain("Entraste como beto@example.com")
+    expect(envios()).toHaveLength(0)
+  })
+
+  it("si la cuenta cambia en otra pestaña, vuelve a leer: nunca decide con un nombre que ya no es", async () => {
+    abrir()
+    await boton("Permitir")
+    leer = () => Promise.reject(explicado(404, "No encontramos esta solicitud."))
+    act(() => useAuthStore.setState(sesion("beto")))
+    await screen.findByText("No encontramos esta solicitud.")
+    expect(document.body.textContent).not.toContain("Ana Pérez")
+    expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
+  })
+})
