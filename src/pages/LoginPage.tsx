@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useLocation, useSearchParams } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
+import { borrarDestino, guardarDestino, regresoDesdeEstado } from "@/lib/destino"
 import { getMarcaPublica } from "@/lib/formulario-web-urls"
 import { isSupabaseConfigured, supabase } from "@/lib/supabase"
 
@@ -74,6 +75,7 @@ function guardarNombreCacheado(nombre: string | null) {
 
 export function LoginPage() {
   const [searchParams] = useSearchParams()
+  const location = useLocation()
   const [nombreEmpresa, setNombreEmpresa] = useState<string | null>(leerNombreCacheado)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -132,6 +134,8 @@ export function LoginPage() {
       return
     }
 
+    // Con correo el destino va en el estado de navegación: lo guardado para Google ya no aplica.
+    borrarDestino()
     setSubmitting("password")
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email,
@@ -153,6 +157,7 @@ export function LoginPage() {
     }
 
     setSubmitting("google")
+    guardarDestino(regresoDesdeEstado(location.state))
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
@@ -162,6 +167,7 @@ export function LoginPage() {
     setSubmitting(null)
 
     if (oauthError) {
+      borrarDestino()
       setError(mapAuthError(oauthError.message))
     }
   }

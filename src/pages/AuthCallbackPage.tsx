@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js"
 
 import { Button } from "@/components/ui/button"
 import { conectarCalendar } from "@/lib/api/google-calendar"
+import { borrarDestino, destinoSeguro, leerDestino } from "@/lib/destino"
 import { supabase } from "@/lib/supabase"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -19,26 +20,22 @@ function errorDesdeUrl(): string | null {
   )
 }
 
-function destinoSeguro(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("://")) {
-    return "/"
-  }
-  return raw
-}
-
 export function AuthCallbackPage() {
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
   const [volverA, setVolverA] = useState("/login")
   const [mensaje, setMensaje] = useState("Completando acceso…")
+  // Se lee una sola vez: el efecto puede correr dos veces y lo guardado se borra al usarlo.
+  const [guardado] = useState(leerDestino)
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
     const calendar = query.get("calendar") === "1"
-    const next = destinoSeguro(query.get("next"))
+    const next = query.has("next") ? destinoSeguro(query.get("next")) : (guardado ?? "/")
 
     const oauthError = errorDesdeUrl()
     if (oauthError) {
+      borrarDestino()
       setError(oauthError)
       setVolverA(calendar ? "/cuenta" : "/login")
       return
@@ -52,6 +49,7 @@ export function AuthCallbackPage() {
     let completing = false
     const timeout = window.setTimeout(() => {
       if (!done) {
+        borrarDestino()
         setError(calendar ? "No se pudo completar la conexión con Calendar." : "No se pudo completar el acceso con Google.")
         setVolverA(calendar ? "/cuenta" : "/login")
       }
@@ -102,6 +100,7 @@ export function AuthCallbackPage() {
 
       done = true
       window.clearTimeout(timeout)
+      borrarDestino()
       navigate(next, { replace: true })
     }
 
@@ -135,7 +134,7 @@ export function AuthCallbackPage() {
       window.clearTimeout(timeout)
       subscription.unsubscribe()
     }
-  }, [navigate])
+  }, [navigate, guardado])
 
   if (error) {
     return (
@@ -144,7 +143,10 @@ export function AuthCallbackPage() {
           {error}
         </p>
         <Button asChild variant="outline">
-          <Link to={volverA}>{volverA === "/cuenta" ? "Volver a Mi cuenta" : "Volver al login"}</Link>
+          {/* Reintentar desde aquí conserva el destino; abrir /login por otro lado, no. */}
+          <Link to={volverA} state={guardado ? { volverA: guardado } : undefined}>
+            {volverA === "/cuenta" ? "Volver a Mi cuenta" : "Volver al login"}
+          </Link>
         </Button>
       </div>
     )

@@ -2,6 +2,7 @@ import type { Session, User } from "@supabase/supabase-js"
 import { flushSync } from "react-dom"
 import { create } from "zustand"
 
+import { borrarDestino } from "@/lib/destino"
 import { sentryUsuario } from "@/lib/sentry"
 import { supabase } from "@/lib/supabase"
 import { clearOrganizationTheme } from "@/lib/theme"
@@ -32,6 +33,7 @@ export function limpiarSesion() {
   flushSync(() => useAuthStore.setState({ session: null, user: null, perfil: null, loading: false }))
   useOrgStore.getState().setOrganizacion(null)
   clearOrganizationTheme()
+  borrarDestino()
   sentryUsuario(null)
   reiniciarUsaPilares()
   reiniciarVendeAPersonas()
