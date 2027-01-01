@@ -1,15 +1,20 @@
-import { useRef, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { ChevronRight } from "lucide-react"
+import { Loader2 } from "lucide-react"
+import { toast } from "sonner"
 
 import { ConectorMark } from "@/components/conectores/ConectorMark"
 import { ConexionesIa } from "@/components/conectores/ConexionesIa"
 import { CopyBlock } from "@/components/conectores/CopyBlock"
+import { MensajeError } from "@/components/marca/MensajeError"
 import { Button } from "@/components/ui/button"
 import { useConexionIa } from "@/hooks/use-conexion-ia"
-import { getConexionIa } from "@/lib/api/conexion-ia"
-import { PROGRAMAS_IA, QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
-import type { ProgramaIa } from "@/types/conexion-ia"
+import { useRegional } from "@/hooks/use-regional"
+import { ApiError } from "@/lib/api-client"
+import { getConexionIa, iniciarConexionIa } from "@/lib/api/conexion-ia"
+import { motivoPasajero, PROGRAMAS_IA, QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
+import { horaEmpresa, type Regional } from "@/lib/regional"
+import type { ConexionIa, InicioIa, ProgramaIa } from "@/types/conexion-ia"
 
 const CLASE_ENLACE = "rounded-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
 
@@ -82,35 +87,148 @@ const GUIAS: { programa: ProgramaIa; pasos: ReactNode[]; planes: string }[] = [
   },
 ]
 
-function Guia({ programa, pasos, planes }: (typeof GUIAS)[number]) {
+function motivoDeInicio(error: unknown): string {
+  // Un servidor sin esta ruta responde «Not Found».
+  if (error instanceof ApiError && error.status === 404) return "Tu prometIO todavía no admite esta conexión."
+  return motivoPasajero(error)
+}
+
+/** Un programa: el botón para empezar y, mientras dura el inicio, la dirección y sus pasos. */
+function Programa({
+  programa,
+  pasos,
+  planes,
+  direccion,
+  conexiones,
+  inicio,
+  onEmpezar,
+}: (typeof GUIAS)[number] & {
+  direccion: string
+  /** Solo las de este programa. */
+  conexiones: ConexionIa[]
+  inicio?: InicioIa
+  onEmpezar: (inicio: InicioIa) => void
+}) {
+  const reg = useRegional()
+  const { nombre } = PROGRAMAS_IA[programa]
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // El estado tarda un pintado: dos clics seguidos solo los frena una referencia.
+  const enviando = useRef(false)
+  const titulo = useRef<HTMLHeadingElement>(null)
+  const previo = useRef({ inicio, conexiones })
+  const vigente = inicio && !inicio.vencido ? inicio : null
+
+  // Los pasos desaparecen solos, al conectar o al vencer.
+  useEffect(() => {
+    const antes = previo.current
+    previo.current = { inicio, conexiones }
+    if (!antes.inicio || antes.inicio.vencido || (inicio && !inicio.vencido)) return
+    if (!inicio && conexiones.some((c) => !antes.conexiones.some((anterior) => anterior.id === c.id))) {
+      toast.success(`${nombre} ya está conectado.`)
+    }
+    // Si el foco estaba en ellos, quedó en ninguna parte.
+    if (document.activeElement === document.body) titulo.current?.focus({ preventScroll: true })
+  }, [inicio, conexiones, nombre])
+
+  async function empezar() {
+    if (enviando.current) return
+    enviando.current = true
+    setOcupado(true)
+    setError(null)
+    try {
+      const nuevo = await iniciarConexionIa(programa)
+      // El botón desaparece.
+      titulo.current?.focus({ preventScroll: true })
+      onEmpezar(nuevo)
+    } catch (fallo) {
+      setError(motivoDeInicio(fallo))
+    }
+    enviando.current = false
+    setOcupado(false)
+  }
+
+  let boton = `Conectar ${nombre}`
+  let etiqueta: string | undefined
+  if (inicio?.vencido) {
+    boton = "Empezar de nuevo"
+    etiqueta = `Empezar de nuevo con ${nombre}`
+  } else if (conexiones.length > 0) {
+    boton = "Conectar otra vez"
+    etiqueta = `Conectar otra vez ${nombre}`
+  }
+
   return (
-    <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg py-3 text-ui-medium hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        <ChevronRight
-          className="size-4 shrink-0 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
-          strokeWidth={1.75}
-          aria-hidden
-        />
-        <ConectorMark id={programa} />
-        Conectar {PROGRAMAS_IA[programa].nombre}
-      </summary>
-      <div className="max-w-[65ch] space-y-3 pt-1 pb-5 sm:pl-7">
-        <ol className="list-decimal space-y-2 pl-5 text-ui text-pretty marker:text-muted-foreground">
-          {pasos.map((paso, i) => (
-            <li key={i} className="pl-1">
-              {paso}
-            </li>
-          ))}
-        </ol>
-        <p className="text-kicker text-pretty">{planes}</p>
+    <li className="py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3">
+          <ConectorMark id={programa} />
+          <div className="min-w-0">
+            <h3 ref={titulo} tabIndex={-1} className="text-ui-medium outline-none">
+              {nombre}
+            </h3>
+            {vigente ? (
+              <p className="text-kicker tabular-nums">Tienes hasta las {horaEmpresa(vigente.vence_en, reg)} para terminar.</p>
+            ) : inicio ? (
+              <p className="text-kicker">Se acabó el tiempo.</p>
+            ) : null}
+          </div>
+        </div>
+        {vigente ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            className="aria-disabled:cursor-progress aria-disabled:opacity-50"
+            aria-disabled={ocupado || undefined}
+            aria-label={etiqueta}
+            onClick={() => void empezar()}
+          >
+            {ocupado ? <Loader2 className="animate-spin" aria-hidden /> : null}
+            {boton}
+          </Button>
+        )}
       </div>
-    </details>
+      {error ? (
+        <div className="mt-2">
+          <MensajeError>{error}</MensajeError>
+        </div>
+      ) : null}
+      {vigente ? (
+        <div className="mt-4 space-y-4 pb-2">
+          <CopyBlock label="Dirección para conectar" value={direccion} />
+          <div className="max-w-[65ch] space-y-3">
+            <p className="text-kicker text-pretty">
+              Copia la dirección y sigue los pasos en tu computadora. Los nombres de los botones pueden variar.
+            </p>
+            <ol className="list-decimal space-y-2 pl-5 text-ui text-pretty marker:text-muted-foreground">
+              {pasos.map((paso, i) => (
+                <li key={i} className="pl-1">
+                  {paso}
+                </li>
+              ))}
+            </ol>
+            <p className="text-kicker text-pretty">
+              Si prometIO ya está agregado en {nombre}, no lo agregues otra vez: vuelve a conectarlo desde ahí. {planes}
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </li>
   )
+}
+
+/** Lo que dice el lector de pantalla al empezar y al acabarse el tiempo. */
+function avisoInicio(inicio: InicioIa, reg: Regional): string {
+  const { nombre } = PROGRAMAS_IA[inicio.programa]
+  return inicio.vencido
+    ? `Se acabó el tiempo para conectar ${nombre}.`
+    : `Tienes hasta las ${horaEmpresa(inicio.vence_en, reg)} para conectar ${nombre}.`
 }
 
 /** Conectar Claude o ChatGPT con la cuenta propia. Un servidor sin esta conexión no muestra nada. */
 export function AsistenteIA({ administra }: { administra: boolean }) {
-  const { datos, fallo, sinRuta, reintentar, quitar } = useConexionIa(getConexionIa)
+  const { datos, fallo, sinRuta, reintentar, quitar, empezar } = useConexionIa(getConexionIa)
+  const reg = useRegional()
   const titulo = useRef<HTMLHeadingElement>(null)
   if (sinRuta) return null
 
@@ -165,17 +283,24 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
           />
         </div>
         {!datos.encendida ? null : datos.puede_conectar ? (
-          <div className="mt-5 space-y-4">
-            <CopyBlock label="Dirección para conectar" value={datos.direccion} />
+          <div className="mt-4 space-y-4">
             <div>
-              <p className="max-w-[65ch] text-kicker text-pretty">
-                Copia la dirección y sigue los pasos en tu computadora. Los nombres de los botones pueden variar.
+              <p className="max-w-[65ch] text-ui text-pretty">
+                Empieza siempre aquí: pulsa el botón y tendrás unos minutos para terminar en tu computadora. Si Claude o
+                ChatGPT te pide volver a dar permiso, empieza también desde aquí.
               </p>
-              <div className="mt-2 divide-y divide-border border-y border-border">
+              <ul className="mt-3 divide-y divide-border border-y border-border">
                 {GUIAS.map((guia) => (
-                  <Guia key={guia.programa} {...guia} />
+                  <Programa
+                    key={guia.programa}
+                    {...guia}
+                    direccion={datos.direccion}
+                    conexiones={datos.conexiones.filter((c) => c.programa === guia.programa)}
+                    inicio={datos.inicios?.find((i) => i.programa === guia.programa)}
+                    onEmpezar={empezar}
+                  />
                 ))}
-              </div>
+              </ul>
             </div>
             <p className="max-w-[65ch] text-kicker text-pretty">
               Lo que consultes se enviará a Claude, de Anthropic, o a ChatGPT, de OpenAI. {QUE_NO_SE_ENVIA_IA} Una
@@ -189,14 +314,20 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
     )
   }
 
+  let avisos = ""
+  if (!datos && !fallo) avisos = "Leyendo el estado…"
+  else if (datos?.encendida && datos.puede_conectar) {
+    avisos = (datos.inicios ?? []).map((inicio) => avisoInicio(inicio, reg)).join(" ")
+  }
+
   return (
     <section aria-labelledby="asistente-ia" className="surface-card p-4">
       <h2 ref={titulo} id="asistente-ia" tabIndex={-1} className="text-section outline-none">
         Tu asistente de IA
       </h2>
       {/* Siempre presente: un lector de pantalla solo anuncia lo que cambia dentro. */}
-      <p role="status" className="mt-2 text-kicker empty:sr-only">
-        {datos || fallo ? null : "Leyendo el estado…"}
+      <p role="status" className={datos || fallo ? "sr-only" : "mt-2 text-kicker"}>
+        {avisos}
       </p>
       {contenido}
     </section>

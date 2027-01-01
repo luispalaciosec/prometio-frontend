@@ -73,7 +73,7 @@ const boton = (name: string) => screen.findByRole("button", { name })
 const titulo = () => screen.getByRole("heading", { level: 1 })
 
 beforeEach(() => {
-  leer = () => Promise.resolve({ programa: "claude", persona: "Ana Pérez", vence_en: "2026-12-31T12:00:00Z" })
+  leer = () => Promise.resolve({ programa: "claude", persona: "Ana Pérez", vence_en: "2026-12-31T12:00:00Z", iniciada: true })
   decidir = () => Promise.resolve({ ir_a: REGRESO })
   apiFetch.mockReset()
   apiFetch.mockImplementation((path: string, init?: RequestInit) => {
@@ -103,7 +103,7 @@ describe("lo que se muestra", () => {
     ["claude", "Claude", "Claude, de Anthropic"],
     ["chatgpt", "ChatGPT", "ChatGPT, de OpenAI"],
   ])("dice quién pide, qué podrá ver y a quién se envía (%s)", async (programa, nombre, empresa) => {
-    leer = () => Promise.resolve({ programa, persona: "Ana Pérez", vence_en: "" })
+    leer = () => Promise.resolve({ programa, persona: "Ana Pérez", vence_en: "", iniciada: true })
     abrir()
     expect(await screen.findByRole("heading", { level: 1, name: `${nombre} quiere consultar tu prometIO` })).toBeTruthy()
     const texto = document.body.textContent ?? ""
@@ -165,7 +165,7 @@ describe("decidir", () => {
       fireEvent.click(await boton("Permitir"))
       await screen.findByRole("heading", { level: 1, name: "No se completó la conexión" })
       expect(document.body.textContent).toContain("no es de Claude ni de ChatGPT")
-      expect(document.body.textContent).toContain("Vuelve a Claude y conecta de nuevo.")
+      expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: pulsa «Conectar Claude».")
       expect(abrirPrograma).not.toHaveBeenCalled()
       expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
     },
@@ -196,7 +196,7 @@ describe("decidir", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("No pudimos confirmar tu respuesta.")
     decidir = () => Promise.reject(explicado(409, "Esta solicitud ya se respondió."))
     fireEvent.click(await boton("Permitir"))
-    await screen.findByText("Si Claude ya aparece conectado, no tienes que hacer nada. Si no, vuelve y conecta de nuevo.")
+    await screen.findByText("Si Claude ya aparece conectado, no tienes que hacer nada. Si no, empieza de nuevo en tu cuenta.")
   })
 
   it("si el servidor no contesta a tiempo, se puede repetir", async () => {
@@ -236,14 +236,62 @@ describe("decidir", () => {
     abrir()
     fireEvent.click(await boton("Permitir"))
     await screen.findByText("La solicitud venció.")
-    expect(document.body.textContent).toContain("Vuelve a Claude y conecta de nuevo.")
+    expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: pulsa «Conectar Claude».")
     expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
     expect(document.activeElement).toBe(titulo())
   })
 })
 
+describe("una conexión que no empezó en Cuenta", () => {
+  const TITULO = "Esta conexión no la empezaste tú"
+  const sinIniciar = (extra: object) => () =>
+    Promise.resolve({ programa: "claude", persona: "Ana Pérez", vence_en: "", ...extra })
+
+  it.each([
+    ["el servidor lo dice", { iniciada: false }],
+    ["un servidor anterior no lo dice", {}],
+  ])("si %s, no se puede permitir", async (_caso, extra) => {
+    leer = sinIniciar(extra)
+    abrir()
+    await screen.findByRole("heading", { level: 1, name: TITULO })
+    expect(document.activeElement).toBe(titulo())
+    expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
+    const texto = document.body.textContent ?? ""
+    expect(texto).toContain("ve a tu cuenta, pulsa «Conectar Claude» y luego vuelve a conectar desde Claude")
+    expect(texto).toContain("Si llegaste por un enlace que te envió alguien, no sigas y avisa a quien administra prometIO.")
+    expect(screen.getByRole("link", { name: "Ir a mi cuenta" }).getAttribute("href")).toBe("/cuenta")
+    expect(envios()).toHaveLength(0)
+  })
+
+  it("«Cancelar» rechaza la solicitud y vuelve al programa", async () => {
+    leer = sinIniciar({ iniciada: false })
+    abrir()
+    fireEvent.click(await boton("Cancelar"))
+    await waitFor(() => expect(abrirPrograma).toHaveBeenCalledWith(REGRESO))
+    expect(envios().map(([, init]) => JSON.parse(init.body))).toEqual([{ permitir: false }])
+  })
+
+  it("si el servidor la rechaza al permitir, lleva a lo mismo", async () => {
+    decidir = () => Promise.reject(explicado(403, "Esta conexión no la empezaste desde tu cuenta."))
+    abrir()
+    fireEvent.click(await boton("Permitir"))
+    await screen.findByRole("heading", { level: 1, name: TITULO })
+    expect(document.activeElement).toBe(titulo())
+    expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
+    expect(await boton("Cancelar")).toBeTruthy()
+  })
+
+  it("otro 403 al permitir sigue diciendo su motivo", async () => {
+    decidir = () => Promise.reject(explicado(403, "La conexión está apagada."))
+    abrir()
+    fireEvent.click(await boton("Permitir"))
+    await screen.findByText("La conexión está apagada.")
+    expect(screen.queryByText(TITULO)).toBeNull()
+  })
+})
+
 describe("cuando no se puede", () => {
-  const VOLVER = "Vuelve a Claude o ChatGPT y conecta de nuevo."
+  const VOLVER = "Empieza de nuevo en tu cuenta: pulsa «Conectar Claude» o «Conectar ChatGPT»."
   const ADMIN = "Habla con quien administra prometIO en tu empresa."
 
   it.each([
@@ -253,7 +301,7 @@ describe("cuando no se puede", () => {
     [
       409,
       "Ya respondiste esta solicitud.",
-      "Si Claude o ChatGPT ya aparece conectado, no tienes que hacer nada. Si no, vuelve y conecta de nuevo.",
+      "Si Claude o ChatGPT ya aparece conectado, no tienes que hacer nada. Si no, empieza de nuevo en tu cuenta.",
     ],
     [410, "La solicitud venció.", VOLVER],
   ])("%s: «%s» y qué hacer", async (status, detail, paso) => {
@@ -300,7 +348,7 @@ describe("cuando no se puede", () => {
     const reintentar = await boton("Reintentar")
     expect(lecturas()[0][1].signal).toBeInstanceOf(AbortSignal)
     expect(document.body.textContent).not.toContain(error.message)
-    leer = () => Promise.resolve({ programa: "chatgpt", persona: "Ana Pérez", vence_en: "" })
+    leer = () => Promise.resolve({ programa: "chatgpt", persona: "Ana Pérez", vence_en: "", iniciada: true })
     fireEvent.click(reintentar)
     expect(await boton("Permitir")).toBeTruthy()
     expect(document.activeElement).toBe(titulo())
@@ -362,7 +410,7 @@ describe("la cuenta", () => {
     await entrar()
     await screen.findByText("No encontramos esta solicitud.")
     expect(ruta()).toBe(RUTA)
-    expect(document.body.textContent).toContain("Vuelve a Claude o ChatGPT y conecta de nuevo.")
+    expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: pulsa «Conectar Claude» o «Conectar ChatGPT».")
     // Sin respuesta del servidor, la cuenta sale de la sesión.
     expect(document.body.textContent).toContain("Entraste como beto@example.com")
     expect(envios()).toHaveLength(0)

@@ -6,6 +6,16 @@ export type SolicitudConexionIa = {
   /** Nombre de quien tiene la sesión. */
   persona: string
   vence_en: string
+  /** La persona la empezó en Cuenta antes de pedirla. Ausente (servidor anterior) = no. */
+  iniciada?: boolean
+}
+
+/** El permiso para empezar una conexión con un programa: dura unos minutos y sirve una sola vez. */
+export type InicioIa = {
+  programa: ProgramaIa
+  vence_en: string
+  /** Solo en la pantalla: se acabó el tiempo sin que apareciera la conexión. */
+  vencido?: boolean
 }
 
 export type DecisionConexionIa = {
@@ -32,4 +42,6 @@ export type EstadoConexionIa<C extends ConexionIa = ConexionIa> = {
   /** Lo que se pega en Claude o ChatGPT. */
   direccion: string
   conexiones: C[]
+  /** Los vigentes de quien consulta. */
+  inicios?: InicioIa[]
 }

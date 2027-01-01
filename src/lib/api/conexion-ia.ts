@@ -4,6 +4,8 @@ import type {
   ConexionIaDeEquipo,
   DecisionConexionIa,
   EstadoConexionIa,
+  InicioIa,
+  ProgramaIa,
   SolicitudConexionIa,
 } from "@/types/conexion-ia"
 
@@ -27,6 +29,15 @@ export function decidirSolicitudConexionIa(id: string, permitir: boolean): Promi
 /** Las conexiones propias. */
 export function getConexionIa(): Promise<EstadoConexionIa> {
   return apiFetch("/conexion-ia", { signal: AbortSignal.timeout(PLAZO_MS) })
+}
+
+/** Abre unos minutos para conectar ese programa. Repetirlo vuelve a empezar la cuenta. */
+export function iniciarConexionIa(programa: ProgramaIa): Promise<InicioIa> {
+  return apiFetch("/conexion-ia/iniciar", {
+    method: "POST",
+    body: JSON.stringify({ programa }),
+    signal: AbortSignal.timeout(PLAZO_MS),
+  })
 }
 
 /** Las de todo el equipo. Solo administrativo. */

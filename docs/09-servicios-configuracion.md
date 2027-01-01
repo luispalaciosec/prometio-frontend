@@ -275,8 +275,11 @@ apagado al nacer) y la lista de conexiones de todos, que se pueden desconectar. 
 apagado, las conexiones quedan en pausa y vuelven a funcionar al encenderlo de nuevo. Una conexión que pasa 30 días sin
 usarse se cierra, también en pausa, y esa persona tiene que conectar otra vez.
 
-Cada persona de Administrativo o Ventas conecta la suya en **Mi cuenta → Tu asistente de IA**: ahí están la dirección
-para copiar, los pasos de cada programa y sus conexiones. Solo consulta, con el mismo alcance que la persona tiene en
+Cada persona de Administrativo o Ventas conecta la suya en **Mi cuenta → Tu asistente de IA**, y **la conexión empieza
+siempre ahí**: al pulsar «Conectar Claude» o «Conectar ChatGPT» aparecen la dirección para copiar y los pasos, y hay 15
+minutos para terminar una sola conexión con ese programa. También rige para volver a conectar. Una solicitud que no
+empezó en Cuenta no se puede permitir: la pantalla de permiso dice «Esta conexión no la empezaste tú» y solo ofrece ir a
+Cuenta o cancelarla. Lo comprueba el servidor; así un enlace enviado por otra persona no sirve. Solo consulta, con el mismo alcance que la persona tiene en
 prometIO. Los textos sobre lo que se comparte viven en `src/lib/conexion-ia-textos.ts`, los mismos de la pantalla de
 permiso. Con un backend sin `/conexion-ia` (404), la sección de Mi cuenta no sale.
 

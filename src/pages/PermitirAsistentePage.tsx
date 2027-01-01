@@ -17,7 +17,11 @@ import type { SolicitudConexionIa } from "@/types/conexion-ia"
 const HABLA_CON_ADMIN = "Habla con quien administra prometIO en tu empresa."
 /** Lo que se espera a que el navegador salga antes de ofrecer el enlace. */
 const ESPERA_REGRESO_MS = 5_000
-const conectaDeNuevo = (programa: string) => `Vuelve a ${programa} y conecta de nuevo.`
+/** Toda conexión empieza en Cuenta: volver al programa sin más acabaría en otra solicitud que no se puede permitir. */
+const empiezaDeNuevo = (programa?: string) =>
+  `Empieza de nuevo en tu cuenta: pulsa ${programa ? `«Conectar ${programa}»` : "«Conectar Claude» o «Conectar ChatGPT»"}.`
+/** El 403 de una solicitud que la persona no empezó; los demás 403 traen otro motivo. */
+const NO_INICIADA = "Esta conexión no la empezaste desde tu cuenta."
 
 const CLASE_TITULO = "font-heading text-2xl leading-tight font-medium tracking-tight text-balance outline-none"
 const CLASE_OCUPADO = "aria-disabled:cursor-progress aria-disabled:opacity-50"
@@ -25,9 +29,9 @@ const CLASE_OCUPADO = "aria-disabled:cursor-progress aria-disabled:opacity-50"
 type Fallo = { titulo: string; motivo: string; paso?: string; accion?: "reintentar" | "entrar" }
 
 /** Lo que ya no se arregla en esta pantalla. `null`: fue la red o el servidor, y se puede repetir. */
-function falloDefinitivo(error: unknown, programa = "Claude o ChatGPT"): Fallo | null {
+function falloDefinitivo(error: unknown, programa?: string): Fallo | null {
   if (!(error instanceof ApiError)) return null
-  const paso = conectaDeNuevo(programa)
+  const paso = empiezaDeNuevo(programa)
   const motivo = (propio: string) => (error.explicado ? error.detail : propio)
   switch (error.status) {
     case 401:
@@ -45,7 +49,7 @@ function falloDefinitivo(error: unknown, programa = "Claude o ChatGPT"): Fallo |
         titulo: "Esta solicitud ya se respondió",
         motivo: motivo("Cada solicitud sirve una sola vez."),
         // Puede ser la propia respuesta, que llegó aunque la pantalla no se enteró.
-        paso: `Si ${programa} ya aparece conectado, no tienes que hacer nada. Si no, vuelve y conecta de nuevo.`,
+        paso: `Si ${programa ?? "Claude o ChatGPT"} ya aparece conectado, no tienes que hacer nada. Si no, empieza de nuevo en tu cuenta.`,
       }
     case 410:
       return { titulo: "Esta solicitud venció", motivo: motivo("Pasó demasiado tiempo desde que la pediste."), paso }
@@ -95,7 +99,7 @@ function Permiso({ id }: { id: string }) {
       : {
           titulo: "Falta la solicitud",
           motivo: "Esta pantalla se abre sola cuando conectas prometIO desde tu asistente.",
-          paso: conectaDeNuevo("Claude o ChatGPT"),
+          paso: empiezaDeNuevo(),
         },
   )
   const [intento, setIntento] = useState(0)
@@ -184,9 +188,14 @@ function Permiso({ id }: { id: string }) {
       setFallo({
         titulo: "No se completó la conexión",
         motivo: "La dirección de regreso no es de Claude ni de ChatGPT, así que no la abrimos.",
-        paso: conectaDeNuevo(nombrePrograma),
+        paso: empiezaDeNuevo(nombrePrograma),
       })
     } catch (error) {
+      if (permitir && error instanceof ApiError && error.status === 403 && error.detail === NO_INICIADA) {
+        setSolicitud({ ...solicitud, iniciada: false })
+        ocupar(null)
+        return
+      }
       const definitivo = falloDefinitivo(error, nombrePrograma)
       if (definitivo) setFallo(definitivo)
       // Pudo llegar aunque la respuesta se perdiera: no se afirma que no se envió.
@@ -213,6 +222,7 @@ function Permiso({ id }: { id: string }) {
     />
   )
 
+  const iniciada = solicitud?.iniciada === true
   let contenido: ReactNode
   if (fallo) {
     contenido = (
@@ -261,23 +271,42 @@ function Permiso({ id }: { id: string }) {
   } else {
     contenido = (
       <>
-        <h1 ref={titulo} tabIndex={-1} className={CLASE_TITULO}>
-          {nombrePrograma} quiere consultar tu prometIO
-        </h1>
-        <div className="flex flex-col gap-3 text-ui text-pretty">
-          <p>
-            Podrá consultar lo mismo que tú ves en prometIO: {QUE_CONSULTA_IA}.{" "}
-            <strong className="font-medium">No podrá crear, cambiar ni borrar nada.</strong>
-          </p>
-          <p>
-            Lo que consultes se enviará a {nombrePrograma}, de {PROGRAMAS_IA[solicitud.programa].empresa}.{" "}
-            {QUE_NO_SE_ENVIA_IA}
-          </p>
-        </div>
-        <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-ui-medium">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.75} aria-hidden />
-          <span className="text-pretty">Permite esto solo si tú acabas de pedirlo en {nombrePrograma}.</span>
-        </p>
+        {iniciada ? (
+          <>
+            <h1 ref={titulo} tabIndex={-1} className={CLASE_TITULO}>
+              {nombrePrograma} quiere consultar tu prometIO
+            </h1>
+            <div className="flex flex-col gap-3 text-ui text-pretty">
+              <p>
+                Podrá consultar lo mismo que tú ves en prometIO: {QUE_CONSULTA_IA}.{" "}
+                <strong className="font-medium">No podrá crear, cambiar ni borrar nada.</strong>
+              </p>
+              <p>
+                Lo que consultes se enviará a {nombrePrograma}, de {PROGRAMAS_IA[solicitud.programa].empresa}.{" "}
+                {QUE_NO_SE_ENVIA_IA}
+              </p>
+            </div>
+            <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-ui-medium">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.75} aria-hidden />
+              <span className="text-pretty">Permite esto solo si tú acabas de pedirlo en {nombrePrograma}.</span>
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 ref={titulo} tabIndex={-1} className={CLASE_TITULO}>
+              Esta conexión no la empezaste tú
+            </h1>
+            <div className="flex flex-col gap-3 text-ui text-pretty">
+              <p>
+                Si quieres conectar {nombrePrograma}, ve a tu cuenta, pulsa «Conectar {nombrePrograma}» y luego vuelve a
+                conectar desde {nombrePrograma}.
+              </p>
+              <p className="text-ui-medium">
+                Si llegaste por un enlace que te envió alguien, no sigas y avisa a quien administra prometIO.
+              </p>
+            </div>
+          </>
+        )}
         {cuenta}
         <div className="flex flex-col gap-3">
           {errorEnvio ? (
@@ -287,7 +316,7 @@ function Permiso({ id }: { id: string }) {
           ) : null}
           {/* `aria-disabled` y no `disabled`: si el envío falla, el foco sigue en el botón para repetir. */}
           <div className="grid grid-cols-2 gap-2">
-            {(["cancelar", "permitir"] as const).map((opcion) => (
+            {(iniciada ? (["cancelar", "permitir"] as const) : (["cancelar"] as const)).map((opcion) => (
               <Button
                 key={opcion}
                 type="button"
@@ -300,6 +329,11 @@ function Permiso({ id }: { id: string }) {
                 {opcion === "permitir" ? "Permitir" : "Cancelar"}
               </Button>
             ))}
+            {iniciada ? null : (
+              <Button asChild className="w-full">
+                <Link to="/cuenta">Ir a mi cuenta</Link>
+              </Button>
+            )}
           </div>
           {regreso ? (
             <p className="text-ui">

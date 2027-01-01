@@ -314,4 +314,5 @@ bandeja no salen a ningún canal.
 | Conector para Gemini | Sin construir |
 
 La conexión con **Claude** y **ChatGPT** (solo consulta, con el permiso de cada persona) está en
-[Servicios y configuración](./09-servicios-configuracion.md#conectores).
+[Servicios y configuración](./09-servicios-configuracion.md#conectores). Está construida y pendiente de la prueba real.
+El identificador de cada solicitud se quita de las direcciones antes de enviar un error a Sentry (`src/lib/sentry.ts`).

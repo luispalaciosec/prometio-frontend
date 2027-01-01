@@ -131,16 +131,18 @@ eso la tasa de Configuración sigue siendo la fuente de verdad hasta el final.
 
 **Cuándo.** — · La consulta se pasó a la versión 2 de su API el 02/09/2026.
 
-### Conectores de IA para ChatGPT y Gemini: OAuth por usuario o nada
+### Conexión con Claude, ChatGPT y Gemini: OAuth por usuario o nada
 
-**Qué.** Si se construyen, será con OAuth por usuario reutilizando el login existente. Se descartaron una clave de API
+**Qué.** OAuth por usuario reutilizando el login existente, solo de consulta, y cada conexión empieza en Mi cuenta. Se descartaron una clave de API
 compartida y una clave personal por vendedor, incluso como puente temporal.
 
 **Por qué.** Una clave compartida no sabe quién pregunta y terminaría corriendo con alcance de admin. Una clave por
 persona deja accesos dispersos, sin revocación central. Además se espera que esos conectores pidan escritura, lo que
-hace obligatorio saber quién hace cada llamada.
+hace obligatorio saber quién hace cada llamada. Empezar en Mi cuenta evita que alguien conecte su asistente a la cuenta
+de otra persona con un enlace.
 
-**Cuándo.** 24/08/2026 · Estado: no construido, «Próximamente» en la pantalla de Conectores.
+**Cuándo.** 24/08/2026 · Estado (31/12/2026): Claude y ChatGPT construidos, pendientes de la prueba real. Gemini, sin
+construir.
 
 ### El servidor MCP es de solo lectura y usa la identidad del usuario
 
