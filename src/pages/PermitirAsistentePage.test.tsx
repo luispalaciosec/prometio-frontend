@@ -261,7 +261,7 @@ describe("una conexión que no empezó en Cuenta", () => {
     expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
     const texto = document.body.textContent ?? ""
     expect(texto).toContain(
-      "No hay una conexión con Claude en curso desde tu cuenta, o se acabó el tiempo. Ve a tu cuenta, pulsa el botón para conectar Claude y luego vuelve a conectar desde Claude.",
+      "Esta solicitud de Claude no sirve: no la empezaste desde tu cuenta o se acabó el tiempo. Ve a tu cuenta, pulsa el botón para conectar Claude y luego conecta otra vez desde Claude. Si ya pulsaste el botón, solo te falta ese último paso.",
     )
     expect(texto).toContain("Si llegaste por un enlace que te envió alguien, no sigas y avisa a quien administra prometIO.")
     expect(screen.getByRole("link", { name: "Ir a mi cuenta" }).getAttribute("href")).toBe(CUENTA)

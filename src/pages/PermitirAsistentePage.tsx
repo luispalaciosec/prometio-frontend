@@ -319,8 +319,9 @@ function Permiso({ id }: { id: string }) {
             </h1>
             <div className="flex flex-col gap-3 text-ui text-pretty">
               <p>
-                No hay una conexión con {nombrePrograma} en curso desde tu cuenta, o se acabó el tiempo. Ve a tu cuenta,
-                pulsa el botón para conectar {nombrePrograma} y luego vuelve a conectar desde {nombrePrograma}.
+                Esta solicitud de {nombrePrograma} no sirve: no la empezaste desde tu cuenta o se acabó el tiempo. Ve a tu
+                cuenta, pulsa el botón para conectar {nombrePrograma} y luego conecta otra vez desde {nombrePrograma}. Si
+                ya pulsaste el botón, solo te falta ese último paso.
               </p>
             </div>
             <Advertencia>
