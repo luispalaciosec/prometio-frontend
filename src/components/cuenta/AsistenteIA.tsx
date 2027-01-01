@@ -46,7 +46,7 @@ const GUIAS: {
     programa: "claude",
     lugar: "Plugins",
     planes:
-      "Si tu empresa usa Claude Team, primero lo agrega quien administra Claude (el propietario). Después, cada persona conecta su cuenta.",
+      "El plan gratuito de Claude admite un solo conector propio. Si tu empresa usa Claude Team, primero lo agrega quien administra Claude (el propietario). Después, cada persona conecta su cuenta.",
     pasos: [
       <>
         Abre <Externo href="https://claude.ai">claude.ai</Externo> y entra a <B>Plugins</B>.
