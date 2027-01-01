@@ -41,6 +41,7 @@ export type ClaveRecomendado =
   | "medicion_meta"
   | "formularios_meta"
   | "ga4"
+  | "asistente_ia"
 
 /** `hecho: null`: no se pudo comprobar. */
 export type Recomendado = { clave: ClaveRecomendado; hecho: boolean | null }

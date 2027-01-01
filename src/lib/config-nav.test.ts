@@ -91,3 +91,11 @@ describe("gruposConfigNav y la puesta en marcha", () => {
     expect(rutas(true)).toContain("/puesta-en-marcha")
   })
 })
+
+describe("gruposConfigNav y los conectores", () => {
+  it("nombra Claude y ChatGPT, sin términos técnicos", () => {
+    const body = todos(true).find((i) => i.to === "/configuracion/conectores")?.body
+    expect(body).toMatch(/Claude y ChatGPT/)
+    expect(body).not.toContain("MCP")
+  })
+})

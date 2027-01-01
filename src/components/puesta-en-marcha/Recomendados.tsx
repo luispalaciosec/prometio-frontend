@@ -46,6 +46,11 @@ const CATALOGO: Record<ClaveRecomendado, { nombre: string; paraQue: string; ruta
     paraQue: "Cuenta en Google Analytics a quienes te escriben desde tu página web.",
     ruta: MEDICION,
   },
+  asistente_ia: {
+    nombre: "Tu asistente de IA",
+    paraQue: "Pregunta por tus ventas desde Claude o ChatGPT.",
+    ruta: "/cuenta",
+  },
 }
 
 function Estado({ hecho }: { hecho: boolean | null }) {

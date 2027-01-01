@@ -28,7 +28,7 @@ las necesitan.
 | | Meta comercial | Meta de la agencia y por vendedor (también supervisor de ventas) |
 | | Causas de pérdida | Catálogo para Cierre Perdido |
 | Marca e integraciones | Marca | Logos, colores y datos de contacto de la organización |
-| | Conectores | Conexión de Claude por MCP |
+| | Conectores | Permiso para conectar Claude y ChatGPT, y las conexiones del equipo |
 | | Formulario web | Campos, apariencia, webhooks y snippet del widget (ver [Bandeja y formulario web](./07-bandeja-formulario.md)) |
 | Organización | Usuarios | Invitar, editar roles, activar y desactivar (ver [Roles y permisos](./01-roles-permisos.md)) |
 
@@ -270,12 +270,22 @@ llevan su marca; la herramienta de trabajo mantiene un lenguaje visual estable. 
 
 ## Conectores
 
-Configuración → Conectores explica cómo conectar **Claude** a prometIO por MCP. El servidor MCP corre local, en la
-máquina de cada persona (stdio), atado a la sesión de quien lo configura: ve exactamente lo que esa persona ve en la
-API, y es de solo lectura.
+Configuración → Conectores tiene el interruptor que permite al equipo conectar **Claude** o **ChatGPT** (migración 0119,
+apagado al nacer) y la lista de conexiones de todos, que se pueden desconectar. Encender y apagar piden confirmación:
+apagado, las conexiones quedan en pausa y vuelven a funcionar al encenderlo de nuevo. Una conexión que pasa 30 días sin
+usarse se cierra, también en pausa, y esa persona tiene que conectar otra vez.
 
-ChatGPT y Gemini aparecen como **Próximamente**: todavía no tienen integración. Ver
-[Integraciones](./11-integraciones.md).
+Cada persona de Administrativo o Ventas conecta la suya en **Mi cuenta → Tu asistente de IA**, y **la conexión empieza
+siempre ahí**: al pulsar «Conectar Claude» o «Conectar ChatGPT» aparecen la dirección para copiar y los pasos, y hay 15
+minutos para terminar una sola conexión con ese programa. También rige para volver a conectar. Una solicitud que no
+empezó en Cuenta no se puede permitir: la pantalla de permiso dice «Primero empieza desde tu cuenta» y solo ofrece
+cancelarla o ir a esa sección (`/cuenta#asistente-ia`, que lleva el foco a su título). Lo comprueba el servidor; así un
+enlace enviado por otra persona no sirve. Si un inicio desaparece sin que aparezca la conexión, la pantalla espera unos
+segundos antes de decir que terminó: se gasta al pulsar «Permitir» y la conexión llega un poco después.
+
+Solo consulta, con el mismo alcance que la persona tiene en prometIO. Los textos sobre lo que se comparte viven en
+`src/lib/conexion-ia-textos.ts`, los mismos de la pantalla de permiso. Con un backend sin `/conexion-ia` (404), la
+sección de Mi cuenta no sale.
 
 ## Endpoints
 

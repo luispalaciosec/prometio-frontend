@@ -66,7 +66,8 @@ pantalla de Resumen, la auditoría, la salud del sistema, los cumpleaños y el r
 | Canales reales de la bandeja (WhatsApp y Messenger por Jelou, Instagram por Meta, chat web) | No construidos. La pantalla existe, pero no hay conversaciones entrando desde un canal |
 | Emisión de facturas en Contífico | Diferida. Solo se consulta |
 | Google Ads (conversiones) | En pausa por decisión explícita desde el 03/09/2026, con el diseño aprobado |
-| Conectores de ChatGPT y Gemini | Decididos (OAuth por usuario), sin construir |
+| Conexión con Claude y ChatGPT | Construida (OAuth por usuario), pendiente de la prueba real |
+| Conector de Gemini | Decidido (OAuth por usuario), sin construir |
 | Transcripción y copiloto de llamadas | Sin construir |
 | Seguimiento de SEO (palabras clave, brechas, enlaces) | Sin construir |
 | Cruce de inversión en anuncios con el pipeline | Sin construir |

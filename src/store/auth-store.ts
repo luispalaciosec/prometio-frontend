@@ -2,6 +2,7 @@ import type { Session, User } from "@supabase/supabase-js"
 import { flushSync } from "react-dom"
 import { create } from "zustand"
 
+import { borrarDestino } from "@/lib/destino"
 import { sentryUsuario } from "@/lib/sentry"
 import { supabase } from "@/lib/supabase"
 import { clearOrganizationTheme } from "@/lib/theme"
@@ -22,7 +23,8 @@ type AuthState = {
   setSession: (session: Session | null) => void
   setPerfil: (perfil: Perfil | null) => void
   setLoading: (loading: boolean) => void
-  signOut: () => Promise<void>
+  /** «local» cierra solo este navegador, aunque no haya red; «global», también los demás dispositivos. */
+  signOut: (scope?: "global" | "local") => Promise<void>
 }
 
 /** Deja el navegador sin nada de la sesión anterior: al salir, al vencer o al cerrarla en otra pestaña. */
@@ -32,6 +34,7 @@ export function limpiarSesion() {
   flushSync(() => useAuthStore.setState({ session: null, user: null, perfil: null, loading: false }))
   useOrgStore.getState().setOrganizacion(null)
   clearOrganizationTheme()
+  borrarDestino()
   sentryUsuario(null)
   reiniciarUsaPilares()
   reiniciarVendeAPersonas()
@@ -41,7 +44,7 @@ export function limpiarSesion() {
   reiniciarRegional()
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   user: null,
   perfil: null,
@@ -56,8 +59,12 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ perfil })
   },
   setLoading: (loading) => set({ loading }),
-  signOut: async () => {
-    await supabase.auth.signOut()
+  signOut: async (scope = "global") => {
+    const cerrada = get().session
+    await supabase.auth.signOut({ scope })
+    // El cierre local quita la sesión antes de avisar al servidor. Si ese aviso tarda, puede haber entrado otra
+    // persona: lo suyo no se toca.
+    if (scope === "local" && get().session !== cerrada) return
     limpiarSesion()
   },
 }))

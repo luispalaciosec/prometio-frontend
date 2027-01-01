@@ -1,100 +1,174 @@
-import type { ReactNode } from "react"
+import { useRef, useState } from "react"
+import { Link } from "react-router-dom"
+import { Plug } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
-
-import { ConectorMark } from "@/components/conectores/ConectorMark"
-import { CopyBlock } from "@/components/conectores/CopyBlock"
+import { ConexionesIa } from "@/components/conectores/ConexionesIa"
+import { ConfirmarDialog } from "@/components/conectores/ConfirmarDialog"
+import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
-import { apiBase } from "@/lib/api-client"
+import { DetailSkeleton } from "@/components/skeleton"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
+import { useConexionIa } from "@/hooks/use-conexion-ia"
+import { ApiError } from "@/lib/api-client"
+import { getConexionIaEquipo, PLAZO_MS } from "@/lib/api/conexion-ia"
+import { motivoPasajero, QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
+import { updateParametrosGenerales } from "@/lib/config-api"
 
+const ID_INTERRUPTOR = "conexion-ia"
 
-const MCP_CONFIG = `{
-  "mcpServers": {
-    "prometio": {
-      "command": "python",
-      "args": ["-m", "app.mcp_server"],
-      "cwd": "/ruta/a/prometio-backend",
-      "env": { "PROMETIO_ACCESS_TOKEN": "<tu-access-token>" }
-    }
-  }
-}`
-
-function Paso({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span
-        aria-hidden
-        className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-ui-medium"
-      >
-        {n}
-      </span>
-      <div className="min-w-0 space-y-3 pt-1">{children}</div>
-    </li>
-  )
+const DIALOGO = {
+  encender: {
+    titulo: "¿Permitir que el equipo conecte Claude o ChatGPT?",
+    descripcion: "Cada persona de Administrativo y Ventas podrá conectar su propia cuenta.",
+    boton: "Permitir",
+    botonOcupado: "Guardando…",
+  },
+  apagar: {
+    titulo: "¿Apagar la conexión con Claude y ChatGPT?",
+    descripcion:
+      "Nadie podrá consultar prometIO desde ahí. Las conexiones quedan en pausa y vuelven a funcionar si la enciendes de nuevo. Las que pasen 30 días sin usarse se cierran, y esas personas tendrán que conectar otra vez.",
+    boton: "Apagar",
+    botonOcupado: "Guardando…",
+  },
 }
 
+/** Sin respuesta, o con un 5xx, el cambio pudo quedar guardado. */
+const sinConfirmar = (error: unknown) => !(error instanceof ApiError) || error.status >= 500
+
 export function ConectoresPage() {
+  const { datos, fallo, sinRuta, reintentar, releer, quitar, marcarEncendida } = useConexionIa(getConexionIaEquipo)
+  const [abierto, setAbierto] = useState(false)
+  // Se conserva al cerrar, para que el diálogo no cambie de texto mientras desaparece.
+  const [accion, setAccion] = useState<keyof typeof DIALOGO>("encender")
+  const titulo = useRef<HTMLHeadingElement>(null)
+  const tituloPagina = useRef<HTMLHeadingElement>(null)
+
+  async function guardar() {
+    const encendida = accion === "encender"
+    try {
+      await updateParametrosGenerales({ conexion_ia: encendida }, AbortSignal.timeout(PLAZO_MS))
+    } catch (error) {
+      if (sinConfirmar(error)) releer()
+      throw error
+    }
+    marcarEncendida(encendida)
+    setAbierto(false)
+  }
+
   return (
-    <>
+    <div className="max-w-3xl">
       <PageHeader
         title="Conectores"
-        description="Claude se instala en tu computadora vía MCP."
+        description="Permite que el equipo pregunte por sus ventas desde Claude o ChatGPT."
+        refTitulo={tituloPagina}
       />
-      <div className="space-y-4">
-        <section className="surface-card p-4">
-          <div className="flex items-start gap-3">
-            <ConectorMark id="claude" />
-            <div className="min-w-0 space-y-1">
-              <p className="text-ui-medium">Claude</p>
-              <Badge variant="outline">stdio local</Badge>
+      {sinRuta ? (
+        <EmptyState
+          icon={Plug}
+          title="Todavía no está disponible"
+          body="Tu prometIO aún no admite la conexión con Claude y ChatGPT."
+        />
+      ) : fallo ? (
+        <EmptyState
+          icon={Plug}
+          title="No se pudo cargar la conexión"
+          body={fallo}
+          action={
+            <Button
+              variant="outline"
+              onClick={() => {
+                // El botón desaparece.
+                tituloPagina.current?.focus()
+                reintentar()
+              }}
+            >
+              Reintentar
+            </Button>
+          }
+        />
+      ) : !datos ? (
+        <DetailSkeleton />
+      ) : (
+        <div className="space-y-4">
+          <section className="surface-card flex items-start gap-3 p-4 sm:p-5">
+            {/* No cambia al pulsarlo: primero se confirma y se guarda. */}
+            <Switch
+              id={ID_INTERRUPTOR}
+              checked={datos.encendida}
+              aria-describedby={`${ID_INTERRUPTOR}-desc`}
+              className="mt-0.5"
+              onCheckedChange={(valor) => {
+                setAccion(valor ? "encender" : "apagar")
+                setAbierto(true)
+              }}
+            />
+            <div className="min-w-0 flex-1 space-y-1">
+              <Label htmlFor={ID_INTERRUPTOR} className="text-ui-medium leading-snug">
+                Permitir que el equipo conecte Claude o ChatGPT
+              </Label>
+              <p id={`${ID_INTERRUPTOR}-desc`} className="max-w-[65ch] text-kicker text-pretty">
+                Cada persona podrá consultar desde ahí lo mismo que ve en prometIO: {QUE_CONSULTA_IA}. No podrá crear,
+                cambiar ni borrar nada.
+              </p>
+              {datos.encendida ? (
+                <p className="text-kicker">
+                  Cada quien conecta el suyo en{" "}
+                  <Link
+                    to="/cuenta"
+                    className="rounded-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
+                  >
+                    Mi cuenta
+                  </Link>
+                  .
+                </p>
+              ) : null}
             </div>
-          </div>
-          <p className="mt-4 max-w-prose text-kicker">
-            Nuestro MCP corre local (stdio), no como un servidor remoto al que cualquiera se conecta
-            con una URL. Por eso el JSON tiene <span className="font-mono text-micro">cwd</span> (la
-            ruta del backend en tu máquina) y no una URL de servidor MCP. La URL de abajo es la del
-            backend contra el que ese proceso local habla: sirve para confirmar que estás apuntando
-            al entorno correcto, o para armar tu <span className="font-mono text-micro">.env</span>{" "}
-            local si hace falta.
-          </p>
-          <div className="mt-4">
-            <CopyBlock label="Servidor backend" value={apiBase()} />
-          </div>
-          <ol className="mt-6 space-y-5">
-            <Paso n={1}>
-              <p className="text-ui">
-                Instala{" "}
-                <a
-                  href="https://claude.ai/download"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-primary underline-offset-4 hover:underline"
-                >
-                  Claude Desktop
-                </a>
-                .
-              </p>
-            </Paso>
-            <Paso n={2}>
-              <p className="text-ui">
-                Abre la configuración del MCP: Settings → Developer → Edit Config. Eso abre{" "}
-                <span className="font-mono text-micro">claude_desktop_config.json</span>.
-              </p>
-            </Paso>
-            <Paso n={3}>
-              <p className="text-ui">
-                Pega la configuración de nuestro servidor. Reemplaza{" "}
-                <span className="font-mono text-micro">cwd</span> por la ruta real de{" "}
-                <span className="font-mono text-micro">prometio-backend</span> en tu máquina y{" "}
-                <span className="font-mono text-micro">PROMETIO_ACCESS_TOKEN</span> por el JWT de tu
-                sesión (el mismo que usa el resto de la API). Si el token vence, hay que reiniciar el
-                proceso con uno nuevo.
-              </p>
-              <CopyBlock label="claude_desktop_config.json" value={MCP_CONFIG} multiline />
-            </Paso>
-          </ol>
-        </section>
-      </div>
-    </>
+          </section>
+          <section aria-labelledby="conexiones-ia" className="surface-card p-4 sm:p-5">
+            <h2 ref={titulo} id="conexiones-ia" tabIndex={-1} className="text-section outline-none">
+              Conexiones del equipo
+            </h2>
+            <ConexionesIa
+              conexiones={datos.conexiones}
+              encendida={datos.encendida}
+              refTitulo={titulo}
+              onDesconectada={quitar}
+            />
+            {datos.conexiones.length === 0 ? (
+              <EmptyState
+                icon={Plug}
+                title="Nadie ha conectado su asistente"
+                body={
+                  datos.encendida
+                    ? "Aquí verás quién lo conecta y podrás desconectarlo."
+                    : "Enciende la conexión para que el equipo pueda empezar."
+                }
+              />
+            ) : null}
+          </section>
+        </div>
+      )}
+      <ConfirmarDialog
+        open={abierto}
+        {...DIALOGO[accion]}
+        onConfirmar={guardar}
+        motivo={(error) => (sinConfirmar(error) ? "No pudimos confirmar el cambio. Puede que sí se haya guardado: cierra esta ventana y mira cómo quedó el interruptor." : motivoPasajero(error))}
+        onCerrar={() => setAbierto(false)}
+        onFoco={() => document.getElementById(ID_INTERRUPTOR)?.focus()}
+      >
+        {accion === "encender" ? (
+          <ul className="list-disc space-y-2 pl-5 text-ui text-pretty">
+            <li>
+              Podrán consultar lo mismo que cada quien ve en prometIO: {QUE_CONSULTA_IA}. No podrán crear, cambiar ni
+              borrar nada.
+            </li>
+            <li>Lo que consulten se enviará a Claude, de Anthropic, o a ChatGPT, de OpenAI.</li>
+            <li>{QUE_NO_SE_ENVIA_IA}</li>
+          </ul>
+        ) : null}
+      </ConfirmarDialog>
+    </div>
   )
 }

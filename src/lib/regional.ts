@@ -261,6 +261,12 @@ export function diaEmpresa(instante: string, reg: Regional = leerRegional()): st
   return fechaIso(partesEn(Date.parse(instante), reg.zona_horaria))
 }
 
+/** La hora `HH:MM` de un instante en la zona de la empresa. */
+export function horaEmpresa(instante: string, reg: Regional = leerRegional()): string {
+  const { hora, minuto } = partesEn(Date.parse(instante), reg.zona_horaria)
+  return `${pad(hora)}:${pad(minuto)}`
+}
+
 /** El mes en curso en la zona de la empresa como `AAAA-MM` (para `<input type="month">`). */
 export function mesActualEmpresa(reg: Regional = leerRegional()): string {
   return hoyEmpresa(reg).slice(0, 7)

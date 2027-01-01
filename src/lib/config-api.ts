@@ -420,10 +420,14 @@ export function deleteClienteMedios(id: string): Promise<void> {
 }
 
 /** PATCH parcial de `configuracion_general` con los parámetros que no son márgenes ni impuestos. */
-export function updateParametrosGenerales(patch: ParametrosGeneralesUpdate): Promise<ConfiguracionGeneral> {
+export function updateParametrosGenerales(
+  patch: ParametrosGeneralesUpdate,
+  signal?: AbortSignal,
+): Promise<ConfiguracionGeneral> {
   return apiFetch("/config/general", {
     method: "PATCH",
     body: JSON.stringify(patch),
+    signal,
   })
 }
 

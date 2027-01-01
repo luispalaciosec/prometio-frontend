@@ -1,8 +1,9 @@
-import { Navigate } from "react-router-dom"
+import { Navigate, useLocation } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { useModulo } from "@/hooks/use-modulos"
+import { regresoA, regresoDesdeEstado } from "@/lib/destino"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -13,6 +14,7 @@ import { useAuthStore } from "@/store/auth-store"
 function SessionRoute({ children }: { children: ReactNode }) {
   const session = useAuthStore((state) => state.session)
   const loading = useAuthStore((state) => state.loading)
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -23,7 +25,8 @@ function SessionRoute({ children }: { children: ReactNode }) {
   }
 
   if (!session) {
-    return <Navigate to="/login" replace />
+    const volverA = regresoA(location.pathname + location.search)
+    return <Navigate to="/login" replace state={volverA ? { volverA } : undefined} />
   }
 
   return children
@@ -41,6 +44,7 @@ export function KioskRoute({ children }: { children: ReactNode }) {
 export function GuestRoute({ children }: { children: ReactNode }) {
   const session = useAuthStore((state) => state.session)
   const loading = useAuthStore((state) => state.loading)
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -51,7 +55,7 @@ export function GuestRoute({ children }: { children: ReactNode }) {
   }
 
   if (session) {
-    return <Navigate to="/" replace />
+    return <Navigate to={regresoDesdeEstado(location.state) ?? "/"} replace />
   }
 
   return children
