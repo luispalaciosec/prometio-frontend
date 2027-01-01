@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -15,6 +15,9 @@ import { getConexionIa, iniciarConexionIa } from "@/lib/api/conexion-ia"
 import { motivoPasajero, PROGRAMAS_IA, QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
 import { horaEmpresa, type Regional } from "@/lib/regional"
 import type { ConexionIa, InicioIa, ProgramaIa } from "@/types/conexion-ia"
+
+/** También en el enlace de `PermitirAsistentePage`. */
+const ID_SECCION = "asistente-ia"
 
 const CLASE_ENLACE = "rounded-sm font-medium text-primary underline underline-offset-4 hover:no-underline"
 
@@ -32,9 +35,18 @@ function B({ children }: { children: string }) {
 }
 
 /** Comprobados en los dos programas, en español, el 2026-12-31. */
-const GUIAS: { programa: ProgramaIa; pasos: ReactNode[]; planes: string }[] = [
+const GUIAS: {
+  programa: ProgramaIa
+  /** Dónde queda prometIO dentro del programa. */
+  lugar: string
+  planes: string
+  pasos: ReactNode[]
+}[] = [
   {
     programa: "claude",
+    lugar: "Plugins",
+    planes:
+      "Si tu empresa usa Claude Team, primero lo agrega quien administra Claude (el propietario). Después, cada persona conecta su cuenta.",
     pasos: [
       <>
         Abre <Externo href="https://claude.ai">claude.ai</Externo> y entra a <B>Plugins</B>.
@@ -56,11 +68,11 @@ const GUIAS: { programa: ProgramaIa; pasos: ReactNode[]; planes: string }[] = [
         Para empezar, pregúntale: <B>¿Cuáles son mis ventas en curso?</B>
       </>,
     ],
-    planes:
-      "El plan gratuito de Claude admite un solo conector propio. En Claude Team, primero lo agrega un propietario y luego cada persona conecta su cuenta.",
   },
   {
     programa: "chatgpt",
+    lugar: "Complementos",
+    planes: "En los planes de empresa de ChatGPT, puede que lo tenga que agregar quien lo administra.",
     pasos: [
       <>
         Abre <Externo href="https://chatgpt.com">chatgpt.com</Externo> y entra a <B>Complementos</B>.
@@ -70,11 +82,11 @@ const GUIAS: { programa: ProgramaIa; pasos: ReactNode[]; planes: string }[] = [
       </>,
       <>
         Escribe <B>prometIO</B> como nombre. En <B>Conexión</B>, elige <B>URL del servidor</B> y pega la dirección que
-        copiaste.
+        copiaste. En <B>Autenticación</B>, elige <B>OAuth</B>.
       </>,
       <>
-        En <B>Autenticación</B>, elige <B>OAuth</B>. Marca la casilla que dice que entiendes el riesgo: prometIO solo le
-        permite consultar, no cambiar nada. Luego pulsa el botón para crearlo.
+        Marca la casilla que dice que entiendes el riesgo. Con prometIO, ChatGPT solo puede consultar, no cambiar nada;
+        lo que consulte se envía a OpenAI. Luego pulsa el botón para crear la conexión.
       </>,
       <>
         Se abre prometIO. Revisa lo que dice y pulsa <B>Permitir</B>.
@@ -83,7 +95,6 @@ const GUIAS: { programa: ProgramaIa; pasos: ReactNode[]; planes: string }[] = [
         En un chat, escribe <B>@</B> y elige prometIO. Para empezar, pregúntale: <B>¿Cuáles son mis ventas en curso?</B>
       </>,
     ],
-    planes: "En los planes de empresa de ChatGPT, puede que lo tenga que agregar quien lo administra.",
   },
 ]
 
@@ -93,11 +104,15 @@ function motivoDeInicio(error: unknown): string {
   return motivoPasajero(error)
 }
 
+const intentoTerminado = (nombre: string) =>
+  `Este intento ya terminó. Si ${nombre} no aparece conectado, empieza de nuevo.`
+
 /** Un programa: el botón para empezar y, mientras dura el inicio, la dirección y sus pasos. */
 function Programa({
   programa,
-  pasos,
+  lugar,
   planes,
+  pasos,
   direccion,
   conexiones,
   inicio,
@@ -117,13 +132,18 @@ function Programa({
   const enviando = useRef(false)
   const titulo = useRef<HTMLHeadingElement>(null)
   const previo = useRef({ inicio, conexiones })
-  const vigente = inicio && !inicio.vencido ? inicio : null
+  const vigente = inicio && !inicio.fin ? inicio : null
 
-  // Los pasos desaparecen solos, al conectar o al vencer.
+  // Pudo empezar aunque la respuesta se perdiera: el fallo ya no dice nada.
+  useEffect(() => {
+    if (vigente && error) setError(null)
+  }, [vigente, error])
+
+  // Los pasos desaparecen solos, al conectar o al acabarse.
   useEffect(() => {
     const antes = previo.current
     previo.current = { inicio, conexiones }
-    if (!antes.inicio || antes.inicio.vencido || (inicio && !inicio.vencido)) return
+    if (!antes.inicio || antes.inicio.fin || (inicio && !inicio.fin)) return
     if (!inicio && conexiones.some((c) => !antes.conexiones.some((anterior) => anterior.id === c.id))) {
       toast.success(`${nombre} ya está conectado.`)
     }
@@ -150,7 +170,7 @@ function Programa({
 
   let boton = `Conectar ${nombre}`
   let etiqueta: string | undefined
-  if (inicio?.vencido) {
+  if (inicio?.fin) {
     boton = "Empezar de nuevo"
     etiqueta = `Empezar de nuevo con ${nombre}`
   } else if (conexiones.length > 0) {
@@ -168,9 +188,13 @@ function Programa({
               {nombre}
             </h3>
             {vigente ? (
-              <p className="text-kicker tabular-nums">Tienes hasta las {horaEmpresa(vigente.vence_en, reg)} para terminar.</p>
+              <p className="text-kicker tabular-nums">
+                {vigente.recien ? "Tienes 15 minutos, hasta" : "Tienes hasta"} las {horaEmpresa(vigente.vence_en, reg)}.
+              </p>
             ) : inicio ? (
-              <p className="text-kicker">Se acabó el tiempo.</p>
+              <p className="text-kicker text-pretty">
+                {inicio.fin === "vencido" ? "Se acabó el tiempo." : intentoTerminado(nombre)}
+              </p>
             ) : null}
           </div>
         </div>
@@ -188,18 +212,24 @@ function Programa({
           </Button>
         )}
       </div>
-      {error ? (
+      {error && !vigente ? (
         <div className="mt-2">
           <MensajeError>{error}</MensajeError>
         </div>
       ) : null}
       {vigente ? (
-        <div className="mt-4 space-y-4 pb-2">
+        <div className="mt-3 space-y-4 pb-2">
+          <p className="max-w-[65ch] text-ui text-pretty">
+            Conecta solo desde tu propio {nombre}. No uses enlaces que te envíen.
+          </p>
           <CopyBlock label="Dirección para conectar" value={direccion} />
           <div className="max-w-[65ch] space-y-3">
-            <p className="text-kicker text-pretty">
-              Copia la dirección y sigue los pasos en tu computadora. Los nombres de los botones pueden variar.
+            <p className="text-ui text-pretty">{planes}</p>
+            <p className="text-ui text-pretty">
+              ¿Ya habías agregado prometIO en {nombre}? No lo agregues otra vez: búscalo en <B>{lugar}</B> y vuelve a
+              conectarlo.
             </p>
+            <p className="text-ui text-pretty">Si es la primera vez, sigue estos pasos:</p>
             <ol className="list-decimal space-y-2 pl-5 text-ui text-pretty marker:text-muted-foreground">
               {pasos.map((paso, i) => (
                 <li key={i} className="pl-1">
@@ -207,9 +237,7 @@ function Programa({
                 </li>
               ))}
             </ol>
-            <p className="text-kicker text-pretty">
-              Si prometIO ya está agregado en {nombre}, no lo agregues otra vez: vuelve a conectarlo desde ahí. {planes}
-            </p>
+            <p className="text-kicker text-pretty">Los nombres de los botones pueden variar.</p>
           </div>
         </div>
       ) : null}
@@ -220,7 +248,8 @@ function Programa({
 /** Lo que dice el lector de pantalla al empezar y al acabarse el tiempo. */
 function avisoInicio(inicio: InicioIa, reg: Regional): string {
   const { nombre } = PROGRAMAS_IA[inicio.programa]
-  return inicio.vencido
+  if (inicio.fin === "terminado") return intentoTerminado(nombre)
+  return inicio.fin
     ? `Se acabó el tiempo para conectar ${nombre}.`
     : `Tienes hasta las ${horaEmpresa(inicio.vence_en, reg)} para conectar ${nombre}.`
 }
@@ -230,6 +259,18 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
   const { datos, fallo, sinRuta, reintentar, quitar, empezar } = useConexionIa(getConexionIa)
   const reg = useRegional()
   const titulo = useRef<HTMLHeadingElement>(null)
+
+  // Desde la pantalla de permiso se llega a esta sección, no al principio de la cuenta.
+  const llamada = useLocation().hash === `#${ID_SECCION}`
+  const leida = datos !== null || fallo !== null
+  useEffect(() => {
+    if (llamada) titulo.current?.focus({ preventScroll: true })
+  }, [llamada])
+  // Otra vez cuando termina de cargar: antes no había página suficiente para subirla.
+  useEffect(() => {
+    if (llamada && document.activeElement === titulo.current) titulo.current?.scrollIntoView({ block: "start" })
+  }, [llamada, leida])
+
   if (sinRuta) return null
 
   let contenido: ReactNode = null
@@ -272,7 +313,10 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
           </p>
         )}
         {!datos.encendida && datos.conexiones.length > 0 ? (
-          <p className="mt-1 text-kicker">Si pasan 30 días sin usarla, tendrás que conectar de nuevo.</p>
+          <p className="mt-1 max-w-[65ch] text-ui text-pretty">
+            Tu conexión está en pausa. Si pasan 30 días desde la última vez que la usaste, tendrás que conectar de
+            nuevo.
+          </p>
         ) : null}
         <div className={datos.conexiones.length > 0 ? "mt-3 border-y border-border" : undefined}>
           <ConexionesIa
@@ -286,8 +330,9 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
           <div className="mt-4 space-y-4">
             <div>
               <p className="max-w-[65ch] text-ui text-pretty">
-                Empieza siempre aquí: pulsa el botón y tendrás unos minutos para terminar en tu computadora. Si Claude o
-                ChatGPT te pide volver a dar permiso, empieza también desde aquí.
+                Empieza siempre aquí: pulsa el botón del programa que quieres y tendrás 15 minutos para hacer esa
+                conexión en tu computadora. Si Claude o ChatGPT te pide volver a dar permiso, empieza también desde
+                aquí. Nadie tiene que enviarte un enlace para conectar.
               </p>
               <ul className="mt-3 divide-y divide-border border-y border-border">
                 {GUIAS.map((guia) => (
@@ -321,8 +366,8 @@ export function AsistenteIA({ administra }: { administra: boolean }) {
   }
 
   return (
-    <section aria-labelledby="asistente-ia" className="surface-card p-4">
-      <h2 ref={titulo} id="asistente-ia" tabIndex={-1} className="text-section outline-none">
+    <section aria-labelledby={ID_SECCION} className="surface-card p-4">
+      <h2 ref={titulo} id={ID_SECCION} tabIndex={-1} className="scroll-mt-8 text-section outline-none">
         Tu asistente de IA
       </h2>
       {/* Siempre presente: un lector de pantalla solo anuncia lo que cambia dentro. */}

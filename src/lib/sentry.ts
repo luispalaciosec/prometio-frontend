@@ -1,33 +1,30 @@
 import * as Sentry from "@sentry/react"
 
-/** El identificador de una solicitud de conexión: en la pantalla de permiso (también como regreso) y en la API. */
-const SOLICITUD = /(solicitud(?:=|%3D)|\/conexion-ia\/solicitudes\/)[^&#\s"'%/?]+/gi
+/**
+ * El identificador de una solicitud de conexión: en la pantalla de permiso (también como regreso) y en la API. Los
+ * signos pueden venir codificados una o más veces.
+ */
+const SOLICITUD = /(solicitud(?:=|%(?:25)*3D)|(?:\/|%(?:25)*2F)conexion-ia(?:\/|%(?:25)*2F)solicitudes(?:\/|%(?:25)*2F))[^&#\s"'%/?]+/gi
 
-function limpiar<T>(valor: T): T {
-  return typeof valor === "string" ? (valor.replace(SOLICITUD, (_todo, antes: string) => `${antes}[filtrado]`) as T) : valor
-}
+/** Lo más hondo que se revisa: lo que usa un error de Sentry cabe de sobra. */
+const HONDURA = 10
 
-function limpiarCampos<T extends object>(objeto: T): T {
-  return Object.fromEntries(Object.entries(objeto).map(([clave, valor]) => [clave, limpiar(valor)])) as T
-}
-
-function limpiarMiga(miga: Sentry.Breadcrumb): Sentry.Breadcrumb {
-  const limpia = limpiarCampos(miga)
-  if (miga.data) limpia.data = limpiarCampos(miga.data)
-  return limpia
-}
-
-function limpiarEvento(evento: Sentry.ErrorEvent): Sentry.ErrorEvent {
-  const limpio = limpiarCampos(evento)
-  if (evento.request) {
-    limpio.request = limpiarCampos(evento.request)
-    if (evento.request.headers) limpio.request.headers = limpiarCampos(evento.request.headers)
+/** Una copia sin identificadores, también dentro de listas y objetos. Lo que no es un dato simple queda tal cual. */
+function limpiar<T>(valor: T, hondura = HONDURA, hechos = new WeakMap<object, unknown>()): T {
+  if (typeof valor === "string") {
+    return valor.replace(SOLICITUD, (_todo, antes: string) => `${antes}[filtrado]`) as T
   }
-  if (evento.breadcrumbs) limpio.breadcrumbs = evento.breadcrumbs.map(limpiarMiga)
-  if (evento.exception?.values) {
-    limpio.exception = { ...evento.exception, values: evento.exception.values.map(limpiarCampos) }
+  if (typeof valor !== "object" || valor === null || hondura === 0) return valor
+  const tipo: unknown = Object.getPrototypeOf(valor)
+  if (!Array.isArray(valor) && tipo !== Object.prototype && tipo !== null) return valor
+  // Lo ya copiado se reutiliza: un objeto puede contenerse a sí mismo.
+  if (hechos.has(valor)) return hechos.get(valor) as T
+  const copia: Record<string, unknown> | unknown[] = Array.isArray(valor) ? [] : {}
+  hechos.set(valor, copia)
+  for (const [clave, dentro] of Object.entries(valor)) {
+    ;(copia as Record<string, unknown>)[clave] = limpiar(dentro, hondura - 1, hechos)
   }
-  return limpio
+  return copia as T
 }
 
 /**
@@ -43,8 +40,8 @@ export function iniciarSentry() {
     dsn,
     environment: import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE,
     tracesSampleRate: 0,
-    beforeSend: limpiarEvento,
-    beforeBreadcrumb: limpiarMiga,
+    beforeSend: (evento) => limpiar(evento),
+    beforeBreadcrumb: (miga) => limpiar(miga),
   })
 }
 

@@ -23,9 +23,11 @@ const inicios = () =>
 const lecturas = () => apiFetch.mock.calls.filter(([ruta, init]) => ruta === "/conexion-ia" && !init?.method)
 const borrados = () => apiFetch.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([ruta]) => ruta)
 
-function montar(administra = false) {
+Element.prototype.scrollIntoView ??= () => {}
+
+function montar(administra = false, entrada = "/cuenta") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entrada]}>
       <AsistenteIA administra={administra} />
     </MemoryRouter>,
   )
@@ -63,7 +65,9 @@ describe("encendida", () => {
       "Podrán consultar lo mismo que tú ves en prometIO: ventas, metas, actividades, contactos, empresas, cotizaciones y alertas. No podrán crear, cambiar ni borrar nada.",
     )
     expect(texto()).toContain("Una conexión que pasa 30 días sin usarse se cierra sola.")
-    expect(texto()).toContain("Si Claude o ChatGPT te pide volver a dar permiso, empieza también desde aquí.")
+    expect(texto()).toContain(
+      "Empieza siempre aquí: pulsa el botón del programa que quieres y tendrás 15 minutos para hacer esa conexión en tu computadora. Si Claude o ChatGPT te pide volver a dar permiso, empieza también desde aquí. Nadie tiene que enviarte un enlace para conectar.",
+    )
   })
 
   it.each([
@@ -83,12 +87,83 @@ describe("encendida", () => {
     expect(texto()).toContain("pueden variar")
     expect(screen.getByRole("link", { name: new RegExp(nombre, "i") }).getAttribute("href")).toBe(sitio)
     // Las 01:05 UTC son las 20:05 en Ecuador.
-    expect(screen.getByText("Tienes hasta las 20:05 para terminar.")).toBeTruthy()
+    expect(screen.getByText("Tienes 15 minutos, hasta las 20:05.")).toBeTruthy()
     expect(screen.getByRole("status").textContent).toBe(`Tienes hasta las 20:05 para conectar ${nombre}.`)
+    expect(screen.getByText(`Conecta solo desde tu propio ${nombre}. No uses enlaces que te envíen.`)).toBeTruthy()
     expect(screen.queryByRole("button", { name: `Conectar ${nombre}` })).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: nombre }))
     act(() => usarRegional(PRUEBA_JAPON))
-    await screen.findByText("Tienes hasta las 10:05 para terminar.")
+    await screen.findByText("Tienes 15 minutos, hasta las 10:05.")
+    // Al volver de la otra pestaña ya no le quedan 15.
+    leer = () => Promise.resolve(estadoIa({ inicios: [{ programa: programa as "claude", vence_en: LEJOS }] }))
+    fireEvent(document, new Event("visibilitychange"))
+    await screen.findByText("Tienes hasta las 10:05.")
+  })
+
+  it.each([
+    [
+      "claude",
+      "¿Ya habías agregado prometIO en Claude? No lo agregues otra vez: búscalo en «Plugins» y vuelve a conectarlo.",
+      "Si tu empresa usa Claude Team, primero lo agrega quien administra Claude (el propietario). Después, cada persona conecta su cuenta.",
+    ],
+    [
+      "chatgpt",
+      "¿Ya habías agregado prometIO en ChatGPT? No lo agregues otra vez: búscalo en «Complementos» y vuelve a conectarlo.",
+      "En los planes de empresa de ChatGPT, puede que lo tenga que agregar quien lo administra.",
+    ],
+  ])("antes de los pasos de %s: los planes y qué hacer si ya lo había agregado", async (programa, yaAgregado, planes) => {
+    leer = () => Promise.resolve(estadoIa({ inicios: [{ programa: programa as "claude", vence_en: LEJOS }] }))
+    montar()
+    await screen.findByRole("button", { name: "Copiar" })
+    const orden = [planes, yaAgregado, "Si es la primera vez, sigue estos pasos:", "¿Cuáles son mis ventas en curso?"].map((t) =>
+      texto().indexOf(t),
+    )
+    expect(orden).not.toContain(-1)
+    expect(orden).toEqual([...orden].sort((a, b) => a - b))
+  })
+
+  it("en ChatGPT elige OAuth antes de la casilla del riesgo, y dice a quién se envía lo que consulte", async () => {
+    leer = () => Promise.resolve(estadoIa({ inicios: [{ programa: "chatgpt", vence_en: LEJOS }] }))
+    montar()
+    await screen.findByRole("button", { name: "Copiar" })
+    const pasos = Array.from(document.querySelectorAll("ol > li"), (li) => li.textContent)
+    expect(pasos[2]).toContain("En «Autenticación», elige «OAuth».")
+    expect(pasos[3]).toBe(
+      "Marca la casilla que dice que entiendes el riesgo. Con prometIO, ChatGPT solo puede consultar, no cambiar nada; lo que consulte se envía a OpenAI. Luego pulsa el botón para crear la conexión.",
+    )
+  })
+
+  it("un error viejo no queda junto a los pasos, ni vuelve cuando se acaban", async () => {
+    iniciar = () => Promise.reject(new TypeError("Failed to fetch"))
+    montar()
+    fireEvent.click(await conectar("Conectar Claude"))
+    await screen.findByRole("alert")
+    // El servidor sí lo había anotado.
+    leer = () => Promise.resolve(estadoIa({ inicios: [{ programa: "claude", vence_en: LEJOS }] }))
+    fireEvent(document, new Event("visibilitychange"))
+    await screen.findByText("https://api.ejemplo.com/mcp")
+    expect(screen.queryByRole("alert")).toBeNull()
+    leer = () => Promise.resolve(estadoIa({ conexiones: [MIA] }))
+    fireEvent(document, new Event("visibilitychange"))
+    await conectar("Conectar otra vez Claude")
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  // Si un enlace pudiera empezarla, quien lo envía se quedaría con el permiso.
+  it.each([
+    "/cuenta",
+    "/cuenta#asistente-ia",
+    "/cuenta?programa=claude&iniciar=1&conectar=claude#asistente-ia",
+    "/cuenta?solicitud=3f2b8c1e-0000-4000-8000-123456789abc",
+  ])("solo empieza al pulsar el botón, nunca al abrir %s ni al volver a la pestaña", async (entrada) => {
+    montar(false, entrada)
+    const boton = await conectar("Conectar Claude")
+    await act(async () => void fireEvent(document, new Event("visibilitychange")))
+    expect(lecturas()).toHaveLength(2)
+    expect(inicios()).toEqual([])
+    fireEvent.click(boton)
+    await screen.findByText("https://api.ejemplo.com/mcp")
+    expect(inicios()).toEqual([{ programa: "claude" }])
   })
 
   it("con doble clic empieza una sola vez", async () => {
@@ -135,7 +210,7 @@ describe("encendida", () => {
   it("al recargar, el inicio vigente sigue a la vista", async () => {
     leer = () => Promise.resolve(estadoIa({ inicios: [{ programa: "chatgpt", vence_en: LEJOS }] }))
     montar()
-    await screen.findByText("Tienes hasta las 20:05 para terminar.")
+    await screen.findByText("Tienes hasta las 20:05.")
     expect(texto()).toContain("Añadir servidor MCP personalizado")
     expect(await conectar("Conectar Claude")).toBeTruthy()
     // Nadie pulsó nada: el foco no se mueve.
@@ -198,6 +273,7 @@ describe("si se acaba el tiempo", () => {
     await empezado()
     leer = () => Promise.resolve(estadoIa())
     await act(() => vi.advanceTimersByTimeAsync(61_000))
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(screen.getByText("Se acabó el tiempo.")).toBeTruthy()
     expect(screen.getByRole("status").textContent).toBe("Se acabó el tiempo para conectar Claude.")
     expect(screen.queryByText("https://api.ejemplo.com/mcp")).toBeNull()
@@ -232,6 +308,97 @@ describe("si se acaba el tiempo", () => {
   })
 })
 
+describe("si el inicio desaparece antes de su hora", () => {
+  const TERMINADO = "Este intento ya terminó. Si Claude no aparece conectado, empieza de nuevo."
+  const volver = () => act(async () => void fireEvent(document, new Event("visibilitychange")))
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    leer = () => Promise.resolve(estadoIa({ inicios: [{ programa: "claude", vence_en: en(600_000) }] }))
+    montar()
+    ;(await screen.findByRole("button", { name: "Copiar" })).focus()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("entre «Permitir» y la conexión espera unos segundos y la anuncia", async () => {
+    leer = () => Promise.resolve(estadoIa())
+    await volver()
+    await volver()
+    expect(texto()).not.toContain("Este intento ya terminó")
+    expect(screen.getByText("https://api.ejemplo.com/mcp")).toBeTruthy()
+    leer = () => Promise.resolve(estadoIa({ conexiones: [MIA] }))
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    expect(toast.success).toHaveBeenCalledWith("Claude ya está conectado.")
+    expect(screen.getByRole("button", { name: "Conectar otra vez Claude" })).toBeTruthy()
+  })
+
+  it("si sigue sin aparecer, dice que el intento terminó y deja empezar de nuevo", async () => {
+    leer = () => Promise.resolve(estadoIa())
+    await volver()
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    expect(screen.getByText(TERMINADO, { selector: "li p" })).toBeTruthy()
+    expect(screen.getByRole("status").textContent).toBe(TERMINADO)
+    expect(screen.queryByText("https://api.ejemplo.com/mcp")).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Claude" }))
+    // Ya no pregunta más, y volver a la pestaña no lo borra ni le cambia el motivo.
+    const antes = lecturas().length
+    await act(() => vi.advanceTimersByTimeAsync(700_000))
+    expect(lecturas()).toHaveLength(antes)
+    leer = () => Promise.reject(new TypeError("Failed to fetch"))
+    await volver()
+    expect(screen.getByText(TERMINADO, { selector: "li p" })).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Empezar de nuevo con Claude" }))
+    await screen.findByText("https://api.ejemplo.com/mcp")
+    expect(texto()).not.toContain("Este intento ya terminó")
+  })
+
+  it("si la conexión aparece más tarde, deja de decirlo", async () => {
+    leer = () => Promise.resolve(estadoIa())
+    await volver()
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    leer = () => Promise.resolve(estadoIa({ conexiones: [MIA] }))
+    await volver()
+    expect(texto()).not.toContain(TERMINADO)
+    expect(screen.getByRole("button", { name: "Conectar otra vez Claude" })).toBeTruthy()
+  })
+
+  it("sin red mientras espera, no pregunta sin parar", async () => {
+    leer = () => Promise.resolve(estadoIa())
+    await volver()
+    const antes = lecturas().length
+    leer = () => Promise.reject(new TypeError("Failed to fetch"))
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+    expect(lecturas().length - antes).toBeLessThanOrEqual(3)
+    expect(texto()).not.toContain("Este intento ya terminó")
+  })
+})
+
+describe("al llegar desde la pantalla de permiso", () => {
+  it("el foco va al título, también mientras carga, y sigue ahí al terminar", async () => {
+    let terminar: (valor: unknown) => void = () => {}
+    leer = () => new Promise((listo) => (terminar = listo))
+    const mover = vi.spyOn(Element.prototype, "scrollIntoView")
+    montar(false, "/cuenta#asistente-ia")
+    expect(screen.getByRole("status").textContent).toBe("Leyendo el estado…")
+    expect(document.activeElement).toBe(await titulo())
+    mover.mockClear()
+    await act(async () => terminar(estadoIa()))
+    await conectar("Conectar Claude")
+    expect(document.activeElement).toBe(await titulo())
+    // La sección creció: el título vuelve arriba.
+    expect(mover).toHaveBeenCalledTimes(1)
+    mover.mockRestore()
+  })
+
+  it("sin esa dirección no mueve el foco", async () => {
+    montar()
+    await conectar("Conectar Claude")
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
 describe("apagada", () => {
   beforeEach(() => {
     leer = () => Promise.resolve(estadoIa({ encendida: false }))
@@ -255,7 +422,9 @@ describe("apagada", () => {
     leer = () => Promise.resolve(estadoIa({ encendida: false, conexiones: [MIA] }))
     montar()
     expect(await screen.findByText("En pausa")).toBeTruthy()
-    expect(texto()).toContain("Si pasan 30 días sin usarla, tendrás que conectar de nuevo.")
+    expect(texto()).toContain(
+      "Tu conexión está en pausa. Si pasan 30 días desde la última vez que la usaste, tendrás que conectar de nuevo.",
+    )
     expect(screen.getByRole("button", { name: "Desconectar Claude" })).toBeTruthy()
   })
 })

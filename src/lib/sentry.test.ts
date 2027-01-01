@@ -42,10 +42,43 @@ describe("la solicitud de conexión no sale hacia Sentry", () => {
     `/permitir-asistente?solicitud=${ID}`,
     `/login?volver=${encodeURIComponent(`/permitir-asistente?solicitud=${ID}&x=1`)}`,
     `https://api.ejemplo.com/conexion-ia/solicitudes/${ID}`,
+    `/login?volver=${encodeURIComponent(encodeURIComponent(`/permitir-asistente?solicitud=${ID}`))}`,
+    `/x?a=${encodeURIComponent(`/conexion-ia/solicitudes/${ID}`)}`,
+    `/x?a=${encodeURIComponent(encodeURIComponent(`/conexion-ia/solicitudes/${ID}`))}`,
   ])("en el recorrido: %s", (url) => {
     const limpia = opciones().beforeBreadcrumb({ category: "fetch", message: url, data: { url, status_code: 200 } })
     expect(JSON.stringify(limpia)).not.toContain(ID)
     expect(limpia.data?.status_code).toBe(200)
+  })
+
+  it("en listas y objetos anidados, sin cambiar lo demás", () => {
+    const fecha = new Date()
+    const miga = { category: "console", data: { arguments: [`Falló ${PAGINA}`, { a: [{ url: PAGINA }], n: 1, fecha, nada: null }] } }
+    const limpia = opciones().beforeBreadcrumb(miga)
+    expect(JSON.stringify(limpia)).not.toContain(ID)
+    const [, objeto] = limpia.data!.arguments as [string, { n: number; fecha: Date; nada: null }]
+    expect(objeto).toMatchObject({ n: 1, nada: null })
+    expect(objeto.fecha).toBe(fecha)
+    // Lo que la consola recibió no cambia.
+    expect(JSON.stringify(miga)).toContain(ID)
+  })
+
+  it("en lo que el error lleva dentro", () => {
+    const limpio = opciones().beforeSend({
+      type: undefined,
+      extra: { datos: { lista: [PAGINA] } },
+      exception: { values: [{ stacktrace: { frames: [{ abs_path: PAGINA }] } }] },
+    })
+    expect(JSON.stringify(limpio)).not.toContain(ID)
+  })
+
+  it("un objeto que se contiene a sí mismo, o muy hondo, no lo detiene", () => {
+    const circular: Record<string, unknown> = { url: PAGINA }
+    circular.yo = circular
+    let hondo: Record<string, unknown> = {}
+    for (let i = 0; i < 20_000; i++) hondo = { hondo }
+    const limpia = opciones().beforeBreadcrumb({ data: { arguments: [circular, hondo] } })
+    expect((limpia.data!.arguments as { url: string }[])[0].url).toContain("[filtrado]")
   })
 
   it("no toca lo demás", () => {

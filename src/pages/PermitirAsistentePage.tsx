@@ -19,14 +19,23 @@ const HABLA_CON_ADMIN = "Habla con quien administra prometIO en tu empresa."
 const ESPERA_REGRESO_MS = 5_000
 /** Toda conexión empieza en Cuenta: volver al programa sin más acabaría en otra solicitud que no se puede permitir. */
 const empiezaDeNuevo = (programa?: string) =>
-  `Empieza de nuevo en tu cuenta: pulsa ${programa ? `«Conectar ${programa}»` : "«Conectar Claude» o «Conectar ChatGPT»"}.`
+  `Empieza de nuevo en tu cuenta: en «Tu asistente de IA», pulsa el botón ${programa ? `para conectar ${programa}` : "de Claude o de ChatGPT"}.`
+/** La sección «Tu asistente de IA», con el foco en su título. */
+const EN_CUENTA = "/cuenta#asistente-ia"
 /** El 403 de una solicitud que la persona no empezó; los demás 403 traen otro motivo. */
 const NO_INICIADA = "Esta conexión no la empezaste desde tu cuenta."
 
 const CLASE_TITULO = "font-heading text-2xl leading-tight font-medium tracking-tight text-balance outline-none"
 const CLASE_OCUPADO = "aria-disabled:cursor-progress aria-disabled:opacity-50"
 
-type Fallo = { titulo: string; motivo: string; paso?: string; accion?: "reintentar" | "entrar" }
+type Fallo = {
+  titulo: string
+  motivo: string
+  paso?: string
+  /** Lo que sigue se hace en la cuenta. */
+  enCuenta?: boolean
+  accion?: "reintentar" | "entrar"
+}
 
 /** Lo que ya no se arregla en esta pantalla. `null`: fue la red o el servidor, y se puede repetir. */
 function falloDefinitivo(error: unknown, programa?: string): Fallo | null {
@@ -43,21 +52,31 @@ function falloDefinitivo(error: unknown, programa?: string): Fallo | null {
       if (error.detail === "Not Found") {
         return { titulo: "No se puede conectar", motivo: "Tu prometIO todavía no admite esta conexión.", paso: HABLA_CON_ADMIN }
       }
-      return { titulo: "Esta solicitud no está disponible", motivo: motivo("No existe o la abrió otra persona."), paso }
+      return { titulo: "Esta solicitud no está disponible", motivo: motivo("No existe o la abrió otra persona."), paso, enCuenta: true }
     case 409:
       return {
         titulo: "Esta solicitud ya se respondió",
         motivo: motivo("Cada solicitud sirve una sola vez."),
         // Puede ser la propia respuesta, que llegó aunque la pantalla no se enteró.
         paso: `Si ${programa ?? "Claude o ChatGPT"} ya aparece conectado, no tienes que hacer nada. Si no, empieza de nuevo en tu cuenta.`,
+        enCuenta: true,
       }
     case 410:
-      return { titulo: "Esta solicitud venció", motivo: motivo("Pasó demasiado tiempo desde que la pediste."), paso }
+      return { titulo: "Esta solicitud venció", motivo: motivo("Pasó demasiado tiempo desde que la pediste."), paso, enCuenta: true }
     case 422:
-      return { titulo: "Esta solicitud no está disponible", motivo: "La dirección que abriste no es válida.", paso }
+      return { titulo: "Esta solicitud no está disponible", motivo: "La dirección que abriste no es válida.", paso, enCuenta: true }
     default:
       return null
   }
+}
+
+function Advertencia({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-ui-medium">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.75} aria-hidden />
+      <span className="text-pretty">{children}</span>
+    </p>
+  )
 }
 
 function Cuenta({
@@ -100,6 +119,7 @@ function Permiso({ id }: { id: string }) {
           titulo: "Falta la solicitud",
           motivo: "Esta pantalla se abre sola cuando conectas prometIO desde tu asistente.",
           paso: empiezaDeNuevo(),
+          enCuenta: true,
         },
   )
   const [intento, setIntento] = useState(0)
@@ -189,6 +209,7 @@ function Permiso({ id }: { id: string }) {
         titulo: "No se completó la conexión",
         motivo: "La dirección de regreso no es de Claude ni de ChatGPT, así que no la abrimos.",
         paso: empiezaDeNuevo(nombrePrograma),
+        enCuenta: true,
       })
     } catch (error) {
       if (permitir && error instanceof ApiError && error.status === 403 && error.detail === NO_INICIADA) {
@@ -237,7 +258,7 @@ function Permiso({ id }: { id: string }) {
         {id && fallo.accion !== "entrar" ? cuenta : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button asChild variant="outline">
-            <Link to="/">Ir a prometIO</Link>
+            {fallo.enCuenta ? <Link to={EN_CUENTA}>Ir a mi cuenta</Link> : <Link to="/">Ir a prometIO</Link>}
           </Button>
           {fallo.accion ? (
             <Button
@@ -286,25 +307,25 @@ function Permiso({ id }: { id: string }) {
                 {QUE_NO_SE_ENVIA_IA}
               </p>
             </div>
-            <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-ui-medium">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.75} aria-hidden />
-              <span className="text-pretty">Permite esto solo si tú acabas de pedirlo en {nombrePrograma}.</span>
-            </p>
+            <Advertencia>
+              Permite esto solo si tú acabas de pedirlo en {nombrePrograma}. Si llegaste por un enlace que te envió otra
+              persona, pulsa «Cancelar».
+            </Advertencia>
           </>
         ) : (
           <>
             <h1 ref={titulo} tabIndex={-1} className={CLASE_TITULO}>
-              Esta conexión no la empezaste tú
+              Primero empieza desde tu cuenta
             </h1>
             <div className="flex flex-col gap-3 text-ui text-pretty">
               <p>
-                Si quieres conectar {nombrePrograma}, ve a tu cuenta, pulsa «Conectar {nombrePrograma}» y luego vuelve a
-                conectar desde {nombrePrograma}.
-              </p>
-              <p className="text-ui-medium">
-                Si llegaste por un enlace que te envió alguien, no sigas y avisa a quien administra prometIO.
+                No hay una conexión con {nombrePrograma} en curso desde tu cuenta, o se acabó el tiempo. Ve a tu cuenta,
+                pulsa el botón para conectar {nombrePrograma} y luego vuelve a conectar desde {nombrePrograma}.
               </p>
             </div>
+            <Advertencia>
+              Si llegaste por un enlace que te envió alguien, no sigas y avisa a quien administra prometIO.
+            </Advertencia>
           </>
         )}
         {cuenta}
@@ -331,7 +352,7 @@ function Permiso({ id }: { id: string }) {
             ))}
             {iniciada ? null : (
               <Button asChild className="w-full">
-                <Link to="/cuenta">Ir a mi cuenta</Link>
+                <Link to={EN_CUENTA}>Ir a mi cuenta</Link>
               </Button>
             )}
           </div>

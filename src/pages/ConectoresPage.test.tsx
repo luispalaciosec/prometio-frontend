@@ -55,6 +55,7 @@ describe("el interruptor", () => {
   it("encender explica qué se consulta, qué no y a quién se envía, y solo guarda al confirmar", async () => {
     montar()
     expect(await marcado()).toBe("false")
+    expect(texto()).toContain("Permite que el equipo pregunte por sus ventas desde Claude o ChatGPT.")
     const dialogo = await pulsarInterruptor()
     const aviso = screen.getByRole("dialog").textContent ?? ""
     for (const parte of [

@@ -61,7 +61,7 @@ export function ConectoresPage() {
     <div className="max-w-3xl">
       <PageHeader
         title="Conectores"
-        description="El equipo pregunta por sus ventas desde Claude o ChatGPT."
+        description="Permite que el equipo pregunte por sus ventas desde Claude o ChatGPT."
         refTitulo={tituloPagina}
       />
       {sinRuta ? (

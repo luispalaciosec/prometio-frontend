@@ -14,8 +14,13 @@ export type SolicitudConexionIa = {
 export type InicioIa = {
   programa: ProgramaIa
   vence_en: string
-  /** Solo en la pantalla: se acabó el tiempo sin que apareciera la conexión. */
-  vencido?: boolean
+  // Lo que sigue no viene del servidor: solo sirve en la pantalla.
+  /** Recién empezado aquí: todavía quedan los 15 minutos completos. */
+  recien?: boolean
+  /** Desde cuándo (en milisegundos) el servidor ya no lo manda: pudo terminar o estar a punto de aparecer la conexión. */
+  ausente_desde?: number
+  /** Cómo acabó sin que apareciera la conexión: pasó su hora, o terminó antes y no se sabe por qué. */
+  fin?: "vencido" | "terminado"
 }
 
 export type DecisionConexionIa = {

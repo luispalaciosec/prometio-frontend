@@ -28,6 +28,7 @@ vi.mock("@/components/app-shell", () => ({ AppShell: () => <p>armazón de la app
 
 const RUTA = "/permitir-asistente?solicitud=sol-1"
 const API = "/conexion-ia/solicitudes/sol-1"
+const CUENTA = "/cuenta#asistente-ia"
 const REGRESO = "https://claude.ai/api/mcp/auth_callback?code=c1&state=s1"
 
 function sesion(id: string) {
@@ -115,7 +116,9 @@ describe("lo que se muestra", () => {
     expect(texto).toContain(
       "No se envían costos ni márgenes, ni los campos de correo y teléfono. Las notas del equipo sí se envían y pueden contener esos datos.",
     )
-    expect(texto).toContain(`Permite esto solo si tú acabas de pedirlo en ${nombre}.`)
+    expect(texto).toContain(
+      `Permite esto solo si tú acabas de pedirlo en ${nombre}. Si llegaste por un enlace que te envió otra persona, pulsa «Cancelar».`,
+    )
     expect(texto).toContain("Entraste como Ana Pérez (ana@example.com)")
     // Fuera del armazón.
     expect(screen.queryByText("armazón de la app")).toBeNull()
@@ -165,7 +168,7 @@ describe("decidir", () => {
       fireEvent.click(await boton("Permitir"))
       await screen.findByRole("heading", { level: 1, name: "No se completó la conexión" })
       expect(document.body.textContent).toContain("no es de Claude ni de ChatGPT")
-      expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: pulsa «Conectar Claude».")
+      expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: en «Tu asistente de IA», pulsa el botón para conectar Claude.")
       expect(abrirPrograma).not.toHaveBeenCalled()
       expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
     },
@@ -236,14 +239,14 @@ describe("decidir", () => {
     abrir()
     fireEvent.click(await boton("Permitir"))
     await screen.findByText("La solicitud venció.")
-    expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: pulsa «Conectar Claude».")
+    expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: en «Tu asistente de IA», pulsa el botón para conectar Claude.")
     expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
     expect(document.activeElement).toBe(titulo())
   })
 })
 
 describe("una conexión que no empezó en Cuenta", () => {
-  const TITULO = "Esta conexión no la empezaste tú"
+  const TITULO = "Primero empieza desde tu cuenta"
   const sinIniciar = (extra: object) => () =>
     Promise.resolve({ programa: "claude", persona: "Ana Pérez", vence_en: "", ...extra })
 
@@ -257,10 +260,30 @@ describe("una conexión que no empezó en Cuenta", () => {
     expect(document.activeElement).toBe(titulo())
     expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
     const texto = document.body.textContent ?? ""
-    expect(texto).toContain("ve a tu cuenta, pulsa «Conectar Claude» y luego vuelve a conectar desde Claude")
+    expect(texto).toContain(
+      "No hay una conexión con Claude en curso desde tu cuenta, o se acabó el tiempo. Ve a tu cuenta, pulsa el botón para conectar Claude y luego vuelve a conectar desde Claude.",
+    )
     expect(texto).toContain("Si llegaste por un enlace que te envió alguien, no sigas y avisa a quien administra prometIO.")
-    expect(screen.getByRole("link", { name: "Ir a mi cuenta" }).getAttribute("href")).toBe("/cuenta")
+    expect(screen.getByRole("link", { name: "Ir a mi cuenta" }).getAttribute("href")).toBe(CUENTA)
     expect(envios()).toHaveLength(0)
+  })
+
+  it.each([
+    ["sin inicio", false, "Cancelar"],
+    ["con inicio", true, "Permitir"],
+  ])("esta pantalla nunca la empieza por la persona (%s)", async (_caso, iniciada, decision) => {
+    const iniciar = () => apiFetch.mock.calls.filter(([r]) => String(r).startsWith("/conexion-ia/iniciar"))
+    leer = sinIniciar({ iniciada })
+    const { unmount } = abrir(`${RUTA}&programa=claude&iniciar=1`)
+    fireEvent.click(await boton(decision))
+    await waitFor(() => expect(abrirPrograma).toHaveBeenCalledWith(REGRESO))
+    expect(iniciar()).toEqual([])
+    unmount()
+    if (iniciada) return
+    abrir()
+    fireEvent.click(await screen.findByRole("link", { name: "Ir a mi cuenta" }))
+    await waitFor(() => expect(ruta()).toBe("/cuenta"))
+    expect(iniciar()).toEqual([])
   })
 
   it("«Cancelar» rechaza la solicitud y vuelve al programa", async () => {
@@ -291,7 +314,7 @@ describe("una conexión que no empezó en Cuenta", () => {
 })
 
 describe("cuando no se puede", () => {
-  const VOLVER = "Empieza de nuevo en tu cuenta: pulsa «Conectar Claude» o «Conectar ChatGPT»."
+  const VOLVER = "Empieza de nuevo en tu cuenta: en «Tu asistente de IA», pulsa el botón de Claude o de ChatGPT."
   const ADMIN = "Habla con quien administra prometIO en tu empresa."
 
   it.each([
@@ -311,7 +334,8 @@ describe("cuando no se puede", () => {
     expect(document.body.textContent).toContain(paso)
     expect(document.activeElement).toBe(titulo())
     expect(screen.queryByRole("button", { name: "Permitir" })).toBeNull()
-    expect(screen.getByRole("link", { name: "Ir a prometIO" }).getAttribute("href")).toBe("/")
+    const enlaces = screen.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])
+    expect(enlaces).toEqual([status === 403 ? ["Ir a prometIO", "/"] : ["Ir a mi cuenta", CUENTA]])
     expect(envios()).toHaveLength(0)
   })
 
@@ -320,6 +344,8 @@ describe("cuando no se puede", () => {
     abrir()
     await screen.findByText(ADMIN)
     expect(document.body.textContent).not.toContain("Not Found")
+    // Ahí la sección del asistente no existe.
+    expect(screen.getByRole("link", { name: "Ir a prometIO" }).getAttribute("href")).toBe("/")
   })
 
   it("con una solicitud mal escrita no muestra el texto técnico", async () => {
@@ -327,6 +353,7 @@ describe("cuando no se puede", () => {
     abrir()
     await screen.findByText(VOLVER)
     expect(document.body.textContent).not.toContain("UUID")
+    expect(screen.getByRole("link", { name: "Ir a mi cuenta" }).getAttribute("href")).toBe(CUENTA)
   })
 
   it.each(["/permitir-asistente", "/permitir-asistente?solicitud=", "/permitir-asistente?solicitud=%20"])(
@@ -410,7 +437,7 @@ describe("la cuenta", () => {
     await entrar()
     await screen.findByText("No encontramos esta solicitud.")
     expect(ruta()).toBe(RUTA)
-    expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: pulsa «Conectar Claude» o «Conectar ChatGPT».")
+    expect(document.body.textContent).toContain("Empieza de nuevo en tu cuenta: en «Tu asistente de IA», pulsa el botón de Claude o de ChatGPT.")
     // Sin respuesta del servidor, la cuenta sale de la sesión.
     expect(document.body.textContent).toContain("Entraste como beto@example.com")
     expect(envios()).toHaveLength(0)

@@ -278,10 +278,14 @@ usarse se cierra, también en pausa, y esa persona tiene que conectar otra vez.
 Cada persona de Administrativo o Ventas conecta la suya en **Mi cuenta → Tu asistente de IA**, y **la conexión empieza
 siempre ahí**: al pulsar «Conectar Claude» o «Conectar ChatGPT» aparecen la dirección para copiar y los pasos, y hay 15
 minutos para terminar una sola conexión con ese programa. También rige para volver a conectar. Una solicitud que no
-empezó en Cuenta no se puede permitir: la pantalla de permiso dice «Esta conexión no la empezaste tú» y solo ofrece ir a
-Cuenta o cancelarla. Lo comprueba el servidor; así un enlace enviado por otra persona no sirve. Solo consulta, con el mismo alcance que la persona tiene en
-prometIO. Los textos sobre lo que se comparte viven en `src/lib/conexion-ia-textos.ts`, los mismos de la pantalla de
-permiso. Con un backend sin `/conexion-ia` (404), la sección de Mi cuenta no sale.
+empezó en Cuenta no se puede permitir: la pantalla de permiso dice «Primero empieza desde tu cuenta» y solo ofrece
+cancelarla o ir a esa sección (`/cuenta#asistente-ia`, que lleva el foco a su título). Lo comprueba el servidor; así un
+enlace enviado por otra persona no sirve. Si un inicio desaparece sin que aparezca la conexión, la pantalla espera unos
+segundos antes de decir que terminó: se gasta al pulsar «Permitir» y la conexión llega un poco después.
+
+Solo consulta, con el mismo alcance que la persona tiene en prometIO. Los textos sobre lo que se comparte viven en
+`src/lib/conexion-ia-textos.ts`, los mismos de la pantalla de permiso. Con un backend sin `/conexion-ia` (404), la
+sección de Mi cuenta no sale.
 
 ## Endpoints
 
