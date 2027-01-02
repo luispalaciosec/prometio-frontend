@@ -159,7 +159,7 @@ export function SugerenciasCard() {
         {estado === "error" ? (
           <div className="space-y-3 py-2 text-center">
             <p className="text-kicker text-destructive">{errorMsg}</p>
-            <Button type="button" size="sm" onClick={() => void cargar(false)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => void cargar(false)}>
               Reintentar
             </Button>
           </div>
@@ -244,7 +244,7 @@ function SugerenciaFila({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-stretch">
-          <Button type="button" size="sm" disabled={navegando} onClick={onVer}>
+          <Button type="button" variant="outline" size="sm" disabled={navegando} onClick={onVer}>
             Ver
           </Button>
           {mostrarMensaje ? (

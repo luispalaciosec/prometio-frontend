@@ -1,0 +1,492 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { MiDiaPage } from "@/pages/MiDiaPage"
+import { useAuthStore } from "@/store/auth-store"
+import { elegirContacto, rutaContactos } from "@/test/contactos"
+import { LUNES, miDia, registrada, tarea } from "@/test/mi-dia"
+import { enEspera, escribir, pulsar, servidor, SUPERVISOR, VENDEDOR } from "@/test/mover"
+import type { MiDia, TareaDia } from "@/types/mi-dia"
+import type { Perfil } from "@/types/perfil"
+
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+vi.mock("sonner", () => ({ toast }))
+vi.mock("@/components/bienvenida/SugerenciasCard", () => ({ SugerenciasCard: () => <p>Sugerencias</p> }))
+
+type Rutas = Parameters<typeof servidor>[0]
+const ANA = { ...VENDEDOR, nombre_completo: "Ana Inventada" } as Perfil
+const A_MANANA = "Pasar a mañana"
+
+/** `dias`: lo que responde cada `GET /mi-dia`; el último se repite. */
+function montar(dias: Partial<MiDia>[], rutas: Rutas = {}, perfilId?: string) {
+  let i = 0
+  const api = servidor({
+    "GET /mi-dia": () => ({ json: miDia(dias[Math.min(i++, dias.length - 1)]) }),
+    "GET /inicio": () => ({ json: { dias_ventana: 7, cotizaciones_por_vencer: [] } }),
+    ...rutas,
+  })
+  render(<MemoryRouter><MiDiaPage perfilId={perfilId} /></MemoryRouter>)
+  return api
+}
+const titulo = () => screen.getByRole("heading", { level: 1 }).textContent
+const tarjeta = async () => within(await screen.findByRole("region", { name: "Ahora" }))
+const enTarjeta = async (nombre: string) => {
+  const boton = (await tarjeta()).getByRole("button", { name: nombre })
+  await act(async () => void fireEvent.click(boton))
+}
+const principales = () => document.querySelectorAll('[data-variant="default"]')
+const SIN_PERSONA = { persona: null, cliente: null, telefono: null, contacto_id: null, oportunidad_id: null }
+const NUEVO: Partial<TareaDia> = { clase: "cliente_nuevo", estado: "espera", tipo: "atender_lead", cuando: "2027-01-04T14:18:00Z" }
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: LUNES, toFake: ["Date"] })
+  useAuthStore.setState({ perfil: ANA })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  vi.clearAllMocks()
+})
+
+describe("el saludo", () => {
+  it.each([
+    ["una", { ahora: tarea(1) }, "Buenos días, Ana. Hoy te toca 1 cosa."],
+    ["varias", { ahora: tarea(1), despues: [tarea(2), tarea(3)] }, "Buenos días, Ana. Hoy te tocan 3 cosas."],
+    ["ninguna", {}, "Listo por hoy, Ana."],
+  ])("con %s", async (_, dia, texto) => {
+    montar([dia])
+    await waitFor(() => expect(titulo()).toBe(texto))
+  })
+
+  it.each([
+    ["2027-01-04T18:00:00Z", "Buenas tardes, Ana."],
+    ["2027-01-05T01:00:00Z", "Buenas noches, Ana."],
+  ])("sigue la hora de la empresa (%s)", async (ahora, texto) => {
+    vi.setSystemTime(new Date(ahora))
+    montar([{ ahora: tarea(1) }])
+    await waitFor(() => expect(titulo()).toContain(texto))
+  })
+
+  it("dice el día y lo que ya hizo", async () => {
+    montar([{ hechas_hoy: 3 }])
+    expect(await screen.findByText("Lunes 4 de enero · Ya hiciste 3")).toBeTruthy()
+  })
+})
+
+describe("la tarjeta de ahora", () => {
+  it("dice a quién, por qué y qué falta, con una sola acción principal", async () => {
+    montar([{ ahora: tarea(1, { faltan: ["Presupuesto", "Quién decide"] }), despues: [tarea(2)] }])
+    const t = await tarjeta()
+    expect(t.getByRole("heading", { level: 2 }).textContent).toBe("Llama a Persona 1")
+    expect(t.getByText("Atrasada 2 días")).toBeTruthy()
+    expect(t.getByRole("link", { name: "Empresa 1" }).getAttribute("href")).toBe("/pipeline/o1")
+    expect(t.getByText("Quedaste en llamar el sábado.")).toBeTruthy()
+    expect(t.getByText("Falta: Presupuesto, Quién decide")).toBeTruthy()
+    expect(principales()).toHaveLength(1)
+    expect(principales()[0].textContent).toBe("Llamar")
+  })
+
+  it("tras tocar Llamar, lo principal es «Ya lo hice», en el mismo lugar", async () => {
+    montar([{ ahora: tarea(1) }])
+    const t = await tarjeta()
+    const orden = () => Array.from(document.querySelectorAll('[aria-label="Qué hacer"] > *')).map((e) => e.textContent)
+    const antes = orden()
+    fireEvent.click(t.getByRole("link", { name: "Llamar a Persona 1" }))
+    expect(principales()).toHaveLength(1)
+    expect(principales()[0].textContent).toBe("Ya lo hice")
+    expect(antes).toEqual(["Llamar", "WhatsApp", "Ya lo hice", "Mañana"])
+    expect(orden()).toEqual(antes)
+  })
+
+  it.each<[Partial<TareaDia>, string, string]>([
+    [{ tipo: "whatsapp" }, "Escríbele a Persona 1", "WhatsApp"],
+    [{ tipo: "visita" }, "Visita a Persona 1", "Ya lo hice"],
+    [{ tipo: "tarea_interna" }, "Tarea con Persona 1", "Ya lo hice"],
+  ])("la acción depende de la tarea", async (extra, nombre, principal) => {
+    montar([{ ahora: tarea(1, extra) }])
+    expect((await tarjeta()).getByRole("heading", { level: 2 }).textContent).toBe(nombre)
+    expect(principales()[0].textContent).toBe(principal)
+  })
+
+  it("sin teléfono lleva a donde se escribe", async () => {
+    montar([{ ahora: tarea(1, { telefono: null }) }])
+    const enlace = (await tarjeta()).getByRole("link", { name: "Agregar teléfono" })
+    expect(enlace.getAttribute("href")).toBe("/contactos/c1#telefono")
+    expect(screen.queryByText("Llamar")).toBeNull()
+    expect(principales()).toHaveLength(1)
+  })
+
+  it("sin persona ni cliente dice que no la tiene, y no pide un teléfono", async () => {
+    montar([{ ahora: tarea(1, SIN_PERSONA), despues: [tarea(2, SIN_PERSONA)] }])
+    expect((await tarjeta()).getByRole("heading", { level: 2 }).textContent).toBe("Tarea sin persona")
+    expect(screen.getAllByText("Tarea sin persona")).toHaveLength(2)
+    expect(screen.queryByText("Agregar teléfono")).toBeNull()
+    expect(principales()[0].textContent).toBe("Ya lo hice")
+  })
+
+  it("un cliente nuevo espera respuesta y no se pasa a mañana", async () => {
+    montar([{ ahora: tarea(1, NUEVO) }])
+    const t = await tarjeta()
+    expect(t.getByText("Espera hace 12 min")).toBeTruthy()
+    expect(t.getByRole("heading", { level: 2 }).textContent).toBe("Atiende a Persona 1")
+    expect(t.queryByRole("button", { name: A_MANANA })).toBeNull()
+  })
+
+  it("al volver de llamar no cambia de tarea", async () => {
+    const api = montar([{ ahora: tarea(1) }, { ahora: tarea(2) }])
+    fireEvent.click((await tarjeta()).getByRole("link", { name: "Llamar a Persona 1" }))
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")))
+    expect(api.de("GET", "/mi-dia")).toHaveLength(1)
+  })
+
+  it("la misma persona puede salir en dos tareas", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {})
+    const suya = { contacto_id: "c1", persona: "Persona 1" }
+    montar([{ ahora: tarea(1), despues: [tarea(2, suya), tarea(3, suya)] }])
+    await screen.findByRole("heading", { level: 2, name: "Después" })
+    expect(screen.getAllByText("Llama a Persona 1")).toHaveLength(3)
+    expect(consola).not.toHaveBeenCalled()
+    consola.mockRestore()
+  })
+})
+
+describe("registrar", () => {
+  it("en dos toques: quita la tarea, trae la siguiente y el foco va a ella", async () => {
+    const api = montar([{ ahora: tarea(1), despues: [tarea(2)] }, { ahora: tarea(2), hechas_hoy: 1 }], {
+      "POST /mi-dia/registrar": () => ({ json: registrada() }),
+    })
+    await enTarjeta("Ya lo hice")
+    await pulsar("No contestó")
+    expect(api.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({
+      actividad_id: "a1", contacto_id: "c1", oportunidad_id: "o1", tipo: "llamada", resultado: "no_contesto",
+    })
+    await pulsar("Listo")
+    const siguiente = await screen.findByRole("heading", { level: 2, name: "Llama a Persona 2" })
+    expect(screen.queryByText("Llama a Persona 1")).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(siguiente))
+    expect(titulo()).toBe("Buenos días, Ana. Hoy te toca 1 cosa.")
+  })
+
+  it("si tocó WhatsApp, queda como WhatsApp", async () => {
+    const api = montar([{ ahora: tarea(1) }], { "POST /mi-dia/registrar": () => ({ json: registrada() }) })
+    fireEvent.click((await tarjeta()).getByRole("link", { name: "WhatsApp de Persona 1" }))
+    await enTarjeta("Ya lo hice")
+    await pulsar("Le interesa")
+    expect(api.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({ tipo: "whatsapp" })
+  })
+
+  it("si después no se puede volver a leer, igual la quita y lo dice", async () => {
+    let veces = 0
+    montar([], {
+      "GET /mi-dia": () => (veces++ ? { status: 500, json: {} } : { json: miDia({ ahora: tarea(1), despues: [tarea(2)] }) }),
+      "POST /mi-dia/registrar": () => ({ json: registrada() }),
+    })
+    await enTarjeta("Ya lo hice")
+    await pulsar("No contestó")
+    await pulsar("Listo")
+    expect(await screen.findByRole("heading", { level: 2, name: "Llama a Persona 2" })).toBeTruthy()
+    expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
+  it("desde «Después» también", async () => {
+    const api = montar([{ ahora: tarea(1), despues: [tarea(2)] }], { "POST /mi-dia/registrar": () => ({ json: registrada() }) })
+    await screen.findByRole("heading", { level: 2, name: "Después" })
+    await pulsar("Ya lo hice: Llama a Persona 2")
+    await pulsar("No contestó")
+    expect(api.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({ actividad_id: "a2" })
+  })
+})
+
+describe("«Mañana»", () => {
+  const MARTES = { programada_para: "2027-01-05T15:00:00Z" }
+
+  it("la pasa, dice a qué día y se puede deshacer con su fecha de antes", async () => {
+    const api = montar([{ ahora: tarea(1), despues: [tarea(2)] }, { ahora: tarea(2) }, { ahora: tarea(1) }], {
+      "POST /mi-dia/actividades/a1/manana": () => ({ json: MARTES }),
+    })
+    await enTarjeta(A_MANANA)
+    expect(await screen.findByText("Llama a Persona 2")).toBeTruthy()
+    const [mensaje, opciones] = toast.success.mock.calls[0]
+    expect(mensaje).toBe("Pasó al martes.")
+    expect(opciones.action.label).toBe("Deshacer")
+    await act(async () => opciones.action.onClick())
+    expect(api.de("PATCH", "/actividades/a1")[0].cuerpo).toEqual({ programada_para: "2027-01-02T15:00:00Z" })
+    expect(await screen.findByText("Llama a Persona 1")).toBeTruthy()
+  })
+
+  it("un viernes dice el lunes, en el botón y en la lista", async () => {
+    montar([{
+      fecha: "2027-01-08", ahora: tarea(1, { cuando: "2027-01-07T15:00:00Z" }),
+      manana: [tarea(3, { estado: "manana", cuando: "2027-01-11T15:00:00Z" })],
+    }])
+    expect((await tarjeta()).getByRole("button", { name: "Pasar al lunes" }).textContent).toBe("Pasar al lunes")
+    expect(screen.getByRole("heading", { level: 2, name: "Lunes" })).toBeTruthy()
+    expect(screen.queryByText("Mañana")).toBeNull()
+  })
+
+  it("un toque doble no mueve dos, ni mientras llega la lista ni justo después", async () => {
+    const espera = enEspera()
+    let veces = 0
+    const api = montar([], {
+      "GET /mi-dia": () => (veces++ ? espera.respuesta : { json: miDia({ ahora: tarea(1), despues: [tarea(2)] }) }),
+      "POST /mi-dia/actividades/a1/manana": () => ({ json: MARTES }),
+      "POST /mi-dia/actividades/a2/manana": () => ({ json: MARTES }),
+    })
+    const tocar = async (nombre = A_MANANA) => {
+      const boton = (await tarjeta()).getByRole("button", { name: nombre })
+      // Con el dedo: `fireEvent` a secas cuenta como teclado.
+      await act(async () => void fireEvent.click(boton, { detail: 1 }))
+    }
+    await tarjeta()
+    await act(async () => new Promise((listo) => setTimeout(listo, 450)))
+    await tocar()
+    await tocar("Pasando…")
+    await espera.llega({ json: miDia({ ahora: tarea(2) }) })
+    await screen.findByText("Llama a Persona 2")
+    await tocar()
+    expect(api.llamadas.filter((l) => l.ruta.endsWith("/manana"))).toHaveLength(1)
+  })
+
+  it("si falla, lo dice ahí y la tarea sigue", async () => {
+    montar([{ ahora: tarea(1) }], {
+      "POST /mi-dia/actividades/a1/manana": () => ({ status: 409, json: { detail: "Esa actividad ya estaba registrada." } }),
+    })
+    await enTarjeta(A_MANANA)
+    expect((await tarjeta()).getByRole("alert").textContent).toBe("Esa actividad ya estaba registrada.")
+  })
+
+  describe("a la tercera", () => {
+    const rutas: Rutas = {
+      "POST /mi-dia/actividades/a1/manana": () => ({ json: MARTES }),
+      "DELETE /actividades/a1": () => ({ json: null }),
+    }
+
+    it("pregunta antes y la puede pasar", async () => {
+      const api = montar([{ ahora: tarea(1, { pospuesta_veces: 2 }) }, {}], rutas)
+      await enTarjeta(A_MANANA)
+      expect(screen.getByRole("dialog", { name: "¿Todavía vale la pena?" })).toBeTruthy()
+      expect(api.de("POST", "/mi-dia/actividades/a1/manana")).toHaveLength(0)
+      await pulsar(A_MANANA)
+      expect(api.de("POST", "/mi-dia/actividades/a1/manana")).toHaveLength(1)
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    })
+
+    it("o borrarla, con confirmación", async () => {
+      const api = montar([{ ahora: tarea(1, { pospuesta_veces: 3 }) }, {}], rutas)
+      await enTarjeta(A_MANANA)
+      await pulsar("Ya no hace falta")
+      expect(api.de("DELETE", "/actividades/a1")).toHaveLength(0)
+      await pulsar("Borrar")
+      expect(api.de("DELETE", "/actividades/a1")).toHaveLength(1)
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      expect(await screen.findByText("No te queda nada pendiente")).toBeTruthy()
+    })
+  })
+})
+
+describe("las de antes", () => {
+  const abrir = async (rutas: Rutas = {}, antiguas = [tarea(8), tarea(9, { en_calendario: true })]) => {
+    const api = montar([{ antiguas: 2 }, { antiguas: 0 }], {
+      "GET /mi-dia/antiguas": () => ({ json: antiguas }),
+      ...rutas,
+    })
+    expect(await screen.findByText("Tienes 2 de antes.")).toBeTruthy()
+    await pulsar("Repásalas")
+    await screen.findByText("1 de 2")
+    return api
+  }
+
+  it("de una en una: pasarla y borrar la siguiente, que avisa de Google Calendar", async () => {
+    const api = await abrir({
+      "POST /mi-dia/actividades/a8/manana": () => ({ json: { programada_para: "2027-01-05T15:00:00Z" } }),
+      "DELETE /actividades/a9": () => ({ json: null }),
+    })
+    const dialogo = within(screen.getByRole("dialog"))
+    expect(dialogo.getByText("Llama a Persona 8")).toBeTruthy()
+    expect(dialogo.queryByText("Llama a Persona 9")).toBeNull()
+    await pulsar("Pasar a esta semana")
+    expect(dialogo.getByText("2 de 2")).toBeTruthy()
+    expect(dialogo.getByText("Pasó al martes.")).toBeTruthy()
+    await pulsar("Ya no hace falta")
+    expect(screen.getByText(/Bórrala también en tu Google Calendar\./)).toBeTruthy()
+    expect(api.de("DELETE", "/actividades/a9")).toHaveLength(0)
+    await pulsar("Borrar")
+    expect(api.de("DELETE", "/actividades/a9")).toHaveLength(1)
+    expect(dialogo.getByText("No queda nada de antes")).toBeTruthy()
+    await pulsar("Cerrar")
+    await waitFor(() => expect(screen.queryByText("Tienes 2 de antes.")).toBeNull())
+  })
+
+  it("la que no está en el calendario no lo menciona", async () => {
+    await abrir()
+    await pulsar("Ya no hace falta")
+    expect(screen.queryByText(/Google Calendar/)).toBeNull()
+  })
+
+  it("«Ya lo hice» la registra y sigue con la otra", async () => {
+    const api = await abrir({ "POST /mi-dia/registrar": () => ({ json: registrada() }) })
+    await pulsar("Ya lo hice")
+    await pulsar("No contestó")
+    await pulsar("Listo")
+    expect(api.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({ actividad_id: "a8" })
+    expect(await screen.findByText("Llama a Persona 9")).toBeTruthy()
+  })
+
+  it("un cliente nuevo no se pasa de día: se registra, se borra o se deja para después", async () => {
+    await abrir({}, [tarea(8, NUEVO), tarea(9)])
+    expect(screen.queryByRole("button", { name: "Pasar a esta semana" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Ya no hace falta" })).toBeTruthy()
+    await pulsar("Dejar para después")
+    expect(screen.getByText("Llama a Persona 9")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Pasar a esta semana" })).toBeTruthy()
+  })
+
+  it("también si el cliente nuevo llega con otro tipo de tarea", async () => {
+    await abrir({}, [tarea(8, { ...NUEVO, tipo: "llamada" }), tarea(9)])
+    expect(screen.getByText(/^Espera hace/)).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Pasar a esta semana" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Ya lo hice" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Dejar para después" })).toBeTruthy()
+  })
+})
+
+describe("«Anotar algo que hice»", () => {
+  const PEDRO = { id: "c7", nombre_completo: "Pedro Inventado", email_trabajo: null, telefono_movil: null }
+
+  it("con alguien que ya existe sigue directo a cómo le fue", async () => {
+    const api = montar([{}], {
+      "GET /contactos": rutaContactos([PEDRO]),
+      "POST /mi-dia/registrar": () => ({ json: registrada() }),
+    })
+    await pulsar("Anotar algo que hice")
+    await elegirContacto("Pedro Inventado")
+    expect(await screen.findByRole("dialog", { name: "¿Cómo te fue con Pedro?" })).toBeTruthy()
+    await pulsar("Le interesa")
+    expect(api.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({ contacto_id: "c7" })
+  })
+
+  it("ofrece a quienes atendió hace poco, sin repetir", async () => {
+    const hecha = (id: string, c: string, contacto_nombre: string, reportada_en: string) =>
+      ({ id, contacto_id: c, contacto_nombre, reportada_en })
+    montar([{}], {
+      "GET /actividades": () => ({
+        json: [
+          hecha("1", "c1", "Persona 1", "2027-01-02T15:00:00Z"),
+          hecha("2", "c2", "Persona 2", "2027-01-03T15:00:00Z"),
+          hecha("3", "c1", "Persona 1", "2027-01-01T15:00:00Z"),
+        ],
+      }),
+    })
+    await pulsar("Anotar algo que hice")
+    const lista = within(await screen.findByRole("list", { name: "Recientes" }))
+    expect(lista.getAllByRole("button").map((b) => b.textContent)).toEqual(["Persona 2", "Persona 1"])
+    await pulsar("Persona 2")
+    expect(await screen.findByRole("dialog", { name: "¿Cómo te fue con Persona?" })).toBeTruthy()
+  })
+
+  it("con una persona nueva la crea ahí, una sola vez", async () => {
+    const espera = enEspera()
+    const api = montar([{}], { "POST /contactos": () => espera.respuesta })
+    await pulsar("Anotar algo que hice")
+    await pulsar("Es alguien nuevo")
+    await pulsar("Seguir")
+    expect(screen.getByRole("alert").textContent).toBe("Escribe su nombre.")
+    escribir("Nombre", "Marta Nueva")
+    escribir(/^Teléfono/, "0987654321")
+    await pulsar("Seguir")
+    await pulsar("Guardando…")
+    await espera.llega({ status: 201, json: { id: "c5", nombre_completo: "Marta Nueva" } })
+    expect(api.de("POST", "/contactos")).toHaveLength(1)
+    expect(api.de("POST", "/contactos")[0].cuerpo).toMatchObject({ nombre_completo: "Marta Nueva", telefono_movil: "0987654321" })
+    expect(await screen.findByRole("dialog", { name: "¿Cómo te fue con Marta?" })).toBeTruthy()
+  })
+
+  it("está mientras carga", async () => {
+    montar([], { "GET /mi-dia": () => enEspera().respuesta })
+    await pulsar("Anotar algo que hice")
+    expect(screen.getByRole("dialog", { name: "¿Con quién fue?" })).toBeTruthy()
+  })
+})
+
+it("si no carga, lo dice, deja anotar y se puede intentar de nuevo", async () => {
+  let caida = true
+  montar([], { "GET /mi-dia": () => (caida ? { status: 500, json: {} } : { json: miDia({ ahora: tarea(1) }) }) })
+  expect(await screen.findByText("No pudimos cargar tu día")).toBeTruthy()
+  expect(titulo()).toBe("Buenos días, Ana.")
+  expect(screen.getByRole("button", { name: "Anotar algo que hice" })).toBeTruthy()
+  caida = false
+  await pulsar("Intentar de nuevo")
+  expect(await screen.findByText("Llama a Persona 1")).toBeTruthy()
+  expect(screen.queryByText("No pudimos cargar tu día")).toBeNull()
+  expect(document.activeElement).not.toBe(document.body)
+})
+
+it("sin pendientes propone la venta sin próximo paso", async () => {
+  montar([{
+    propuesta: tarea(4, { clase: "sin_proximo_paso", estado: "sugerida", actividad_id: null, persona: "Pablo Cruz", cliente: "Grupo Lema" }),
+  }])
+  expect(await screen.findByText("¿Tienes un rato? Pablo Cruz, de Grupo Lema, no tiene próximo paso.")).toBeTruthy()
+  expect(screen.getByRole("link", { name: "Ver a Pablo" }).getAttribute("href")).toBe("/pipeline/o4")
+})
+
+describe("la meta y la semana", () => {
+  it("salen solo si hay datos", async () => {
+    montar([{}])
+    await screen.findByText("No te queda nada pendiente")
+    expect(screen.queryByText(/^Tu meta/)).toBeNull()
+    expect(screen.queryByText("Tu semana")).toBeNull()
+  })
+
+  it("dicen cuánto va", async () => {
+    montar([{
+      meta: { meta: 8000, cerrado: 4200, fecha_inicio: "2027-01-01", fecha_fin: "2027-01-31" },
+      semana: [{ codigo: "x", nombre: "Reunión", tono: "media", entradas: 2, meta: 5 }],
+    }])
+    expect(await screen.findByRole("progressbar", { name: "Tu meta de enero" })).toBeTruthy()
+    expect(screen.getByText(/^\$4\.200.* de \$8\.000/)).toBeTruthy()
+    expect(screen.getByRole("progressbar", { name: "Reunión" })).toBeTruthy()
+    expect(screen.getByText("2 de 5")).toBeTruthy()
+  })
+})
+
+describe("el día de otra persona", () => {
+  it("se ve y no se toca", async () => {
+    useAuthStore.setState({ perfil: SUPERVISOR })
+    const api = montar(
+      [{ perfil_id: "p2", nombre: "Carla Inventada", propio: false, ahora: tarea(1), despues: [tarea(2)], manana: [tarea(3)], antiguas: 4, hechas_hoy: 2 }],
+      {},
+      "p2",
+    )
+    await waitFor(() => expect(titulo()).toBe("El día de Carla Inventada"))
+    expect(screen.getByText("Lunes 4 de enero · Le tocan 2 cosas · Ya hizo 2")).toBeTruthy()
+    expect(screen.getByText("Llama a Persona 1")).toBeTruthy()
+    expect(screen.getByText("Tiene 4 de antes.")).toBeTruthy()
+    expect(screen.queryAllByRole("button")).toHaveLength(0)
+    expect(screen.queryByText("Llamar")).toBeNull()
+    expect(screen.queryByText("Sugerencias")).toBeNull()
+    expect(api.llamadas.map((l) => `${l.metodo} ${l.ruta}`)).toEqual(["GET /mi-dia"])
+  })
+
+  it("con el propio id es la pantalla de siempre", async () => {
+    montar([{ ahora: tarea(1) }], {}, "p1")
+    expect(await screen.findByRole("button", { name: "Ya lo hice" })).toBeTruthy()
+  })
+})
+
+it("abajo sigue lo pendiente que no está arriba, las cotizaciones por vencer y las sugerencias", async () => {
+  const vencida = (i: number) => ({
+    id: `a${i}`, tipo: "llamada", contacto_id: `c${i}`, contacto_nombre: `Vieja ${i}`, oportunidad_id: null,
+    programada_para: "2026-12-01T15:00:00Z",
+  })
+  montar([{ ahora: tarea(1) }], {
+    "GET /inicio": () => ({
+      json: { dias_ventana: 7, cotizaciones_por_vencer: [{}, {}], actividades_vencidas: { total: 2, filas: [vencida(1), vencida(7)] } },
+    }),
+  })
+  const b = within(await screen.findByRole("region", { name: "Te quedó pendiente" }))
+  expect(b.getAllByRole("listitem")).toHaveLength(1)
+  expect(b.getByText("Vieja 7")).toBeTruthy()
+  expect(screen.getByRole("link", { name: /2 cotizaciones por vencer/ }).getAttribute("href")).toBe("/cotizaciones")
+  expect(screen.getByText("Sugerencias")).toBeTruthy()
+})

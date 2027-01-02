@@ -1,5 +1,5 @@
 /**
- * Fachada de la bienvenida. Apunta al backend real (GET /inicio).
+ * Fachada de lo que «Mi día» muestra más abajo. Apunta al backend real (GET /inicio).
  */
 import { apiFetch } from "@/lib/api-client"
 import type { Inicio } from "@/types/inicio"

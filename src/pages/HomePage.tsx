@@ -6,7 +6,7 @@ import { DetailSkeleton } from "@/components/skeleton"
 import { useModulo, useModulosCarga } from "@/hooks/use-modulos"
 import { HomePlaceholderPage } from "@/pages/HomePlaceholderPage"
 import { InicioMarketingPage } from "@/pages/InicioMarketingPage"
-import { BienvenidaPage } from "@/pages/BienvenidaPage"
+import { MiDiaPage } from "@/pages/MiDiaPage"
 import { puedeVerModuloVentas } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -16,7 +16,7 @@ export function HomePage() {
     return <InicioProveedores />
   }
   if (perfil && puedeVerModuloVentas(perfil)) {
-    return <BienvenidaPage />
+    return <MiDiaPage />
   }
   if (perfil?.equipo === "marketing") {
     return <InicioMarketingPage />

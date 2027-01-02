@@ -28,7 +28,7 @@ export function TarjetaAvance() {
           <p className="mt-1 text-kicker">Sigue: {REGISTRO_PASOS[datos.siguiente].titulo}</p>
         </div>
       </div>
-      <Button asChild>
+      <Button asChild variant="outline">
         <Link to={rutaPaso(datos.siguiente)}>Continuar</Link>
       </Button>
     </section>
