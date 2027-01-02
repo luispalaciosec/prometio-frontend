@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { Copy, GitBranchPlus } from "lucide-react"
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { ArrowLeft, Copy, GitBranchPlus } from "lucide-react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
 import { CotizacionConstructor } from "@/components/pipeline/CotizacionConstructor"
@@ -274,6 +274,7 @@ export function CotizacionPage() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-start">
       <div className="min-w-0">
+        <VolverAEquipo />
         <PageHeader
           title={cotizacion.numero}
           description={
@@ -417,6 +418,19 @@ export function CotizacionPage() {
   )
 }
 
+/** Solo para quien abrió la cotización desde «Equipo hoy». */
+function VolverAEquipo() {
+  const estado = useLocation().state as { volver?: unknown } | null
+  return estado?.volver === "/equipo-hoy" ? (
+    <Button asChild variant="link" className="mb-2 h-11 px-0 sm:h-9">
+      <Link to="/equipo-hoy">
+        <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+        Volver a Equipo hoy
+      </Link>
+    </Button>
+  ) : null
+}
+
 function ContextField({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
@@ -429,6 +443,7 @@ function ContextField({ label, value }: { label: string; value: string }) {
 function CotizacionError({ title, body }: { title: string; body?: string }) {
   return (
     <div className="max-w-md space-y-3">
+      <VolverAEquipo />
       <h1 className="text-page">{title}</h1>
       {body ? <p className="text-kicker">{body}</p> : null}
       <Button asChild variant="outline">

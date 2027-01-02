@@ -24,6 +24,7 @@ export function DecisionFila({ decision }: { decision: Decision }) {
       <Button asChild variant="outline" className="h-11 px-4 sm:h-9">
         <Link
           to={rutaConstructorCotizacion(decision.cotizacion_id, esDocumento ? decision.id : undefined)}
+          state={{ volver: "/equipo-hoy" }}
           aria-label={`Ver y decidir: ${que}`}
         >
           Ver y decidir

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
+import { faltaComparar, hayEsperada } from "@/lib/embudo-textos"
 import type { EmbudoConversion, EtapaConversion } from "@/types/embudo"
 
 /** Cuántas se esperaba que pasaran, en ventas: se entiende mejor que un porcentaje. */
@@ -11,20 +12,30 @@ function frases(embudo: EmbudoConversion): string[] {
   const i = embudo.etapas.findIndex((e) => e.codigo === embudo.mas_debil?.codigo)
   const etapa = embudo.etapas[i]
   if (!etapa) {
+    if (embudo.estado_debil !== "segun_lo_esperado") {
+      return ["Aún hay pocas ventas para saberlo."]
+    }
     return [
-      embudo.estado_debil === "segun_lo_esperado" ? "Ninguna etapa se queda atrás." : "Aún hay pocas ventas para saberlo.",
+      hayEsperada(embudo.etapas)
+        ? "Las etapas con datos suficientes van como esperabas."
+        : "Ninguna etapa se queda atrás.",
     ]
   }
   const siguiente = embudo.etapas[i + 1]
   const una = etapa.avanzaron === 1
   const esperaba = esperadas(etapa)
+  const parcial = faltaComparar(embudo.etapas)
   return [
     // «La mayoría» solo si es cierto: la etapa señalada también puede ser una donde pasan casi todas.
     etapa.avanzaron * 2 < etapa.base
       ? `La mayoría se queda en ${etapa.nombre}.`
       : embudo.mas_debil?.motivo === "bajo_lo_esperado"
-        ? `${etapa.nombre} es la etapa que más se aleja de lo que esperabas.`
-        : `${etapa.nombre} es la etapa de la que menos avanzan.`,
+        ? parcial
+          ? `De las etapas con datos suficientes, ${etapa.nombre} es la que más se aleja de lo que esperabas.`
+          : `${etapa.nombre} es la etapa que más se aleja de lo que esperabas.`
+        : parcial
+          ? `De las etapas con datos suficientes, ${etapa.nombre} es de la que menos avanzan.`
+          : `${etapa.nombre} es la etapa de la que menos avanzan.`,
     `De ${etapa.base} que llegaron, ${etapa.avanzaron} ${
       siguiente ? `${una ? "pasó" : "pasaron"} a ${siguiente.nombre}` : una ? "se ganó" : "se ganaron"
     }.${esperaba !== null && esperaba > etapa.avanzaron ? ` Esperabas ${esperaba}.` : ""}`,
@@ -34,7 +45,7 @@ function frases(embudo: EmbudoConversion): string[] {
 export function DondeSeCaen({ embudo }: { embudo: EmbudoConversion }) {
   const [titular, detalle] = frases(embudo)
   const etapas = embudo.estado_debil === "pocos_datos" ? [] : embudo.etapas.filter((e) => e.base > 0)
-  const conMarca = etapas.some((e) => e.conversion_esperada_pct !== null)
+  const conMarca = hayEsperada(etapas)
   return (
     <div className="surface-card p-4 sm:p-5">
       <p className="text-ui-medium">{titular}</p>

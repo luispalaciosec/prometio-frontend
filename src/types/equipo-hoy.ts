@@ -7,6 +7,8 @@ export type VendedorHoy = {
   anoto_hoy: boolean
   atrasadas: number
   clientes_nuevos: number
+  /** Las vencidas hace mucho, que no cuentan en `tocaban`. */
+  antiguas?: number
 }
 
 export type Decision = {

@@ -48,7 +48,7 @@ function resumenDe({ vendedores }: EquipoHoy): string | null {
     return null
   }
   return tocaban === 0
-    ? "Al equipo no le tocaba nada hoy."
+    ? "El equipo no tenía nada agendado para hoy."
     : `Van ${suma("hechas")} de las ${tocaban} tareas que le tocaban hoy al equipo.`
 }
 
@@ -79,7 +79,7 @@ export function EquipoHoyPage() {
   const decisiones = datos?.decisiones
   const resumen = datos ? resumenDe(datos) : null
   return (
-    <>
+    <div className="max-w-4xl">
       <PageHeader
         title="Tu equipo hoy"
         description={`${diaCompleto(datos?.fecha ?? hoyEmpresa())}. ${resumen ? `${resumen} ` : ""}Solo lo ven administración y supervisión.`}
@@ -99,7 +99,7 @@ export function EquipoHoyPage() {
           ) : null
         }
       />
-      <div className="max-w-4xl space-y-10">
+      <div className="space-y-10">
         {equipo.fallo ? (
           <NoCargo
             texto={
@@ -165,7 +165,7 @@ export function EquipoHoyPage() {
           )}
         </Bloque>
       </div>
-    </>
+    </div>
   )
 }
 

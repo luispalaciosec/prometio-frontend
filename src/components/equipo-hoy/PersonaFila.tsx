@@ -7,10 +7,16 @@ import { cuantas } from "@/lib/mi-dia"
 import type { VendedorHoy } from "@/types/equipo-hoy"
 
 /** Quien no ha empezado va en gris, no en rojo: a primera hora es lo normal. */
-function estadoDe({ tocaban, hechas, anoto_hoy }: VendedorHoy): { texto: string; variant: "success" | "warning" | "outline" } {
+function estadoDe({
+  tocaban,
+  hechas,
+  anoto_hoy,
+  antiguas = 0,
+}: VendedorHoy): { texto: string; variant: "success" | "warning" | "outline" } | null {
   const faltan = tocaban - hechas
   if (faltan <= 0) {
-    return { texto: "Al día", variant: "success" }
+    // Sin nada agendado, o con tareas de antes, «Al día» no sería cierto.
+    return tocaban > 0 && antiguas === 0 ? { texto: "Al día", variant: "success" } : null
   }
   if (!anoto_hoy) {
     return { texto: "No ha anotado nada hoy", variant: "outline" }
@@ -20,7 +26,7 @@ function estadoDe({ tocaban, hechas, anoto_hoy }: VendedorHoy): { texto: string;
 
 function avance({ tocaban, hechas }: VendedorHoy): string {
   if (tocaban === 0) {
-    return "No le tocaba nada hoy"
+    return "No tenía nada agendado para hoy."
   }
   return tocaban === 1 ? `Hizo ${hechas} de 1 que le tocaba` : `Hizo ${hechas} de las ${tocaban} que le tocaban`
 }
@@ -32,6 +38,7 @@ export function PersonaFila({ persona, propia }: { persona: VendedorHoy; propia:
     persona.clientes_nuevos > 0
       ? `${cuantas(persona.clientes_nuevos, "cliente nuevo", "clientes nuevos")} esperando`
       : null,
+    persona.antiguas ? `${persona.antiguas} de antes` : null,
   ].filter(Boolean)
   const boton = propia ? "Ver tu día" : "Ver su día"
   return (
@@ -41,9 +48,11 @@ export function PersonaFila({ persona, propia }: { persona: VendedorHoy; propia:
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <p className="text-ui-medium wrap-anywhere">{persona.nombre}</p>
-            <Badge variant={estado.variant} className="h-6 px-2.5">
-              {estado.texto}
-            </Badge>
+            {estado ? (
+              <Badge variant={estado.variant} className="h-6 px-2.5">
+                {estado.texto}
+              </Badge>
+            ) : null}
           </div>
           {persona.tocaban > 0 ? (
             <progress

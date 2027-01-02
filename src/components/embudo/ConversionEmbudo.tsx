@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { useCarga } from "@/hooks/use-carga"
 import { getEmbudoConversion } from "@/lib/api/embudo"
 import { formatDateOnly } from "@/lib/datetime-local"
-import { contar, porcentaje, textoDias } from "@/lib/embudo-textos"
+import { contar, porcentaje, textoDias, hayEsperada } from "@/lib/embudo-textos"
 import { diaEmpresa, fechaEmpresa, formatMoney, formatNumero } from "@/lib/regional"
 import type { EmbudoConversion, EtapaConversion } from "@/types/embudo"
 
@@ -74,7 +74,7 @@ function FiltroPeriodo({ periodo, onPeriodo }: { periodo: Periodo; onPeriodo: (p
 
 /** Lo primero que se lee: qué etapa mirar y por qué, o por qué todavía no se señala ninguna. */
 function Diagnostico({ datos }: { datos: EmbudoConversion }) {
-  const conEsperada = datos.etapas.some((etapa) => etapa.conversion_esperada_pct != null)
+  const conEsperada = hayEsperada(datos.etapas)
   const debil = datos.mas_debil && datos.etapas.find((etapa) => etapa.codigo === datos.mas_debil?.codigo)
 
   let icono: LucideIcon = Hourglass

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { MetaComercialPage } from "@/pages/MetaComercialPage"
 import { useAuthStore } from "@/store/auth-store"
@@ -81,12 +81,12 @@ it.each(["0", "-3", "2,5", "diez", "10000"])("«%s» no se manda, se explica y q
   expect(api.puestas()).toEqual([])
   expect(campo.value).toBe(texto)
   expect(campo.getAttribute("aria-invalid")).toBe("true")
-  expect(screen.getByRole("alert").textContent).toContain("Inicio: Escribe un número entero del 1 al 9.999 o deja la casilla vacía.")
+  expect(screen.getByRole("alert").textContent).toContain("Inicio: Escribe un número entero del 1 al 9999 o deja la casilla vacía.")
 })
 
 it.each([
   [409, "Falta aplicar la migración 0121."],
-  [422, "Cada persona puede tener hasta tres metas."],
+  [422, "Las ventas perdidas no llevan meta."],
 ])("si el servidor responde %s lo dice, conserva lo escrito y se puede repetir", async (status, detail) => {
   let falla = true
   const api = await montar({ "PUT /metas-semanales": (c) => (falla ? { status, json: { detail } } : { json: c }) })
@@ -156,6 +156,74 @@ it("lo que se escribe mientras se guarda no se pierde", async () => {
   expect(screen.queryByText("Guardado")).toBeNull()
   await salir(campo)
   expect(api.puestas().map((c) => c?.meta)).toEqual([1, 15])
+})
+
+describe("el límite de tres metas", () => {
+  /** Como el servidor: acepta hasta una por persona, para no llenar tres casillas. */
+  const conLimite = (): Rutas => {
+    const suyas = new Set(["demo"])
+    return {
+      "PUT /metas-semanales": (c) => {
+        const etapa = String(c?.etapa)
+        if (c?.meta === null) {
+          suyas.delete(etapa)
+        } else if (!suyas.has(etapa) && suyas.size > 0) {
+          return { status: 422, json: { detail: "Cada persona puede tener hasta tres metas." } }
+        } else {
+          suyas.add(etapa)
+        }
+        return { json: c }
+      },
+    }
+  }
+
+  it("dice qué hacer, y al quitar una se guarda sola la que no cabía", async () => {
+    const api = await montar(conLimite())
+    const nueva = await casilla("Ana Ruiz, Inicio")
+    poner(nueva, "9")
+    await salir(nueva)
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Inicio: Cada persona puede tener hasta tres metas. Quita una y vuelve a intentar.",
+    )
+    const vieja = await casilla("Ana Ruiz, Demo")
+    poner(vieja, "")
+    await salir(vieja)
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+    expect(api.puestas().map((c) => [c?.etapa, c?.meta])).toEqual([["inicio", 9], ["demo", null], ["inicio", 9]])
+    expect(nueva.value).toBe("9")
+  })
+
+  it("si mientras tanto se borró lo escrito, no se guarda", async () => {
+    const api = await montar(conLimite())
+    const nueva = await casilla("Ana Ruiz, Inicio")
+    poner(nueva, "9")
+    await salir(nueva)
+    poner(nueva, "")
+    await salir(nueva)
+    const vieja = await casilla("Ana Ruiz, Demo")
+    poner(vieja, "")
+    await salir(vieja)
+    expect(api.puestas()).toHaveLength(2)
+  })
+
+  it("al irse de la pantalla, primero quita y después pone", async () => {
+    const api = await montar(conLimite())
+    poner(await casilla("Ana Ruiz, Inicio"), "9")
+    poner(await casilla("Ana Ruiz, Demo"), "")
+    await act(async () => api.unmount())
+    await waitFor(() => expect(api.puestas().map((c) => c?.etapa)).toEqual(["demo", "inicio"]))
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+})
+
+it("el error va justo después de su casilla", async () => {
+  await montar()
+  const campo = await casilla("Ana Ruiz, Inicio")
+  poner(campo, "0")
+  await salir(campo)
+  const alerta = screen.getByRole("alert")
+  expect(campo.compareDocumentPosition(alerta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(alerta.compareDocumentPosition(await casilla("Ana Ruiz, Demo")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 it("irse de la pantalla sin salir de la casilla también guarda, y avisa si no pudo", async () => {

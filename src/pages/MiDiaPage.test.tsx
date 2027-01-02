@@ -483,19 +483,46 @@ describe("el día de otra persona", () => {
       "p2",
     )
     await waitFor(() => expect(titulo()).toBe("El día de Carla Inventada"))
-    expect(screen.getByText("Lunes 4 de enero · Le tocan 2 cosas · Ya hizo 2")).toBeTruthy()
+    expect(screen.getByText("Lunes 4 de enero · Le faltan 2 · Ya hizo 2")).toBeTruthy()
     expect(screen.getByText("Llama a Persona 1")).toBeTruthy()
     expect(screen.getByText("Tiene 4 de antes.")).toBeTruthy()
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.queryByText("Llamar")).toBeNull()
     expect(screen.queryByText("Sugerencias")).toBeNull()
+    expect(screen.queryByRole("link", { name: "Ver cómo va tu equipo" })).toBeNull()
     expect(api.llamadas.map((l) => `${l.metodo} ${l.ruta}`)).toEqual(["GET /mi-dia"])
+  })
+
+  const sugerida = (i: number) => tarea(i, { clase: "sin_proximo_paso", estado: "sugerida", actividad_id: null })
+  it.each<[string, Partial<MiDia>, string]>([
+    [
+      "aparte de lo agendado",
+      { ahora: tarea(1), despues: [tarea(2), sugerida(3), sugerida(4), sugerida(5)], hechas_hoy: 3 },
+      "Lunes 4 de enero · Le faltan 2 · 3 sugerencias · Ya hizo 3",
+    ],
+    ["solas", { ahora: sugerida(3) }, "Lunes 4 de enero · 1 sugerencia"],
+  ])("las sugerencias se cuentan %s", async (_, dia, texto) => {
+    useAuthStore.setState({ perfil: SUPERVISOR })
+    montar([{ perfil_id: "p2", nombre: "Carla Inventada", propio: false, ...dia }], {}, "p2")
+    expect(await screen.findByText(texto)).toBeTruthy()
   })
 
   it("con el propio id es la pantalla de siempre", async () => {
     montar([{ ahora: tarea(1) }], {}, "p1")
     expect(await screen.findByRole("button", { name: "Ya lo hice" })).toBeTruthy()
   })
+})
+
+it.each([
+  ["supervisión", SUPERVISOR, "/equipo-hoy"],
+  ["administración", { ...VENDEDOR, equipo: "administrativo", rol_ventas: null } as Perfil, "/equipo-hoy"],
+  ["un vendedor", VENDEDOR, undefined],
+])("el camino a «Equipo hoy», para %s", async (_, perfil, destino) => {
+  useAuthStore.setState({ perfil })
+  montar([{ ahora: tarea(1) }])
+  await tarjeta()
+  expect(screen.queryByRole("link", { name: "Ver cómo va tu equipo" })?.getAttribute("href")).toBe(destino)
+  expect(principales()).toHaveLength(1)
 })
 
 const volver = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")))

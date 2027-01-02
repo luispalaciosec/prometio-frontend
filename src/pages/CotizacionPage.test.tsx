@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -82,9 +82,9 @@ function Ubicacion() {
   return <p data-testid="ruta">{useLocation().pathname}</p>
 }
 
-function montar(id: string) {
+function montar(id: string, state?: unknown) {
   render(
-    <MemoryRouter initialEntries={[`/cotizaciones/${id}`]}>
+    <MemoryRouter initialEntries={[{ pathname: `/cotizaciones/${id}`, state }]}>
       <Routes>
         <Route path="/cotizaciones/:id" element={<CotizacionPage />} />
       </Routes>
@@ -103,6 +103,26 @@ it("de una venta a una persona nombra a la persona y no menciona empresa", async
   expect(await screen.findByRole("link", { name: "Contacto Prueba" })).toBeTruthy()
   expect(screen.queryByText("Empresa")).toBeNull()
   expect(document.body.textContent).not.toMatch(/· ·|null/)
+})
+
+it.each([
+  ["desde Equipo hoy", { volver: "/equipo-hoy" }, "/equipo-hoy"],
+  ["desde otro lado", undefined, undefined],
+  ["con otro origen", { volver: "/contactos" }, undefined],
+])("la vuelta a Equipo hoy, %s", async (_, state, destino) => {
+  useAuthStore.setState({ perfil: { id: "p1", equipo: "ventas", rol_ventas: "supervisor" } as never })
+  vi.mocked(listVersionesCotizacion).mockResolvedValue([])
+  const href = () => screen.queryByRole("link", { name: "Volver a Equipo hoy" })?.getAttribute("href")
+  vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "preparacion", 1))
+  montar("1", state)
+  await screen.findByRole("heading", { level: 1, name: "COT-1" })
+  expect(href()).toBe(destino)
+  cleanup()
+  // También si ya no se puede abrir.
+  vi.mocked(getCotizacion).mockRejectedValueOnce(new ApiError(404, "No existe"))
+  montar("1", state)
+  await screen.findByText("Cotización no encontrada")
+  expect(href()).toBe(destino)
 })
 
 describe("CotizacionPage: versiones", () => {

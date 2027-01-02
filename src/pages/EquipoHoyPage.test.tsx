@@ -76,7 +76,6 @@ describe("cada persona", () => {
     ["va a medias", { hechas: 2 }, "Le faltan 4", "Hizo 2 de las 6 que le tocaban"],
     ["le falta una", { hechas: 5 }, "Le falta 1", "Hizo 5 de las 6 que le tocaban"],
     ["no empezó", { hechas: 0, anoto_hoy: false }, "No ha anotado nada hoy", "Hizo 0 de las 6 que le tocaban"],
-    ["no tenía nada", { tocaban: 0, hechas: 0, anoto_hoy: false }, "Al día", "No le tocaba nada hoy"],
   ])("%s", async (_, extra, estado, texto) => {
     await montar({ "GET /equipo-hoy": () => ({ json: equipo({ vendedores: [persona(extra)] }) }) })
     const equipoHoy = await bloque("Cómo va cada persona")
@@ -84,6 +83,19 @@ describe("cada persona", () => {
     expect(equipoHoy.getByText(texto)).toBeTruthy()
     // Nadie sale en rojo.
     expect(document.querySelector('[data-variant="destructive"]')).toBeNull()
+  })
+
+  it.each<[string, Partial<VendedorHoy>, string[]]>([
+    ["no tenía nada agendado", { tocaban: 0, hechas: 0, anoto_hoy: false }, ["No tenía nada agendado para hoy."]],
+    ["solo tiene de antes", { tocaban: 0, hechas: 0, antiguas: 12 }, ["No tenía nada agendado para hoy.", "12 de antes"]],
+    ["hizo todo y tiene de antes", { hechas: 6, atrasadas: 1, antiguas: 1 }, ["1 atrasada · 1 de antes"]],
+  ])("no dice «Al día» si %s", async (_, extra, textos) => {
+    await montar({ "GET /equipo-hoy": () => ({ json: equipo({ vendedores: [persona(extra)] }) }) })
+    const equipoHoy = await bloque("Cómo va cada persona")
+    for (const texto of textos) {
+      expect(equipoHoy.getByText(texto)).toBeTruthy()
+    }
+    expect(equipoHoy.queryByText("Al día")).toBeNull()
   })
 
   it("dice lo que puede necesitar ayuda, en el orden del servidor", async () => {
@@ -155,7 +167,10 @@ describe("el día de una persona", () => {
 
 describe("lo que espera una decisión", () => {
   it("abre la cotización o el documento exactos, y nunca se aprueba desde la lista", async () => {
-    await montar({ "GET /equipo-hoy": () => ({ json: equipo({ decisiones: [COTIZACION, DOCUMENTO] }) }) })
+    await montar({
+      "GET /equipo-hoy": () => ({ json: equipo({ decisiones: [COTIZACION, DOCUMENTO] }) }),
+      "GET /cotizaciones/q2": () => ({ status: 404, json: { detail: "No existe" } }),
+    })
     const decisiones = await bloque("Necesita tu decisión")
     const enlaces = decisiones.getAllByRole("link", { name: /^Ver y decidir/ })
     expect(enlaces.map((e) => e.getAttribute("href"))).toEqual(["/cotizaciones/q1", "/cotizaciones/q2?documento=d1"])
@@ -166,6 +181,9 @@ describe("lo que espera una decisión", () => {
     expect(decisiones.getByText("Documento de alcance para Café Modelo")).toBeTruthy()
     expect(decisiones.queryByRole("button")).toBeNull()
     expect(screen.getByRole("button", { name: "2 esperan tu decisión" })).toBeTruthy()
+    fireEvent.click(enlaces[1])
+    fireEvent.click(await screen.findByRole("link", { name: "Volver a Equipo hoy" }))
+    expect(await screen.findByRole("heading", { level: 1, name: "Tu equipo hoy" })).toBeTruthy()
   })
 
   it("vacía dice que no hay nada", async () => {
@@ -197,11 +215,37 @@ describe("dónde se caen las ventas", () => {
 
   it.each<[string, Partial<EmbudoConversion>, string]>([
     ["pocos datos", { mas_debil: null, estado_debil: "pocos_datos" }, "Aún hay pocas ventas para saberlo."],
-    ["ninguna atrás", { mas_debil: null, estado_debil: "segun_lo_esperado" }, "Ninguna etapa se queda atrás."],
+    [
+      // El servidor solo miró las que tienen conversión esperada: de las demás no se sabe.
+      "alguna esperada y todas bien",
+      { mas_debil: null, estado_debil: "segun_lo_esperado" },
+      "Las etapas con datos suficientes van como esperabas.",
+    ],
+    [
+      "ninguna esperada y todas bien",
+      { etapas: [paso("a", "Interesado", 20, 20)], mas_debil: null, estado_debil: "segun_lo_esperado" },
+      "Ninguna etapa se queda atrás.",
+    ],
+    [
+      "etapas sin comparar",
+      {
+        etapas: [paso("a", "Interesado", 20, 14, 90), paso("b", "Contactado", 14, 2)],
+        mas_debil: { codigo: "a", motivo: "bajo_lo_esperado" },
+      },
+      "De las etapas con datos suficientes, Interesado es la que más se aleja de lo que esperabas.",
+    ],
+    [
+      "etapas con pocas ventas",
+      {
+        etapas: [paso("a", "Interesado", 20, 14), paso("b", "Contactado", 9, 1)],
+        mas_debil: { codigo: "a", motivo: "menor_conversion" },
+      },
+      "De las etapas con datos suficientes, Interesado es de la que menos avanzan.",
+    ],
     [
       // Pasa más de la mitad: «la mayoría se queda» sería falso.
       "pasan casi todas",
-      { etapas: [paso("a", "Interesado", 20, 14, 90), paso("b", "Contactado", 14, 14)], mas_debil: { codigo: "a", motivo: "bajo_lo_esperado" } },
+      { etapas: [paso("a", "Interesado", 20, 14, 90), paso("b", "Contactado", 14, 14, 50)], mas_debil: { codigo: "a", motivo: "bajo_lo_esperado" } },
       "Interesado es la etapa que más se aleja de lo que esperabas.",
     ],
     [

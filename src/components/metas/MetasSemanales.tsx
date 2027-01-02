@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react"
+import { Fragment, useEffect, useId, useRef, useState } from "react"
 import { Check } from "lucide-react"
 import { toast } from "sonner"
 
@@ -18,6 +18,8 @@ import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { Perfil } from "@/types/perfil"
 
 const MAXIMA = 9999
+/** El 422 de la cuarta meta, por su texto. Si cambiara, solo se pierde el reintento automático. */
+const SIN_CUPO = /hasta tres metas/
 const NO_CARGO = "No pudimos cargar las metas por semana."
 
 async function cargar() {
@@ -99,6 +101,8 @@ function Casillas({ personas, etapas, metas }: { personas: Perfil[]; etapas: Eta
   const enviado = useRef(new Map<string, number | null | undefined>(metas.map((m) => [`${m.perfil_id} ${m.etapa}`, m.meta])))
   /** Las de una persona van en orden: quitar una y poner otra al revés pasaría por una cuarta meta. */
   const colas = useRef(new Map<string, Promise<void>>())
+  /** Las que no cupieron en el límite: se guardan solas cuando esa persona deja una libre. */
+  const sinCupo = useRef(new Map<string, Casilla>())
   const turnos = useRef(new Map<string, number>())
   const montado = useRef(true)
 
@@ -117,7 +121,7 @@ function Casillas({ personas, etapas, metas }: { personas: Perfil[]; etapas: Eta
     const clave = claveDe(casilla)
     const meta = leerMeta(escrito.current[clave] ?? "")
     if (meta === undefined) {
-      fallar(casilla, `Escribe un número entero del 1 al ${formatNumero(MAXIMA)} o deja la casilla vacía.`, false)
+      fallar(casilla, `Escribe un número entero del 1 al ${MAXIMA} o deja la casilla vacía.`, false)
       return
     }
     const antes = enviadoDe(clave)
@@ -126,6 +130,7 @@ function Casillas({ personas, etapas, metas }: { personas: Perfil[]; etapas: Eta
       return
     }
     enviado.current.set(clave, meta)
+    sinCupo.current.delete(clave)
     const turno = (turnos.current.get(clave) ?? 0) + 1
     turnos.current.set(clave, turno)
     const esLaUltima = () => turnos.current.get(clave) === turno
@@ -142,11 +147,23 @@ function Casillas({ personas, etapas, metas }: { personas: Perfil[]; etapas: Eta
             poner(clave, leerMeta(escrito.current[clave] ?? "") === meta ? { tipo: "guardada" } : undefined)
             setAnuncio(`${nombreDe(casilla)}: ${meta === null ? "sin meta." : `meta de ${formatNumero(meta)} guardada.`}`)
           }
+          if (meta === null) {
+            for (const otra of [...sinCupo.current.values()]) {
+              if (otra.persona.id === persona.id) {
+                guardar(otra)
+              }
+            }
+          }
         } catch (error) {
           if (esLaUltima()) {
             // Cualquier valor se vuelve a mandar: sin respuesta pudo guardarse, y antes pudo fallar otro envío.
             enviado.current.set(clave, error instanceof ApiError && error.status < 500 && turno === 1 ? antes : undefined)
-            fallar(casilla, error instanceof Error ? error.message : "No se pudo guardar.", true)
+            const mensaje = error instanceof Error ? error.message : "No se pudo guardar."
+            const noCupo = SIN_CUPO.test(mensaje)
+            if (noCupo) {
+              sinCupo.current.set(clave, casilla)
+            }
+            fallar(casilla, noCupo ? `${mensaje} Quita una y vuelve a intentar.` : mensaje, true)
           }
         }
       }),
@@ -154,6 +171,7 @@ function Casillas({ personas, etapas, metas }: { personas: Perfil[]; etapas: Eta
   }
 
   function escribir(clave: string, texto: string) {
+    sinCupo.current.delete(clave)
     escrito.current = { ...escrito.current, [clave]: texto }
     setTextos(escrito.current)
     setEstados((previos) => (previos[clave]?.tipo === "guardando" ? previos : { ...previos, [clave]: undefined }))
@@ -163,14 +181,13 @@ function Casillas({ personas, etapas, metas }: { personas: Perfil[]; etapas: Eta
   const alSalir = useRef(() => {})
   useEffect(() => {
     alSalir.current = () => {
-      for (const persona of personas) {
-        for (const etapa of etapas) {
-          const casilla = { persona, etapa }
-          if (leerMeta(escrito.current[claveDe(casilla)] ?? "") !== enviadoDe(claveDe(casilla))) {
-            guardar(casilla)
-          }
-        }
-      }
+      const metaDe = (casilla: Casilla) => leerMeta(escrito.current[claveDe(casilla)] ?? "")
+      const pendientes = personas
+        .flatMap((persona) => etapas.map((etapa) => ({ persona, etapa })))
+        .filter((casilla) => metaDe(casilla) !== enviadoDe(claveDe(casilla)))
+      // Primero las que se quitan, para que quepan las nuevas.
+      pendientes.filter((casilla) => metaDe(casilla) === null).forEach(guardar)
+      pendientes.filter((casilla) => metaDe(casilla) !== null).forEach(guardar)
     }
   })
   useEffect(() => {
@@ -220,14 +237,15 @@ function PersonaMetas({
   return (
     <li className="py-4 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-x-6">
       <h3 className="mb-3 text-ui-medium wrap-anywhere lg:mb-0 lg:pt-6">{persona.nombre_completo}</h3>
-      <div>
-        <div className="grid grid-cols-2 items-end gap-x-4 gap-y-2 sm:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))]">
-          {casillas.map((casilla, i) => {
-            const clave = claveDe(casilla)
-            const estado = estados[clave]
-            const conError = estado?.tipo === "error"
-            return (
-              <div key={clave} className="min-w-0">
+      {/* `dense`: las casillas que siguen suben a su fila, y el error ocupa entera la de abajo. */}
+      <div className="grid grid-flow-row-dense grid-cols-2 items-end gap-x-4 gap-y-2 sm:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))]">
+        {casillas.map((casilla, i) => {
+          const clave = claveDe(casilla)
+          const estado = estados[clave]
+          const conError = estado?.tipo === "error"
+          return (
+            <Fragment key={clave}>
+              <div className="min-w-0">
                 <label htmlFor={`${id}-${i}`} className="mb-1 block text-kicker wrap-anywhere">
                   {casilla.etapa.nombre}
                 </label>
@@ -261,33 +279,30 @@ function PersonaMetas({
                   {conError ? <span className="text-destructive-texto">Sin guardar</span> : null}
                 </p>
               </div>
-            )
-          })}
-        </div>
-        {casillas.map((casilla, i) => {
-          const estado = estados[claveDe(casilla)]
-          return estado?.tipo === "error" ? (
-            <div key={casilla.etapa.codigo} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <p id={`${id}-${i}-error`} role="alert" className="text-sm text-destructive-texto">
-                {casilla.etapa.nombre}: {estado.mensaje}
-              </p>
-              {estado.repetible ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 px-4 sm:h-9"
-                  aria-describedby={`${id}-${i}-error`}
-                  onClick={() => {
-                    // El botón desaparece al guardar.
-                    document.getElementById(`${id}-${i}`)?.focus()
-                    onGuardar(casilla)
-                  }}
-                >
-                  Intentar de nuevo
-                </Button>
+              {conError ? (
+                <div className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-1 pb-2">
+                  <p id={`${id}-${i}-error`} role="alert" className="text-sm text-destructive-texto">
+                    {casilla.etapa.nombre}: {estado.mensaje}
+                  </p>
+                  {estado.repetible ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11 px-4 sm:h-9"
+                      aria-describedby={`${id}-${i}-error`}
+                      onClick={() => {
+                        // El botón desaparece al guardar.
+                        document.getElementById(`${id}-${i}`)?.focus()
+                        onGuardar(casilla)
+                      }}
+                    >
+                      Intentar de nuevo
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
-            </div>
-          ) : null
+            </Fragment>
+          )
         })}
       </div>
     </li>

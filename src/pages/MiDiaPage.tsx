@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
-import { CalendarClock, Plus } from "lucide-react"
+import { CalendarClock, ChevronRight, Plus } from "lucide-react"
 
 import { EmptyState } from "@/components/empty-state"
 import { AdemasDeHoy } from "@/components/mi-dia/AdemasDeHoy"
@@ -40,6 +40,7 @@ import {
   yaNoEsta,
   type CanalTelefono,
 } from "@/lib/mi-dia"
+import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { hoyEmpresa } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
@@ -265,10 +266,14 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
   }
 
   const cosas = dia ? despues.length + (ahora ? 1 : 0) : null
+  const sugeridas = [ahora, ...despues].filter((t) => t?.estado === "sugerida").length
+  const faltan = (cosas ?? 0) - sugeridas
   const hoy = dia?.fecha ?? hoyEmpresa()
   const resumen = [
     diaCompleto(hoy),
-    ajeno && cosas !== null ? `Le ${cosas === 1 ? "toca" : "tocan"} ${cuantas(cosas, "cosa", "cosas")}` : null,
+    // Aparte: una sugerencia no estaba agendada, y «Equipo hoy» no la cuenta.
+    ajeno && faltan > 0 ? `Le ${faltan === 1 ? "falta" : "faltan"} ${faltan}` : null,
+    ajeno && sugeridas > 0 ? cuantas(sugeridas, "sugerencia", "sugerencias") : null,
     dia && dia.hechas_hoy > 0 ? `${ajeno ? "Ya hizo" : "Ya hiciste"} ${dia.hechas_hoy}` : null,
   ]
   const alContactar = (tarea: TareaDia) => (tipo: CanalTelefono) =>
@@ -284,16 +289,26 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
           description={resumen.filter(Boolean).join(" · ")}
           action={
             ajeno ? null : (
-              <Button
-                ref={refAnotar}
-                type="button"
-                variant="outline"
-                className="h-11 w-full px-4 sm:h-10 sm:w-auto"
-                onClick={() => setAnotando(true)}
-              >
-                <Plus className="size-4" strokeWidth={1.75} aria-hidden />
-                Anotar algo que hice
-              </Button>
+              <div className="flex flex-col items-start gap-1 sm:flex-row-reverse sm:items-center sm:gap-3">
+                <Button
+                  ref={refAnotar}
+                  type="button"
+                  variant="outline"
+                  className="h-11 w-full px-4 sm:h-10 sm:w-auto"
+                  onClick={() => setAnotando(true)}
+                >
+                  <Plus className="size-4" strokeWidth={1.75} aria-hidden />
+                  Anotar algo que hice
+                </Button>
+                {puedeVerEquipo(perfil) ? (
+                  <Button asChild variant="link" className="h-11 px-0 sm:h-10">
+                    <Link to="/equipo-hoy">
+                      Ver cómo va tu equipo
+                      <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
             )
           }
         />
