@@ -159,6 +159,25 @@ describe("el día de una persona", () => {
     expect(await screen.findByText(/^Estás viendo el día de Ana Ruiz\./)).toBeTruthy()
   })
 
+  it.each([
+    ["una dirección que no es de nadie", "no-es-un-id", 422, "Input should be a valid UUID"],
+    ["alguien que no está", "v9", 404, "Perfil no encontrado."],
+  ])("con %s lo dice, sin nada que reintentar y con regreso", async (_, id, status, detail) => {
+    await montar({ "GET /mi-dia": () => ({ status, json: { detail } }) }, `/equipo-hoy/${id}`)
+    const main = within(screen.getByRole("main"))
+    expect(await main.findByRole("heading", { name: "No encontramos a esa persona." })).toBeTruthy()
+    expect(main.queryByText(/Estás viendo el día|No pudimos cargar|UUID/)).toBeNull()
+    expect(main.queryByRole("button", { name: "Intentar de nuevo" })).toBeNull()
+    fireEvent.click(main.getByRole("link", { name: "Volver a Equipo hoy" }))
+    expect(await screen.findByRole("heading", { level: 1, name: "Tu equipo hoy" })).toBeTruthy()
+  })
+
+  it("si solo falló la lectura, se puede repetir", async () => {
+    await montar({ "GET /mi-dia": fallo }, "/equipo-hoy/v1")
+    expect(await screen.findByText("No pudimos cargar su día")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Intentar de nuevo" })).toBeTruthy()
+  })
+
   it("el propio lleva a «Mi día»", async () => {
     await montar(rutas, "/equipo-hoy/p1")
     expect(await screen.findByText("pagina inicio")).toBeTruthy()
@@ -219,12 +238,22 @@ describe("dónde se caen las ventas", () => {
       // El servidor solo miró las que tienen conversión esperada: de las demás no se sabe.
       "alguna esperada y todas bien",
       { mas_debil: null, estado_debil: "segun_lo_esperado" },
-      "Las etapas con datos suficientes van como esperabas.",
+      "Las etapas que se pueden comparar van como esperabas.",
     ],
     [
       "ninguna esperada y todas bien",
       { etapas: [paso("a", "Interesado", 20, 20)], mas_debil: null, estado_debil: "segun_lo_esperado" },
       "Ninguna etapa se queda atrás.",
+    ],
+    [
+      "alguna sin comparar y las demás bien",
+      { etapas: [paso("a", "Interesado", 20, 20), paso("b", "Contactado", 4, 1)], mas_debil: null, estado_debil: "segun_lo_esperado" },
+      "De las etapas que se pueden comparar, ninguna se queda atrás.",
+    ],
+    [
+      "todas con esperada y todas bien",
+      { etapas: [paso("a", "Interesado", 20, 19, 90)], mas_debil: null, estado_debil: "segun_lo_esperado" },
+      "Todas las etapas van como esperabas.",
     ],
     [
       "etapas sin comparar",

@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { useCarga } from "@/hooks/use-carga"
 import { getEmbudoConversion } from "@/lib/api/embudo"
 import { formatDateOnly } from "@/lib/datetime-local"
-import { contar, porcentaje, textoDias, hayEsperada } from "@/lib/embudo-textos"
+import { contar, faltaComparar, porcentaje, textoDias, hayEsperada } from "@/lib/embudo-textos"
 import { diaEmpresa, fechaEmpresa, formatMoney, formatNumero } from "@/lib/regional"
 import type { EmbudoConversion, EtapaConversion } from "@/types/embudo"
 
@@ -99,7 +99,13 @@ function Diagnostico({ datos }: { datos: EmbudoConversion }) {
   } else if (datos.estado_debil === "segun_lo_esperado") {
     icono = CircleCheck
     tono = "bg-success/15 text-success"
-    titulo = conEsperada ? "Vas según lo que esperabas" : "Ninguna etapa se queda atrás"
+    titulo = faltaComparar(datos.etapas)
+      ? conEsperada
+        ? "Las etapas que se pueden comparar van como esperabas"
+        : "De las etapas que se pueden comparar, ninguna se queda atrás"
+      : conEsperada
+        ? "Vas según lo que esperabas"
+        : "Ninguna etapa se queda atrás"
     texto = conEsperada
       ? "Ninguna etapa con datos suficientes está por debajo de la conversión que esperabas."
       : "En las etapas con datos suficientes, todas las oportunidades pasaron a la siguiente."

@@ -203,6 +203,7 @@ export function DiaDePersonaPage() {
   const { state } = useLocation()
   const recibido = (state as { nombre?: unknown } | null)?.nombre
   const [leido, setLeido] = useState<string | null>(null)
+  const [inexistente, setInexistente] = useState<string | null>(null)
   const nombre = typeof recibido === "string" ? recibido : leido
 
   useEffect(() => {
@@ -222,6 +223,22 @@ export function DiaDePersonaPage() {
   if (perfilId === propio) {
     return <Navigate to="/" replace />
   }
+  if (inexistente === perfilId) {
+    return (
+      <>
+        <PageHeader
+          title="No encontramos a esa persona."
+          description="Puede que el enlace esté mal o que ya no esté en el equipo."
+        />
+        <Button asChild variant="outline" className="h-11 sm:h-9">
+          <Link to="/equipo-hoy">
+            <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+            Volver a Equipo hoy
+          </Link>
+        </Button>
+      </>
+    )
+  }
   return (
     <>
       <div className="mb-6 flex flex-col items-start gap-x-4 gap-y-1 rounded-xl bg-secondary px-4 py-2 text-secondary-foreground sm:flex-row sm:items-center sm:justify-between">
@@ -235,7 +252,7 @@ export function DiaDePersonaPage() {
           </Link>
         </Button>
       </div>
-      <MiDiaPage perfilId={perfilId} />
+      <MiDiaPage perfilId={perfilId} onNoExiste={setInexistente} />
     </>
   )
 }

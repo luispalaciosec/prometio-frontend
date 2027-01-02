@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { CalendarClock, ChevronRight, Plus } from "lucide-react"
@@ -20,7 +20,7 @@ import { useToqueDoble } from "@/hooks/use-toque-doble"
 import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { updateActividad } from "@/lib/api/actividad"
 import { getMiDia, pasarAManana } from "@/lib/api/mi-dia"
-import { FALLO_NUESTRO } from "@/lib/api-client"
+import { ApiError, FALLO_NUESTRO } from "@/lib/api-client"
 import {
   AVISO_CALENDARIO,
   borrarTarea,
@@ -72,16 +72,25 @@ type Registrando = {
 }
 
 /** Qué toca ahora y por qué. Con el `perfilId` de otra persona solo se lee. */
-export function MiDiaPage({ perfilId }: { perfilId?: string }) {
+export function MiDiaPage({ perfilId, onNoExiste }: { perfilId?: string; onNoExiste?: (perfilId: string) => void }) {
   const perfil = useAuthStore((state) => state.perfil)
   if (!perfil) {
     return null
   }
   const ajeno = perfilId && perfilId !== perfil.id ? perfilId : undefined
-  return <Dia key={ajeno ?? perfil.id} perfil={perfil} ajeno={ajeno} />
+  return <Dia key={ajeno ?? perfil.id} perfil={perfil} ajeno={ajeno} onNoExiste={onNoExiste} />
 }
 
-function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
+function Dia({
+  perfil,
+  ajeno,
+  onNoExiste,
+}: {
+  perfil: Perfil
+  ajeno?: string
+  /** El servidor no conoce a esa persona, o la dirección está mal escrita. */
+  onNoExiste?: (perfilId: string) => void
+}) {
   const [dia, setDia] = useState<MiDia | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [lectura, setLectura] = useState(0)
@@ -104,6 +113,12 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
 
   const ahora = dia?.ahora ?? null
   const despues = dia?.despues ?? []
+  /** También de quién se anotó algo suelto: proponer lo que acaba de hacer sobra. */
+  const [anotadas, setAnotadas] = useState<ComponentProps<typeof AdemasDeHoy>["tareas"]>([])
+  const vistas = useMemo(
+    () => [...[dia?.ahora, ...(dia?.despues ?? []), ...(dia?.manana ?? []), dia?.propuesta].filter((t) => t != null), ...anotadas],
+    [dia, anotadas],
+  )
   const sinToqueDoble = useToqueDoble([ahora, ...despues].map((t) => t?.clave).join() + String(fallo))
 
   /** `vale`: no se pidió otra después. */
@@ -132,10 +147,13 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
         setLectura(respuesta.este)
       } else {
         setFallo(mensajeDe(respuesta.error))
+        if (ajeno && respuesta.error instanceof ApiError && [404, 422].includes(respuesta.error.status)) {
+          onNoExiste?.(ajeno)
+        }
       }
     }
     return sePudo
-  }, [pedir])
+  }, [pedir, ajeno, onNoExiste])
   useEffect(() => void leer(), [leer])
 
   // Con algo a medias no se cambia nada: al volver de una llamada tiene que estar la misma persona. Al día siguiente sí,
@@ -430,7 +448,7 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
         ) : null}
         {!ajeno && (dia || fallo) ? (
           <div className="min-w-0 lg:col-start-1">
-            <AdemasDeHoy lectura={lectura} />
+            <AdemasDeHoy lectura={lectura} tareas={vistas} />
           </div>
         ) : null}
       </div>
@@ -467,6 +485,12 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
             const { clave, enFila, hecha, objetivo } = registrando
             setRegistrando(null)
             if (hecha) {
+              if (!clave && objetivo.contactoId) {
+                setAnotadas((previas) => [
+                  ...previas,
+                  { contacto_id: objetivo.contactoId!, actividad_id: null, oportunidad_id: null },
+                ])
+              }
               // También si anotó la llamada desde «Anotar algo que hice».
               setContactada((previa) =>
                 (clave ? previa?.clave === clave : previa?.contactoId === objetivo.contactoId) ? null : previa,

@@ -12,7 +12,11 @@ import type { Perfil } from "@/types/perfil"
 
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 vi.mock("sonner", () => ({ toast }))
-vi.mock("@/components/bienvenida/SugerenciasCard", () => ({ SugerenciasCard: () => <p>Sugerencias</p> }))
+vi.mock("@/components/bienvenida/SugerenciasCard", () => ({
+  SugerenciasCard: ({ tareas, lectura }: { tareas: { contacto_id: string | null }[]; lectura: number }) => (
+    <p data-testid="sugerencias" data-lectura={lectura}>{tareas.map((t) => t.contacto_id).join()}</p>
+  ),
+}))
 
 type Rutas = Parameters<typeof servidor>[0]
 const ANA = { ...VENDEDOR, nombre_completo: "Ana Inventada" } as Perfil
@@ -118,10 +122,17 @@ describe("la tarjeta de ahora", () => {
     expect(principales()).toHaveLength(1)
   })
 
-  it("sin persona ni cliente dice que no la tiene, y no pide un teléfono", async () => {
-    montar([{ ahora: tarea(1, SIN_PERSONA), despues: [tarea(2, SIN_PERSONA)] }])
-    expect((await tarjeta()).getByRole("heading", { level: 2 }).textContent).toBe("Tarea sin persona")
-    expect(screen.getAllByText("Tarea sin persona")).toHaveLength(2)
+  it("sin persona ni cliente dice lo que es la tarea, y no pide un teléfono", async () => {
+    const pagar = { ...SIN_PERSONA, tipo: "tarea_interna", por_que: "Pagar la licencia. Quedaste en hacer esto el sábado." } as const
+    const sinTexto = { ...SIN_PERSONA, estado: "hoy", por_que: "Así lo agendaste el jueves." } as const
+    montar([{ ahora: tarea(1, pagar), despues: [tarea(2, { ...pagar, estado: "hoy", por_que: "Renovar el dominio." }), tarea(3, sinTexto), tarea(4, { ...sinTexto, tipo: "tarea_interna" })] }])
+    const t = await tarjeta()
+    expect(t.getByRole("heading", { level: 2 }).textContent).toBe("Pagar la licencia")
+    expect(t.getByText("Quedaste en hacer esto el sábado.")).toBeTruthy()
+    expect(screen.getByText("Renovar el dominio")).toBeTruthy()
+    expect(screen.getByText("Llamada sin contacto")).toBeTruthy()
+    expect(screen.getByText("Tarea pendiente")).toBeTruthy()
+    expect(screen.queryByText("Tarea sin persona")).toBeNull()
     expect(screen.queryByText("Agregar teléfono")).toBeNull()
     expect(principales()[0].textContent).toBe("Ya lo hice")
   })
@@ -153,6 +164,20 @@ describe("la tarjeta de ahora", () => {
 })
 
 describe("registrar", () => {
+  it("las sugerencias saben qué se ve en el día y se vuelven a leer al registrar", async () => {
+    montar([{ ahora: tarea(1), despues: [tarea(2)], manana: [tarea(3, { estado: "manana" })] }, { ahora: tarea(2) }], {
+      "POST /mi-dia/registrar": () => ({ json: registrada() }),
+    })
+    await tarjeta()
+    const ideas = () => screen.getByTestId("sugerencias")
+    expect(ideas().textContent).toBe("c1,c2,c3")
+    const antes = ideas().dataset.lectura
+    await enTarjeta("Ya lo hice")
+    await pulsar("No contestó")
+    await pulsar("Listo")
+    await waitFor(() => expect(ideas().dataset.lectura).not.toBe(antes))
+  })
+
   it("en dos toques: quita la tarea, trae la siguiente y el foco va a ella", async () => {
     const api = montar([{ ahora: tarea(1), despues: [tarea(2)] }, { ahora: tarea(2), hechas_hoy: 1 }], {
       "POST /mi-dia/registrar": () => ({ json: registrada() }),
@@ -167,6 +192,30 @@ describe("registrar", () => {
     expect(screen.queryByText("Llama a Persona 1")).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(siguiente))
     expect(titulo()).toBe("Buenos días, Ana. Hoy te toca 1 cosa.")
+  })
+
+  it.each<[string, Partial<TareaDia>, string]>([
+    ["interna con una persona", { por_que: "Enviar la cotización. Quedaste en hacer esto el sábado." }, "Ya lo hice"],
+    ["interna sin nadie", { ...SIN_PERSONA, por_que: "Pagar la licencia." }, "Ya lo hice"],
+    ["sin nadie, de otro tipo", { ...SIN_PERSONA, tipo: "llamada", por_que: "Pedir el local." }, "Ya lo hice"],
+  ])("una tarea %s no pregunta cómo te fue", async (_, extra, boton) => {
+    const api = montar([{ ahora: tarea(1, { tipo: "tarea_interna", ...extra }) }, {}], {
+      "POST /mi-dia/registrar": () => ({ json: registrada() }),
+    })
+    await enTarjeta(boton)
+    const dialogo = within(screen.getByRole("dialog"))
+    expect(dialogo.getByRole("heading", { level: 2 }).textContent).toBe(extra.por_que!.split(".")[0])
+    await pulsar("Ya quedó")
+    expect(api.de("POST", "/mi-dia/registrar")[0].cuerpo).not.toHaveProperty("resultado")
+    await pulsar("Listo")
+    expect(await screen.findByText("No te queda nada pendiente")).toBeTruthy()
+  })
+
+  it("una interna tampoco pregunta si antes tocó Llamar", async () => {
+    montar([{ ahora: tarea(1, { tipo: "tarea_interna", por_que: "Enviar la cotización." }) }])
+    fireEvent.click((await tarjeta()).getByRole("link", { name: "Llamar a Persona 1" }))
+    await enTarjeta("Ya lo hice")
+    expect(screen.getByRole("button", { name: "Ya quedó" })).toBeTruthy()
   })
 
   it("si tocó WhatsApp, queda como WhatsApp", async () => {
@@ -488,7 +537,7 @@ describe("el día de otra persona", () => {
     expect(screen.getByText("Tiene 4 de antes.")).toBeTruthy()
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.queryByText("Llamar")).toBeNull()
-    expect(screen.queryByText("Sugerencias")).toBeNull()
+    expect(screen.queryByTestId("sugerencias")).toBeNull()
     expect(screen.queryByRole("link", { name: "Ver cómo va tu equipo" })).toBeNull()
     expect(api.llamadas.map((l) => `${l.metodo} ${l.ruta}`)).toEqual(["GET /mi-dia"])
   })
@@ -717,7 +766,7 @@ it("en «Después», una tarea interna o sin persona dice qué es", async () => 
       tarea(4, { por_que: "Quedaste en llamar hoy." }),
     ],
   }])
-  expect(await screen.findByText("Enviar el contrato firmado.")).toBeTruthy()
+  expect(await screen.findByText("Enviar el contrato firmado")).toBeTruthy()
   expect(screen.getByText("Preparar la propuesta.")).toBeTruthy()
   expect(screen.queryByText("Quedaste en llamar hoy.")).toBeNull()
 })
@@ -732,5 +781,5 @@ it("abajo siguen las cotizaciones por vencer y las sugerencias; lo atrasado no s
   expect((await screen.findByRole("link", { name: /2 cotizaciones por vencer/ })).getAttribute("href")).toBe("/cotizaciones")
   expect(screen.queryByText("Te quedó pendiente")).toBeNull()
   expect(screen.queryByText("Vieja 7")).toBeNull()
-  expect(screen.getByText("Sugerencias")).toBeTruthy()
+  expect(screen.getByTestId("sugerencias")).toBeTruthy()
 })

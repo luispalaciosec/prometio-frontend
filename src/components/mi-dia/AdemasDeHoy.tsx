@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ComponentProps } from "react"
 import { Link } from "react-router-dom"
 import { ChevronRight, FileText } from "lucide-react"
 
@@ -9,8 +9,8 @@ import { getInicio } from "@/lib/api/inicio"
 import { cuantas } from "@/lib/mi-dia"
 import type { Inicio } from "@/types/inicio"
 
-/** Lo que no es de ahora. `lectura` cambia cuando hay que volver a leerlo. */
-export function AdemasDeHoy({ lectura }: { lectura: number }) {
+/** Lo que no es de ahora. `lectura` cambia cuando hay que volver a leerlo; `tareas`, lo que el día ya muestra. */
+export function AdemasDeHoy({ lectura, tareas }: { lectura: number } & Pick<ComponentProps<typeof SugerenciasCard>, "tareas">) {
   const [inicio, setInicio] = useState<Inicio | null>(null)
   const [fallo, setFallo] = useState(false)
 
@@ -49,7 +49,7 @@ export function AdemasDeHoy({ lectura }: { lectura: number }) {
       {fallo && !inicio ? (
         <p className="mb-4 text-kicker">No pudimos ver si tienes cotizaciones por vencer.</p>
       ) : null}
-      <SugerenciasCard />
+      <SugerenciasCard tareas={tareas} lectura={lectura} />
     </div>
   )
 }

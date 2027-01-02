@@ -514,7 +514,10 @@ describe("Embudo: la conversión", () => {
   ] as const)("estado %s con esperada %s", async (estado_debil, esperada, titulo, texto) => {
     conversion = {
       ...CONVERSION,
-      etapas: CONVERSION.etapas.map((e) => ({ ...e, conversion_esperada_pct: esperada })),
+      // Solo la primera llega a las 10 que hacen falta para comparar.
+      etapas: CONVERSION.etapas
+        .slice(0, estado_debil === "segun_lo_esperado" ? 1 : undefined)
+        .map((e) => ({ ...e, conversion_esperada_pct: esperada })),
       mas_debil: null,
       estado_debil,
     }
@@ -522,6 +525,21 @@ describe("Embudo: la conversión", () => {
     await cargada()
     expect(seccion(titulo).textContent).toContain(texto)
     expect(screen.queryByText("Empieza aquí")).toBeNull()
+  })
+
+  it.each([
+    [60, "Las etapas que se pueden comparar van como esperabas"],
+    [null, "De las etapas que se pueden comparar, ninguna se queda atrás"],
+  ])("si alguna no se puede comparar, el título no habla de todas (esperada %s)", async (esperada, titulo) => {
+    conversion = {
+      ...CONVERSION,
+      etapas: [...CONVERSION.etapas.map((e) => ({ ...e, conversion_esperada_pct: esperada })), etapa("z", "Corta", { base: 2, conversion_esperada_pct: esperada })],
+      mas_debil: null,
+      estado_debil: "segun_lo_esperado",
+    }
+    montar(ruta)
+    await cargada()
+    expect(seccion(titulo)).toBeTruthy()
   })
 
   it("dónde se pierden, con sus motivos y las que no tienen etapa conocida al final", async () => {

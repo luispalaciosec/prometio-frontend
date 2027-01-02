@@ -32,6 +32,10 @@ export type SugerenciaInicio = {
   accion: string
   mensaje_sugerido: string | null
   enlace: EnlaceSugerencia
+  /** De qué es. Nulo si no aplica; falta en las que se guardaron antes de que existiera. */
+  oportunidad_id?: string | null
+  contacto_id?: string | null
+  actividad_id?: string | null
 }
 
 export type SugerenciasInicioResponse = {

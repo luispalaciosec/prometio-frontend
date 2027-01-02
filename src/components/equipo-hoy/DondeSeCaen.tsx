@@ -15,11 +15,15 @@ function frases(embudo: EmbudoConversion): string[] {
     if (embudo.estado_debil !== "segun_lo_esperado") {
       return ["Aún hay pocas ventas para saberlo."]
     }
-    return [
-      hayEsperada(embudo.etapas)
-        ? "Las etapas con datos suficientes van como esperabas."
-        : "Ninguna etapa se queda atrás.",
-    ]
+    const esperada = hayEsperada(embudo.etapas)
+    if (faltaComparar(embudo.etapas)) {
+      return [
+        esperada
+          ? "Las etapas que se pueden comparar van como esperabas."
+          : "De las etapas que se pueden comparar, ninguna se queda atrás.",
+      ]
+    }
+    return [esperada ? "Todas las etapas van como esperabas." : "Ninguna etapa se queda atrás."]
   }
   const siguiente = embudo.etapas[i + 1]
   const una = etapa.avanzaron === 1
