@@ -17,7 +17,7 @@ export const TIPO_ACTIVIDAD_LABELS: Record<TipoActividad, string> = {
   videollamada: "Videollamada",
   email: "Email",
   tarea_interna: "Tarea interna",
-  atender_lead: "Atender lead",
+  atender_lead: "Atender cliente nuevo",
 }
 
 /** `atender_lead` lo crea el sistema cuando entra un lead: no se ofrece al crear una actividad a mano. */
@@ -47,6 +47,9 @@ export type Actividad = {
   asignado_via?: "regla" | "metodo_base" | "respaldo" | "manual" | null
   asignado_regla_id?: string | null
 }
+
+/** Una venta a la que se puede atar lo que se registra. */
+export type VentaAbierta = { id: string; nombre: string; ejecutivo_id: string }
 
 export const ASIGNADO_VIA_LABELS: Record<NonNullable<Actividad["asignado_via"]>, string> = {
   regla: "Asignado por una regla",

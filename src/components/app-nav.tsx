@@ -57,7 +57,7 @@ type NavItem = {
 
 const crmNav: NavItem[] = [
   { to: "/resumen", label: "Resumen", icon: LayoutList },
-  { to: "/leads", label: "Leads por atender", icon: AlarmClock },
+  { to: "/leads", label: "Clientes nuevos", icon: AlarmClock },
   { to: "/prospeccion-linkedin", label: "LinkedIn", icon: UserSearch, modulo: "linkedin" },
   { to: "/contactos", label: "Contactos", icon: Users },
   { to: "/empresas", label: "Empresas", icon: Building2 },

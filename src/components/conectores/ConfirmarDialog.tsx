@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { motivoPasajero } from "@/lib/conexion-ia-textos"
 
-const CLASE_OCUPADO = "aria-disabled:cursor-progress aria-disabled:opacity-50"
+const CLASE_OCUPADO = "h-11 sm:h-9 aria-disabled:cursor-progress aria-disabled:opacity-50"
 
 type Props = {
   titulo: string

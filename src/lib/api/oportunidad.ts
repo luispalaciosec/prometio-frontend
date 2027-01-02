@@ -5,7 +5,10 @@ import type { CambioEtapa } from "@/types/historial-etapas"
 import { listEmpresas } from "@/lib/api/empresa"
 import { listPerfiles } from "@/lib/api/perfiles"
 import { ApiError, apiFetch, SIN_DETALLE } from "@/lib/api-client"
+import { formatDateOnly } from "@/lib/datetime-local"
+import { esCierre } from "@/lib/etapa-tono"
 import { puedeVerEquipo, scopeEfectivo } from "@/lib/pipeline-acceso"
+import { diaEmpresa } from "@/lib/regional"
 import type { EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type {
   LeadScoreDesglose,
@@ -16,6 +19,7 @@ import type {
   PipelineScope,
 } from "@/types/oportunidad"
 import type { Perfil } from "@/types/perfil"
+import type { VentaAbierta } from "@/types/actividad"
 
 export {
   esPerfilElegibleEjecutivo,
@@ -196,6 +200,23 @@ export async function listOportunidades(query: ListOportunidadesQuery): Promise<
   } catch (error) {
     mapearError(error)
   }
+}
+
+/** Las ventas abiertas de una persona que puede ver quien pregunta (un vendedor, solo las suyas). */
+export async function listVentasAbiertas(contactoId: string): Promise<VentaAbierta[]> {
+  const ventas = (await apiFetch<Oportunidad[]>("/oportunidades")).filter(
+    (op) => op.contacto_id === contactoId && op.activo !== false && !esCierre(op.etapa),
+  )
+  // Sin nombre, o con uno repetido, se distinguen por el día en que se crearon.
+  return ventas.map((op) => {
+    const unico = op.nombre && ventas.filter((otra) => otra.nombre === op.nombre).length === 1
+    const nombre = op.nombre || op.categoria_interes_nombre || "sin nombre"
+    return {
+      id: op.id,
+      ejecutivo_id: op.ejecutivo_id,
+      nombre: unico ? nombre : `${nombre}, del ${formatDateOnly(diaEmpresa(op.created_at))}`,
+    }
+  })
 }
 
 export async function createOportunidad(input: OportunidadCreate): Promise<Oportunidad> {

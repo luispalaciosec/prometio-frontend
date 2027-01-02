@@ -62,7 +62,7 @@ const etapaVisible = () => screen.getByText("Etapa").nextElementSibling?.textCon
 const enLista = () => within(screen.getByRole("button", { name: "Borrar" }).closest("li")!)
 
 async function reportar() {
-  fireEvent.click(enLista().getByRole("button", { name: "Reportar" }))
+  fireEvent.click(enLista().getByRole("button", { name: "Ya lo hice" }))
   fireEvent.change(screen.getByLabelText("Qué pasó"), { target: { value: "Aceptó." } })
   await act(async () => void fireEvent.submit(screen.getByLabelText("Qué pasó").closest("form")!))
 }
@@ -74,14 +74,15 @@ describe("ficha: la venta se mueve sola", () => {
       "editar una actividad",
       async () => {
         fireEvent.click(enLista().getByRole("button", { name: "Editar" }))
-        await act(async () => void fireEvent.submit(screen.getByLabelText("Notas").closest("form")!))
+        await act(async () => void fireEvent.submit(screen.getByLabelText("Qué pasó").closest("form")!))
       },
     ],
     [
       "crear una actividad",
       async () => {
         await pulsar("Programar")
-        await act(async () => void fireEvent.submit(screen.getByLabelText("Programada para").closest("form")!))
+        fireEvent.change(screen.getByLabelText("Cuándo será"), { target: { value: "2030-02-03T10:30" } })
+        await act(async () => void fireEvent.submit(screen.getByLabelText("Cuándo será").closest("form")!))
       },
     ],
   ])("al %s muestra la etapa nueva y la tarea creada", async (_, accion) => {
@@ -106,8 +107,8 @@ describe("ficha: la venta se mueve sola", () => {
     await ficha({ "GET /oportunidades/o1": () => (++cargas === 1 ? { json: OPORTUNIDAD } : segunda.respuesta) })
     await reportar()
     // Mientras llega la venta: una actividad nueva y la edición, a medio escribir.
-    await act(async () => void fireEvent.click(screen.getAllByRole("button", { name: "Reportar" })[0]))
-    fireEvent.change(screen.getByLabelText("Notas"), { target: { value: "A medias" } })
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Registrar algo hecho" })))
+    fireEvent.change(screen.getByLabelText("Qué pasó"), { target: { value: "A medias" } })
     await pulsar("Ajustar")
     fireEvent.change(screen.getByLabelText("Probabilidad de cierre en porcentaje"), { target: { value: "35" } })
     fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0])
@@ -117,7 +118,7 @@ describe("ficha: la venta se mueve sola", () => {
     await segunda.llega({ json: { ...OPORTUNIDAD, etapa: "demo" } })
     await waitFor(() => expect(etapaVisible()).toBe("Demo"))
     expect((within(dialogo).getByLabelText("Nombre") as HTMLInputElement).value).toBe("Otro nombre")
-    expect((screen.getByLabelText("Notas") as HTMLTextAreaElement).value).toBe("A medias")
+    expect((screen.getByLabelText("Qué pasó") as HTMLTextAreaElement).value).toBe("A medias")
     expect((screen.getByLabelText("Probabilidad de cierre en porcentaje") as HTMLInputElement).value).toBe("35")
   })
 
@@ -127,7 +128,7 @@ describe("ficha: la venta se mueve sola", () => {
     await reportar()
     fireEvent.click(screen.getAllByRole("button", { name: "Programar" })[0])
     await guardado.llega({ json: REUNION })
-    expect(screen.getByLabelText("Programada para")).toBeTruthy()
+    expect(screen.getByLabelText("Cuándo será")).toBeTruthy()
     expect(screen.queryByLabelText("Qué pasó")).toBeNull()
   })
 
@@ -137,7 +138,7 @@ describe("ficha: la venta se mueve sola", () => {
       "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, etapa } }),
       "PATCH /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, etapa: (etapa = "demo") } }),
     })
-    fireEvent.click(enLista().getByRole("button", { name: "Reportar" }))
+    fireEvent.click(enLista().getByRole("button", { name: "Ya lo hice" }))
     fireEvent.change(screen.getByLabelText("Qué pasó"), { target: { value: "A medias" } })
     await elegirEtapa("Demo", "Mover a…")
     await waitFor(() => expect(etapaVisible()).toBe("Demo"))

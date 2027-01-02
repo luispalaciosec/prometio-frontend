@@ -1,11 +1,13 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { AlarmClock, Siren, TimerOff } from "lucide-react"
 
+import { ComoTeFueDialog } from "@/components/contactos/ComoTeFueDialog"
 import { EmptyState } from "@/components/empty-state"
 import { KpiCard } from "@/components/kpi-card"
 import { LeadSlaBadge } from "@/components/leads/LeadSlaBadge"
 import { ReasignarLeadDialog } from "@/components/leads/ReasignarLeadDialog"
+import { BotonesTelefono } from "@/components/lista/BotonesTelefono"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
@@ -19,15 +21,19 @@ import {
 } from "@/components/ui/table"
 import { useLeadsPendientes } from "@/hooks/use-leads-pendientes"
 import { textoReloj } from "@/lib/atencion-lead"
+import { enlaceLlamar } from "@/lib/contactos-lista"
 import { formatDateTime } from "@/lib/datetime-local"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 import type { LeadPendiente } from "@/types/atencion-lead"
-import type { TipoActividad } from "@/types/actividad"
 
-/** Abre la ficha con el alta de actividad lista. El reporte cierra el lead en el backend. */
-function enlaceFicha(lead: LeadPendiente, tipo?: TipoActividad): string {
-  const params = new URLSearchParams({ reportar: tipo ?? "actividad" })
+const BOTON = "h-11 sm:h-9"
+/** En pantallas angostas cada fila es una tarjeta: las acciones quedan a la vista, sin desplazar a un lado. */
+const CELDA = "max-lg:py-1"
+
+/** Abre la ficha con el alta de actividad lista. Registrarla cierra el lead en el backend. */
+function enlaceFicha(lead: LeadPendiente): string {
+  const params = new URLSearchParams({ reportar: "actividad" })
   if (lead.oportunidad_id) {
     params.set("oportunidad", lead.oportunidad_id)
   }
@@ -39,6 +45,8 @@ export function LeadsPorAtenderPage() {
   const navigate = useNavigate()
   const { leads, error, recargar } = useLeadsPendientes()
   const [reasignando, setReasignando] = useState<{ lead: LeadPendiente; apertura: number } | null>(null)
+  const [contactando, setContactando] = useState<{ lead: LeadPendiente; tipo: "llamada" | "whatsapp" } | null>(null)
+  const refTitulo = useRef<HTMLHeadingElement>(null)
   const mostrarResponsable = perfil ? puedeVerEquipo(perfil) : false
   const vencidos = leads?.filter((lead) => lead.estado === "vencido").length ?? 0
   const escalados = leads?.filter((lead) => lead.estado === "escalado").length ?? 0
@@ -46,7 +54,8 @@ export function LeadsPorAtenderPage() {
   return (
     <>
       <PageHeader
-        title="Leads por atender"
+        refTitulo={refTitulo}
+        title="Clientes nuevos"
         description="Quién espera un primer contacto. El reloj cuenta solo el horario laboral y se actualiza cada minuto."
         action={
           mostrarResponsable ? (
@@ -59,7 +68,7 @@ export function LeadsPorAtenderPage() {
       {leads == null && error ? (
         <EmptyState
           icon={AlarmClock}
-          title="No se pudieron cargar los leads"
+          title="No se pudieron cargar los clientes nuevos"
           body="Revisa tu conexión. La lista se vuelve a pedir sola cada minuto."
         />
       ) : leads == null ? (
@@ -93,11 +102,11 @@ export function LeadsPorAtenderPage() {
             <EmptyState
               icon={AlarmClock}
               title="Nadie esperando"
-              body="Cuando entre un lead por el formulario web, aparece aquí con su reloj."
+              body="Cuando entre un cliente nuevo por el formulario web, aparece aquí con su reloj."
             />
           ) : (
             <Table>
-              <TableHeader>
+              <TableHeader className="max-lg:hidden">
                 <TableRow>
                   <TableHead>Contacto</TableHead>
                   <TableHead>Producto</TableHead>
@@ -110,73 +119,100 @@ export function LeadsPorAtenderPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leads.map((lead) => (
-                  <TableRow
-                    key={lead.actividad_id}
-                    className="cursor-pointer"
-                    onClick={() => navigate(`/contactos/${lead.contacto_id}`)}
-                  >
-                    <TableCell className="whitespace-normal">
-                      <p className="text-ui-medium">{lead.contacto_nombre || "Sin nombre"}</p>
-                      <p className="text-kicker text-muted-foreground">
-                        {lead.contacto_telefono ? (
-                          <a
-                            href={`tel:${lead.contacto_telefono}`}
-                            className="underline-offset-4 hover:underline"
-                            onClick={(event) => event.stopPropagation()}
-                          >
-                            {lead.contacto_telefono}
-                          </a>
-                        ) : (
-                          lead.contacto_email
-                        )}
-                      </p>
-                    </TableCell>
-                    <TableCell className="whitespace-normal text-ui">{lead.producto_interes || "—"}</TableCell>
-                    {mostrarResponsable ? (
-                      <TableCell className="text-muted-foreground">{lead.responsable_nombre || "—"}</TableCell>
-                    ) : null}
-                    <TableCell className="text-muted-foreground">{formatDateTime(lead.ingreso_en)}</TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center gap-2">
-                        <LeadSlaBadge estado={lead.estado} />
-                        <span className="tabular-nums text-ui">{textoReloj(lead.minutos_restantes)}</span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right" onClick={(event) => event.stopPropagation()}>
-                      <span className="inline-flex gap-1">
-                        {lead.contacto_telefono ? (
-                          <>
-                            <Button asChild variant="ghost" size="sm">
-                              <Link to={enlaceFicha(lead, "llamada")}>Llamar</Link>
+                {leads.map((lead) => {
+                  const llamar = enlaceLlamar(lead.contacto_telefono)
+                  return (
+                    <TableRow
+                      key={lead.actividad_id}
+                      className="cursor-pointer max-lg:flex max-lg:flex-col max-lg:py-2"
+                      onClick={() => navigate(`/contactos/${lead.contacto_id}`)}
+                    >
+                      <TableCell className={`whitespace-normal ${CELDA}`}>
+                        <p className="text-ui-medium">{lead.contacto_nombre || "Sin nombre"}</p>
+                        <p className="text-kicker text-muted-foreground">
+                          {llamar ? (
+                            <a
+                              href={llamar}
+                              className="underline-offset-4 hover:underline"
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                setContactando({ lead, tipo: "llamada" })
+                              }}
+                            >
+                              {lead.contacto_telefono}
+                            </a>
+                          ) : (
+                            lead.contacto_telefono || lead.contacto_email
+                          )}
+                        </p>
+                      </TableCell>
+                      <TableCell className={`whitespace-normal text-ui ${CELDA} ${lead.producto_interes ? "" : "max-lg:hidden"}`}>{lead.producto_interes || "—"}</TableCell>
+                      {mostrarResponsable ? (
+                        <TableCell className={`text-muted-foreground ${CELDA} ${lead.responsable_nombre ? "" : "max-lg:hidden"}`}>{lead.responsable_nombre || "—"}</TableCell>
+                      ) : null}
+                      <TableCell className={`text-muted-foreground ${CELDA}`}>{formatDateTime(lead.ingreso_en)}</TableCell>
+                      <TableCell className={CELDA}>
+                        <span className="inline-flex items-center gap-2">
+                          <LeadSlaBadge estado={lead.estado} />
+                          <span className="tabular-nums text-ui">{textoReloj(lead.minutos_restantes)}</span>
+                        </span>
+                      </TableCell>
+                      <TableCell className="max-lg:pt-2 lg:text-right" onClick={(event) => event.stopPropagation()}>
+                        <span className="inline-flex flex-wrap gap-2 lg:flex-nowrap">
+                          {llamar ? (
+                            <BotonesTelefono
+                              nombre={lead.contacto_nombre || "esta persona"}
+                              telefono={lead.contacto_telefono}
+                              onContactar={(tipo) => setContactando({ lead, tipo })}
+                            />
+                          ) : (
+                            <Button asChild variant="outline" className={BOTON}>
+                              <Link
+                                to={`/contactos/${lead.contacto_id}#telefono`}
+                                aria-label={`Agregar teléfono de ${lead.contacto_nombre || "esta persona"}`}
+                              >
+                                Agregar teléfono
+                              </Link>
                             </Button>
-                            <Button asChild variant="ghost" size="sm">
-                              <Link to={enlaceFicha(lead, "whatsapp")}>WhatsApp</Link>
-                            </Button>
-                          </>
-                        ) : null}
-                        <Button asChild variant="outline" size="sm">
-                          <Link to={enlaceFicha(lead)}>Registrar actividad</Link>
-                        </Button>
-                        {mostrarResponsable ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setReasignando((prev) => ({ lead, apertura: (prev?.apertura ?? 0) + 1 }))}
-                          >
-                            Reasignar
+                          )}
+                          <Button asChild variant="ghost" className={BOTON}>
+                            <Link to={enlaceFicha(lead)}>Registrar actividad</Link>
                           </Button>
-                        ) : null}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                          {mostrarResponsable ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className={BOTON}
+                              onClick={() => setReasignando((prev) => ({ lead, apertura: (prev?.apertura ?? 0) + 1 }))}
+                            >
+                              Reasignar
+                            </Button>
+                          ) : null}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           )}
         </div>
       )}
+      {contactando ? (
+        <ComoTeFueDialog
+          contactoId={contactando.lead.contacto_id}
+          nombre={contactando.lead.contacto_nombre || "esta persona"}
+          tipo={contactando.tipo}
+          oportunidadId={contactando.lead.oportunidad_id}
+          onGuardada={() => {
+            setContactando(null)
+            recargar()
+          }}
+          onCerrar={() => setContactando(null)}
+          // La fila sale de la lista al guardar.
+          onFoco={() => refTitulo.current?.focus()}
+        />
+      ) : null}
       {reasignando ? (
         <ReasignarLeadDialog
           key={reasignando.apertura}

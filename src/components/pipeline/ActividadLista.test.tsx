@@ -20,7 +20,7 @@ const manual = {
 } as Actividad
 const automatica = { ...manual, id: "a2", comentario: TEXTO, automatica: "seguimiento" } as Actividad
 
-const nada = () => {}
+const nada = async () => {}
 const lista = (actividades: Actividad[]) => (
   <ActividadLista
     actividades={actividades}

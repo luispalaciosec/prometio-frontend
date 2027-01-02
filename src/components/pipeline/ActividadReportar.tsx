@@ -1,68 +1,96 @@
-import { useState, type FormEvent } from "react"
-import { toast } from "sonner"
+import { useId, useState, type FormEvent } from "react"
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { BotonesGuardar } from "@/components/pipeline/BotonesGuardar"
+import { CampoFecha } from "@/components/pipeline/CampoFecha"
+import { CampoVenta } from "@/components/pipeline/CampoVenta"
+import { TipoActividadMark } from "@/components/pipeline/TipoActividadMark"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { fromDatetimeLocalValue, toDatetimeLocalValue } from "@/lib/datetime-local"
-import { TipoActividadMark } from "@/components/pipeline/TipoActividadMark"
+import { FALTA_FECHA, FALTA_VENTA, leerFecha } from "@/lib/actividad-formulario"
+import { toDatetimeLocalValue } from "@/lib/datetime-local"
+import { ventaElegida, type VentaElegida, type VentasParaElegir } from "@/lib/venta-actividad"
 import type { Actividad } from "@/types/actividad"
+
+export type ActividadReportarValores = VentaElegida & { reportada_en: string; feedback: string }
 
 export function ActividadReportar({
   actividad,
+  ventas,
+  guardando,
   onSubmit,
   onCancel,
 }: {
   actividad: Actividad
-  onSubmit: (input: { reportada_en: string; feedback: string }) => void
+  ventas?: VentasParaElegir
+  guardando: boolean
+  onSubmit: (input: ActividadReportarValores) => Promise<void>
   onCancel: () => void
 }) {
+  const id = useId()
   const [reportadaRaw, setReportadaRaw] = useState(() => toDatetimeLocalValue(new Date().toISOString()))
   const [feedbackRaw, setFeedbackRaw] = useState("")
+  const [venta, setVenta] = useState<string | null>(null)
+  const [falta, setFalta] = useState<"reportada" | "venta" | null>(null)
+
+  function pedir(campo: NonNullable<typeof falta>) {
+    setFalta(campo)
+    document.getElementById(`${id}-${campo}`)?.focus()
+  }
 
   function enviar(event: FormEvent) {
     event.preventDefault()
-    try {
-      const reportada_en = fromDatetimeLocalValue(reportadaRaw)
-      if (reportada_en == null) {
-        toast.error("Elige cuándo fue la actividad.")
-        return
-      }
-      onSubmit({ reportada_en, feedback: feedbackRaw })
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Fecha inválida.")
+    if (guardando || ventas === null) {
+      return
     }
+    const reportada_en = leerFecha(reportadaRaw)
+    if (!reportada_en) {
+      pedir("reportada")
+      return
+    }
+    const elegida = ventaElegida(ventas, venta)
+    if (!elegida) {
+      pedir("venta")
+      return
+    }
+    setFalta(null)
+    void onSubmit({ reportada_en, feedback: feedbackRaw, ...elegida })
   }
 
   return (
-    <form onSubmit={enviar} className="surface-muted mt-3 space-y-3 p-3">
+    <form onSubmit={enviar} noValidate className="surface-muted mt-3 space-y-3 p-3">
       <TipoActividadMark tipo={actividad.tipo} />
+      <CampoFecha
+        id={`${id}-reportada`}
+        etiqueta="Cuándo fue"
+        valor={reportadaRaw}
+        readOnly={guardando}
+        error={falta === "reportada" ? FALTA_FECHA : null}
+        onValor={(valor) => {
+          setReportadaRaw(valor)
+          setFalta(null)
+        }}
+      />
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`reportar-${actividad.id}-fecha`}>Cuándo fue</Label>
-        <Input
-          id={`reportar-${actividad.id}-fecha`}
-          type="datetime-local"
-          value={reportadaRaw}
-          onChange={(event) => setReportadaRaw(event.target.value)}
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`reportar-${actividad.id}-feedback`}>Qué pasó</Label>
+        <Label htmlFor={`${id}-feedback`}>Qué pasó</Label>
         <Textarea
-          id={`reportar-${actividad.id}-feedback`}
+          id={`${id}-feedback`}
           value={feedbackRaw}
+          readOnly={guardando}
+          className="max-h-[40svh]"
           onChange={(event) => setFeedbackRaw(event.target.value)}
         />
       </div>
-      <div className="flex gap-2">
-        <Button type="submit" size="sm">
-          Reportar
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-          Cancelar
-        </Button>
-      </div>
+      <CampoVenta
+        id={`${id}-venta`}
+        ventas={ventas}
+        valor={venta}
+        error={falta === "venta" ? FALTA_VENTA : null}
+        onValor={(valor) => {
+          setVenta(valor)
+          setFalta(null)
+        }}
+      />
+      <BotonesGuardar texto="Guardar" guardando={guardando} esperando={ventas === null} onCancel={onCancel} />
     </form>
   )
 }

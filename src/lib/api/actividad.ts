@@ -1,7 +1,7 @@
 /**
  * Fachada de actividades. Apunta al backend real (GET/POST/PATCH /actividades).
  */
-import { apiFetch } from "@/lib/api-client"
+import { apiFetch, esConflicto } from "@/lib/api-client"
 import type { Actividad, TipoActividad } from "@/types/actividad"
 import type { Perfil } from "@/types/perfil"
 
@@ -18,12 +18,16 @@ export type ListActividadesQuery = {
 
 export type CrearActividadInput = {
   perfil: Perfil
+  /** Lo genera la pantalla: repetir el envío con el mismo no crea otra. */
+  id?: string
   tipo: TipoActividad
   contacto_id?: string | null
   oportunidad_id?: string | null
   programada_para?: string | null
   reportada_en?: string | null
   feedback?: string | null
+  /** «Ninguna en especial»: que el servidor no la enlace solo a una venta. */
+  sin_oportunidad?: boolean
 }
 
 export type ActualizarActividadInput = {
@@ -35,6 +39,7 @@ export type ActualizarActividadInput = {
   programada_para?: string | null
   reportada_en?: string | null
   feedback?: string | null
+  sin_oportunidad?: boolean
 }
 
 export function listActividades(query: ListActividadesQuery): Promise<Actividad[]> {
@@ -66,14 +71,59 @@ export function createActividad(input: CrearActividadInput): Promise<Actividad> 
   return apiFetch("/actividades", {
     method: "POST",
     body: JSON.stringify({
+      id: input.id,
       tipo: input.tipo,
       contacto_id: input.contacto_id ?? null,
       oportunidad_id: input.oportunidad_id ?? null,
       programada_para: input.programada_para ?? null,
       reportada_en: input.reportada_en ?? null,
       feedback: input.feedback ?? null,
+      sin_oportunidad: input.sin_oportunidad || undefined,
     }),
   })
+}
+
+/** Envíos que fallaron: quizá se guardaron y se perdió la respuesta. */
+const porConfirmar = new Set<string>()
+
+const mismoInstante = (a: string | null, b?: string | null) => (a ? Date.parse(a) : null) === (b ? Date.parse(b) : null)
+
+function difiere(fila: Actividad, input: CrearActividadInput): boolean {
+  return (
+    fila.tipo !== input.tipo ||
+    (fila.feedback ?? null) !== (input.feedback ?? null) ||
+    !mismoInstante(fila.programada_para, input.programada_para) ||
+    !mismoInstante(fila.reportada_en, input.reportada_en) ||
+    (input.sin_oportunidad === true && fila.oportunidad_id != null) ||
+    (input.oportunidad_id != null && fila.oportunidad_id !== input.oportunidad_id)
+  )
+}
+
+/**
+ * Crea la actividad aunque haya que repetir el envío. Si el primero sí se guardó, el servidor devuelve esa: lo que se
+ * haya cambiado en la pantalla desde entonces se guarda encima. «ya-estaba»: se guardó, pero ahora es de otra persona.
+ */
+export async function crearActividadUnaVez(
+  input: CrearActividadInput & { id: string },
+): Promise<"guardada" | "ya-estaba"> {
+  let fila: Actividad
+  try {
+    fila = await createActividad(input)
+  } catch (error) {
+    if (esConflicto(error)) {
+      return "ya-estaba"
+    }
+    porConfirmar.add(input.id)
+    throw error
+  }
+  if (porConfirmar.has(input.id) && difiere(fila, input)) {
+    const { contacto_id: _, oportunidad_id, ...resto } = input
+    // Sin una venta elegida no se manda: se queda con la que puso el servidor.
+    const venta = oportunidad_id || input.sin_oportunidad ? { oportunidad_id } : {}
+    await updateActividad({ ...resto, ...venta, id: fila.id })
+  }
+  porConfirmar.delete(input.id)
+  return "guardada"
 }
 
 export function updateActividad(input: ActualizarActividadInput): Promise<Actividad> {
@@ -96,6 +146,9 @@ export function updateActividad(input: ActualizarActividadInput): Promise<Activi
   if ("feedback" in input) {
     body.feedback = input.feedback ?? null
   }
+  if (input.sin_oportunidad) {
+    body.sin_oportunidad = true
+  }
   return apiFetch(`/actividades/${input.id}`, {
     method: "PATCH",
     body: JSON.stringify(body),
@@ -107,13 +160,10 @@ export function reportarActividad(input: {
   id: string
   reportada_en: string
   feedback: string
+  oportunidad_id?: string
+  sin_oportunidad?: boolean
 }): Promise<Actividad> {
-  return updateActividad({
-    perfil: input.perfil,
-    id: input.id,
-    reportada_en: input.reportada_en,
-    feedback: input.feedback,
-  })
+  return updateActividad(input)
 }
 
 export function deleteActividad(input: { perfil: Perfil; id: string }): Promise<void> {

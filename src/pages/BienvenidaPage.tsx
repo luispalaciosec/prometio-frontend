@@ -86,7 +86,7 @@ function bloquesDe(data: Inicio): Bloque[] {
 function bloqueLeads(leads: LeadPendiente[]): Bloque {
   const fueraDeTiempo = leads.filter((lead) => lead.estado !== "a_tiempo").length
   return {
-    label: "Leads por atender",
+    label: "Clientes nuevos",
     to: "/leads",
     value: String(leads.length),
     hint:
