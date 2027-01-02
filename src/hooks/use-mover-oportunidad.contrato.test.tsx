@@ -220,6 +220,21 @@ describe("al ganar con un contrato pendiente", () => {
     expect(s.de("POST", "/contratos-recurrentes")).toHaveLength(1)
   })
 
+  it("si crear responde bien pero no se entiende, comprueba antes de decir que no se guardó", async () => {
+    let intentado = false
+    const s = await intentarCrear({
+      "POST /contratos-recurrentes": () => {
+        intentado = true
+        // Sin cuerpo: un 201 que no se puede leer.
+        return { status: 201, json: undefined }
+      },
+      "GET /contratos-recurrentes": () => ({ json: intentado ? [{ id: "k1", oportunidad_id: "o1", activo: true }] : [] }),
+    })
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(toast.success).toHaveBeenLastCalledWith(expect.stringContaining("ya tiene un contrato activo"))
+    expect(s.de("POST", "/contratos-recurrentes")).toHaveLength(1)
+  })
+
   it("tras un corte de red sin poder comprobar, no deja crear otro hasta aclararlo", async () => {
     let caida = false
     const s = await intentarCrear({

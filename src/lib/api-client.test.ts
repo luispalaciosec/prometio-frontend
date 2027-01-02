@@ -255,7 +255,10 @@ describe("acceso vencido", () => {
 describe("fallos del servidor", () => {
   it("una respuesta correcta que no se entiende no muestra texto técnico", async () => {
     responde(200, "<html>")
-    expect((await falla(apiFetch("/x"))).message).toBe(FALLO_NUESTRO)
+    const error = (await falla(apiFetch("/x"))) as ApiError
+    expect(error.message).toBe(FALLO_NUESTRO)
+    // Menos de 500 significaría «rechazado, no se guardó nada».
+    expect(error.status).toBeGreaterThanOrEqual(500)
   })
 
   it.each([

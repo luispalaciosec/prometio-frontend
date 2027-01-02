@@ -244,8 +244,9 @@ export async function apiFetch<T>(
     try {
       return await conRed(() => response.json() as Promise<T>, init.signal)
     } catch (error) {
-      // Una respuesta que no es JSON: el navegador lo explica en inglés.
-      throw error instanceof SyntaxError ? new ApiError(response.status, SIN_DETALLE, null, FALLO_NUESTRO) : error
+      // Una respuesta que no es JSON: el navegador lo explica en inglés. Va como 502 porque lo
+      // pedido pudo guardarse, y menos de 500 se lee como «rechazado, no se guardó nada».
+      throw error instanceof SyntaxError ? new ApiError(502, SIN_DETALLE, null, FALLO_NUESTRO) : error
     }
   })
 }
