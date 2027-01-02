@@ -128,7 +128,7 @@ function Actividades({ perfil }: { perfil: Perfil }) {
       <PageHeader
         refTitulo={refTitulo}
         title="Actividades"
-        description={`${dirige ? "Lo que tú y tu equipo tienen" : "Lo que tienes"} por hacer y lo ya hecho. Con «Ya lo hice» lo registras aquí mismo.`}
+        description={`${dirige ? "Lo que tú y tu equipo tienen" : "Lo que tienes"} por hacer y lo ya hecho. Con «Ya lo hice» lo registras en dos toques.`}
       />
       {calendarConectado === false ? (
         <p className="mb-4 text-kicker">

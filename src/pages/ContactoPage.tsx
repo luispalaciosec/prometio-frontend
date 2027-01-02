@@ -10,9 +10,9 @@ import { etiquetaProvincia } from "@/lib/asignacion-leads"
 import { ContactoRecorrido } from "@/components/contactos/ContactoRecorrido"
 import { EliminarDatosContacto } from "@/components/contactos/EliminarDatosContacto"
 import { IdentificacionCampo } from "@/components/contactos/IdentificacionCampo"
-import { ComoTeFueDialog } from "@/components/contactos/ComoTeFueDialog"
 import { BotonesTelefono } from "@/components/lista/BotonesTelefono"
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
+import { RegistroRapido } from "@/components/registro/RegistroRapido"
 import { DetailSkeleton } from "@/components/skeleton"
 import { EntityAvatar } from "@/components/entity-avatar"
 import { LinkedInLink } from "@/components/linkedin-link"
@@ -85,7 +85,7 @@ export function ContactoPage() {
   const [contactando, setContactando] = useState<"llamada" | "whatsapp" | null>(null)
   const enlaceTocado = useRef<HTMLElement | null>(null)
   const refTitulo = useRef<HTMLHeadingElement>(null)
-  const ventas = useVentasAbiertas(contactando && contacto ? contacto.id : null)
+  const ventas = useVentasAbiertas(contactando && contacto && !searchParams.get("oportunidad") ? contacto.id : null)
   // Lo registrado desde «Llamar» o «WhatsApp»: la lista de actividades se vuelve a pedir.
   const [registradas, setRegistradas] = useState(0)
 
@@ -328,6 +328,7 @@ export function ContactoPage() {
           version={registradas}
           oportunidadId={searchParams.get("oportunidad")}
           contactoId={contacto.id}
+          contactoNombre={contacto.nombre_completo}
           listarPor="contacto"
           reportarInicial={reportar == null ? undefined : { tipo: esTipoManual(reportar) ? reportar : undefined }}
         />
@@ -441,19 +442,16 @@ export function ContactoPage() {
         </section>
       ) : null}
       {contactando ? (
-        <ComoTeFueDialog
-          contactoId={contacto.id}
-          nombre={contacto.nombre_completo}
-          tipo={contactando}
-          oportunidadId={searchParams.get("oportunidad")}
-          ventas={ventas}
-          onGuardada={() => {
-            setContactando(null)
-            setRegistradas((n) => n + 1)
+        <RegistroRapido
+          objetivo={{
+            nombre: contacto.nombre_completo,
+            contactoId: contacto.id,
+            oportunidadId: searchParams.get("oportunidad") ?? undefined,
+            tipo: contactando,
           }}
+          ventas={ventas}
           onCerrar={() => {
             setContactando(null)
-            // Si un envío falló sin respuesta, quizá sí se guardó.
             setRegistradas((n) => n + 1)
           }}
           onFoco={() => (enlaceTocado.current?.isConnected ? enlaceTocado.current : refTitulo.current)?.focus()}

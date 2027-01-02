@@ -160,17 +160,6 @@ export function updateActividad(input: ActualizarActividadInput): Promise<Activi
   })
 }
 
-export function reportarActividad(input: {
-  perfil: Perfil
-  id: string
-  reportada_en: string
-  feedback: string
-  oportunidad_id?: string
-  sin_oportunidad?: boolean
-}): Promise<Actividad> {
-  return updateActividad(input)
-}
-
 export function deleteActividad(input: { perfil: Perfil; id: string }): Promise<void> {
   return apiFetch(`/actividades/${input.id}`, { method: "DELETE" })
 }

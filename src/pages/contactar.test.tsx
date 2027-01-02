@@ -1,13 +1,15 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
-import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { BotonesTelefono } from "@/components/lista/BotonesTelefono"
+import { ContactosAgenda } from "@/components/contactos/ContactosAgenda"
+import { EmpresasAgenda } from "@/components/empresas/EmpresasAgenda"
 import { ContactoPage } from "@/pages/ContactoPage"
 import { LeadsPorAtenderPage } from "@/pages/LeadsPorAtenderPage"
 import { useAuthStore } from "@/store/auth-store"
 import { elegirOpcion, enEspera, escribir, OPORTUNIDAD, pulsar, servidor, VENDEDOR } from "@/test/mover"
+import type { Contacto } from "@/types/contacto"
+import type { Empresa } from "@/types/empresa"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
@@ -24,6 +26,11 @@ const CONTACTO = {
   elegible_marketing: true, activo: true,
 }
 
+const REGISTRO = {
+  actividad: { id: "a9", tipo: "llamada", contacto_id: "c1", oportunidad_id: "o1", feedback: null },
+  siguiente: null, etapa_movida: null, faltan: [], avance: null,
+}
+
 type Rutas = Parameters<typeof servidor>[0]
 
 function montar(ruta: string, { lead = {}, contacto = {}, rutas = {} as Rutas } = {}) {
@@ -31,7 +38,7 @@ function montar(ruta: string, { lead = {}, contacto = {}, rutas = {} as Rutas } 
     "GET /atencion-leads/pendientes": () => ({ json: [{ ...LEAD, ...lead }] }),
     "GET /contactos/c1": () => ({ json: { ...CONTACTO, ...contacto } }),
     "GET /oportunidades": () => ({ json: [] }),
-    "POST /actividades": (c) => ({ json: c }),
+    "POST /mi-dia/registrar": () => ({ json: REGISTRO }),
     ...rutas,
   })
   render(
@@ -51,13 +58,12 @@ const sinNavegar = (e: Event) => void ((e.target as Element).closest("a") && e.p
 const tocar = async (nombre: string) => {
   const a = await enlace(nombre)
   await act(async () => void fireEvent.click(a))
-  return within(await screen.findByRole("dialog", { name: "¿Cómo te fue con Ana Ruiz?" }))
+  await screen.findByRole("dialog", { name: "¿Cómo te fue con Ana?" })
 }
-const pulsarEn = (dialogo: ReturnType<typeof within>, name: string) =>
-  act(async () => void fireEvent.click(dialogo.getByRole("button", { name })))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.sessionStorage.clear()
   useAuthStore.setState({ perfil: VENDEDOR })
   window.addEventListener("click", sinNavegar, true)
 })
@@ -78,75 +84,44 @@ describe.each(["/leads", "/contactos/c1"])("«Llamar» llama y «WhatsApp» abre
   it.each([
     ["Llamar a Ana Ruiz", "Llamada", "llamada"],
     ["WhatsApp de Ana Ruiz", "WhatsApp", "whatsapp"],
-  ])("al tocar «%s» pregunta cómo te fue, con el tipo puesto", async (nombre, etiqueta, tipo) => {
+  ])("al tocar «%s» pregunta cómo te fue, con el canal puesto", async (nombre, etiqueta, tipo) => {
     const s = montar(ruta)
-    const dialogo = await tocar(nombre)
-    expect(dialogo.getByRole("combobox", { name: "Tipo" }).textContent).toBe(etiqueta)
-    await waitFor(() => expect(screen.queryByText("Buscando sus ventas…")).toBeNull())
-    fireEvent.change(dialogo.getByLabelText("Qué pasó"), { target: { value: "Contestó." } })
-    await pulsarEn(dialogo, "Guardar")
-    const [creada] = s.de("POST", "/actividades")
-    expect(creada.cuerpo).toMatchObject({ tipo, contacto_id: "c1", feedback: "Contestó." })
-    expect(toast.success).toHaveBeenCalledWith("Listo, quedó registrado.")
+    await tocar(nombre)
+    expect(screen.getByRole("combobox", { name: "Por dónde" }).textContent).toBe(etiqueta)
+    await pulsar("Le interesa")
+    expect(s.de("POST", "/mi-dia/registrar").map((l) => l.cuerpo)).toEqual([
+      expect.objectContaining({ tipo, contacto_id: "c1", resultado: "le_interesa" }),
+    ])
+    await pulsar("Seguir")
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: nombre })))
   })
 
-  it("al cerrar, el foco vuelve al enlace que lo abrió", async () => {
-    montar(ruta)
+  it("al cerrar, el foco vuelve al enlace que lo abrió y no se guarda nada", async () => {
+    const s = montar(ruta)
     for (const nombre of ["WhatsApp de Ana Ruiz", "Llamar a Ana Ruiz"]) {
-      await pulsarEn(await tocar(nombre), "Cancelar")
+      await tocar(nombre)
+      await pulsar("Cancelar")
       await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: nombre })))
     }
-  })
-
-  it("al guardar, también", async () => {
-    montar(ruta)
-    const dialogo = await tocar("Llamar a Ana Ruiz")
-    await waitFor(() => expect(screen.queryByText("Buscando sus ventas…")).toBeNull())
-    await pulsarEn(dialogo, "Guardar")
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "Llamar a Ana Ruiz" })))
-  })
-
-  it("cerrar no guarda nada", async () => {
-    const s = montar(ruta)
-    await pulsarEn(await tocar("Llamar a Ana Ruiz"), "Cancelar")
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(s.llamadas.filter((l) => l.metodo !== "GET")).toEqual([])
   })
 
-  it("con algo escrito pregunta antes de salir: se puede seguir escribiendo o salir", async () => {
-    const s = montar(ruta)
-    const dialogo = await tocar("Llamar a Ana Ruiz")
-    const nota = dialogo.getByLabelText("Qué pasó") as HTMLTextAreaElement
-    nota.focus()
-    fireEvent.change(nota, { target: { value: "Contestó." } })
-    await act(async () => void fireEvent.keyDown(nota, { key: "Escape" }))
-    const pregunta = () => within(screen.getByRole("dialog", { name: "¿Salir sin guardar?" }))
-    await pulsarEn(pregunta(), "Seguir escribiendo")
-    await waitFor(() => expect(document.activeElement).toBe(nota))
-    expect(nota.value).toBe("Contestó.")
-
-    await pulsarEn(dialogo, "Cancelar")
-    await pulsarEn(pregunta(), "Salir")
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "Llamar a Ana Ruiz" })))
-    expect(s.llamadas.filter((l) => l.metodo !== "GET")).toEqual([])
-  })
-
-  it("sin nada escrito, Escape cierra de una vez", async () => {
+  it("Escape cierra de una vez; un toque fuera, al volver de la llamada, no", async () => {
     montar(ruta)
-    const dialogo = await tocar("Llamar a Ana Ruiz")
-    await act(async () => void fireEvent.keyDown(dialogo.getByLabelText("Qué pasó"), { key: "Escape" }))
+    await tocar("Llamar a Ana Ruiz")
+    await act(async () => void fireEvent.pointerDown(document.querySelector("[data-slot=dialog-overlay]")!))
+    expect(screen.getByRole("dialog")).toBeTruthy()
+    await act(async () => void fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
 
-  it("si falla, el diálogo sigue con lo escrito", async () => {
-    montar(ruta, { rutas: { "POST /actividades": () => { throw new TypeError("Failed to fetch") } } })
-    const dialogo = await tocar("Llamar a Ana Ruiz")
-    await waitFor(() => expect(screen.queryByText("Buscando sus ventas…")).toBeNull())
-    fireEvent.change(dialogo.getByLabelText("Qué pasó"), { target: { value: "Contestó." } })
-    await pulsarEn(dialogo, "Guardar")
-    expect((dialogo.getByLabelText("Qué pasó") as HTMLTextAreaElement).value).toBe("Contestó.")
+  it("si falla, el diálogo sigue y lo dice", async () => {
+    montar(ruta, { rutas: { "POST /mi-dia/registrar": () => { throw new TypeError("Failed to fetch") } } })
+    await tocar("Llamar a Ana Ruiz")
+    await pulsar("Le interesa")
+    expect(screen.getByRole("alert").textContent).toMatch(/No hay conexión/)
+    expect(screen.getByRole("button", { name: "Le interesa" })).toBeTruthy()
   })
 })
 
@@ -156,16 +131,19 @@ describe("clientes nuevos", () => {
     const s = montar("/leads", {
       rutas: {
         "GET /atencion-leads/pendientes": () => ({ json: atendido ? [] : [LEAD] }),
-        "POST /actividades": (c) => {
+        "POST /mi-dia/registrar": () => {
           atendido = true
-          return { json: c }
+          return { json: REGISTRO }
         },
       },
     })
-    const dialogo = await tocar("Llamar a Ana Ruiz")
+    await tocar("Llamar a Ana Ruiz")
     const foco = vi.spyOn(screen.getByText("Clientes nuevos", { selector: "h1" }), "focus")
-    await pulsarEn(dialogo, "Guardar")
-    expect(s.de("POST", "/actividades")[0].cuerpo!.oportunidad_id).toBe("o1")
+    await pulsar("Le interesa")
+    // Con la nota por escribir, la lista no se toca: la pantalla no debe cambiar debajo.
+    expect(s.de("GET", "/atencion-leads/pendientes")).toHaveLength(1)
+    await pulsar("Seguir")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o1")
     await waitFor(() => expect(s.de("GET", "/atencion-leads/pendientes")).toHaveLength(2))
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"))
     expect(foco.mock.calls.length).toBeGreaterThan(0)
@@ -177,15 +155,15 @@ describe("clientes nuevos", () => {
     montar("/leads", {
       rutas: {
         "GET /atencion-leads/pendientes": () => ({ json: atendido ? [] : [LEAD] }),
-        "POST /actividades": () => {
+        "POST /mi-dia/registrar": () => {
           atendido = true
           throw new TypeError("Failed to fetch")
         },
       },
     })
-    const dialogo = await tocar("Llamar a Ana Ruiz")
-    await pulsarEn(dialogo, "Guardar")
-    await pulsarEn(dialogo, "Cancelar")
+    await tocar("Llamar a Ana Ruiz")
+    await pulsar("Le interesa")
+    await pulsar("Cancelar")
     expect(await screen.findByText("Nadie esperando", { selector: ".text-section" })).toBeTruthy()
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"))
   })
@@ -231,7 +209,7 @@ describe("ficha del contacto", () => {
       },
     })
     await enlace("Llamar a Ana Ruiz")
-    await pulsar("Registrar algo hecho")
+    await pulsar("Agregar detalles")
     escribir("Qué pasó", "A medias")
     await elegirOpcion("Etapa del ciclo de vida", "Cliente")
     await waitFor(() => expect(lecturas).toBe(2))
@@ -239,7 +217,7 @@ describe("ficha del contacto", () => {
     expect((screen.getByLabelText("Qué pasó") as HTMLTextAreaElement).value).toBe("A medias")
   })
 
-  it("con varias ventas pregunta para cuál, y al guardar actualiza las actividades", async () => {
+  it("con varias ventas pregunta para cuál, y al cerrar actualiza las actividades", async () => {
     const s = montar("/contactos/c1", {
       rutas: {
         "GET /oportunidades": () => ({
@@ -247,19 +225,45 @@ describe("ficha del contacto", () => {
         }),
       },
     })
-    const dialogo = await tocar("Llamar a Ana Ruiz")
-    fireEvent.click(await dialogo.findByRole("radio", { name: "Redes" }))
+    const llamar = await enlace("Llamar a Ana Ruiz")
+    await act(async () => void fireEvent.click(llamar))
     const antes = s.de("GET", "/actividades").length
-    await pulsarEn(dialogo, "Guardar")
-    expect(s.de("POST", "/actividades")[0].cuerpo!.oportunidad_id).toBe("o2")
+    await pulsar("Redes")
+    await pulsar("Le interesa")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o2")
+    await pulsar("Seguir")
     await waitFor(() => expect(s.de("GET", "/actividades").length).toBe(antes + 1))
+  })
+
+  it("si se llegó desde una venta, no pregunta y va a esa", async () => {
+    const s = montar("/contactos/c1?oportunidad=o7")
+    await tocar("Llamar a Ana Ruiz")
+    await pulsar("Le interesa")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o7")
+    expect(s.de("GET", "/oportunidades")).toHaveLength(0)
   })
 })
 
-it("en las listas, los botones solo son enlaces", () => {
-  render(<BotonesTelefono nombre="Ana Ruiz" telefono="0991234567" />)
-  const llamar = screen.getByRole("link", { name: "Llamar a Ana Ruiz" })
-  expect(llamar.className).toContain("size-10")
-  fireEvent.click(llamar)
-  expect(screen.queryByRole("dialog")).toBeNull()
+describe.each([
+  ["contactos", <ContactosAgenda key="c" contactos={[CONTACTO as Contacto]} empresaDe={() => null} volver="" />],
+  [
+    "empresas",
+    <EmpresasAgenda
+      key="e"
+      empresas={[{ id: "e1", nombre: "Empresa de prueba" } as Empresa]}
+      contactos={new Map([["e1", [CONTACTO as Contacto]]])}
+      volver=""
+    />,
+  ],
+])("la agenda de %s", (_, agenda) => {
+  it("los botones son compactos y al volver también pregunta", async () => {
+    const s = servidor({ "POST /mi-dia/registrar": () => ({ json: REGISTRO }) })
+    render(<MemoryRouter>{agenda}</MemoryRouter>)
+    expect((await enlace("Llamar a Ana Ruiz")).className).toContain("size-10")
+    await tocar("WhatsApp de Ana Ruiz")
+    await pulsar("Pidió tiempo")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({ contacto_id: "c1", tipo: "whatsapp" })
+    await pulsar("Seguir")
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "WhatsApp de Ana Ruiz" })))
+  })
 })

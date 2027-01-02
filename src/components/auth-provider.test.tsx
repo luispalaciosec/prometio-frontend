@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AuthProvider } from "@/components/auth-provider"
 import { usePilares } from "@/hooks/use-pilares"
+import { guardarBorrador, leerBorrador } from "@/lib/borrador-nota"
 import { listPilares } from "@/lib/api/pilar"
 import { leerDestinoDeSesion } from "@/lib/destino"
 import { leerSnapshotPilares, reiniciarPilares } from "@/lib/pilares-store"
@@ -249,6 +250,18 @@ describe("AuthProvider: respuestas que llegan tarde", () => {
       window.localStorage.setItem("prometio-salida", "s1")
       await esperar()
       callado()
+    })
+
+    it("las notas a medio escribir se borran si salió en otra pestaña, y siguen si la sesión terminó sola", async () => {
+      guardarBorrador("u", "c1", "Pidió precios.")
+      await salir()
+      await esperar()
+      expect(leerBorrador("u", "c1")).toBe("Pidió precios.")
+      await entrar()
+      window.localStorage.setItem("prometio-salida", "s1")
+      await salir()
+      await esperar()
+      expect(leerBorrador("u", "c1")).toBeNull()
     })
 
     it("la marca de una sesión anterior no calla el aviso de la siguiente", async () => {

@@ -1,54 +1,27 @@
-import { useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 
 import { KindMark } from "@/components/kind-mark"
-import { ActividadReportar, type ActividadReportarValores } from "@/components/pipeline/ActividadReportar"
 import { Button } from "@/components/ui/button"
-import type { EstadoGuardado } from "@/hooks/use-guardar"
-import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
 import { destinoActividad, idBotonHecho } from "@/lib/actividades-pendientes"
 import { formatDateTime } from "@/lib/datetime-local"
-import { desplazamiento } from "@/lib/movimiento"
-import { ventasPara } from "@/lib/venta-actividad"
 import { TIPO_ACTIVIDAD_LABELS, type Actividad } from "@/types/actividad"
 
 export function PendienteFila({
   actividad,
   atrasada,
   responsable,
-  perfilId,
-  abierta,
-  estado,
-  onAbrir,
   onRegistrar,
-  onCancelar,
 }: {
   actividad: Actividad
   atrasada: boolean
   /** De quién es, si no es de quien mira. */
   responsable?: string
-  perfilId: string
-  abierta: boolean
-  estado: EstadoGuardado
-  onAbrir: () => void
-  onRegistrar: (input: ActividadReportarValores) => Promise<void>
-  onCancelar: () => void
+  onRegistrar: () => void
 }) {
   const { id, tipo, programada_para, contacto_nombre, comentario } = actividad
-  const ventas = useVentasAbiertas(abierta && !actividad.oportunidad_id ? actividad.contacto_id : null)
   const nombre = contacto_nombre || "Sin contacto"
   const destino = destinoActividad(actividad)
-  const formulario = useRef<HTMLDivElement>(null)
-
-  // En el teléfono el formulario abre casi fuera de la pantalla: parecía que no había pasado nada.
-  useEffect(() => {
-    if (abierta) {
-      formulario.current?.querySelector("input")?.focus({ preventScroll: true })
-      formulario.current?.scrollIntoView({ behavior: desplazamiento(), block: "nearest" })
-    }
-  }, [abierta])
-
   const fecha = programada_para ? formatDateTime(programada_para) : "Sin fecha"
 
   return (
@@ -84,23 +57,11 @@ export function PendienteFila({
           size="sm"
           className="h-11 shrink-0 px-3 sm:h-8"
           aria-label={`Ya lo hice: ${TIPO_ACTIVIDAD_LABELS[tipo]}, ${nombre}`}
-          aria-expanded={abierta}
-          onClick={onAbrir}
+          onClick={onRegistrar}
         >
           Ya lo hice
         </Button>
       </div>
-      {abierta ? (
-        <div ref={formulario} className="scroll-my-20">
-          <ActividadReportar
-            actividad={actividad}
-            ventas={actividad.oportunidad_id ? undefined : ventasPara(actividad, ventas, perfilId)}
-            {...estado}
-            onSubmit={onRegistrar}
-            onCancel={onCancelar}
-          />
-        </div>
-      ) : null}
     </li>
   )
 }

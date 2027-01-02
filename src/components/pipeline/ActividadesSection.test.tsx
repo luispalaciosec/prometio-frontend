@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -34,27 +34,35 @@ async function montar({
     "GET /oportunidades": () => ({ json: ventas }),
     "POST /actividades": eco,
     "PATCH /actividades/a1": eco,
+    "POST /mi-dia/registrar": () => ({ json: REGISTRO }),
     ...(rutas as Rutas),
   })
-  render(<ActividadesSection oportunidadId={oportunidadId} contactoId="c1" listarPor="contacto" />)
+  render(<ActividadesSection oportunidadId={oportunidadId} contactoId="c1" contactoNombre="Ana Ruiz" listarPor="contacto" />)
   await screen.findByText(actividades.length ? "Llamada" : "Nada programado")
   return {
     ...s,
     creadas: () => s.de("POST", "/actividades").map((l) => l.cuerpo!),
+    rapidas: () => s.de("POST", "/mi-dia/registrar").map((l) => l.cuerpo!),
     editadas: () => s.de("PATCH", "/actividades/a1").map((l) => l.cuerpo!),
   }
 }
 
 const abrir = async () => {
-  await pulsar("Registrar algo hecho")
+  await pulsar("Agregar detalles")
   await waitFor(() => expect(screen.queryByText("Buscando sus ventas…")).toBeNull())
 }
 const enviar = (campo = "Qué pasó") =>
   act(async () => void fireEvent.submit(screen.getByLabelText(campo).closest("form")!))
 const campo = (nombre: string) => screen.getByLabelText(nombre) as HTMLInputElement
 
+const REGISTRO = {
+  actividad: { ...PENDIENTE, reportada_en: "2026-01-01T14:00:00Z" },
+  siguiente: null, etapa_movida: null, faltan: [], avance: null,
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
+  window.sessionStorage.clear()
   useAuthStore.setState({ perfil: VENDEDOR })
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -181,7 +189,7 @@ describe("no se duplica", () => {
 
   it.each([
     ["abrir otro formulario", "Programar"],
-    ["el mismo botón", "Registrar algo hecho"],
+    ["el mismo botón", "Agregar detalles"],
   ])("si tras un fallo sin respuesta se descarta con %s, también", async (_, boton) => {
     let guardada = false
     const s = await montar({
@@ -260,7 +268,7 @@ describe.each([
   const tocar = (boton: HTMLElement) => act(async () => void fireEvent.click(boton))
 
   it.each([
-    ["el mismo botón", () => pulsar("Registrar algo hecho"), null],
+    ["el mismo botón", () => pulsar("Agregar detalles"), null],
     ["«Programar»", () => pulsar("Programar"), "Cuándo será"],
     ["otra fila", () => tocar(fila(1).getByRole("button", { name: "Editar" })), "Cuándo será"],
   ])("en un alta, %s: sigue con su texto, su id y el error", async (_, otraCosa, abierto) => {
@@ -286,13 +294,12 @@ describe.each([
 
   it.each([
     ["un alta", () => pulsar("Programar")],
-    ["otra fila", () => tocar(fila(1).getByRole("button", { name: "Ya lo hice" }))],
-    ["«Editar» en la misma", () => tocar(fila(0).getByRole("button", { name: "Editar" }))],
-    ["«Borrar» en la misma", () => tocar(fila(0).getByRole("button", { name: "Borrar" }))],
-  ])("al completar una pendiente, %s: sigue con su texto", async (_, otraCosa) => {
+    // La que se edita no muestra sus botones: la otra queda primera.
+    ["otra fila", () => tocar(fila(0).getByRole("button", { name: "Editar" }))],
+  ])("al editar una pendiente, %s: sigue con su texto", async (_, otraCosa) => {
     const patch = primeraEnEspera()
     await montar({ actividades: [PENDIENTE, OTRA_FILA], rutas: { "PATCH /actividades/a1": patch.ruta } })
-    await tocar(fila(0).getByRole("button", { name: "Ya lo hice" }))
+    await tocar(fila(0).getByRole("button", { name: "Editar" }))
     escribir("Qué pasó", "Aceptó.")
     const texto = campo("Qué pasó")
     await pulsar("Guardar")
@@ -320,7 +327,7 @@ describe("sin fecha", () => {
 
   it.each([
     ["programar", "Programar", "Cuándo será"],
-    ["registrar", "Registrar algo hecho", "Cuándo fue"],
+    ["registrar", "Agregar detalles", "Cuándo fue"],
   ])("al %s, el error va junto al campo y el foco ahí", async (_, boton, nombre) => {
     const s = await montar()
     await pulsar(boton)
@@ -334,17 +341,6 @@ describe("sin fecha", () => {
     expect(s.creadas()).toHaveLength(0)
     escribir(nombre, "2026-01-01T10:00")
     expect(screen.queryByText(FALTA)).toBeNull()
-  })
-
-  it("al completar una pendiente, igual", async () => {
-    const s = await montar({ actividades: [PENDIENTE] })
-    await pulsar("Ya lo hice")
-    await waitFor(() => expect(screen.queryByText("Buscando sus ventas…")).toBeNull())
-    escribir("Cuándo fue", "")
-    await enviar()
-    expect(screen.getByText(FALTA)).toBeTruthy()
-    expect(document.activeElement).toBe(campo("Cuándo fue"))
-    expect(s.editadas()).toHaveLength(0)
   })
 })
 
@@ -422,7 +418,7 @@ describe("para qué venta", () => {
   it("mientras las busca no deja guardar sin saber", async () => {
     const lectura = enEspera()
     const s = await montar({ rutas: { "GET /oportunidades": () => lectura.respuesta } })
-    await pulsar("Registrar algo hecho")
+    await pulsar("Agregar detalles")
     expect(screen.getByText("Buscando sus ventas…")).toBeTruthy()
     await enviar()
     expect(s.creadas()).toHaveLength(0)
@@ -444,15 +440,6 @@ describe("para qué venta", () => {
     expect(s.de("GET", "/oportunidades")).toHaveLength(0)
   })
 
-  it("al completar una pendiente sin venta también pregunta", async () => {
-    const s = await montar({ ventas: DOS, actividades: [PENDIENTE] })
-    await pulsar("Ya lo hice")
-    fireEvent.click(await screen.findByRole("radio", { name: "Venta o1" }))
-    await pulsar("Guardar")
-    expect(s.editadas()[0].oportunidad_id).toBe("o1")
-    expect(toast.success).toHaveBeenCalledWith("Listo, quedó registrado.")
-  })
-
   it("al completarla editándola, también; si solo la edita, no", async () => {
     const s = await montar({ ventas: DOS, actividades: [PENDIENTE] })
     await pulsar("Editar")
@@ -462,23 +449,127 @@ describe("para qué venta", () => {
     await pulsar("Guardar")
     expect(s.editadas()[0]).toMatchObject({ sin_oportunidad: true })
   })
+})
 
-  it("si ya tiene venta, no pregunta", async () => {
+describe("el registro en dos toques", () => {
+  const DOS = [venta("o1"), venta("o2")]
+  const titulo = () => screen.getByRole("dialog").querySelector("h2")!.textContent
+
+  it("«Registrar algo hecho»: una respuesta lo guarda, la lista se actualiza al cerrar y el foco vuelve", async () => {
+    const s = await montar()
+    const boton = screen.getByRole("button", { name: "Registrar algo hecho" })
+    await pulsar("Registrar algo hecho")
+    expect(titulo()).toBe("¿Cómo te fue con Ana?")
+    await pulsar("Le interesa")
+    expect(s.rapidas()).toEqual([expect.objectContaining({ contacto_id: "c1", tipo: "llamada", resultado: "le_interesa" })])
+    expect(s.de("GET", "/actividades")).toHaveLength(1)
+    await pulsar("Seguir")
+    await waitFor(() => expect(s.de("GET", "/actividades")).toHaveLength(2))
+    await waitFor(() => expect(document.activeElement).toBe(boton))
+  })
+
+  it("«Ya lo hice» completa esa; al irse la fila, el foco va al título", async () => {
+    let hecha = false
+    const s = await montar({
+      actividades: [PENDIENTE],
+      rutas: {
+        "GET /actividades": () => ({ json: hecha ? [REGISTRO.actividad] : [PENDIENTE] }),
+        "POST /mi-dia/registrar": () => {
+          hecha = true
+          return { json: REGISTRO }
+        },
+      },
+    })
+    await pulsar("Ya lo hice")
+    await pulsar("No contestó")
+    expect(s.rapidas()[0]).toMatchObject({ actividad_id: "a1", contacto_id: "c1", tipo: "llamada" })
+    await pulsar("Seguir")
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Ya lo hice" })).toBeNull())
+    expect(document.activeElement?.textContent).toBe("Actividades")
+  })
+
+  it("sin venta y con varias abiertas, pregunta para cuál; si ya tiene, no", async () => {
+    const s = await montar({ ventas: DOS, actividades: [PENDIENTE] })
+    await pulsar("Ya lo hice")
+    expect(titulo()).toBe("¿Para qué venta?")
+    await pulsar("Venta o2")
+    await pulsar("Pidió tiempo")
+    expect(s.rapidas()[0].oportunidad_id).toBe("o2")
+  })
+
+  it("si la pendiente ya tiene venta, no pregunta", async () => {
     const s = await montar({ ventas: DOS, actividades: [{ ...PENDIENTE, oportunidad_id: "o1" }] })
     await pulsar("Ya lo hice")
-    expect(screen.queryByText(/Buscando|¿Para qué venta/)).toBeNull()
-    await pulsar("Guardar")
-    expect(s.editadas()[0]).not.toHaveProperty("oportunidad_id")
+    expect(titulo()).toBe("¿Cómo te fue con Ana?")
+    expect(s.de("GET", "/oportunidades")).toHaveLength(0)
+    await pulsar("Pidió tiempo")
+    expect(s.rapidas()[0].oportunidad_id).toBe("o1")
   })
 
   it("quien dirige, al completar la de otra persona, solo ve las ventas de esa persona", async () => {
     useAuthStore.setState({ perfil: SUPERVISOR })
-    await montar({
+    const s = await montar({
       ventas: [venta("o1", { ejecutivo_id: "p2" }), venta("o2", { ejecutivo_id: "p3" })],
       actividades: [{ ...PENDIENTE, responsable_id: "p2" }],
     })
     await pulsar("Ya lo hice")
-    expect(await screen.findByText("Se guarda para la venta Venta o1.")).toBeTruthy()
+    await pulsar("Pidió tiempo")
+    expect(s.rapidas()[0].oportunidad_id).toBe("o1")
+  })
+
+  it("cerrar tras un envío sin respuesta muestra si se guardó, sin decir que quedó", async () => {
+    let caida = false
+    const s = await montar({
+      actividades: [PENDIENTE],
+      rutas: {
+        "GET /actividades": () => (caida ? sinRed() : { json: [PENDIENTE] }),
+        "POST /mi-dia/registrar": () => {
+          caida = true
+          return sinRed()
+        },
+      },
+    })
+    await pulsar("Ya lo hice")
+    await pulsar("Le interesa")
+    await pulsar("Cancelar")
+    await waitFor(() => expect(s.de("GET", "/actividades")).toHaveLength(2))
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+})
+
+describe("el formulario largo no pierde lo escrito", () => {
+  it.each([
+    ["un alta", "Agregar detalles"],
+    ["una edición", "Editar"],
+  ])("%s: al volver sigue ahí, también si la sesión terminó; guardarlo lo olvida", async (_, boton) => {
+    await montar({ actividades: [PENDIENTE] })
+    await pulsar(boton)
+    escribir("Qué pasó", "Pidió precios.")
+    cleanup()
+    await montar({ actividades: [PENDIENTE] })
+    await pulsar(boton)
+    expect(campo("Qué pasó").value).toBe("Pidió precios.")
+    await waitFor(() => expect(screen.queryByText("Buscando sus ventas…")).toBeNull())
+    await pulsar("Guardar")
+    await pulsar(boton)
+    expect(campo("Qué pasó").value).toBe("")
+  })
+
+  it("salir sin guardar también lo olvida, y otra persona no lo ve", async () => {
+    await montar()
+    await abrir()
+    escribir("Qué pasó", "Pidió precios.")
+    cleanup()
+    useAuthStore.setState({ perfil: { ...VENDEDOR, id: "p2" } })
+    await montar()
+    await abrir()
+    expect(campo("Qué pasó").value).toBe("")
+    escribir("Qué pasó", "Otra nota.")
+    await pulsar("Cancelar")
+    await pulsar("Salir")
+    await waitFor(() => expect(screen.queryByLabelText("Qué pasó")).toBeNull())
+    await abrir()
+    expect(campo("Qué pasó").value).toBe("")
   })
 })
 
@@ -520,10 +611,9 @@ describe("borrar", () => {
 
 describe("«Cancelar» con algo escrito", () => {
   it.each([
-    ["registrar", "Registrar algo hecho", "Qué pasó", "Pidió precios."],
+    ["registrar", "Agregar detalles", "Qué pasó", "Pidió precios."],
     ["programar", "Programar", "Cuándo será", "2030-02-03T10:30"],
     ["editar", "Editar", "Qué pasó", "Pidió precios."],
-    ["completar", "Ya lo hice", "Qué pasó", "Pidió precios."],
   ])("al %s pregunta antes", async (_caso, boton, nombre, valor) => {
     await montar({ actividades: [PENDIENTE] })
     await pulsar(boton)

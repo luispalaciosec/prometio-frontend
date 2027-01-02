@@ -24,12 +24,11 @@ const nada = async () => {}
 const lista = (actividades: Actividad[]) => (
   <ActividadLista
     actividades={actividades}
-    formularioDe={() => undefined}
+    editando={() => false}
     onEditar={nada}
     onReportar={nada}
     onBorrar={nada}
     onGuardarEdicion={nada}
-    onConfirmarReporte={nada}
     onCancelar={nada}
   />
 )
@@ -43,6 +42,14 @@ it("una tarea automática muestra su texto y que la creó el sistema; una manual
   rerender(lista([manual]))
   expect(screen.queryByText(/La creó el sistema/)).toBeNull()
   expect(screen.queryByText("Nota de otra tarea.")).toBeNull()
+})
+
+it("lo ya registrado dice cómo fue; en una reunión, «No asistió»", () => {
+  const hecha = { ...manual, tipo: "llamada", reportada_en: "2026-01-01T14:00:00Z", resultado: "no_contesto" } as Actividad
+  const { rerender } = render(lista([hecha]))
+  expect(screen.getByText(/No contestó/)).toBeTruthy()
+  rerender(lista([{ ...hecha, tipo: "visita" }]))
+  expect(screen.getByText(/No asistió/)).toBeTruthy()
 })
 
 it("también en la agenda", async () => {

@@ -5,11 +5,12 @@ import { useModulos } from "@/hooks/use-modulos"
 import { usePilares } from "@/hooks/use-pilares"
 import { useUsaPilares } from "@/hooks/use-usa-pilares"
 import { listPilares } from "@/lib/api/pilar"
+import { guardarBorrador, leerBorrador } from "@/lib/borrador-nota"
 import { leerConfigGeneralCompartida } from "@/lib/config-general-compartida"
 import { leerVendeAPersonas, setVendeAPersonas } from "@/lib/vende-a-personas-store"
 import { leerSnapshotPilares, reiniciarPilares } from "@/lib/pilares-store"
 import { supabase } from "@/lib/supabase"
-import { useAuthStore } from "@/store/auth-store"
+import { limpiarSesion, useAuthStore } from "@/store/auth-store"
 
 vi.mock("@/lib/supabase", () => ({ supabase: { auth: { signOut: vi.fn(async () => ({ error: null })) } } }))
 vi.mock("@/lib/api/pilar", async (original) => ({
@@ -113,5 +114,39 @@ describe("cerrar sesión sin conexión", () => {
     await useAuthStore.getState().signOut()
     expect(guardada).toBe(deOtra)
     expect(useAuthStore.getState().session).toBe(deOtra)
+  })
+})
+
+describe("las notas a medio escribir", () => {
+  const notas = () => window.sessionStorage.getItem("prometio-notas")
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAuthStore.getState().setSession(null)
+    useAuthStore.getState().setSession({ user: { id: "p1" } } as never)
+    useAuthStore.getState().setPerfil({ id: "p1" } as never)
+    guardarBorrador("p1", "c1", "Pidió precios.")
+  })
+
+  it("se borran al cerrar sesión, también lo que se escribió mientras se cerraba", async () => {
+    vi.mocked(supabase.auth.signOut).mockImplementation((async () => {
+      expect(notas()).toBeNull()
+      guardarBorrador("p1", "c1", "Algo más.")
+      return { error: null }
+    }) as never)
+    await useAuthStore.getState().signOut()
+    expect(notas()).toBeNull()
+  })
+
+  it("siguen si la sesión terminó sola y entra la misma persona", () => {
+    limpiarSesion()
+    useAuthStore.getState().setPerfil({ id: "p1" } as never)
+    expect(leerBorrador("p1", "c1")).toBe("Pidió precios.")
+  })
+
+  it("se borran si entra otra persona", () => {
+    limpiarSesion()
+    useAuthStore.getState().setPerfil({ id: "p2" } as never)
+    expect(notas()).toBeNull()
   })
 })

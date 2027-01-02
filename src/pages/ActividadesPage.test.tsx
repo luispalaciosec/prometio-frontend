@@ -45,6 +45,7 @@ function montar(actividades: () => object[], { ruta = "/agenda/actividades", rut
       consultas.push(q)
       return { json: actividades() }
     },
+    "POST /mi-dia/registrar": (c) => ({ json: registro(String(c!.actividad_id)) }),
     "GET /google-calendar/estado": () => ({ json: { conectado: true } }),
     ...rutas,
   })
@@ -62,12 +63,16 @@ const personas = (region: HTMLElement) => within(region).getAllByRole("link").ma
 const fila = (id: string) => within(screen.getByText(`Persona ${id}`).closest("li")!)
 const yaLoHice = (id: string) =>
   act(async () => void fireEvent.click(fila(id).getByRole("button", { name: /^Ya lo hice/ })))
-const sinBuscar = () => waitFor(() => expect(screen.queryByText("Buscando sus ventas…")).toBeNull())
+const registro = (id: string) => ({
+  actividad: act_(id, null, { reportada_en: AHORA }), siguiente: null, etapa_movida: null, faltan: [], avance: null,
+})
+const nota = () => screen.getByLabelText(/^Nota/) as HTMLTextAreaElement
 const elegirPestana = (nombre: string) =>
   act(async () => void fireEvent.mouseDown(screen.getByRole("tab", { name: nombre }), { button: 0 }))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.sessionStorage.clear()
   consultas = []
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(AHORA) })
   useAuthStore.setState({ perfil: VENDEDOR })
@@ -153,16 +158,17 @@ describe("al volver a la página", () => {
     montar(() => filas)
     await grupo("Hoy")
     await yaLoHice("a")
-    await sinBuscar()
-    escribir("Qué pasó", "A medias")
-    const texto = screen.getByLabelText("Qué pasó") as HTMLTextAreaElement
+    await pulsar("Le interesa")
+    escribir(/^Nota/, "A medias")
+    const texto = nota()
     vi.setSystemTime(new Date("2026-03-10T15:00:00Z"))
-    filas = [...filas, act_("c", "2026-03-10T14:07:00Z")]
+    filas = [filas[1], act_("c", "2026-03-10T14:07:00Z")]
     await volver()
-    expect(personas(await grupo("Atrasadas"))).toEqual(["Persona c", "Persona b"])
-    expect(consultas).toHaveLength(2)
+    await waitFor(() => expect(consultas).toHaveLength(2))
     expect(texto.isConnected).toBe(true)
     expect(texto.value).toBe("A medias")
+    await pulsar("Seguir")
+    expect(personas(await grupo("Atrasadas"))).toEqual(["Persona c", "Persona b"])
   })
 
   it("si no se puede leer, quedan las que había, en su grupo de ahora", async () => {
@@ -188,53 +194,53 @@ describe("al volver a la página", () => {
 
 describe("«Ya lo hice»", () => {
   const DOS = [act_("a", "2026-03-09T15:00:00Z"), act_("b", "2026-03-08T15:00:00Z")]
-
-  it("registra ahí mismo: la fila sale, el número baja y el foco queda en el grupo sin mover la página", async () => {
-    let filas = DOS
-    const s = montar(() => filas, {
-      rutas: { "PATCH /actividades/a": (c) => { filas = [DOS[1]]; return { json: { ...DOS[0], ...c } } } },
-    })
-    const foco = vi.spyOn(HTMLElement.prototype, "focus")
+  const abrirA = async () => {
     await screen.findByText("Persona a")
     await yaLoHice("a")
-    await sinBuscar()
-    escribir("Qué pasó", "Aceptó.")
-    const guardar = screen.getByRole("button", { name: "Guardar" })
-    guardar.focus()
-    foco.mockClear()
-    await act(async () => void fireEvent.click(guardar))
-    expect(s.de("PATCH", "/actividades/a")[0].cuerpo).toMatchObject({ feedback: "Aceptó." })
-    expect(toast.success).toHaveBeenCalledWith("Listo, quedó registrado.")
+  }
+
+  it("dos toques: la fila sale, el número baja y el foco queda en el grupo sin mover la página", async () => {
+    let filas = DOS
+    const s = montar(() => filas, {
+      rutas: { "POST /mi-dia/registrar": () => { filas = [DOS[1]]; return { json: registro("a") } } },
+    })
+    await abrirA()
+    await pulsar("Le interesa")
+    expect(s.de("POST", "/mi-dia/registrar").map((l) => l.cuerpo)).toEqual([
+      expect.objectContaining({ actividad_id: "a", contacto_id: "c-a", resultado: "le_interesa" }),
+    ])
     expect(screen.queryByText("Persona a")).toBeNull()
+    const foco = vi.spyOn(HTMLElement.prototype, "focus")
+    await pulsar("Seguir")
     const titulo = within(await grupo("Atrasadas")).getByRole("heading")
     expect(titulo.textContent).toBe("Atrasadas1")
     await waitFor(() => expect(document.activeElement).toBe(titulo))
-    expect(foco.mock.calls).toEqual([[{ preventScroll: true }]])
+    const enTitulo = foco.mock.calls.filter((_, i) => foco.mock.contexts[i] === titulo)
+    expect(enTitulo).toEqual([[{ preventScroll: true }]])
     foco.mockRestore()
     await waitFor(() => expect(consultas).toHaveLength(2))
   })
 
   it("con la última, el foco va al título de la página", async () => {
     let filas = [DOS[0]]
-    montar(() => filas, { rutas: { "PATCH /actividades/a": () => { filas = []; return { json: DOS[0] } } } })
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
-    await sinBuscar()
-    screen.getByRole("button", { name: "Guardar" }).focus()
-    await pulsar("Guardar")
+    montar(() => filas, {
+      rutas: { "POST /mi-dia/registrar": () => { filas = []; return { json: registro("a") } } },
+    })
+    await abrirA()
+    await pulsar("Le interesa")
+    await pulsar("Seguir")
     await screen.findByText("No tienes nada pendiente.")
-    expect(document.activeElement?.tagName).toBe("H1")
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"))
   })
 
   it("si la lista no se puede actualizar después, la fila sale igual y se dice", async () => {
     let caida = false
     montar(() => (caida ? sinRed() : DOS), {
-      rutas: { "PATCH /actividades/a": () => { caida = true; return { json: DOS[0] } } },
+      rutas: { "POST /mi-dia/registrar": () => { caida = true; return { json: registro("a") } } },
     })
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
-    await sinBuscar()
-    await pulsar("Guardar")
+    await abrirA()
+    await pulsar("Le interesa")
+    await pulsar("Seguir")
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la pantalla no se actualizó. Recarga la página."),
     )
@@ -245,91 +251,27 @@ describe("«Ya lo hice»", () => {
   it("pregunta para qué venta, solo entre las de ese contacto", async () => {
     const venta = (id: string, contacto_id: string) => ({ ...OPORTUNIDAD, id, nombre: `Venta ${id}`, contacto_id })
     const s = montar(() => DOS, {
-      rutas: {
-        "GET /oportunidades": () => ({ json: [venta("o1", "c-a"), venta("o2", "c-a"), venta("o3", "c-b")] }),
-        "PATCH /actividades/a": () => ({ json: DOS[0] }),
-      },
+      rutas: { "GET /oportunidades": () => ({ json: [venta("o1", "c-a"), venta("o2", "c-a"), venta("o3", "c-b")] }) },
     })
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
-    fireEvent.click(await screen.findByRole("radio", { name: "Venta o2" }))
-    expect(screen.queryByRole("radio", { name: "Venta o3" })).toBeNull()
-    await pulsar("Guardar")
-    expect(s.de("PATCH", "/actividades/a")[0].cuerpo!.oportunidad_id).toBe("o2")
-  })
-
-  it("dos toques son un envío; si falla, sigue el texto y el error", async () => {
-    const espera = enEspera()
-    const s = montar(() => DOS, { rutas: { "PATCH /actividades/a": () => espera.respuesta } })
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
-    await sinBuscar()
-    escribir("Qué pasó", "Aceptó.")
-    const formulario = screen.getByLabelText("Qué pasó").closest("form")!
-    await act(async () => {
-      fireEvent.submit(formulario)
-      fireEvent.submit(formulario)
-    })
-    await espera.llega({ status: 500, json: {} })
-    expect(s.de("PATCH", "/actividades/a")).toHaveLength(1)
-    expect((screen.getByLabelText("Qué pasó") as HTMLTextAreaElement).value).toBe("Aceptó.")
-    expect(within(formulario).getByText(/Algo falló de nuestro lado/)).toBeTruthy()
-  })
-
-  it.each([
-    ["abrir otra fila", () => yaLoHice("b")],
-    ["filtrar por tipo", () => elegirOpcion("Tipo", "Visita")],
-    ["cambiar de pestaña", () => elegirPestana("Todas")],
-  ])("mientras se guarda, %s no pierde lo escrito", async (_, otraCosa) => {
-    const espera = enEspera()
-    montar(() => DOS, { rutas: { "PATCH /actividades/a": () => espera.respuesta } })
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
-    await sinBuscar()
-    escribir("Qué pasó", "Aceptó.")
-    const texto = screen.getByLabelText("Qué pasó") as HTMLTextAreaElement
-    await pulsar("Guardar")
-    await otraCosa()
-    await espera.llega({ status: 500, json: {} })
-    expect(texto.isConnected).toBe(true)
-    expect(texto.value).toBe("Aceptó.")
-  })
-
-  it("actualizar la lista no cierra lo abierto, aunque su hora pase o ya no venga", async () => {
-    useAuthStore.setState({ perfil: SUPERVISOR })
-    let filas = [act_("a", "2026-03-10T14:05:00Z"), act_("b", "2026-03-10T14:06:00Z")]
-    montar(() => filas)
-    await grupo("Hoy")
-    await yaLoHice("a")
-    await sinBuscar()
-    escribir("Qué pasó", "A medias")
-    const texto = screen.getByLabelText("Qué pasó") as HTMLTextAreaElement
-    vi.setSystemTime(new Date("2026-03-10T14:10:00Z"))
-    await elegirOpcion("Responsable", "Todo el equipo")
-    await grupo("Atrasadas")
-    expect(texto.isConnected).toBe(true)
-    filas = []
-    await elegirOpcion("Responsable", "María Paz")
-    await waitFor(() => expect(consultas).toHaveLength(3))
-    await waitFor(() => expect(screen.queryByText("Persona b")).toBeNull())
-    expect(texto.isConnected).toBe(true)
-    expect(texto.value).toBe("A medias")
+    await abrirA()
+    expect(screen.queryByRole("button", { name: "Venta o3" })).toBeNull()
+    await pulsar("Venta o2")
+    await pulsar("Le interesa")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o2")
   })
 
   it("cancelar devuelve el foco al botón; tras un fallo sin respuesta, actualiza la lista", async () => {
     let filas = DOS
-    montar(() => filas, { rutas: { "PATCH /actividades/a": () => { filas = [DOS[1]]; return sinRed() } } })
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
+    montar(() => filas, { rutas: { "POST /mi-dia/registrar": () => { filas = [DOS[1]]; return sinRed() } } })
+    await abrirA()
     await pulsar("Cancelar")
-    expect(document.activeElement).toBe(fila("a").getByRole("button", { name: /^Ya lo hice/ }))
-    expect(consultas).toHaveLength(1)
+    await waitFor(() => expect(document.activeElement).toBe(fila("a").getByRole("button", { name: /^Ya lo hice/ })))
     await yaLoHice("a")
-    await sinBuscar()
-    await pulsar("Guardar")
+    await pulsar("Le interesa")
+    expect(screen.getByRole("alert").textContent).toMatch(/No hay conexión/)
     await pulsar("Cancelar")
     await waitFor(() => expect(screen.queryByText("Persona a")).toBeNull())
-    expect(consultas).toHaveLength(2)
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Atrasadas1"))
   })
 })
 
@@ -351,12 +293,13 @@ describe("quien dirige", () => {
   it("completar la de otra persona ofrece solo las ventas de esa persona", async () => {
     const venta = (id: string, ejecutivo_id: string) =>
       ({ ...OPORTUNIDAD, id, nombre: `Venta ${id}`, contacto_id: "c-a", ejecutivo_id })
-    montar(() => [act_("a", AHORA, { responsable_id: "p2" })], {
+    const s = montar(() => [act_("a", AHORA, { responsable_id: "p2" })], {
       rutas: { "GET /oportunidades": () => ({ json: [venta("o1", "p2"), venta("o2", "p3")] }) },
     })
     await screen.findByText("Persona a")
     await yaLoHice("a")
-    expect(await screen.findByText("Se guarda para la venta Venta o1.")).toBeTruthy()
+    await pulsar("Le interesa")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o1")
   })
 
   it("«responsable=equipo» abre con el equipo; lo que se elige después reemplaza a la dirección", async () => {
@@ -380,25 +323,6 @@ describe("quien dirige", () => {
     await screen.findByText("Persona a")
     expect(fila("a").getByText(/De otra persona/)).toBeTruthy()
     expect(fila("b").queryByText(/De otra persona/)).toBeNull()
-  })
-
-  it("sin la lista de esa persona, el grupo de lo abierto no lleva número", async () => {
-    const lenta = enEspera()
-    montar(() => [], {
-      rutas: {
-        "GET /actividades": (_, q) =>
-          q.get("responsable_id") === "p1" ? { json: [act_("a", "2026-03-09T15:00:00Z")] } : lenta.respuesta,
-      },
-    })
-    const numero = async () => within(await grupo("Atrasadas")).getByRole("heading").textContent
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
-    expect(await numero()).toBe("Atrasadas1")
-    await elegirOpcion("Responsable", "María Paz")
-    expect(await numero()).toBe("Atrasadas")
-    await lenta.llega({ status: 500, json: {} })
-    await screen.findByText("No se pudieron cargar los pendientes")
-    expect(await numero()).toBe("Atrasadas")
   })
 
   it("una respuesta vieja que llega tarde no reemplaza a la que se eligió", async () => {
@@ -489,30 +413,5 @@ describe("«Todas»", () => {
     montar(sinRed, { ruta: "/agenda/actividades?tab=todas" })
     expect(await screen.findByText("No se pudieron cargar las actividades")).toBeTruthy()
     expect(screen.queryByText(/No hay actividades/)).toBeNull()
-  })
-})
-
-describe("el formulario de «Ya lo hice»", () => {
-  it("al abrirlo se ve y el foco va a su primer campo", async () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: true }))
-    const mostrar = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {})
-    montar(() => [act_("a", "2026-03-09T15:00:00Z")])
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
-    expect(document.activeElement).toBe(screen.getByLabelText("Cuándo fue"))
-    expect(mostrar).toHaveBeenCalledExactlyOnceWith({ behavior: "auto", block: "nearest" })
-    expect((mostrar.mock.contexts[0] as Element).contains(document.activeElement)).toBe(true)
-    mostrar.mockRestore()
-  })
-
-  it("con algo escrito, «Cancelar» pregunta; al salir, el foco vuelve a su botón", async () => {
-    montar(() => [act_("a", "2026-03-09T15:00:00Z")])
-    await screen.findByText("Persona a")
-    await yaLoHice("a")
-    escribir("Qué pasó", "Pidió precios.")
-    await pulsar("Cancelar")
-    await pulsar("Salir")
-    await waitFor(() => expect(screen.queryByLabelText("Qué pasó")).toBeNull())
-    expect(document.activeElement).toBe(fila("a").getByRole("button", { name: /^Ya lo hice/ }))
   })
 })

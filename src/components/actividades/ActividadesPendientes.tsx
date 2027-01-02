@@ -5,14 +5,14 @@ import { CalendarCheck, CalendarClock } from "lucide-react"
 
 import { PendienteFila } from "@/components/actividades/PendienteFila"
 import { EmptyState } from "@/components/empty-state"
-import type { ActividadReportarValores } from "@/components/pipeline/ActividadReportar"
+import { RegistroRapido } from "@/components/registro/RegistroRapido"
 import { Skeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
-import { useGuardar } from "@/hooks/use-guardar"
+import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { GRUPOS, grupoDe, idBotonHecho, ordenarGrupo, type Grupo } from "@/lib/actividades-pendientes"
-import { listActividades, reportarActividad } from "@/lib/api/actividad"
-import { QUEDO_REGISTRADO } from "@/lib/registrar-actividad"
+import { listActividades } from "@/lib/api/actividad"
 import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
+import { ventasPara } from "@/lib/venta-actividad"
 import type { Actividad, TipoActividad } from "@/types/actividad"
 import type { Perfil } from "@/types/perfil"
 
@@ -20,9 +20,6 @@ const BOTON = "h-11 sm:h-8"
 
 /** Lo leído para un responsable. `filas: null` = no se pudo leer. */
 type Carga = { de: string | null; filas: Actividad[] | null; ahora: number }
-
-/** El grupo se queda con el que tenía al abrirlo: pasar a otro desmontaría el formulario. */
-type Abierta = { actividad: Actividad; grupo: Grupo }
 
 export function ActividadesPendientes({
   perfil,
@@ -46,10 +43,11 @@ export function ActividadesPendientes({
   const [pedido, setPedido] = useState({})
   // Lo que se dice si falla la próxima lectura.
   const aviso = useRef<string | null>(null)
-  // Uno a la vez, salvo los que se están guardando: esos no se quitan hasta saber si se guardó.
-  const [abiertas, setAbiertas] = useState<Abierta[]>([])
+  /** `hecha`: ya se guardó, aunque el diálogo siga abierto. */
+  const [registrando, setRegistrando] = useState<{ actividad: Actividad; grupo: Grupo; hecha?: boolean } | null>(null)
   const enfocar = useRef<Grupo | null>(null)
-  const { guardar, estadoDe, olvidar } = useGuardar()
+  const sinVenta = registrando && !registrando.actividad.oportunidad_id ? registrando.actividad.contacto_id : null
+  const ventas = useVentasAbiertas(sinVenta)
 
   useEffect(() => {
     let vigente = true
@@ -90,73 +88,35 @@ export function ActividadesPendientes({
     return () => document.removeEventListener("visibilitychange", alVolver)
   }, [])
 
-  // Al quitarse una fila o su formulario se va también el botón que tenía el foco.
+  /** El grupo de la fila si ya no está su botón; el título de la página si tampoco está el grupo. */
+  const enfocarGrupo = (grupo: Grupo) =>
+    (document.getElementById(`pendientes-${grupo}`) ?? refTitulo.current)?.focus({ preventScroll: true })
+
+  // La lista se vuelve a leer después de cerrar: si entonces se va la fila, se va también el botón que tenía el foco.
   useEffect(() => {
     const grupo = enfocar.current
     enfocar.current = null
     if (grupo && document.activeElement === document.body) {
       ;(document.getElementById(`pendientes-${grupo}`) ?? refTitulo.current)?.focus({ preventScroll: true })
     }
-  }, [abiertas, refTitulo])
+  }, [carga, refTitulo])
 
   const recargar = (siFalla?: string) => {
     aviso.current = siFalla ?? aviso.current
     setPedido({})
   }
-  const quitar = (id: string) => setAbiertas((prev) => prev.filter(({ actividad }) => actividad.id !== id))
 
-  function abrir(actividad: Actividad, grupo: Grupo) {
-    if (abiertas.some((abierta) => abierta.actividad.id === actividad.id)) {
-      return
-    }
-    // Si un envío falló sin respuesta, quizá sí se guardó: que se vea en la lista.
-    if (abiertas.some((abierta) => estadoDe(abierta.actividad.id).error)) {
-      recargar()
-    }
-    olvidar(actividad.id)
-    setAbiertas((prev) => [
-      ...prev.filter((abierta) => estadoDe(abierta.actividad.id).guardando),
-      { actividad, grupo },
-    ])
-  }
-
-  function cancelar(id: string, grupo: Grupo) {
-    document.getElementById(idBotonHecho(id))?.focus({ preventScroll: true })
-    enfocar.current = grupo
-    quitar(id)
-    if (estadoDe(id).error) {
-      recargar()
-    }
-  }
-
-  async function registrar(id: string, grupo: Grupo, input: ActividadReportarValores) {
-    const ok = await guardar(id, async () => {
-      await reportarActividad({ ...input, perfil, id })
-      return QUEDO_REGISTRADO
-    })
-    if (ok) {
-      enfocar.current = grupo
-      quitar(id)
-      setCarga((prev) => prev && { ...prev, filas: prev.filas?.filter((fila) => fila.id !== id) ?? null })
-      // Registrar una puede crear otra.
-      recargar(SIN_PANTALLA)
-    }
-  }
+  const quitar = (id: string) =>
+    setCarga((prev) => prev && { ...prev, filas: prev.filas?.filter((fila) => fila.id !== id) ?? null })
 
   const alDia = carga?.de === responsableId ? carga : null
   const filas = alDia?.filas ?? []
-  const filtradas = filas.filter(
+  const visibles = filas.filter(
     (fila) => (!tipo || fila.tipo === tipo) && (!contactoId || fila.contacto_id === contactoId),
   )
-  // Lo que se está escribiendo sigue a la vista aunque no pase los filtros o ya no venga en la lista.
-  const visibles = [
-    ...filtradas.filter((fila) => !abiertas.some(({ actividad }) => actividad.id === fila.id)),
-    ...abiertas.map(({ actividad }) => filas.find((fila) => fila.id === actividad.id) ?? actividad),
-  ]
   const porGrupo = Object.fromEntries(GRUPOS.map(({ clave }) => [clave, [] as Actividad[]])) as Record<Grupo, Actividad[]>
   for (const fila of visibles) {
-    const abierta = abiertas.find(({ actividad }) => actividad.id === fila.id)
-    porGrupo[abierta?.grupo ?? grupoDe(fila, alDia?.ahora ?? 0)].push(fila)
+    porGrupo[grupoDe(fila, alDia?.ahora ?? 0)].push(fila)
   }
 
   return (
@@ -191,7 +151,7 @@ export function ActividadesPendientes({
               className="mb-2 flex items-baseline gap-2 text-section outline-none"
             >
               {nombre}
-              {alDia?.filas ? <span className="text-kicker tabular-nums">{porGrupo[clave].length}</span> : null}
+              <span className="text-kicker tabular-nums">{porGrupo[clave].length}</span>
             </h2>
             <ul role="list" className="space-y-2">
               {ordenarGrupo(clave, porGrupo[clave]).map((actividad) => {
@@ -202,12 +162,7 @@ export function ActividadesPendientes({
                     actividad={actividad}
                     atrasada={clave === "atrasadas"}
                     responsable={responsable_id === perfil.id ? undefined : (nombres.get(responsable_id) ?? "De otra persona")}
-                    perfilId={perfil.id}
-                    abierta={abiertas.some((abierta) => abierta.actividad.id === id)}
-                    estado={estadoDe(id)}
-                    onAbrir={() => abrir(actividad, clave)}
-                    onRegistrar={(input) => registrar(id, clave, input)}
-                    onCancelar={() => cancelar(id, clave)}
+                    onRegistrar={() => setRegistrando({ actividad, grupo: clave })}
                   />
                 )
               })}
@@ -223,6 +178,36 @@ export function ActividadesPendientes({
         </div>
       ) : alDia.filas && visibles.length === 0 ? (
         <SinPendientes filtrado={filas.length > 0} propio={responsableId === perfil.id} onLimpiar={onLimpiar} />
+      ) : null}
+      {registrando ? (
+        <RegistroRapido
+          objetivo={{
+            nombre: registrando.actividad.contacto_nombre ?? "",
+            actividadId: registrando.actividad.id,
+            contactoId: registrando.actividad.contacto_id ?? undefined,
+            oportunidadId: registrando.actividad.oportunidad_id ?? undefined,
+            tipo: registrando.actividad.tipo,
+          }}
+          ventas={ventasPara(registrando.actividad, ventas, perfil.id)}
+          onRegistrado={() => {
+            quitar(registrando.actividad.id)
+            setRegistrando({ ...registrando, hecha: true })
+          }}
+          onCerrar={() => {
+            setRegistrando(null)
+            // Registrar una puede crear otra.
+            recargar(registrando.hecha ? SIN_PANTALLA : undefined)
+          }}
+          onFoco={() => {
+            const boton = document.getElementById(idBotonHecho(registrando.actividad.id))
+            enfocar.current = registrando.grupo
+            if (boton) {
+              boton.focus({ preventScroll: true })
+            } else {
+              enfocarGrupo(registrando.grupo)
+            }
+          }}
+        />
       ) : null}
     </div>
   )

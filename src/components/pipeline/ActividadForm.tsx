@@ -1,4 +1,4 @@
-import { useId, useImperativeHandle, useState, type FormEvent, type Ref } from "react"
+import { useId, useState, type FormEvent } from "react"
 
 import { BotonesGuardar } from "@/components/pipeline/BotonesGuardar"
 import { CampoFecha } from "@/components/pipeline/CampoFecha"
@@ -15,8 +15,10 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { useSalirSinGuardar } from "@/hooks/use-salir-sin-guardar"
 import { FALTA_FECHA, FALTA_VENTA, leerFecha } from "@/lib/actividad-formulario"
+import { borrarBorrador, guardarBorrador, leerBorrador } from "@/lib/borrador-nota"
 import { toDatetimeLocalValue } from "@/lib/datetime-local"
 import { ventaElegida, type VentaElegida, type VentasParaElegir } from "@/lib/venta-actividad"
+import { useAuthStore } from "@/store/auth-store"
 import {
   TIPOS_ACTIVIDAD_MANUALES,
   type Actividad,
@@ -39,9 +41,9 @@ export function ActividadForm({
   guardando,
   error,
   className = "surface-muted p-3",
+  claveBorrador = null,
   onSubmit,
   onCancel,
-  refSalir,
 }: {
   modo: "programar" | "reportar" | "editar"
   actividad?: Actividad
@@ -54,10 +56,10 @@ export function ActividadForm({
   /** Por qué no se guardó la última vez. */
   error: string | null
   className?: string
+  /** De quién es lo que se escribe en «Qué pasó»: se recupera al reabrir. Quien guarda lo borra. */
+  claveBorrador?: string | null
   onSubmit: (input: ActividadFormValores) => Promise<void>
   onCancel?: () => void
-  /** Para salir desde afuera (Escape en un diálogo) con la misma pregunta que «Cancelar». */
-  refSalir?: Ref<() => void>
 }) {
   const id = useId()
   const [tipo, setTipo] = useState<TipoActividad>(actividad?.tipo ?? tipoInicial ?? "llamada")
@@ -65,14 +67,22 @@ export function ActividadForm({
   const [reportadaRaw, setReportadaRaw] = useState(() =>
     toDatetimeLocalValue(actividad?.reportada_en ?? (modo === "reportar" ? new Date().toISOString() : null)),
   )
-  const [feedbackRaw, setFeedbackRaw] = useState(actividad?.feedback ?? "")
-  const [inicial] = useState({ programadaRaw, reportadaRaw, feedbackRaw })
+  const perfilId = useAuthStore((state) => state.perfil?.id)
+  const conBorrador = modo !== "programar" && perfilId && claveBorrador ? { perfilId, claveBorrador } : null
+  const [inicial] = useState({ programadaRaw, reportadaRaw, feedbackRaw: actividad?.feedback ?? "" })
+  const [feedbackRaw, setFeedbackRaw] = useState(
+    () => (conBorrador && leerBorrador(conBorrador.perfilId, conBorrador.claveBorrador)) ?? inicial.feedbackRaw,
+  )
   const escrito =
     programadaRaw !== inicial.programadaRaw ||
     reportadaRaw !== inicial.reportadaRaw ||
     feedbackRaw !== inicial.feedbackRaw
-  const { salir, pregunta } = useSalirSinGuardar(escrito, onCancel)
-  useImperativeHandle(refSalir, () => salir)
+  const { salir, pregunta } = useSalirSinGuardar(escrito, () => {
+    if (conBorrador) {
+      borrarBorrador(conBorrador.perfilId, conBorrador.claveBorrador)
+    }
+    onCancel?.()
+  })
   const [venta, setVenta] = useState(ventaInicial)
   const [falta, setFalta] = useState<"programada" | "reportada" | "venta" | null>(null)
 
@@ -182,7 +192,13 @@ export function ActividadForm({
             value={feedbackRaw}
             readOnly={guardando}
             className="max-h-[40svh]"
-            onChange={(event) => setFeedbackRaw(event.target.value)}
+            onChange={(event) => {
+              const texto = event.target.value
+              setFeedbackRaw(texto)
+              if (conBorrador) {
+                guardarBorrador(conBorrador.perfilId, conBorrador.claveBorrador, texto === inicial.feedbackRaw ? "" : texto)
+              }
+            }}
           />
         </div>
       ) : null}

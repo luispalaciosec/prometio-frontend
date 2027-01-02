@@ -72,3 +72,17 @@ export function formatTimeOnly(iso: string | null): string {
   }
   return date.toLocaleTimeString(localeEmpresa(), { timeStyle: "short" })
 }
+
+/** «hoy, 9:00», «mañana, 9:00» o «el jueves 12 de marzo, 9:00», para leer dentro de una frase. */
+export function formatDiaHora(iso: string): string {
+  const fecha = new Date(iso)
+  const manana = new Date()
+  manana.setDate(manana.getDate() + 1)
+  const dia =
+    fecha.toDateString() === new Date().toDateString()
+      ? "hoy"
+      : fecha.toDateString() === manana.toDateString()
+        ? "mañana"
+        : `el ${fecha.toLocaleDateString(localeEmpresa(), { weekday: "long", day: "numeric", month: "long" }).replace(",", "")}`
+  return `${dia}, ${formatTimeOnly(iso)}`
+}

@@ -42,6 +42,7 @@ export function OportunidadAltaDialog({
   open,
   enviando,
   sinContactos,
+  contactoInicial = null,
   empresas,
   categorias,
   onConfirm,
@@ -51,6 +52,8 @@ export function OportunidadAltaDialog({
   enviando: boolean
   /** Todavía no hay ninguno registrado. */
   sinContactos: boolean
+  /** La persona ya puesta, con su empresa. */
+  contactoInicial?: Contacto | null
   empresas: Empresa[]
   categorias: CategoriaServicio[]
   onConfirm: (input: OportunidadCreate) => void
@@ -62,10 +65,10 @@ export function OportunidadAltaDialog({
 
   useEffect(() => {
     if (open) {
-      setDraft(VACIO)
+      setDraft({ ...VACIO, contacto: contactoInicial, empresa_id: contactoInicial?.empresa_id ?? "" })
       setErrorValor(null)
     }
-  }, [open])
+  }, [open, contactoInicial])
 
   function elegirContacto(contacto: Contacto | null) {
     setDraft((prev) => {

@@ -20,6 +20,24 @@ export const TIPO_ACTIVIDAD_LABELS: Record<TipoActividad, string> = {
   atender_lead: "Atender cliente nuevo",
 }
 
+/** Por dónde se habló con la persona: lo que se puede registrar en dos toques. */
+export const CANALES = ["llamada", "whatsapp", "visita", "videollamada", "email"] as const
+
+export type Canal = (typeof CANALES)[number]
+
+export type Resultado = "le_interesa" | "pidio_tiempo" | "no_contesto" | "no_le_interesa"
+
+/** Cómo se dice cada respuesta: en una reunión nadie «contesta». */
+export function etiquetaResultado(resultado: Resultado, tipo: TipoActividad): string {
+  const reunion = tipo === "visita" || tipo === "videollamada"
+  return {
+    le_interesa: "Le interesa",
+    pidio_tiempo: "Pidió tiempo",
+    no_contesto: reunion ? "No asistió" : "No contestó",
+    no_le_interesa: "No le interesa",
+  }[resultado]
+}
+
 /** `atender_lead` lo crea el sistema cuando entra un lead: no se ofrece al crear una actividad a mano. */
 export const TIPOS_ACTIVIDAD_MANUALES = TIPOS_ACTIVIDAD.filter((tipo) => tipo !== "atender_lead")
 
@@ -36,8 +54,15 @@ export type Actividad = {
   reportada_en: string | null
   feedback: string | null
   comentario?: string | null
-  /** La creó el sistema: próximo paso de una etapa o seguimiento de una venta. */
-  automatica?: "etapa" | "seguimiento" | null
+  /** La creó el sistema: próximo paso de una etapa, seguimiento de una venta o lo que sigue a un registro. */
+  automatica?: "etapa" | "seguimiento" | "siguiente" | null
+  /** Cómo fue. Con la migración 0121 del backend, igual que los tres de abajo. */
+  resultado?: Resultado | null
+  /** El registro del que nació. */
+  origen_actividad_id?: string | null
+  /** Una persona la cambió después de que el sistema la creó. */
+  modificada_en?: string | null
+  pospuesta_veces?: number
   audio_url: string | null
   google_calendar_event_id: string | null
   google_meet_url: string | null

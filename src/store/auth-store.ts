@@ -2,6 +2,7 @@ import type { Session, User } from "@supabase/supabase-js"
 import { flushSync } from "react-dom"
 import { create } from "zustand"
 
+import { borrarBorradores, borrarBorradoresDeOtra } from "@/lib/borrador-nota"
 import { borrarDestino, borrarDestinoDeSesion } from "@/lib/destino"
 import { marcarSalida, mismaSesion } from "@/lib/salida"
 import { sentryUsuario } from "@/lib/sentry"
@@ -42,6 +43,8 @@ export function limpiarSesion() {
   useOrgStore.getState().setOrganizacion(null)
   clearOrganizationTheme()
   borrarDestino()
+  // Hasta aquí la pantalla seguía abierta y pudo guardar otra. Si la sesión terminó sola, se conservan.
+  if (saliendo) borrarBorradores()
   sentryUsuario(null)
   reiniciarUsaPilares()
   reiniciarVendeAPersonas()
@@ -74,6 +77,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
   setPerfil: (perfil) => {
     sentryUsuario(perfil?.id ?? null)
+    if (perfil) borrarBorradoresDeOtra(perfil.id)
     set({ perfil })
   },
   setLoading: (loading) => set({ loading }),
@@ -82,6 +86,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     saliendo = true
     marcarSalida(cerrada)
     borrarDestinoDeSesion()
+    borrarBorradores()
     const sigue = () => mismaSesion(get().session, cerrada)
     if (scope === "global") {
       const { error } = await cerrarEnSupabase("global")

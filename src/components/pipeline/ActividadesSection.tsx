@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { ConfirmarDialog } from "@/components/conectores/ConfirmarDialog"
 import { ActividadForm, type ActividadFormValores } from "@/components/pipeline/ActividadForm"
 import { ActividadLista } from "@/components/pipeline/ActividadLista"
-import type { ActividadReportarValores } from "@/components/pipeline/ActividadReportar"
+import { RegistroRapido, type ObjetivoRegistro } from "@/components/registro/RegistroRapido"
 import { Button } from "@/components/ui/button"
 import { useGuardar } from "@/hooks/use-guardar"
 import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
@@ -12,12 +12,12 @@ import { ApiError } from "@/lib/api-client"
 import {
   deleteActividad,
   listActividades,
-  reportarActividad,
   sincronizarCalendar,
   updateActividad,
 } from "@/lib/api/actividad"
+import { borrarBorrador } from "@/lib/borrador-nota"
 import { formatDateTime } from "@/lib/datetime-local"
-import { QUEDO_REGISTRADO, registrarActividad } from "@/lib/registrar-actividad"
+import { registrarActividad } from "@/lib/registrar-actividad"
 import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
 import { ventasPara } from "@/lib/venta-actividad"
 import { useAuthStore } from "@/store/auth-store"
@@ -29,7 +29,10 @@ type ModoAlta = "programar" | "reportar"
  * Un formulario abierto. El `id` es el de la actividad; en un alta se conserva al reintentar y cambia al guardar o
  * cerrar.
  */
-type Abierto = { id: string; modo: ModoAlta | "editar" | "completar" }
+type Abierto = { id: string; modo: ModoAlta | "editar" }
+
+/** `hecha`: ya se guardó, aunque el diálogo siga abierto. */
+type Registrando = { objetivo: ObjetivoRegistro; actividad?: Actividad; hecha?: boolean }
 
 const nuevaAlta = (modo: ModoAlta): Abierto => ({ id: crypto.randomUUID(), modo })
 const esAlta = (abierto: Abierto): abierto is Abierto & { modo: ModoAlta } =>
@@ -40,6 +43,7 @@ const BOTON = "h-11 px-4 sm:h-8 sm:px-3"
 export function ActividadesSection({
   oportunidadId,
   contactoId,
+  contactoNombre,
   listarPor = "oportunidad",
   reportarInicial,
   version,
@@ -48,6 +52,7 @@ export function ActividadesSection({
   /** En la ficha de contacto, la oportunidad a la que atar lo nuevo, si se llegó desde un lead que la tiene. */
   oportunidadId: string | null
   contactoId: string | null
+  contactoNombre: string
   listarPor?: "oportunidad" | "contacto"
   /** Abre el alta de algo ya hecho; `tipo` lo preselecciona. */
   reportarInicial?: { tipo?: TipoActividad }
@@ -63,11 +68,15 @@ export function ActividadesSection({
   // Por cuál se pregunta. Se queda al cerrar: el texto sigue a la vista mientras el diálogo se va.
   const [borrando, setBorrando] = useState<Actividad | null>(null)
   const [preguntando, setPreguntando] = useState(false)
+  /** Lo que se registra en dos toques. Va en la sección y no en la fila, que puede irse al recargar. */
+  const [registrando, setRegistrando] = useState<Registrando | null>(null)
+  const origen = useRef<HTMLElement | null>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
   const { guardar, estadoDe, olvidar } = useGuardar()
-  const registra = abiertos.some(({ modo }) => modo !== "programar")
   const alta = (modo: ModoAlta) => abiertos.find((abierto) => abierto.modo === modo)
-  const ventas = useVentasAbiertas(listarPor === "contacto" && registra ? contactoId : null)
+  const preguntaVenta = registrando ? !registrando.objetivo.oportunidadId : abiertos.some(({ modo }) => modo !== "programar")
+  const ventas = useVentasAbiertas(listarPor === "contacto" && preguntaVenta ? contactoId : null)
+  const claveAlta = contactoId ?? oportunidadId
 
   const reload = useCallback(async () => {
     if (!perfil) {
@@ -141,6 +150,9 @@ export function ActividadesSection({
       }),
     )
     if (ok) {
+      if (claveAlta) {
+        borrarBorrador(perfil.id, claveAlta)
+      }
       cerrar(id)
       await guardada()
     }
@@ -155,23 +167,24 @@ export function ActividadesSection({
       return "Cambios guardados."
     })
     if (ok) {
+      borrarBorrador(perfil.id, id)
       cerrar(id)
       await guardada()
     }
   }
 
-  async function confirmarReporte(id: string, input: ActividadReportarValores) {
-    if (!perfil) {
-      return
-    }
-    const ok = await guardar(id, async () => {
-      await reportarActividad({ ...input, perfil, id })
-      return QUEDO_REGISTRADO
+  function registrarRapido(boton: HTMLElement, actividad?: Actividad) {
+    origen.current = boton
+    setRegistrando({
+      actividad,
+      objetivo: {
+        nombre: actividad?.contacto_nombre || contactoNombre,
+        actividadId: actividad?.id,
+        contactoId: (actividad ? actividad.contacto_id : contactoId) ?? undefined,
+        oportunidadId: (actividad ? actividad.oportunidad_id : oportunidadId) ?? undefined,
+        tipo: actividad?.tipo,
+      },
     })
-    if (ok) {
-      cerrar(id)
-      await guardada()
-    }
   }
 
   async function sincronizar(id: string) {
@@ -223,8 +236,12 @@ export function ActividadesSection({
             type="button"
             size="sm"
             className={BOTON}
+            variant={alta("reportar") ? "secondary" : "outline"}
             onClick={() => alternarAlta("reportar")}
           >
+            Agregar detalles
+          </Button>
+          <Button type="button" size="sm" className={BOTON} onClick={(event) => registrarRapido(event.currentTarget)}>
             Registrar algo hecho
           </Button>
         </div>
@@ -237,6 +254,7 @@ export function ActividadesSection({
             ventas={ventas}
             ventaInicial={oportunidadId}
             {...estadoDe(id)}
+            claveBorrador={claveAlta}
             onSubmit={(input) => crear(id, input)}
             onCancel={() => {
               cerrar(id)
@@ -249,23 +267,39 @@ export function ActividadesSection({
         actividades={actividades ?? []}
         cargando={actividades == null}
         onProgramar={() => !alta("programar") && alternarAlta("programar")}
-        formularioDe={(id) => {
-          const modo = abiertos.find((abierto) => abierto.id === id)?.modo
-          return modo === "editar" || modo === "completar" ? modo : undefined
-        }}
+        editando={(id) => abiertos.some((abierto) => abierto.id === id)}
         estadoDe={estadoDe}
         ventasDe={(actividad) => (actividad.oportunidad_id ? undefined : ventasPara(actividad, ventas, perfil?.id))}
         onEditar={(id) => abrir({ id, modo: "editar" })}
-        onReportar={(id) => abrir({ id, modo: "completar" })}
+        onReportar={(actividad, boton) => registrarRapido(boton, actividad)}
         onBorrar={(id) => {
           setBorrando(actividades?.find((actividad) => actividad.id === id) ?? null)
           setPreguntando(true)
         }}
         onGuardarEdicion={guardarEdicion}
-        onConfirmarReporte={confirmarReporte}
         onSincronizar={(id) => void sincronizar(id)}
         onCancelar={cerrar}
       />
+      {registrando ? (
+        <RegistroRapido
+          objetivo={registrando.objetivo}
+          ventas={registrando.actividad ? ventasPara(registrando.actividad, ventas, perfil?.id) : ventas}
+          onRegistrado={() => setRegistrando({ ...registrando, hecha: true })}
+          onCerrar={() => {
+            setRegistrando(null)
+            if (registrando.hecha || onCambio) {
+              void guardada()
+            } else {
+              recargarPorSiAcaso()
+            }
+          }}
+          onFoco={() => {
+            // «Ya lo hice» sale de la fila apenas se recargue la lista.
+            const seVa = registrando.hecha && registrando.actividad
+            ;(seVa ? titulo.current : origen.current)?.focus({ preventScroll: true })
+          }}
+        />
+      ) : null}
       <ConfirmarDialog
         open={preguntando}
         titulo="¿Borrar esta actividad?"

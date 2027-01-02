@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 import { EntityAvatar } from "@/components/entity-avatar"
 import { AgendaPorLetra } from "@/components/lista/AgendaPorLetra"
 import { BotonesTelefono } from "@/components/lista/BotonesTelefono"
+import { useContactar } from "@/components/registro/use-contactar"
 import { agruparPorLetra } from "@/lib/contactos-lista"
 import type { Contacto } from "@/types/contacto"
 
@@ -19,18 +20,34 @@ export function ContactosAgenda({
   volver: string
 }) {
   const grupos = useMemo(() => agruparPorLetra(contactos), [contactos])
+  const { contactar, registro } = useContactar()
   return (
-    <AgendaPorLetra grupos={grupos}>
-      {(grupo) =>
-        grupo.contactos.map((contacto) => (
-          <Fila key={contacto.id} contacto={contacto} empresa={empresaDe(contacto)} volver={volver} />
-        ))
-      }
-    </AgendaPorLetra>
+    <>
+      <AgendaPorLetra grupos={grupos}>
+        {(grupo) =>
+          grupo.contactos.map((contacto) => (
+            <Fila key={contacto.id} contacto={contacto} empresa={empresaDe(contacto)} volver={volver} contactar={contactar} />
+          ))
+        }
+      </AgendaPorLetra>
+      {registro}
+    </>
   )
 }
 
-function Fila({ contacto, empresa, volver }: { contacto: Contacto; empresa: string | null; volver: string }) {
+type Contactar = ReturnType<typeof useContactar>["contactar"]
+
+function Fila({
+  contacto,
+  empresa,
+  volver,
+  contactar,
+}: {
+  contacto: Contacto
+  empresa: string | null
+  volver: string
+  contactar: Contactar
+}) {
   const telefono = contacto.telefono_movil?.trim() || null
   return (
     <li className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
@@ -51,7 +68,7 @@ function Fila({ contacto, empresa, volver }: { contacto: Contacto; empresa: stri
         </div>
         <p className={telefono ? "truncate text-ui tabular-nums" : "text-kicker"}>{telefono ?? "Sin teléfono"}</p>
       </div>
-      <BotonesTelefono nombre={contacto.nombre_completo} telefono={telefono} />
+      <BotonesTelefono nombre={contacto.nombre_completo} telefono={telefono} enLista onContactar={contactar(contacto)} />
     </li>
   )
 }
