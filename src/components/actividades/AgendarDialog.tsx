@@ -14,9 +14,10 @@ import { useSalirSinGuardar } from "@/hooks/use-salir-sin-guardar"
 import { useToqueDoble } from "@/hooks/use-toque-doble"
 import { horaSugerida, leerDiaHora } from "@/lib/actividad-formulario"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
-import { cuandoDicho } from "@/lib/actividades-pendientes"
+import { avisoGoogle, cuandoDicho } from "@/lib/actividades-pendientes"
 import { crearActividadUnaVez } from "@/lib/api/actividad"
-import { createContacto, getContacto } from "@/lib/api/contacto"
+import { crearPersonaUnaVez, getContacto } from "@/lib/api/contacto"
+import { sinConfirmar } from "@/lib/api-client"
 import { getEstadoCalendar } from "@/lib/api/google-calendar"
 import { hoyEmpresa } from "@/lib/regional"
 import { useAuthStore } from "@/store/auth-store"
@@ -51,14 +52,17 @@ export function AgendarDialog({
   yaTiene?: number
   onVerDia?: () => void
   onAgendada: () => void
-  onCerrar: () => void
+  /** `fallo`: el último envío no se confirmó y quizá sí se guardó: hay que volver a leer. */
+  onCerrar: (fallo: boolean) => void
 }) {
   const uid = useId()
   const perfil = useAuthStore((state) => state.perfil)
   const [id] = useState(() => crypto.randomUUID())
   const [contacto, setContacto] = useState<ContactoElegido | null>(null)
   /** Alguien que todavía no está en los contactos. */
-  const [nuevo, setNuevo] = useState<{ nombre: string; telefono: string } | null>(null)
+  const [nuevo, setNuevo] = useState<{ id: string; nombre: string; telefono: string } | null>(null)
+  /** Un envío quedó sin respuesta: la actividad quizá ya existe con esa persona, y no se cambia a otra. */
+  const [enDuda, setEnDuda] = useState(false)
   const [tipo, setTipo] = useState<TipoActividad>("llamada")
   const [cuando, setCuando] = useState(() => {
     const elegido = dia ?? hoyEmpresa()
@@ -76,7 +80,7 @@ export function AgendarDialog({
   const escrito = Boolean(
     paraQue.trim() || nuevo?.nombre.trim() || nuevo?.telefono.trim() || (contacto && contacto.id !== contactoId),
   )
-  const { salir, pregunta } = useSalirSinGuardar(escrito, () => (verDia.current ? onVerDia?.() : onCerrar()))
+  const { salir, pregunta } = useSalirSinGuardar(escrito, () => (verDia.current ? onVerDia?.() : onCerrar(error !== null)))
   function intentarSalir(alDia = false) {
     if (!guardando) {
       verDia.current = alDia
@@ -133,10 +137,7 @@ export function AgendarDialog({
     const guardada = await guardar(id, async () => {
       let persona = contacto
       if (nuevo) {
-        persona = await createContacto({
-          nombre_completo: nuevo.nombre.trim(),
-          telefono_movil: nuevo.telefono.trim() || null,
-        })
+        persona = await crearPersonaUnaVez(nuevo)
         // Ya existe: si falla lo que sigue, repetir no crea otra.
         setContacto(persona)
         setNuevo(null)
@@ -147,15 +148,18 @@ export function AgendarDialog({
         tipo,
         contacto_id: persona!.id,
         programada_para: leido.instante,
-        feedback: paraQue.trim() || null,
+        comentario: paraQue.trim() || null,
+      }).catch((fallo: unknown) => {
+        setEnDuda((antes) => antes || sinConfirmar(fallo))
+        throw fallo
       })
       return resultado === "ya-estaba"
         ? "Esta actividad ya estaba guardada."
-        : `Listo, quedó agendado para ${cuandoDicho(leido.instante)}.`
+        : `Listo, quedó agendado para ${cuandoDicho(leido.instante)}.${avisoGoogle(resultado, "No llegó a tu Google Calendar.")}`
     })
     if (guardada) {
       onAgendada()
-      onCerrar()
+      onCerrar(false)
     }
   }
 
@@ -252,12 +256,17 @@ export function AgendarDialog({
               <ContactoBuscador
                 id={`${uid}-persona`}
                 elegido={contacto}
-                disabled={guardando}
+                disabled={guardando || enDuda}
                 onElegir={(elegido) => {
                   setContacto(elegido)
                   setFalta(null)
                 }}
               />
+              {enDuda ? (
+                <p className="text-kicker">
+                  Puede que ya haya quedado agendado. Para agendar con otra persona, cancela y empieza de nuevo.
+                </p>
+              ) : null}
             </div>
           )}
           {contacto ? null : (
@@ -268,7 +277,7 @@ export function AgendarDialog({
               aria-disabled={guardando || undefined}
               onClick={() => {
                 if (!guardando) {
-                  setNuevo(nuevo ? null : { nombre: "", telefono: "" })
+                  setNuevo(nuevo ? null : { id: crypto.randomUUID(), nombre: "", telefono: "" })
                   setFalta(null)
                 }
               }}

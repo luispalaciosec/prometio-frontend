@@ -60,6 +60,8 @@ function Actividades({ perfil }: { perfil: Perfil }) {
   const [periodo, setPeriodo] = useState<Periodo>(() => ({ mes: mesActualEmpresa(), desde: "", hasta: "" }))
   // Lo que se ve en los campos: un rango no se pide hasta tocar «Aplicar».
   const [puesto, setPuesto] = useState(periodo)
+  const [masFiltros, setMasFiltros] = useState(false)
+  const enTelefono = masFiltros ? undefined : "max-sm:hidden"
 
   useEffect(() => {
     let vigente = true
@@ -73,6 +75,14 @@ function Actividades({ perfil }: { perfil: Perfil }) {
       vigente = false
     }
   }, [dirige])
+
+  const releer = () => setLectura((n) => n + 1)
+  function cerrarAgendar(fallo: boolean) {
+    setAgendando(false)
+    if (fallo) {
+      releer()
+    }
+  }
 
   function elegidoEn(cual: Pestana): string {
     if (!dirige) {
@@ -172,29 +182,9 @@ function Actividades({ perfil }: { perfil: Perfil }) {
           }}
         >
           {pestana === "hechas" ? (
-            <>
-              <div className="filter-field">
-                <FiltroMes id="agenda-mes" value={puesto.mes} onChange={elegirMes} />
-              </div>
-              <div className="filter-field">
-                <Label htmlFor="agenda-desde">Desde</Label>
-                <Input
-                  id="agenda-desde"
-                  type="date"
-                  value={puesto.desde}
-                  onChange={(event) => setPuesto({ ...puesto, mes: "", desde: event.target.value })}
-                />
-              </div>
-              <div className="filter-field">
-                <Label htmlFor="agenda-hasta">Hasta</Label>
-                <Input
-                  id="agenda-hasta"
-                  type="date"
-                  value={puesto.hasta}
-                  onChange={(event) => setPuesto({ ...puesto, mes: "", hasta: event.target.value })}
-                />
-              </div>
-            </>
+            <div className="filter-field">
+              <FiltroMes id="agenda-mes" value={puesto.mes} onChange={elegirMes} />
+            </div>
           ) : null}
           {dirige ? (
             <div className="filter-field">
@@ -247,9 +237,38 @@ function Actividades({ perfil }: { perfil: Perfil }) {
             />
           </div>
           {pestana === "hechas" ? (
-            <Button type="submit" variant="outline">
-              Aplicar
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                className="sm:hidden"
+                aria-expanded={masFiltros}
+                onClick={() => setMasFiltros(!masFiltros)}
+              >
+                {masFiltros ? "Menos filtros" : "Más filtros"}
+              </Button>
+              <div className={cn("filter-field", enTelefono)}>
+                <Label htmlFor="agenda-desde">Desde</Label>
+                <Input
+                  id="agenda-desde"
+                  type="date"
+                  value={puesto.desde}
+                  onChange={(event) => setPuesto({ ...puesto, mes: "", desde: event.target.value })}
+                />
+              </div>
+              <div className={cn("filter-field", enTelefono)}>
+                <Label htmlFor="agenda-hasta">Hasta</Label>
+                <Input
+                  id="agenda-hasta"
+                  type="date"
+                  value={puesto.hasta}
+                  onChange={(event) => setPuesto({ ...puesto, mes: "", hasta: event.target.value })}
+                />
+              </div>
+              <Button type="submit" variant="outline" className={enTelefono}>
+                Aplicar
+              </Button>
+            </>
           ) : null}
         </form>
         {/* Una vez vista sigue montada: cambiar de pestaña no pierde lo que se guarda o se escribe. */}
@@ -282,7 +301,7 @@ function Actividades({ perfil }: { perfil: Perfil }) {
         </TabsContent>
       </Tabs>
       {agendando ? (
-        <AgendarDialog onAgendada={() => setLectura((n) => n + 1)} onCerrar={() => setAgendando(false)} />
+        <AgendarDialog onAgendada={releer} onCerrar={cerrarAgendar} />
       ) : null}
     </>
   )

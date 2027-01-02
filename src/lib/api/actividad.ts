@@ -28,6 +28,8 @@ export type CrearActividadInput = {
   programada_para?: string | null
   reportada_en?: string | null
   feedback?: string | null
+  /** Para qué es. */
+  comentario?: string | null
   /** «Ninguna en especial»: que el servidor no la enlace solo a una venta. */
   sin_oportunidad?: boolean
 }
@@ -41,6 +43,8 @@ export type ActualizarActividadInput = {
   programada_para?: string | null
   reportada_en?: string | null
   feedback?: string | null
+  /** Para qué es. */
+  comentario?: string | null
   sin_oportunidad?: boolean
 }
 
@@ -83,6 +87,7 @@ export function createActividad(input: CrearActividadInput): Promise<Actividad> 
       programada_para: input.programada_para ?? null,
       reportada_en: input.reportada_en ?? null,
       feedback: input.feedback ?? null,
+      comentario: input.comentario || undefined,
       sin_oportunidad: input.sin_oportunidad || undefined,
     }),
   })
@@ -97,6 +102,8 @@ function difiere(fila: Actividad, input: CrearActividadInput): boolean {
   return (
     fila.tipo !== input.tipo ||
     (fila.feedback ?? null) !== (input.feedback ?? null) ||
+    ("comentario" in input && (fila.comentario ?? null) !== (input.comentario ?? null)) ||
+    (input.contacto_id != null && fila.contacto_id !== input.contacto_id) ||
     !mismoInstante(fila.programada_para, input.programada_para) ||
     !mismoInstante(fila.reportada_en, input.reportada_en) ||
     (input.sin_oportunidad === true && fila.oportunidad_id != null) ||
@@ -106,11 +113,11 @@ function difiere(fila: Actividad, input: CrearActividadInput): boolean {
 
 /**
  * Crea la actividad aunque haya que repetir el envío. Si el primero sí se guardó, el servidor devuelve esa: lo que se
- * haya cambiado en la pantalla desde entonces se guarda encima. «ya-estaba»: se guardó, pero ahora es de otra persona.
+ * haya cambiado en la pantalla desde entonces se guarda encima. Devuelve la fila. «ya-estaba»: se guardó, pero ahora es de otra persona.
  */
 export async function crearActividadUnaVez(
   input: CrearActividadInput & { id: string },
-): Promise<"guardada" | "ya-estaba"> {
+): Promise<Actividad | "ya-estaba"> {
   let fila: Actividad
   try {
     fila = await createActividad(input)
@@ -122,13 +129,13 @@ export async function crearActividadUnaVez(
     throw error
   }
   if (porConfirmar.has(input.id) && difiere(fila, input)) {
-    const { contacto_id: _, oportunidad_id, ...resto } = input
+    const { contacto_id, oportunidad_id, ...resto } = input
     // Sin una venta elegida no se manda: se queda con la que puso el servidor.
     const venta = oportunidad_id || input.sin_oportunidad ? { oportunidad_id } : {}
-    await updateActividad({ ...resto, ...venta, id: fila.id })
+    fila = await updateActividad({ ...resto, ...(contacto_id ? { contacto_id } : {}), ...venta, id: fila.id })
   }
   porConfirmar.delete(input.id)
-  return "guardada"
+  return fila
 }
 
 export function updateActividad(input: ActualizarActividadInput): Promise<Actividad> {
@@ -150,6 +157,9 @@ export function updateActividad(input: ActualizarActividadInput): Promise<Activi
   }
   if ("feedback" in input) {
     body.feedback = input.feedback ?? null
+  }
+  if ("comentario" in input) {
+    body.comentario = input.comentario ?? null
   }
   if (input.sin_oportunidad) {
     body.sin_oportunidad = true

@@ -17,7 +17,7 @@ export function CalendarioAgenda({
       <EmptyState
         icon={Calendar}
         title="Nada en este mes"
-        body="Aquí salen tus llamadas y visitas, los cumpleaños y las cotizaciones que vencen."
+        body="Aquí salen las llamadas y visitas, los cumpleaños y las cotizaciones que vencen."
         action={
           <Button type="button" variant="outline" size="sm" className="h-11 sm:h-8" onClick={onNueva}>
             Agendar algo

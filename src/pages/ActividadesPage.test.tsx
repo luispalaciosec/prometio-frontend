@@ -127,14 +127,16 @@ describe("«Por hacer»", () => {
     montar(() => [
       act_("sinfecha", null), act_("lejos", "2026-03-20T12:00:00Z"), act_("vieja", "2026-01-02T12:00:00Z"),
       act_("cerca", "2026-03-12T12:00:00Z"), act_("hoy2", "2026-03-10T14:50:00Z"),
-      // Hoy, pero ya pasó la hora: está atrasada, como en Inicio. Con desfase: no se ordena como texto.
-      act_("hace1h", "2026-03-10T22:00:00+09:00"), act_("ayer", "2026-03-09T23:00:00Z"), act_("hoy1", "2026-03-10T14:20:00Z"),
+      // Hoy, pero ya pasó la hora: sigue en Hoy, como en Mi día. Con desfase: no se ordena como texto.
+      act_("hace1h", "2026-03-10T22:00:00+09:00"), act_("ayer", "2026-03-09T13:00:00Z"), act_("hoy1", "2026-03-10T14:20:00Z"),
       act_("hecha", "2026-03-09T12:00:00Z", { reportada_en: "2026-03-09T13:00:00Z" }),
     ])
     const atrasadas = await grupo("Atrasadas")
-    expect(personas(atrasadas)).toEqual(["Persona hace1h", "Persona ayer", "Persona vieja"])
-    expect(within(atrasadas).getByRole("heading").textContent).toBe("Atrasadas3")
-    expect(personas(await grupo("Hoy"))).toEqual(["Persona hoy1", "Persona hoy2"])
+    expect(personas(atrasadas)).toEqual(["Persona ayer", "Persona vieja"])
+    expect(within(atrasadas).getByRole("heading").textContent).toBe("Atrasadas2")
+    expect(personas(await grupo("Hoy"))).toEqual(["Persona hace1h", "Persona hoy1", "Persona hoy2"])
+    expect(fila("hace1h").getByText("Hoy, 22:00 · Ya pasó la hora")).toBeTruthy()
+    expect(fila("hoy1").queryByText(/Ya pasó/)).toBeNull()
     expect(personas(await grupo("Próximas"))).toEqual(["Persona cerca", "Persona lejos", "Persona sinfecha"])
     expect(fila("sinfecha").getByText(/Sin fecha/)).toBeTruthy()
     expect(screen.queryByText(/Persona hecha$/)).toBeNull()
@@ -171,7 +173,7 @@ describe("«Por hacer»", () => {
 describe("al volver a la página", () => {
   const volver = () => act(async () => void fireEvent(document, new Event("visibilitychange")))
 
-  it("lo que ya pasó de hora sube a Atrasadas y la lista se lee de nuevo, sin cerrar lo abierto", async () => {
+  it("lo que quedó de otro día sube a Atrasadas y la lista se lee de nuevo, sin cerrar lo abierto", async () => {
     let filas = [act_("a", "2026-03-10T14:05:00Z"), act_("b", "2026-03-10T14:06:00Z")]
     montar(() => filas)
     await grupo("Hoy")
@@ -179,7 +181,7 @@ describe("al volver a la página", () => {
     await pulsar("Le interesa")
     escribir(/^Nota/, "A medias")
     const texto = nota()
-    vi.setSystemTime(new Date("2026-03-10T15:00:00Z"))
+    vi.setSystemTime(new Date("2026-03-11T15:00:00Z"))
     filas = [filas[1], act_("c", "2026-03-10T14:07:00Z")]
     await volver()
     await waitFor(() => expect(consultas).toHaveLength(2))
@@ -194,7 +196,7 @@ describe("al volver a la página", () => {
     montar(() => (caida ? sinRed() : [act_("a", "2026-03-10T14:05:00Z")]))
     await grupo("Hoy")
     caida = true
-    vi.setSystemTime(new Date("2026-03-10T15:00:00Z"))
+    vi.setSystemTime(new Date("2026-03-11T15:00:00Z"))
     await volver()
     expect(personas(await grupo("Atrasadas"))).toEqual(["Persona a"])
     expect(toast.error).not.toHaveBeenCalled()
@@ -449,6 +451,14 @@ describe("«Hechas»", () => {
     expect(screen.queryByRole("combobox", { name: "Estado" })).toBeNull()
   })
 
+  it("sin respuesta, la nota; y para qué era, también si la creó una persona", async () => {
+    montar(() => [hecha("a", { feedback: "Quedó en avisar", comentario: "Mandar precios" })], { ruta: "/agenda/actividades?tab=hechas" })
+    const fila1 = (await screen.findAllByRole("row"))[1]
+    expect(within(fila1).getAllByText("Quedó en avisar").length).toBeGreaterThan(0)
+    expect(within(fila1).getByText("Mandar precios")).toBeTruthy()
+    expect(within(fila1).queryByText("—")).toBeNull()
+  })
+
   it("un rango va con la hora de la empresa", async () => {
     setRegional({ ...ECUADOR, zona_horaria: "Asia/Tokyo" })
     montar(() => [hecha("a")], { ruta: "/agenda/actividades?tab=todas" })
@@ -470,7 +480,7 @@ describe("la tarjeta", () => {
       act_("c", "2026-03-12T02:00:00Z", { contacto_nombre: null, contacto_id: null }),
     ], { rutas: { "GET /google/estado-calendar": () => ({ json: { conectado: false } }) } })
     await screen.findByText("Llama a Persona a")
-    expect(fila("a").getByText("Tocaba ayer, 10:00")).toBeTruthy()
+    expect(fila("a").getByText("Atrasada 1 día · lun 9, 10:00")).toBeTruthy()
     expect(fila("a").getByText("Pidió precios")).toBeTruthy()
     expect(screen.getByText("Visita a Persona b")).toBeTruthy()
     expect(fila("b").getByText("El jueves 12 de marzo, 10:00")).toBeTruthy()
@@ -523,9 +533,53 @@ describe("la tarjeta", () => {
   })
 
   it("la de un cliente nuevo no se cambia de fecha", async () => {
-    montar(() => [act_("a", AHORA, { tipo: "atender_lead" })])
+    montar(() => [act_("a", "2026-03-10T13:00:00Z", { tipo: "atender_lead" })])
     await screen.findByText("Atiende a Persona a")
+    expect(fila("a").getByText(/^Espera hace/)).toBeTruthy()
     expect(fila("a").queryByRole("button", { name: /^Cambiar fecha/ })).toBeNull()
     expect(fila("a").getByRole("button", { name: /^Ya lo hice/ })).toBeTruthy()
   })
+
+  it("una videollamada con enlace deja unirse", async () => {
+    montar(() => [act_("a", AHORA, { tipo: "videollamada", google_meet_url: "https://meet.ejemplo.test/x" })])
+    expect((await screen.findByRole("link", { name: "Unirse: Reúnete con Persona a" })).getAttribute("href")).toBe("https://meet.ejemplo.test/x")
+  })
+})
+
+describe("un envío sin respuesta", () => {
+  it("al salir de «Cambiar fecha» se vuelve a leer: quizá sí se guardó", async () => {
+    const s = montar(() => [act_("a", AHORA)], {
+      rutas: { "PATCH /actividades/a": () => { throw new TypeError("Failed to fetch") } },
+    })
+    await screen.findByText("Llama a Persona a")
+    await pulsar("Cambiar fecha: Llama a Persona a")
+    await pulsar("Guardar")
+    await pulsar("Cancelar")
+    await waitFor(() => expect(s.de("GET", "/actividades")).toHaveLength(2))
+  })
+
+  it("y al salir de «Nueva actividad»", async () => {
+    const s = montar(() => [], {
+      rutas: {
+        "GET /contactos": rutaContactos([{ id: "c1", nombre_completo: "Inés Paz" }] as never),
+        "POST /actividades": () => { throw new TypeError("Failed to fetch") },
+      },
+    })
+    await pulsar("Nueva actividad")
+    await elegirContacto("Inés Paz")
+    escribir(/^Hora/, "23:30")
+    await pulsar("Agendar")
+    const antes = s.de("GET", "/actividades").length
+    await pulsar("Cancelar")
+    await pulsar("Salir")
+    await waitFor(() => expect(s.de("GET", "/actividades")).toHaveLength(antes + 1))
+  })
+})
+
+it("«Hechas»: las fechas quedan detrás de «Más filtros» en el teléfono", async () => {
+  montar(() => [], { ruta: "/agenda/actividades?tab=hechas" })
+  const desde = () => screen.getByLabelText("Desde").parentElement!.className
+  expect(desde()).toContain("max-sm:hidden")
+  await pulsar("Más filtros")
+  expect(desde()).not.toContain("max-sm:hidden")
 })

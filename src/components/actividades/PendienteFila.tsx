@@ -1,28 +1,34 @@
 import { TarjetaAgenda } from "@/components/actividades/TarjetaAgenda"
 import { KindMark } from "@/components/kind-mark"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
-import { cuandoDicho, destinoActividad, idBotonFecha, idBotonHecho, queHacer } from "@/lib/actividades-pendientes"
+import { cuandoDicho, demoraDe, destinoActividad, diaCorto, idBotonFecha, idBotonHecho, queHacer } from "@/lib/actividades-pendientes"
 import { mayuscula, type CanalTelefono } from "@/lib/mi-dia"
 import type { Actividad } from "@/types/actividad"
 
 export function PendienteFila({
   actividad,
-  atrasada,
   responsable,
   onRegistrar,
   onFecha,
 }: {
   actividad: Actividad
-  atrasada: boolean
   /** De quién es, si no es de quien mira. */
   responsable?: string
   /** Con `canal`, se tocó «Llamar» o «WhatsApp». */
   onRegistrar: (canal?: CanalTelefono) => void
   onFecha: () => void
 }) {
-  const { id, tipo, programada_para, contacto_nombre, contacto_telefono, comentario, feedback } = actividad
+  const { id, tipo, programada_para, contacto_nombre, contacto_telefono, comentario, feedback, google_meet_url } = actividad
   const { icon, tone } = TIPO_ACTIVIDAD_VISUAL[tipo]
-  const fecha = programada_para ? cuandoDicho(programada_para) : "sin fecha"
+  const demora = programada_para ? demoraDe(tipo, programada_para) : null
+  let cuando = programada_para ? mayuscula(cuandoDicho(programada_para)) : "Sin fecha"
+  if (programada_para && demora) {
+    cuando = !demora.alerta
+      ? `${cuando} · ${demora.texto}`
+      : tipo === "atender_lead"
+        ? demora.texto
+        : `${demora.texto} · ${diaCorto(programada_para)}`
+  }
   return (
     <li>
       <TarjetaAgenda
@@ -31,15 +37,14 @@ export function PendienteFila({
         destino={destinoActividad(actividad)}
         cuando={
           <>
-            <span className={atrasada ? "text-destructive-texto" : undefined}>
-              {atrasada ? `Tocaba ${fecha}` : mayuscula(fecha)}
-            </span>
+            <span className={demora?.alerta ? "text-destructive-texto" : undefined}>{cuando}</span>
             {responsable ? ` · ${responsable}` : null}
           </>
         }
         nota={comentario || feedback}
         persona={contacto_nombre}
         telefono={contacto_telefono}
+        enlaceReunion={google_meet_url}
         idHecha={idBotonHecho(id)}
         idFecha={idBotonFecha(id)}
         onHecha={() => onRegistrar()}

@@ -13,6 +13,7 @@ function vacio(value: string | null | undefined): string | null {
 function serializarAlta(input: ContactoCreate): ContactoCreate {
   const identificacion = vacio(input.identificacion_fiscal)
   return {
+    ...(input.id ? { id: input.id } : {}),
     nombre_completo: input.nombre_completo.trim(),
     email_trabajo: vacio(input.email_trabajo),
     telefono_movil: vacio(input.telefono_movil),
@@ -61,6 +62,31 @@ export function createContacto(input: ContactoCreate): Promise<Contacto> {
     method: "POST",
     body: JSON.stringify(serializarAlta(input)),
   })
+}
+
+/** Altas que fallaron: quizá se guardaron y se perdió la respuesta. */
+const porConfirmar = new Set<string>()
+
+/**
+ * Crea a alguien nuevo aunque haya que repetir el envío. Si el primero sí se guardó, el servidor devuelve ese contacto:
+ * lo que se haya corregido en la pantalla desde entonces se guarda encima.
+ */
+export async function crearPersonaUnaVez(persona: { id: string; nombre: string; telefono: string }): Promise<Contacto> {
+  const nombre_completo = persona.nombre.trim()
+  const telefono_movil = vacio(persona.telefono)
+  let fila: Contacto
+  try {
+    fila = await createContacto({ id: persona.id, nombre_completo, telefono_movil })
+  } catch (error) {
+    porConfirmar.add(persona.id)
+    throw error
+  }
+  const cambio = fila.nombre_completo !== nombre_completo || (fila.telefono_movil ?? null) !== telefono_movil
+  if (porConfirmar.has(persona.id) && cambio) {
+    fila = await updateContacto(fila.id, { nombre_completo, telefono_movil })
+  }
+  porConfirmar.delete(persona.id)
+  return fila
 }
 
 export function updateContacto(id: string, input: ContactoUpdate): Promise<Contacto> {

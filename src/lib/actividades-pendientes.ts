@@ -1,6 +1,7 @@
-import { accionDe, diaCompleto } from "@/lib/mi-dia"
-import { diaEmpresa, horaEmpresa, hoyEmpresa, sumarDias } from "@/lib/regional"
+import { accionDe, diaCompleto, estadoDe } from "@/lib/mi-dia"
+import { diaEmpresa, horaEmpresa, hoyEmpresa, localeEmpresa, sumarDias } from "@/lib/regional"
 import { TIPO_ACTIVIDAD_LABELS, type Actividad, type TipoActividad } from "@/types/actividad"
+import type { TareaDia } from "@/types/mi-dia"
 
 export const GRUPOS = [
   { clave: "atrasadas", nombre: "Atrasadas" },
@@ -10,18 +11,34 @@ export const GRUPOS = [
 
 export type Grupo = (typeof GRUPOS)[number]["clave"]
 
-/**
- * Atrasada es que ya pasó su hora. Inicio usa la misma regla, pero deja fuera los clientes nuevos: su total
- * puede ser menor. «Hoy» es el día de la empresa.
- */
-export function grupoDe({ programada_para }: Actividad, ahora: number): Grupo {
+/** Por día de la empresa, como Mi día y Equipo hoy: lo de hoy sigue en «Hoy» aunque ya pasara su hora. */
+export function grupoDe({ programada_para }: Pick<Actividad, "programada_para">, ahora: number): Grupo {
   if (!programada_para) {
     return "proximas"
   }
-  if (Date.parse(programada_para) < ahora) {
-    return "atrasadas"
+  const [dia, hoy] = [diaEmpresa(programada_para), diaEmpresa(new Date(ahora).toISOString())]
+  return dia < hoy ? "atrasadas" : dia === hoy ? "hoy" : "proximas"
+}
+
+/** Cuánto lleva esperando algo sin hacer, con las palabras de Mi día. `null` = todavía no le toca. */
+export function demoraDe(tipo: string, cuando: string): { texto: string; alerta: boolean } | null {
+  if (Date.parse(cuando) >= Date.now()) {
+    return null
   }
-  return diaEmpresa(programada_para) === diaEmpresa(new Date(ahora).toISOString()) ? "hoy" : "proximas"
+  const hoy = hoyEmpresa()
+  const decir = (estado: TareaDia["estado"]) => estadoDe({ estado, cuando } as TareaDia, hoy)
+  if (tipo === "atender_lead") {
+    return { texto: decir("espera"), alerta: true }
+  }
+  return diaEmpresa(cuando) === hoy
+    ? { texto: "Ya pasó la hora", alerta: false }
+    : { texto: decir("atrasada"), alerta: true }
+}
+
+/** «jue 31, 10:00»: lo que va después de «Atrasada 2 días». */
+export function diaCorto(instante: string): string {
+  const dia = new Intl.DateTimeFormat(localeEmpresa(), { weekday: "short", day: "numeric", timeZone: "UTC" })
+  return `${dia.format(new Date(`${diaEmpresa(instante)}T00:00:00Z`)).replace(/[.,]/g, "")}, ${horaEmpresa(instante)}`
 }
 
 /** La atrasada más reciente primero; las demás por hora, y sin fecha al final. */
@@ -59,3 +76,6 @@ export function destinoActividad({ oportunidad_id, contacto_id }: { oportunidad_
 
 export const idBotonFecha = (id: string) => `cambiar-fecha-${id}`
 export const idBotonHecho = (id: string) => `ya-lo-hice-${id}`
+
+/** Se agrega al «Listo» si Google Calendar no aceptó el cambio. */
+export const avisoGoogle = (fila: Actividad, siFalla: string) => (fila.google_calendar_sync_error ? ` ${siFalla}` : "")

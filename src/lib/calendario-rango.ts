@@ -1,7 +1,7 @@
 import { destinoActividad, queHacer } from "@/lib/actividades-pendientes"
 import { diaCompleto, mayuscula } from "@/lib/mi-dia"
 import { TIPO_ACTIVIDAD_LABELS, TIPOS_ACTIVIDAD, type TipoActividad } from "@/types/actividad"
-import type { EventoCalendario, VistaCalendario } from "@/types/calendario"
+import type { EventoActividad, EventoCalendario, VistaCalendario } from "@/types/calendario"
 import { formatRangoDias } from "@/lib/datetime-local"
 import { diaEmpresa, hoyEmpresa, localeEmpresa } from "@/lib/regional"
 
@@ -69,6 +69,10 @@ export function tituloEvento(evento: EventoCalendario): string {
   const verbo = evento.fecha < hoyEmpresa() ? "Venció" : "Vence"
   return `${verbo} la cotización ${evento.cliente_nombre ? `de ${evento.cliente_nombre}` : evento.numero}`
 }
+
+/** De quién es, si no es de quien mira. */
+export const deOtra = (evento: EventoActividad, perfilId?: string) =>
+  evento.responsable_id && evento.responsable_id !== perfilId ? evento.responsable_nombre || "De otra persona" : null
 
 /** Para un espacio muy chico, donde el ícono ya dice qué es: solo con quién. */
 export function quienEvento(evento: EventoCalendario): string {

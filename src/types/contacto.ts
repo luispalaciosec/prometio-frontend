@@ -41,6 +41,8 @@ export type Contacto = {
 }
 
 export type ContactoCreate = {
+  /** Lo genera la pantalla: repetir el envío con el mismo no crea otro. */
+  id?: string
   nombre_completo: string
   email_trabajo?: string | null
   telefono_movil?: string | null

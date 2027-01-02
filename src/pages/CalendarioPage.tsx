@@ -20,6 +20,7 @@ import { getCalendario } from "@/lib/api/calendario"
 import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
 import {
   celdasRango,
+  deOtra,
   esDia,
   esTipoActividad,
   etiquetaPeriodo,
@@ -32,6 +33,7 @@ import {
 import type { CanalTelefono } from "@/lib/mi-dia"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { hoyEmpresa } from "@/lib/regional"
+import { ventasPara } from "@/lib/venta-actividad"
 import { useAuthStore } from "@/store/auth-store"
 import type { EventoActividad, EventoCalendario, VistaCalendario } from "@/types/calendario"
 import type { Perfil } from "@/types/perfil"
@@ -68,31 +70,40 @@ function Calendario({ perfil }: { perfil: Perfil }) {
   const [carga, setCarga] = useState<Carga | null>(null)
   const [lectura, setLectura] = useState(0)
   const [agendando, setAgendando] = useState<{ dia: string; yaTiene: number } | null>(null)
-  const [registrando, setRegistrando] = useState<{ evento: EventoActividad; canal?: CanalTelefono } | null>(null)
+  const [registrando, setRegistrando] = useState<{
+    evento: EventoActividad
+    canal?: CanalTelefono
+    /** Ya se guardó, aunque el diálogo siga abierto. */
+    hecha?: boolean
+  } | null>(null)
   const [cambiando, setCambiando] = useState<EventoActividad | null>(null)
   const refPeriodo = useRef<HTMLHeadingElement>(null)
-  // Quien dirige ve las de todo el equipo, y aquí no llega de quién es cada una: para cuál venta es lo decide el servidor.
-  const preguntaVenta = registrando && !registrando.evento.oportunidad_id && !puedeVerEquipo(perfil)
+  // Un servidor anterior no dice de quién es: si puede ser de otra persona, para cuál venta es lo decide él.
+  const responsable_id = registrando?.evento.responsable_id ?? (puedeVerEquipo(perfil) ? null : perfil.id)
+  const preguntaVenta = registrando && !registrando.evento.oportunidad_id && responsable_id
   const ventas = useVentasAbiertas(preguntaVenta ? (registrando.evento.contacto_id ?? null) : null)
 
   const alDia = carga?.rango === rango ? carga : null
-  /** El período que ya está en pantalla: si falla releerlo, se queda y se avisa. */
-  const leido = useRef<string | null>(null)
-  useEffect(() => {
-    leido.current = alDia?.eventos ? alDia.rango : null
-  })
+  /** Algo se guardó y falta verlo en pantalla: si falla la próxima lectura, se dice. */
+  const guardado = useRef(false)
 
   useEffect(() => {
     let vigente = true
     getCalendario({ desde, hasta }).then(
-      ({ eventos }) => vigente && setCarga({ rango, eventos }),
+      ({ eventos }) => {
+        if (vigente) {
+          guardado.current = false
+          setCarga({ rango, eventos })
+        }
+      },
       () => {
         if (vigente) {
           setCarga((prev) => {
             const habia = prev?.rango === rango && prev.eventos
             return habia ? prev : { rango, eventos: null }
           })
-          if (leido.current === rango) {
+          if (guardado.current) {
+            guardado.current = false
             toast.error(SIN_PANTALLA)
           }
         }
@@ -105,17 +116,49 @@ function Calendario({ perfil }: { perfil: Perfil }) {
 
   const releer = () => setLectura((n) => n + 1)
   useActividadCambiada(releer)
+  useEffect(() => {
+    const alVolver = () => document.visibilityState === "visible" && setLectura((n) => n + 1)
+    document.addEventListener("visibilitychange", alVolver)
+    return () => document.removeEventListener("visibilitychange", alVolver)
+  }, [])
+
+  function trasGuardar() {
+    guardado.current = true
+    releer()
+  }
+  /** Lo que ya se guardó se ve sin esperar la lectura. */
+  const cambiar = (id: string, cambio: Partial<EventoActividad>) =>
+    setCarga(
+      (prev) =>
+        prev && {
+          ...prev,
+          eventos:
+            prev.eventos?.map((e) => (e.tipo === "actividad" && e.actividad_id === id ? { ...e, ...cambio } : e)) ?? null,
+        },
+    )
+
+  // La dirección siempre dice la vista y el día: el enlace compartido abre lo mismo mañana.
+  const completa = params.get("vista") === vista.id && pedida === dia
+  useEffect(() => {
+    if (!completa) {
+      setParams(
+        (prev) => {
+          const siguiente = new URLSearchParams(prev)
+          siguiente.set("vista", vista.id)
+          siguiente.set("fecha", dia)
+          return siguiente
+        },
+        { replace: true },
+      )
+    }
+  }, [completa, vista.id, dia, setParams])
 
   function ir(a: { vista?: VistaCalendario; dia?: string }, replace = true) {
     setParams(
       (prev) => {
         const siguiente = new URLSearchParams(prev)
         siguiente.set("vista", a.vista ?? vista.id)
-        if (a.dia === hoy) {
-          siguiente.delete("fecha")
-        } else if (a.dia) {
-          siguiente.set("fecha", a.dia)
-        }
+        siguiente.set("fecha", a.dia ?? dia)
         return siguiente
       },
       { replace },
@@ -142,7 +185,7 @@ function Calendario({ perfil }: { perfil: Perfil }) {
     <>
       <PageHeader
         title="Calendario"
-        description="Tus llamadas y visitas, los cumpleaños y las cotizaciones que vencen."
+        description={`${puedeVerEquipo(perfil) ? "Las llamadas y visitas de todo el equipo" : "Tus llamadas y visitas"}, los cumpleaños y las cotizaciones que vencen.`}
         action={
           <Button type="button" className="h-11 w-full sm:h-9 sm:w-auto" onClick={nueva}>
             <Plus strokeWidth={1.75} aria-hidden />
@@ -240,8 +283,13 @@ function Calendario({ perfil }: { perfil: Perfil }) {
             setAgendando(null)
             verDia(agendando.dia)
           }}
-          onAgendada={releer}
-          onCerrar={() => setAgendando(null)}
+          onAgendada={trasGuardar}
+          onCerrar={(fallo) => {
+            setAgendando(null)
+            if (fallo) {
+              releer()
+            }
+          }}
         />
       ) : null}
       {registrando ? (
@@ -255,10 +303,23 @@ function Calendario({ perfil }: { perfil: Perfil }) {
               registrando.canal ??
               (esTipoActividad(registrando.evento.tipo_actividad) ? registrando.evento.tipo_actividad : undefined),
           }}
-          ventas={ventas}
+          ventas={responsable_id ? ventasPara({ responsable_id }, ventas, perfil.id) : undefined}
+          onRegistrado={({ actividad }) => {
+            cambiar(registrando.evento.actividad_id, {
+              reportada: true,
+              fecha: actividad.reportada_en ?? registrando.evento.fecha,
+              resultado: actividad.resultado,
+            })
+            setRegistrando({ ...registrando, hecha: true })
+          }}
           onCerrar={() => {
             setRegistrando(null)
-            releer()
+            if (registrando.hecha) {
+              trasGuardar()
+            } else {
+              // Un envío sin respuesta quizá sí se guardó.
+              releer()
+            }
           }}
           onFoco={() => enfocar(`evento-hecho-${registrando.evento.actividad_id}`)}
         />
@@ -266,9 +327,22 @@ function Calendario({ perfil }: { perfil: Perfil }) {
       {cambiando ? (
         <CambiarFechaDialog
           perfil={perfil}
-          actividad={{ id: cambiando.actividad_id, titulo: tituloEvento(cambiando), programada_para: cambiando.fecha }}
-          onCambiada={releer}
-          onCerrar={() => setCambiando(null)}
+          actividad={{
+            id: cambiando.actividad_id,
+            titulo: tituloEvento(cambiando),
+            programada_para: cambiando.fecha,
+            responsable: deOtra(cambiando, perfil.id),
+          }}
+          onCambiada={(fecha) => {
+            cambiar(cambiando.actividad_id, { fecha })
+            trasGuardar()
+          }}
+          onCerrar={(fallo) => {
+            setCambiando(null)
+            if (fallo) {
+              releer()
+            }
+          }}
           onFoco={() => enfocar(`evento-fecha-${cambiando.actividad_id}`)}
         />
       ) : null}

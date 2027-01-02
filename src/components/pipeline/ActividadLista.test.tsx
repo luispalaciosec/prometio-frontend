@@ -35,13 +35,13 @@ const lista = (actividades: Actividad[]) => (
 
 afterEach(() => vi.unstubAllGlobals())
 
-it("una tarea automática muestra su texto y que la creó el sistema; una manual, no", () => {
+it("una tarea automática dice que la creó el sistema; una manual, no. Las dos dicen para qué son", () => {
   const { rerender } = render(lista([automatica]))
   expect(screen.getByText(TEXTO)).toBeTruthy()
   expect(screen.getByText(/La creó el sistema/)).toBeTruthy()
   rerender(lista([manual]))
   expect(screen.queryByText(/La creó el sistema/)).toBeNull()
-  expect(screen.queryByText("Nota de otra tarea.")).toBeNull()
+  expect(screen.getByText("Nota de otra tarea.")).toBeTruthy()
 })
 
 it("lo ya registrado dice cómo fue; en una reunión, «No asistió»", () => {

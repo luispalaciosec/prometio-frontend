@@ -10,7 +10,7 @@ import { useSalirSinGuardar } from "@/hooks/use-salir-sin-guardar"
 import { useToqueDoble } from "@/hooks/use-toque-doble"
 import { useUnaVez } from "@/hooks/use-una-vez"
 import { listActividades } from "@/lib/api/actividad"
-import { createContacto } from "@/lib/api/contacto"
+import { crearPersonaUnaVez } from "@/lib/api/contacto"
 import type { Actividad } from "@/types/actividad"
 import type { ContactoElegido } from "@/types/contacto"
 import type { Perfil } from "@/types/perfil"
@@ -47,7 +47,8 @@ export function AnotarAlgo({
 }) {
   const uid = useId()
   const [recientes, setRecientes] = useState<ContactoElegido[] | null>(null)
-  const [nueva, setNueva] = useState(false)
+  /** El `id` de alguien nuevo: repetir el envío no crea otra persona. */
+  const [nueva, setNueva] = useState<string | null>(null)
   const [nombre, setNombre] = useState("")
   const [telefono, setTelefono] = useState("")
   const [sinNombre, setSinNombre] = useState(false)
@@ -56,7 +57,7 @@ export function AnotarAlgo({
   const sigue = useRef(false)
   const { hacer, haciendo, error, olvidar } = useUnaVez()
   const { salir, pregunta } = useSalirSinGuardar(nombre.trim() !== "" || telefono.trim() !== "", onCerrar)
-  const sinToqueDoble = useToqueDoble(String(nueva))
+  const sinToqueDoble = useToqueDoble(String(nueva !== null))
   const intentarSalir = () => haciendo === null && salir()
 
   useEffect(() => {
@@ -89,7 +90,7 @@ export function AnotarAlgo({
       return
     }
     void hacer("crear", async () => {
-      elegir(await createContacto({ nombre_completo: nombre.trim(), telefono_movil: telefono.trim() || null }))
+      elegir(await crearPersonaUnaVez({ id: nueva!, nombre, telefono }))
     })
   }
 
@@ -182,7 +183,7 @@ export function AnotarAlgo({
                     setSinNombre(false)
                     setNombre("")
                     setTelefono("")
-                    setNueva(false)
+                    setNueva(null)
                     titulo.current?.focus()
                   }
                 }}
@@ -201,7 +202,7 @@ export function AnotarAlgo({
                 onElegir={(contacto) => contacto && elegir(contacto)}
               />
             </div>
-            <Button type="button" variant="outline" className={BOTON} onClick={() => setNueva(true)}>
+            <Button type="button" variant="outline" className={BOTON} onClick={() => setNueva(crypto.randomUUID())}>
               Es alguien nuevo
             </Button>
             {/* Con su alto reservado: al llegar no corre lo de arriba. */}

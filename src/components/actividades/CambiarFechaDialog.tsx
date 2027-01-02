@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useGuardar } from "@/hooks/use-guardar"
 import { useToqueDoble } from "@/hooks/use-toque-doble"
 import { horaSugerida, leerDiaHora } from "@/lib/actividad-formulario"
-import { cuandoDicho } from "@/lib/actividades-pendientes"
+import { avisoGoogle, cuandoDicho } from "@/lib/actividades-pendientes"
 import { updateActividad } from "@/lib/api/actividad"
 import { diaEmpresa, horaEmpresa, hoyEmpresa } from "@/lib/regional"
 import type { Perfil } from "@/types/perfil"
@@ -23,13 +23,14 @@ export function CambiarFechaDialog({
   onFoco,
 }: {
   perfil: Perfil
-  actividad: { id: string; titulo: string; programada_para: string | null }
+  actividad: { id: string; titulo: string; programada_para: string | null; responsable?: string | null }
   onCambiada: (programada_para: string) => void
-  onCerrar: () => void
+  /** `fallo`: el último envío no se confirmó y quizá sí se guardó: hay que volver a leer. */
+  onCerrar: (fallo: boolean) => void
   onFoco: () => void
 }) {
   const uid = useId()
-  const { id, titulo, programada_para: antes } = actividad
+  const { id, titulo, programada_para: antes, responsable } = actividad
   const [cuando, setCuando] = useState(() =>
     antes ? { dia: diaEmpresa(antes), hora: horaEmpresa(antes) } : { dia: hoyEmpresa(), hora: horaSugerida(hoyEmpresa()) },
   )
@@ -37,7 +38,7 @@ export function CambiarFechaDialog({
   const { guardar, estadoDe } = useGuardar()
   const { guardando, error } = estadoDe(id)
   const sinToqueDoble = useToqueDoble(id)
-  const cerrar = () => !guardando && onCerrar()
+  const cerrar = () => !guardando && onCerrar(error !== null)
 
   async function enviar() {
     const leido = leerDiaHora(cuando)
@@ -47,12 +48,12 @@ export function CambiarFechaDialog({
       return
     }
     const guardada = await guardar(id, async () => {
-      await updateActividad({ perfil, id, programada_para: leido.instante })
-      return `Listo, quedó para ${cuandoDicho(leido.instante)}.`
+      const fila = await updateActividad({ perfil, id, programada_para: leido.instante })
+      return `Listo, quedó para ${cuandoDicho(leido.instante)}.${avisoGoogle(fila, "No se pudo cambiar en Google Calendar. Cámbiala también ahí.")}`
     })
     if (guardada) {
       onCambiada(leido.instante)
-      onCerrar()
+      onCerrar(false)
     }
   }
 
@@ -69,7 +70,10 @@ export function CambiarFechaDialog({
       >
         <DialogHeader>
           <DialogTitle>¿Para cuándo la pasas?</DialogTitle>
-          <DialogDescription className="wrap-anywhere">{titulo}</DialogDescription>
+          <DialogDescription className="wrap-anywhere">
+            {titulo}
+            {responsable ? ` · ${responsable}` : null}
+          </DialogDescription>
         </DialogHeader>
         <form
           noValidate

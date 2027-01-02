@@ -8,7 +8,7 @@ export type VentasParaElegir = Pick<VentaAbierta, "id" | "nombre">[] | null | un
 
 /** La actividad de otra persona solo puede ir a una venta suya: no debe enterarse de las de sus compañeros. */
 export function ventasPara(
-  actividad: Actividad,
+  actividad: Pick<Actividad, "responsable_id">,
   ventas: VentaAbierta[] | null | undefined,
   perfilId: string | undefined,
 ): VentasParaElegir {

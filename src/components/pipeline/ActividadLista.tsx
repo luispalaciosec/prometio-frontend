@@ -115,7 +115,7 @@ export function ActividadLista({
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
-                {actividad.automatica ? <p className="text-ui">{actividad.comentario}</p> : null}
+                {actividad.comentario ? <p className="text-ui">{actividad.comentario}</p> : null}
                 {actividad.feedback ? (
                   <p className="text-ui">{actividad.feedback}</p>
                 ) : null}

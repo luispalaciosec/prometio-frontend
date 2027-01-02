@@ -15,6 +15,10 @@ export type EventoActividad = {
   contacto_id?: string | null
   contacto_nombre?: string | null
   contacto_telefono?: string | null
+  /** Faltan con un servidor anterior. */
+  responsable_id?: string | null
+  responsable_nombre?: string | null
+  google_meet_url?: string | null
   comentario?: string | null
   resultado?: Resultado | null
 }

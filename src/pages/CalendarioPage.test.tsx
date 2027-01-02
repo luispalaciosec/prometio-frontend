@@ -7,7 +7,7 @@ import { ECUADOR, setRegional } from "@/lib/regional-store"
 import { CalendarioPage } from "@/pages/CalendarioPage"
 import { useAuthStore } from "@/store/auth-store"
 import { elegirContacto, rutaContactos } from "@/test/contactos"
-import { escribir, pulsar, servidor, VENDEDOR } from "@/test/mover"
+import { escribir, OPORTUNIDAD, pulsar, servidor, SUPERVISOR, VENDEDOR } from "@/test/mover"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never
@@ -78,6 +78,7 @@ describe("qué se ve", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Hoy, martes 10 de marzo" })).toBeTruthy()
     expect(pedidos).toEqual(["desde=2026-03-10&hasta=2026-03-10"])
     expect(s.llamadas).toHaveLength(1)
+    expect(direccion()).toBe("/agenda/calendario?vista=dia&fecha=2026-03-10")
   })
 
   it("la vista y la fecha van en la dirección", async () => {
@@ -89,7 +90,8 @@ describe("qué se ve", () => {
     await pulsar("Agenda")
     expect(direccion()).toBe("/agenda/calendario?vista=agenda&fecha=2026-03-25")
     await pulsar("Hoy")
-    expect(direccion()).toBe("/agenda/calendario?vista=agenda")
+    // También hoy: el enlace compartido abre el mismo día mañana.
+    expect(direccion()).toBe("/agenda/calendario?vista=agenda&fecha=2026-03-10")
   })
 
   it("una vista o una fecha que no existen no rompen nada", async () => {
@@ -141,7 +143,7 @@ describe("agendar", () => {
     escribir(/^¿Para qué\?/, "Mandarle los precios")
     await pulsar("Agendar")
     expect(s.de("POST", "/actividades")[0].cuerpo).toMatchObject({
-      tipo: "whatsapp", contacto_id: "c1", programada_para: "2026-03-12T00:30:00+09:00", feedback: "Mandarle los precios",
+      tipo: "whatsapp", contacto_id: "c1", programada_para: "2026-03-12T00:30:00+09:00", comentario: "Mandarle los precios", feedback: null,
     })
     expect(toast.success).toHaveBeenCalledWith("Listo, quedó agendado para el jueves 12 de marzo, 00:30.")
     await waitFor(() => expect(pedidos).toHaveLength(2))
@@ -207,7 +209,7 @@ describe("agendar", () => {
     const s = montar(() => [], {
       ruta: "/?vista=dia",
       rutas: {
-        "POST /contactos": (c) => ({ json: { id: "c9", ...c } }),
+        "POST /contactos": (c) => ({ json: { ...c, id: "c9" } }),
         "POST /actividades": (c) => (caida ? sinRed() : { json: { ...c } }),
       },
     })
@@ -262,5 +264,191 @@ describe("hacer desde el día", () => {
     escribir("Día", "2026-03-11")
     await pulsar("Guardar")
     expect(s.de("PATCH", "/actividades/a")[0].cuerpo).toEqual({ programada_para: "2026-03-11T23:30:00+09:00" })
+  })
+})
+
+describe("cuando no se sabe si se guardó", () => {
+  const PERSONAS = { "GET /contactos": rutaContactos([{ id: "c1", nombre_completo: "Inés Paz" }, { id: "c2", nombre_completo: "Otro Señor" }] as never) }
+  const agendar = async () => {
+    await pulsar("Nueva actividad")
+    await elegirContacto("Inés Paz")
+    escribir(/^Hora/, "23:30")
+    await pulsar("Agendar")
+  }
+
+  it("el contacto ya no se cambia: el envío anterior pudo quedar con esa persona", async () => {
+    montar(() => [], { ruta: "/?vista=dia", rutas: { ...PERSONAS, "POST /actividades": sinRed } })
+    await agendar()
+    expect((screen.getByRole("button", { name: /^Contacto: Inés Paz/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/Para agendar con otra persona/)).toBeTruthy()
+  })
+
+  it("si el servidor la rechazó, sí se puede cambiar", async () => {
+    montar(() => [], { ruta: "/?vista=dia", rutas: { ...PERSONAS, "POST /actividades": () => ({ status: 422, json: { detail: "No se puede." } }) } })
+    await agendar()
+    expect((screen.getByRole("button", { name: /^Contacto: Inés Paz/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("al salir vuelve a leer; sin haber enviado nada, no", async () => {
+    montar(() => [], { ruta: "/?vista=dia", rutas: { ...PERSONAS, "POST /actividades": sinRed } })
+    await pulsar("Nueva actividad")
+    await pulsar("Cancelar")
+    expect(pedidos).toHaveLength(1)
+    await agendar()
+    await pulsar("Cancelar")
+    await pulsar("Salir")
+    await waitFor(() => expect(pedidos).toHaveLength(2))
+  })
+
+  it("lo mismo al cambiar la fecha", async () => {
+    montar(() => [actividad("a", "2026-03-10T14:30:00Z")], { ruta: "/?vista=dia", rutas: { "PATCH /actividades/a": sinRed } })
+    await screen.findByText("Llama a Persona a")
+    await pulsar("Cambiar fecha: Llama a Persona a")
+    await pulsar("Guardar")
+    await pulsar("Cancelar")
+    await waitFor(() => expect(pedidos).toHaveLength(2))
+  })
+
+  it("alguien nuevo va con el mismo `id`: repetir no crea otra persona", async () => {
+    let caida = true
+    const s = montar(() => [], {
+      ruta: "/?vista=dia",
+      rutas: { "POST /contactos": (c) => (caida ? sinRed() : { json: c }), "POST /actividades": (c) => ({ json: c }) },
+    })
+    await pulsar("Nueva actividad")
+    await pulsar("Es alguien nuevo")
+    escribir("Nombre", "Rosa Nueva")
+    escribir(/^Hora/, "23:30")
+    await pulsar("Agendar")
+    caida = false
+    await pulsar("Agendar")
+    const ids = s.de("POST", "/contactos").map((l) => l.cuerpo!.id)
+    expect(ids).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), ids[0]])
+  })
+})
+
+describe("si falla volver a leer", () => {
+  const FALLO = "Ya quedó, pero la pantalla no se actualizó. Recarga la página."
+  const registra = { "POST /mi-dia/registrar": () => ({ json: {
+    actividad: { id: "a", tipo: "llamada", reportada_en: AHORA, resultado: "le_interesa" }, siguiente: null, etapa_movida: null, faltan: [], avance: null,
+  } }) }
+  const abrir = async (rutas: Parameters<typeof servidor>[0] = registra) => {
+    let leidas = 0
+    montar(() => (leidas++ ? sinRed() : [actividad("a", "2026-03-10T14:30:00Z")]), { ruta: "/?vista=dia", rutas })
+    await screen.findByText("Llama a Persona a")
+  }
+
+  it("cancelar sin guardar no dice que quedó", async () => {
+    await abrir()
+    await pulsar("Ya lo hice: Llama a Persona a")
+    await pulsar("Cancelar")
+    await waitFor(() => expect(pedidos).toHaveLength(2))
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(screen.getByText("Llama a Persona a")).toBeTruthy()
+  })
+
+  it("lo registrado lo dice, y la tarjeta queda como hecha", async () => {
+    await abrir()
+    await pulsar("Ya lo hice: Llama a Persona a")
+    await pulsar("Le interesa")
+    await pulsar("Listo")
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FALLO))
+    expect(screen.getByText("Llamada: Persona a")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: /^Ya lo hice/ })).toBeNull()
+  })
+
+  it("la que cambió de día sale de este", async () => {
+    await abrir({ "PATCH /actividades/a": (c) => ({ json: c }) })
+    await pulsar("Cambiar fecha: Llama a Persona a")
+    escribir("Día", "2026-03-11")
+    await pulsar("Guardar")
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FALLO))
+    expect(screen.queryByText("Llama a Persona a")).toBeNull()
+  })
+})
+
+describe("cómo se dice la demora", () => {
+  it("cuenta por día: la de otro día está atrasada; la de hoy, solo ya pasó la hora", async () => {
+    montar(() => [actividad("a", "2026-03-08T01:00:00Z"), actividad("b", "2026-03-10T01:00:00Z")], { ruta: "/?vista=agenda" })
+    expect(await screen.findByText("10:00 · Atrasada 2 días")).toBeTruthy()
+    expect(screen.getByText("10:00 · Ya pasó la hora")).toBeTruthy()
+  })
+
+  it("en Semana y Mes lleva una marca, no solo el color", async () => {
+    montar(() => [actividad("a", "2026-03-09T01:00:00Z"), actividad("b", "2026-03-10T14:30:00Z")], { ruta: "/?vista=semana" })
+    const atrasada = await screen.findByRole("link", { name: /Persona a/ })
+    expect(within(atrasada).getByRole("img", { name: /^Atrasada/ })).toBeTruthy()
+    expect(within(screen.getByRole("link", { name: /Persona b/ })).queryByRole("img", { name: /^Atrasada/ })).toBeNull()
+    await pulsar("Mes")
+    expect(within(await screen.findByRole("link", { name: /Persona a/ })).getByRole("img", { name: /^Atrasada/ })).toBeTruthy()
+  })
+
+  it("el día de hoy marca dónde va la hora", async () => {
+    montar(() => [actividad("a", "2026-03-10T01:00:00Z"), actividad("b", "2026-03-10T14:30:00Z")], { ruta: "/?vista=dia" })
+    await screen.findByText("Llama a Persona a")
+    const texto = document.querySelector("main, body")!.textContent!
+    expect(texto.indexOf("Persona a")).toBeLessThan(texto.indexOf("Ahora, 23:00"))
+    expect(texto.indexOf("Ahora, 23:00")).toBeLessThan(texto.indexOf("Persona b"))
+  })
+})
+
+describe("Google Calendar y la reunión", () => {
+  it("si Google no aceptó, se dice", async () => {
+    const falla = (c: object | null) => ({ json: { ...c, google_calendar_event_id: "g", google_calendar_sync_error: "x" } })
+    montar(() => [actividad("a", "2026-03-10T14:30:00Z", { tipo_actividad: "visita" })], {
+      ruta: "/?vista=dia", rutas: { "PATCH /actividades/a": falla, "POST /actividades": falla },
+    })
+    await screen.findByText("Visita a Persona a")
+    await pulsar("Cambiar fecha: Visita a Persona a")
+    escribir("Día", "2026-03-11")
+    await pulsar("Guardar")
+    expect(toast.success).toHaveBeenCalledWith(
+      "Listo, quedó para mañana, 23:30. No se pudo cambiar en Google Calendar. Cámbiala también ahí.",
+    )
+    await pulsar("Nueva actividad")
+    await elegirContacto("Inés Paz")
+    escribir(/^Hora/, "23:30")
+    await pulsar("Agendar")
+    expect(toast.success).toHaveBeenLastCalledWith("Listo, quedó agendado para hoy, 23:30. No llegó a tu Google Calendar.")
+  })
+
+  it("una videollamada con enlace deja unirse", async () => {
+    montar(() => [actividad("a", AHORA, { tipo_actividad: "videollamada", google_meet_url: "https://meet.ejemplo.test/x" })], { ruta: "/?vista=dia" })
+    expect((await screen.findByRole("link", { name: "Unirse: Reúnete con Persona a" })).getAttribute("href")).toBe("https://meet.ejemplo.test/x")
+  })
+})
+
+it("al volver a la página se lee de nuevo", async () => {
+  montar(() => [actividad("a", AHORA)], { ruta: "/?vista=dia" })
+  await screen.findByText("Llama a Persona a")
+  await act(async () => void fireEvent(document, new Event("visibilitychange")))
+  await waitFor(() => expect(pedidos).toHaveLength(2))
+})
+
+describe("quien dirige", () => {
+  const DE_MARIA = { responsable_id: "p2", responsable_nombre: "María Paz" }
+  beforeEach(() => useAuthStore.setState({ perfil: SUPERVISOR }))
+
+  it("ve de quién es cada una, si no es suya", async () => {
+    montar(() => [actividad("a", AHORA, DE_MARIA), actividad("b", AHORA, { responsable_id: "p1", responsable_nombre: "Persona de prueba" })], { ruta: "/?vista=dia" })
+    expect(await screen.findByText(/· María Paz/)).toBeTruthy()
+    expect(screen.queryByText(/Persona de prueba/)).toBeNull()
+    expect(screen.queryByText(/Tus llamadas/)).toBeNull()
+    await pulsar("Cambiar fecha: Llama a Persona a")
+    expect(within(screen.getByRole("dialog")).getByText(/María Paz/)).toBeTruthy()
+    await pulsar("Cancelar")
+    await pulsar("Semana")
+    expect(await screen.findByRole("link", { name: /Persona a.*María/ })).toBeTruthy()
+  })
+
+  it("registrar la de otra persona ofrece solo sus ventas", async () => {
+    const venta = (id: string, ejecutivo_id: string) => ({ ...OPORTUNIDAD, id, nombre: `Venta ${id}`, contacto_id: "c-a", ejecutivo_id })
+    const s = montar(() => [actividad("a", AHORA, DE_MARIA)], {
+      ruta: "/?vista=dia", rutas: { "GET /oportunidades": () => ({ json: [venta("o1", "p2"), venta("o2", "p1")] }) },
+    })
+    await screen.findByText("Llama a Persona a")
+    await pulsar("Ya lo hice: Llama a Persona a")
+    await pulsar("Le interesa")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o1")
   })
 })

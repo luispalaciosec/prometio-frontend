@@ -1,10 +1,11 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { MessageCircle, Phone } from "lucide-react"
+import { MessageCircle, Phone, Video } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { enlaceLlamar, enlaceWhatsApp } from "@/lib/contactos-lista"
 import type { CanalTelefono } from "@/lib/mi-dia"
+import { cn } from "@/lib/utils"
 
 const BOTON = "h-11 px-3 max-sm:flex-1 sm:h-8"
 const ICONO = "size-11 shrink-0 p-0 sm:size-8"
@@ -18,6 +19,8 @@ export function TarjetaAgenda({
   nota,
   persona,
   telefono,
+  enlaceReunion,
+  compacta = false,
   idHecha,
   idFecha,
   onHecha,
@@ -31,6 +34,9 @@ export function TarjetaAgenda({
   nota?: string | null
   persona?: string | null
   telefono?: string | null
+  enlaceReunion?: string | null
+  /** Lo ya hecho: en el teléfono ocupa menos. */
+  compacta?: boolean
   idHecha?: string
   idFecha?: string
   onHecha?: () => void
@@ -40,9 +46,14 @@ export function TarjetaAgenda({
   const llamar = onContactar && persona ? enlaceLlamar(telefono ?? null) : null
   const whatsapp = onContactar && persona ? enlaceWhatsApp(telefono ?? null) : null
   return (
-    <div className="surface-card grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center">
-      <span className="max-sm:mt-0.5 sm:row-span-2">{marca}</span>
-      <div className="min-w-0">
+    <div
+      className={cn(
+        "surface-card grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center",
+        compacta && "max-sm:px-3 max-sm:py-1.5",
+      )}
+    >
+      <span className="col-start-1 row-start-1 max-sm:mt-0.5 sm:row-span-2">{marca}</span>
+      <div className="col-start-2 row-start-1 min-w-0">
         {destino ? (
           <Link
             to={destino}
@@ -56,7 +67,14 @@ export function TarjetaAgenda({
         <div className="text-kicker">{cuando}</div>
       </div>
       {nota ? (
-        <p className="col-span-2 col-start-2 row-start-2 mt-1 text-ui text-pretty wrap-anywhere sm:col-span-1">{nota}</p>
+        <p
+          className={cn(
+            "col-start-2 col-end-4 row-start-2 mt-1 text-ui text-pretty wrap-anywhere sm:col-end-3",
+            compacta && "max-sm:mt-0 max-sm:line-clamp-1",
+          )}
+        >
+          {nota}
+        </p>
       ) : null}
       {llamar || whatsapp ? (
         <div className="col-start-3 row-start-1 flex gap-1.5 sm:col-start-4 sm:row-span-2">
@@ -85,6 +103,14 @@ export function TarjetaAgenda({
       ) : null}
       {onHecha ? (
         <div className="flex gap-1.5 max-sm:col-span-3 max-sm:row-start-3 max-sm:mt-3 sm:col-start-3 sm:row-span-2 sm:row-start-1">
+          {enlaceReunion ? (
+            <Button asChild variant="outline" className={BOTON}>
+              <a href={enlaceReunion} target="_blank" rel="noreferrer" aria-label={`Unirse: ${titulo}`}>
+                <Video className="size-4" strokeWidth={1.75} aria-hidden />
+                Unirse
+              </a>
+            </Button>
+          ) : null}
           <Button id={idHecha} type="button" variant="outline" className={BOTON} aria-label={`Ya lo hice: ${titulo}`} onClick={onHecha}>
             Ya lo hice
           </Button>

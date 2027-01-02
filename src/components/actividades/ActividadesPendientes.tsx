@@ -89,7 +89,7 @@ export function ActividadesPendientes({
     }
   }, [perfil, responsableId, pedido, lectura])
 
-  // La pestaña pudo quedar abierta horas: lo que ya pasó de hora sube a «Atrasadas» sin esperar la lectura.
+  // La pestaña pudo quedar abierta horas: lo que quedó de otro día sube a «Atrasadas» sin esperar la lectura.
   useEffect(() => {
     function alVolver() {
       if (document.visibilityState === "visible") {
@@ -140,6 +140,9 @@ export function ActividadesPendientes({
     porGrupo[grupoDe(fila, alDia?.ahora ?? 0)].push(fila)
   }
 
+  /** De quién es, si no es de quien mira. */
+  const deOtra = (id: string) => (id === perfil.id ? undefined : (nombres.get(id) ?? "De otra persona"))
+
   return (
     <div className="space-y-6">
       {alDia && !alDia.filas ? (
@@ -181,8 +184,7 @@ export function ActividadesPendientes({
                   <PendienteFila
                     key={id}
                     actividad={actividad}
-                    atrasada={clave === "atrasadas"}
-                    responsable={responsable_id === perfil.id ? undefined : (nombres.get(responsable_id) ?? "De otra persona")}
+                    responsable={deOtra(responsable_id)}
                     onRegistrar={(canal) => setRegistrando({ actividad, grupo: clave, canal })}
                     onFecha={() => setCambiando({ actividad, grupo: clave })}
                   />
@@ -238,12 +240,18 @@ export function ActividadesPendientes({
             id: cambiando.actividad.id,
             titulo: queHacer(cambiando.actividad.tipo, cambiando.actividad.contacto_nombre),
             programada_para: cambiando.actividad.programada_para,
+            responsable: deOtra(cambiando.actividad.responsable_id),
           }}
           onCambiada={(programada_para) => {
             mover(cambiando.actividad.id, programada_para)
             recargar(SIN_PANTALLA)
           }}
-          onCerrar={() => setCambiando(null)}
+          onCerrar={(fallo) => {
+            setCambiando(null)
+            if (fallo) {
+              recargar()
+            }
+          }}
           onFoco={() => {
             // Si cambió de grupo, el foco se queda donde se estaba trabajando.
             const boton = document.getElementById(idBotonFecha(cambiando.actividad.id))

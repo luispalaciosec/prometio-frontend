@@ -147,6 +147,8 @@ export function ActividadesTabla({
           const cuando = mayuscula(cuandoDicho(row.reportada_en!))
           const respuesta = row.resultado ? (
             <Badge variant="outline">{etiquetaResultado(row.resultado, row.tipo)}</Badge>
+          ) : row.feedback ? (
+            <p className="text-ui text-pretty wrap-anywhere">{row.feedback}</p>
           ) : null
           return (
             <TableRow
@@ -171,10 +173,10 @@ export function ActividadesTabla({
               <TableCell className="whitespace-normal">
                 <TipoActividadMark tipo={row.tipo} />
                 {respuesta ? <div className="mt-1.5 sm:hidden">{respuesta}</div> : null}
-                {row.automatica && row.comentario ? <p className="mt-1 text-ui">{row.comentario}</p> : null}
+                {row.comentario ? <p className="mt-1 text-ui">{row.comentario}</p> : null}
                 {row.automatica ? <p className="text-kicker">La creó el sistema</p> : null}
               </TableCell>
-              <TableCell className="max-sm:hidden">{respuesta ?? "—"}</TableCell>
+              <TableCell className="whitespace-normal max-sm:hidden">{respuesta ?? "—"}</TableCell>
               <TableCell className="text-ui max-sm:hidden">{cuando}</TableCell>
               {nombres ? (
                 <TableCell className="text-ui">{nombres.get(row.responsable_id) ?? "—"}</TableCell>
