@@ -179,6 +179,34 @@ describe("no se duplica", () => {
     expect(await screen.findByRole("button", { name: "Ya lo hice" })).toBeTruthy()
   })
 
+  it.each([
+    ["abrir otro formulario", "Programar"],
+    ["el mismo botón", "Registrar algo hecho"],
+  ])("si tras un fallo sin respuesta se descarta con %s, también", async (_, boton) => {
+    let guardada = false
+    const s = await montar({
+      rutas: {
+        "GET /actividades": () => ({ json: guardada ? [PENDIENTE] : [] }),
+        "POST /actividades": () => {
+          guardada = true
+          return sinRed()
+        },
+      },
+    })
+    await abrir()
+    await pulsar("Guardar")
+    await pulsar(boton)
+    expect(await screen.findByRole("button", { name: "Ya lo hice" })).toBeTruthy()
+    expect(s.de("GET", "/actividades")).toHaveLength(2)
+  })
+
+  it("descartar uno que no se envió no vuelve a pedir la lista", async () => {
+    const s = await montar()
+    await abrir()
+    await pulsar("Programar")
+    expect(s.de("GET", "/actividades")).toHaveLength(1)
+  })
+
   it("cerrar y abrir usa otro id, y guardar también", async () => {
     let intentos = 0
     const s = await montar({

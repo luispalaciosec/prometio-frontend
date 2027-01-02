@@ -102,7 +102,13 @@ export function ActividadesSection({
 
   const cerrar = (id: string) => setAbiertos((prev) => prev.filter((abierto) => abierto.id !== id))
 
+  /** Si un envío falló sin respuesta, quizá sí se guardó: que se vea en la lista. */
+  const recargarPorSiAcaso = () => void reload().catch(() => {})
+
   function abrir(nuevo: Abierto) {
+    if (abiertos.some(({ id }) => id !== nuevo.id && estadoDe(id).error)) {
+      recargarPorSiAcaso()
+    }
     olvidar(nuevo.id)
     setAbiertos((prev) => [...prev.filter(({ id }) => id !== nuevo.id && estadoDe(id).guardando), nuevo])
   }
@@ -113,6 +119,9 @@ export function ActividadesSection({
       abrir(nuevaAlta(modo))
     } else if (!estadoDe(abierta.id).guardando) {
       cerrar(abierta.id)
+      if (estadoDe(abierta.id).error) {
+        recargarPorSiAcaso()
+      }
     }
   }
 
@@ -240,8 +249,7 @@ export function ActividadesSection({
             onSubmit={(input) => crear(id, input)}
             onCancel={() => {
               cerrar(id)
-              // Si un envío falló sin respuesta, quizá sí se guardó: que se vea en la lista.
-              reload().catch(() => {})
+              recargarPorSiAcaso()
             }}
           />
         </div>

@@ -137,10 +137,13 @@ describe("clientes nuevos", () => {
       },
     })
     const dialogo = await tocar("Llamar a Ana Ruiz")
+    const foco = vi.spyOn(screen.getByText("Clientes nuevos", { selector: "h1" }), "focus")
     await pulsarEn(dialogo, "Guardar")
     expect(s.de("POST", "/actividades")[0].cuerpo!.oportunidad_id).toBe("o1")
     await waitFor(() => expect(s.de("GET", "/atencion-leads/pendientes")).toHaveLength(2))
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"))
+    expect(foco.mock.calls.length).toBeGreaterThan(0)
+    for (const [opciones] of foco.mock.calls) expect(opciones).toEqual({ preventScroll: true })
   })
 
   it("cerrar tras un envío sin respuesta actualiza la lista; si la fila ya no está, el foco va al título", async () => {

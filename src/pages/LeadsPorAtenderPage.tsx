@@ -54,7 +54,7 @@ export function LeadsPorAtenderPage() {
     if (enlaceTocado.current && !enlaceTocado.current.isConnected) {
       enlaceTocado.current = null
       if (document.activeElement === document.body) {
-        refTitulo.current?.focus()
+        refTitulo.current?.focus({ preventScroll: true })
       }
     }
   }, [leads])
@@ -230,7 +230,11 @@ export function LeadsPorAtenderPage() {
             // Si un envío falló sin respuesta, quizá sí se guardó.
             recargar()
           }}
-          onFoco={() => (enlaceTocado.current?.isConnected ? enlaceTocado.current : refTitulo.current)?.focus()}
+          onFoco={() =>
+            enlaceTocado.current?.isConnected
+              ? enlaceTocado.current.focus()
+              : refTitulo.current?.focus({ preventScroll: true })
+          }
         />
       ) : null}
       {reasignando ? (
