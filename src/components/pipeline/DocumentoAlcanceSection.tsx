@@ -171,9 +171,12 @@ export function DocumentoAlcanceSection({
   }, [abiertoId])
 
   async function generar(opts?: { generarIa?: boolean }) {
+    const reintento = abierto?.generacion_ia_estado === "fallido"
     setCreando(true)
     try {
       const creado = await crearDocumentoAlcance(cotizacionId, opts)
+      // Al reintentar, el servidor reutiliza el documento que ya está abierto.
+      setAbierto((prev) => (prev?.id === creado.id ? creado : prev))
       await reloadLista(creado.id).catch(() => toast.error(SIN_PANTALLA))
       if (opts?.generarIa === false) {
         toast.success("Documento en blanco listo. Escribe tú o usa el copiloto en cada paso.")
@@ -181,12 +184,20 @@ export function DocumentoAlcanceSection({
         toast.success("Generando el borrador. Suele tardar entre 10 y 20 segundos.")
       }
     } catch (error) {
-      if (sinConfirmar(error)) {
-        toast.error("No pudimos confirmar si el documento se creó. Revisa si ya aparece antes de repetirlo.")
-        await reloadLista().catch(() => {})
-        return
+      const incierto = sinConfirmar(error)
+      if (incierto) {
+        toast.error(
+          reintento
+            ? SIN_CONFIRMAR
+            : "No pudimos confirmar si el documento se creó. Revisa si ya aparece antes de repetirlo.",
+        )
+      } else {
+        toast.error(error instanceof Error ? error.message : "No se pudo generar el documento.")
       }
-      toast.error(error instanceof Error ? error.message : "No se pudo generar el documento.")
+      if (incierto || esConflicto(error)) {
+        const rows = await reloadLista().catch(() => [])
+        setAbierto((prev) => rows.find((row) => row.id === prev?.id) ?? prev)
+      }
     } finally {
       setCreando(false)
     }

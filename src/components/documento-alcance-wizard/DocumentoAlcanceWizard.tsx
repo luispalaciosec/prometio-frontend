@@ -52,6 +52,7 @@ import {
 
 const AUTOSAVE_MS = 900
 const POLL_MS = 2500
+const FALLO_GENERACION = "No se pudo generar el borrador con IA."
 
 export type LineaCotizacionResumen = {
   titulo: string
@@ -109,6 +110,8 @@ export function DocumentoAlcanceWizard({
   const [avisoEnviado, setAvisoEnviado] = useState<boolean | null>(null)
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   const enviandoRef = useRef(false)
+  const [solicitando, setSolicitando] = useState(false)
+  const solicitandoRef = useRef(false)
   const inputDocxRef = useRef<HTMLInputElement>(null)
 
   // Último borrador para el guardado y las propuestas, que corren fuera del render. Se sincroniza después de cada
@@ -123,27 +126,37 @@ export function DocumentoAlcanceWizard({
     if (generando) {
       setPaso("generando")
     } else if (paso === "generando") {
-      setPaso("objetivo")
-      toast.success("Borrador listo. Sigue editando cuando quieras.")
+      setPaso(pasoInicial(documento))
+      if (documento.generacion_ia_estado !== "fallido") {
+        toast.success("Borrador listo. Sigue editando cuando quieras.")
+      }
     }
-  }, [generando, documento.objetivo, paso])
+  }, [generando, documento, paso])
 
   useEffect(() => {
     if (!generando) {
       return
     }
+    let vigente = true
     const timer = window.setInterval(() => {
-      void getDocumentoAlcance(documento.id).then((row) => {
-        onDocumentoChange(row)
-        onDraftChange(importDraft(row))
-        if (row.generacion_ia_estado === "completado") {
-          toast.success("Borrador listo.")
-        } else if (row.generacion_ia_estado === "fallido") {
-          toast.error(row.generacion_ia_error ?? "La generación del borrador falló.")
-        }
-      })
+      getDocumentoAlcance(documento.id)
+        .then((row) => {
+          if (!vigente) {
+            return
+          }
+          onDocumentoChange(row)
+          onDraftChange(importDraft(row))
+          if (row.generacion_ia_estado === "fallido") {
+            toast.error(FALLO_GENERACION)
+          }
+        })
+        // No poder leerlo no dice que falló: se vuelve a consultar.
+        .catch(() => {})
     }, POLL_MS)
-    return () => window.clearInterval(timer)
+    return () => {
+      vigente = false
+      window.clearInterval(timer)
+    }
   }, [documento.id, generando, onDocumentoChange, onDraftChange, documento])
 
   useEffect(() => {
@@ -309,6 +322,21 @@ export function DocumentoAlcanceWizard({
     toast.error(mensaje)
   }
 
+  /** El paso cambia cuando el documento dice que se está generando, no al pedirlo. */
+  async function solicitarGeneracion() {
+    if (solicitandoRef.current) {
+      return
+    }
+    solicitandoRef.current = true
+    setSolicitando(true)
+    try {
+      await onSolicitarGeneracion?.()
+    } finally {
+      solicitandoRef.current = false
+      setSolicitando(false)
+    }
+  }
+
   async function enviarAprobacion() {
     if (enviandoRef.current) {
       return
@@ -379,12 +407,9 @@ export function DocumentoAlcanceWizard({
         <PasoArranque
           clienteNombre={clienteNombre}
           lineas={lineas}
-          errorGeneracion={
-            documento.generacion_ia_estado === "fallido" ? documento.generacion_ia_error : null
-          }
-          onGenerar={() => {
-            void onSolicitarGeneracion?.().then(() => setPaso("generando"))
-          }}
+          fallo={documento.generacion_ia_estado === "fallido"}
+          ocupado={solicitando}
+          onGenerar={() => void solicitarGeneracion()}
           onBlanco={() => {
             setPaso("objetivo")
             toast.message("Sigue en blanco: escribe tú o pídele propuestas al copiloto en cada paso.")
@@ -676,13 +701,15 @@ function PasoEncabezado({ titulo, ayuda }: { titulo: string; ayuda: string }) {
 function PasoArranque({
   clienteNombre,
   lineas,
-  errorGeneracion,
+  fallo,
+  ocupado,
   onGenerar,
   onBlanco,
 }: {
   clienteNombre: string
   lineas: LineaCotizacionResumen[]
-  errorGeneracion: string | null
+  fallo: boolean
+  ocupado: boolean
   onGenerar: () => void
   onBlanco: () => void
 }) {
@@ -706,16 +733,17 @@ function PasoArranque({
       ) : (
         <p className="text-kicker text-muted-foreground">Todavía no hay líneas en la cotización.</p>
       )}
-      {errorGeneracion ? (
+      {fallo ? (
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-kicker text-destructive" role="alert">
-          La última generación falló: {errorGeneracion}. Puedes reintentar o empezar en blanco.
+          {FALLO_GENERACION} Puedes intentarlo de nuevo o empezar en blanco.
         </p>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Button type="button" className="max-sm:h-11" onClick={onGenerar}>
+        <Button type="button" className="max-sm:h-11" disabled={ocupado} onClick={onGenerar}>
+          {ocupado ? <Loader2 className="size-4 animate-spin" /> : null}
           Generar borrador con IA
         </Button>
-        <Button type="button" variant="outline" className="max-sm:h-11" onClick={onBlanco}>
+        <Button type="button" variant="outline" className="max-sm:h-11" disabled={ocupado} onClick={onBlanco}>
           Prefiero empezar en blanco
         </Button>
       </div>

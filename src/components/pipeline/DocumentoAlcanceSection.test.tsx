@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { DocumentoAlcanceSection } from "@/components/pipeline/DocumentoAlcanceSection"
-import { ErrorSinConexion } from "@/lib/api-client"
+import { ApiError, ErrorSinConexion } from "@/lib/api-client"
 import {
   aprobarDocumentoAlcance,
   crearDocumentoAlcance,
@@ -30,13 +30,19 @@ vi.mock("@/lib/api/documento-alcance", async (importOriginal) => ({
 vi.mock("@/components/pipeline/DocumentoAlcanceVersiones", () => ({ DocumentoAlcanceVersiones: () => null }))
 vi.mock("@/components/documento-alcance-wizard/DocumentoAlcanceWizard", () => ({
   DocumentoAlcanceWizard: ({
+    documento,
     onGuardado,
     onNuevaVersionTrasWord,
+    onSolicitarGeneracion,
   }: {
+    documento: { generacion_ia_estado: string | null }
     onGuardado: (doc: unknown) => void
     onNuevaVersionTrasWord: (doc: unknown) => void
+    onSolicitarGeneracion: () => Promise<void>
   }) => (
     <>
+      <p>generación: {documento.generacion_ia_estado}</p>
+      <button onClick={() => void onSolicitarGeneracion()}>generar de nuevo</button>
       <button onClick={() => onGuardado({ id: "d1" })}>autoguardado</button>
       <button onClick={() => onNuevaVersionTrasWord({ id: "d2" })}>word subido</button>
     </>
@@ -87,6 +93,40 @@ describe("crear el documento", () => {
       "No pudimos confirmar si el documento se creó. Revisa si ya aparece antes de repetirlo.",
     )
     expect(screen.queryByText("Sin documento de alcance")).toBeNull()
+  })
+})
+
+describe("volver a generar un borrador que falló", () => {
+  const FALLIDO = doc({ estado: "borrador", generacion_ia_estado: "fallido" })
+  // El servidor reutiliza el mismo documento.
+  const PENDIENTE = doc({ estado: "borrador", generacion_ia_estado: "pendiente" })
+
+  it("el documento abierto pasa a generarse, aunque falle la lista", async () => {
+    await montar([FALLIDO])
+    vi.mocked(crearDocumentoAlcance).mockResolvedValue(PENDIENTE)
+    caerLista()
+    await pulsar("generar de nuevo")
+    expect(screen.getByText("generación: pendiente")).toBeTruthy()
+  })
+
+  it.each([
+    ["sin respuesta", new ErrorSinConexion()],
+    ["ya se estaba generando", new ApiError(409, "Ya existe un documento sin resolver.")],
+  ])("%s: muestra cómo quedó de verdad", async (_, error) => {
+    await montar([FALLIDO])
+    vi.mocked(crearDocumentoAlcance).mockRejectedValue(error)
+    vi.mocked(listDocumentosAlcance).mockResolvedValue([PENDIENTE])
+    await pulsar("generar de nuevo")
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(screen.getByText("generación: pendiente")).toBeTruthy()
+  })
+
+  it("si el servidor lo rechaza, lo dice y sigue fallido", async () => {
+    await montar([FALLIDO])
+    vi.mocked(crearDocumentoAlcance).mockRejectedValue(new ApiError(429, "Espera un momento."))
+    await pulsar("generar de nuevo")
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Espera un momento.")
+    expect(screen.getByText("generación: fallido")).toBeTruthy()
   })
 })
 

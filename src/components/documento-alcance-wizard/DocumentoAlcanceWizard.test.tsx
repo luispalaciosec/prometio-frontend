@@ -271,3 +271,93 @@ describe("DocumentoAlcanceWizard — pedir aprobación", () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 })
+
+describe("DocumentoAlcanceWizard — generar el borrador", () => {
+  const VACIO = { ...DOC, objetivo: null } as DocumentoAlcance
+  const GENERANDO = { ...VACIO, generacion_ia_estado: "generando" } as DocumentoAlcance
+  const FALLIDO = { ...VACIO, generacion_ia_estado: "fallido", generacion_ia_error: "No se pudo." } as DocumentoAlcance
+  const COMPLETADO = { ...DOC, generacion_ia_estado: "completado" } as DocumentoAlcance
+
+  function montar(inicial: DocumentoAlcance, onSolicitarGeneracion?: () => Promise<void>) {
+    function Padre() {
+      const [doc, setDoc] = useState(inicial)
+      const [draft, setDraft] = useState(draftDesdeDocumento(inicial))
+      return (
+        <DocumentoAlcanceWizard
+          documento={doc}
+          draft={draft}
+          onDraftChange={setDraft}
+          onDocumentoChange={setDoc}
+          clienteNombre="Empresa Prueba"
+          lineas={[]}
+          config={null}
+          editable
+          onSolicitarGeneracion={onSolicitarGeneracion}
+        />
+      )
+    }
+    render(<Padre />)
+  }
+  const esperar = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+  const generar = () => screen.queryByRole("button", { name: "Generar borrador con IA" })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.resetAllMocks()
+    vi.stubGlobal("matchMedia", () => ({ matches: true }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it("si falla, dice qué pasó y deja intentarlo de nuevo", async () => {
+    vi.mocked(getDocumentoAlcance).mockResolvedValue(FALLIDO)
+    montar(GENERANDO)
+    await esperar(2500)
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole("alert").textContent).toBe(
+      "No se pudo generar el borrador con IA. Puedes intentarlo de nuevo o empezar en blanco.",
+    )
+    expect(generar()).toBeTruthy()
+  })
+
+  it("si termina, lo dice una vez", async () => {
+    vi.mocked(getDocumentoAlcance).mockResolvedValue(COMPLETADO)
+    montar(GENERANDO)
+    await esperar(2500)
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText("Objetivo")).toBeTruthy()
+  })
+
+  it("una lectura que falla no es un borrador fallido: sigue esperando", async () => {
+    vi.mocked(getDocumentoAlcance).mockRejectedValueOnce(new ErrorSinConexion()).mockResolvedValue(COMPLETADO)
+    montar(GENERANDO)
+    await esperar(2500)
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(generar()).toBeNull()
+    await esperar(2500)
+    expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it("si el nuevo intento no llegó a empezar, no dice «Borrador listo»", async () => {
+    montar(FALLIDO, async () => {})
+    await act(async () => generar()!.click())
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(generar()).toBeTruthy()
+  })
+
+  it("dos toques piden un solo borrador", async () => {
+    const pedir = vi.fn(() => new Promise<void>(() => {}))
+    montar(FALLIDO, pedir)
+    const boton = generar()!
+    await act(async () => {
+      boton.click()
+      boton.click()
+    })
+    expect(pedir).toHaveBeenCalledTimes(1)
+    expect(boton.hasAttribute("disabled")).toBe(true)
+  })
+})
