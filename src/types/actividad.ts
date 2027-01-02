@@ -48,6 +48,8 @@ export type Actividad = {
   contacto_id: string | null
   /** Lo calcula el servidor, también si el contacto está inactivo. */
   contacto_nombre?: string | null
+  /** Solo en la lista. */
+  contacto_telefono?: string | null
   oportunidad_id: string | null
   responsable_id: string
   programada_para: string | null

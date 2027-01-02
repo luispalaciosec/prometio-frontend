@@ -1,5 +1,6 @@
-import { diaEmpresa } from "@/lib/regional"
-import type { Actividad } from "@/types/actividad"
+import { accionDe, diaCompleto } from "@/lib/mi-dia"
+import { diaEmpresa, horaEmpresa, hoyEmpresa, sumarDias } from "@/lib/regional"
+import { TIPO_ACTIVIDAD_LABELS, type Actividad, type TipoActividad } from "@/types/actividad"
 
 export const GRUPOS = [
   { clave: "atrasadas", nombre: "Atrasadas" },
@@ -32,9 +33,29 @@ export function ordenarGrupo(grupo: Grupo, filas: Actividad[]): Actividad[] {
   })
 }
 
+/** «Llama a Pablo Cruz»: nunca solo «Llamada». */
+export const queHacer = (tipo: TipoActividad, persona: string | null | undefined) =>
+  persona ? accionDe({ tipo, persona, cliente: null }) : `${TIPO_ACTIVIDAD_LABELS[tipo]} sin contacto`
+
+/** «el jueves 7 de enero», para leer dentro de una frase; con el año si no es este. */
+export function diaDicho(dia: string): string {
+  const texto = diaCompleto(dia)
+  const anio = dia.slice(0, 4)
+  return `el ${texto.charAt(0).toLocaleLowerCase()}${texto.slice(1)}${anio === hoyEmpresa().slice(0, 4) ? "" : ` de ${anio}`}`
+}
+
+/** «hoy, 10:00», «ayer, 10:00» o «el jueves 7 de enero, 10:00», con el día y la hora de la empresa. */
+export function cuandoDicho(instante: string): string {
+  const dia = diaEmpresa(instante)
+  const hoy = hoyEmpresa()
+  const cerca = { [sumarDias(hoy, -1)]: "ayer", [hoy]: "hoy", [sumarDias(hoy, 1)]: "mañana" }[dia]
+  return `${cerca ?? diaDicho(dia)}, ${horaEmpresa(instante)}`
+}
+
 /** La ficha donde se trabaja: la venta o, sin ella, el contacto. */
-export function destinoActividad({ oportunidad_id, contacto_id }: Actividad): string | null {
+export function destinoActividad({ oportunidad_id, contacto_id }: { oportunidad_id: string | null; contacto_id?: string | null }): string | null {
   return oportunidad_id ? `/pipeline/${oportunidad_id}` : contacto_id ? `/contactos/${contacto_id}` : null
 }
 
+export const idBotonFecha = (id: string) => `cambiar-fecha-${id}`
 export const idBotonHecho = (id: string) => `ya-lo-hice-${id}`

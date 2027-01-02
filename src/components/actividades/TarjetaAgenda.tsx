@@ -1,0 +1,100 @@
+import type { ReactNode } from "react"
+import { Link } from "react-router-dom"
+import { MessageCircle, Phone } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { enlaceLlamar, enlaceWhatsApp } from "@/lib/contactos-lista"
+import type { CanalTelefono } from "@/lib/mi-dia"
+
+const BOTON = "h-11 px-3 max-sm:flex-1 sm:h-8"
+const ICONO = "size-11 shrink-0 p-0 sm:size-8"
+
+/** Algo de la agenda: qué, con quién, cuándo y lo que se puede hacer. Sin su función, el botón no sale. */
+export function TarjetaAgenda({
+  marca,
+  titulo,
+  destino,
+  cuando,
+  nota,
+  persona,
+  telefono,
+  idHecha,
+  idFecha,
+  onHecha,
+  onFecha,
+  onContactar,
+}: {
+  marca: ReactNode
+  titulo: string
+  destino: string | null
+  cuando: ReactNode
+  nota?: string | null
+  persona?: string | null
+  telefono?: string | null
+  idHecha?: string
+  idFecha?: string
+  onHecha?: () => void
+  onFecha?: () => void
+  onContactar?: (canal: CanalTelefono) => void
+}) {
+  const llamar = onContactar && persona ? enlaceLlamar(telefono ?? null) : null
+  const whatsapp = onContactar && persona ? enlaceWhatsApp(telefono ?? null) : null
+  return (
+    <div className="surface-card grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:items-center">
+      <span className="max-sm:mt-0.5 sm:row-span-2">{marca}</span>
+      <div className="min-w-0">
+        {destino ? (
+          <Link
+            to={destino}
+            className="relative inline-block text-ui-medium wrap-anywhere underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-3 hover:underline sm:after:hidden"
+          >
+            {titulo}
+          </Link>
+        ) : (
+          <p className="text-ui-medium wrap-anywhere">{titulo}</p>
+        )}
+        <div className="text-kicker">{cuando}</div>
+      </div>
+      {nota ? (
+        <p className="col-span-2 col-start-2 row-start-2 mt-1 text-ui text-pretty wrap-anywhere sm:col-span-1">{nota}</p>
+      ) : null}
+      {llamar || whatsapp ? (
+        <div className="col-start-3 row-start-1 flex gap-1.5 sm:col-start-4 sm:row-span-2">
+          {llamar ? (
+            <Button asChild variant="outline" className={ICONO}>
+              <a href={llamar} aria-label={`Llamar a ${persona}`} title="Llamar" onClick={() => onContactar?.("llamada")}>
+                <Phone className="size-4" strokeWidth={1.75} aria-hidden />
+              </a>
+            </Button>
+          ) : null}
+          {whatsapp ? (
+            <Button asChild variant="outline" className={ICONO}>
+              <a
+                href={whatsapp}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`WhatsApp de ${persona}`}
+                title="WhatsApp"
+                onClick={() => onContactar?.("whatsapp")}
+              >
+                <MessageCircle className="size-4" strokeWidth={1.75} aria-hidden />
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {onHecha ? (
+        <div className="flex gap-1.5 max-sm:col-span-3 max-sm:row-start-3 max-sm:mt-3 sm:col-start-3 sm:row-span-2 sm:row-start-1">
+          <Button id={idHecha} type="button" variant="outline" className={BOTON} aria-label={`Ya lo hice: ${titulo}`} onClick={onHecha}>
+            Ya lo hice
+          </Button>
+          {onFecha ? (
+            <Button id={idFecha} type="button" variant="ghost" className={BOTON} aria-label={`Cambiar fecha: ${titulo}`} onClick={onFecha}>
+              Cambiar fecha
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}

@@ -1,67 +1,52 @@
-import { Link } from "react-router-dom"
-
+import { TarjetaAgenda } from "@/components/actividades/TarjetaAgenda"
 import { KindMark } from "@/components/kind-mark"
-import { Button } from "@/components/ui/button"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
-import { destinoActividad, idBotonHecho } from "@/lib/actividades-pendientes"
-import { formatDateTime } from "@/lib/datetime-local"
-import { TIPO_ACTIVIDAD_LABELS, type Actividad } from "@/types/actividad"
+import { cuandoDicho, destinoActividad, idBotonFecha, idBotonHecho, queHacer } from "@/lib/actividades-pendientes"
+import { mayuscula, type CanalTelefono } from "@/lib/mi-dia"
+import type { Actividad } from "@/types/actividad"
 
 export function PendienteFila({
   actividad,
   atrasada,
   responsable,
   onRegistrar,
+  onFecha,
 }: {
   actividad: Actividad
   atrasada: boolean
   /** De quién es, si no es de quien mira. */
   responsable?: string
-  onRegistrar: () => void
+  /** Con `canal`, se tocó «Llamar» o «WhatsApp». */
+  onRegistrar: (canal?: CanalTelefono) => void
+  onFecha: () => void
 }) {
-  const { id, tipo, programada_para, contacto_nombre, comentario } = actividad
-  const nombre = contacto_nombre || "Sin contacto"
-  const destino = destinoActividad(actividad)
-  const fecha = programada_para ? formatDateTime(programada_para) : "Sin fecha"
-
+  const { id, tipo, programada_para, contacto_nombre, contacto_telefono, comentario, feedback } = actividad
+  const { icon, tone } = TIPO_ACTIVIDAD_VISUAL[tipo]
+  const fecha = programada_para ? cuandoDicho(programada_para) : "sin fecha"
   return (
-    <li className="surface-card p-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="shrink-0">
-            <KindMark icon={TIPO_ACTIVIDAD_VISUAL[tipo].icon} tone={TIPO_ACTIVIDAD_VISUAL[tipo].tone} size="md" />
-          </span>
-          <div className="min-w-0">
-            {destino ? (
-              <Link
-                to={destino}
-                className="relative inline-block text-ui-medium wrap-anywhere underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-3 hover:underline sm:after:hidden"
-              >
-                {nombre}
-              </Link>
-            ) : (
-              <p className="text-ui-medium">{nombre}</p>
-            )}
-            <p className="text-kicker">
-              {[TIPO_ACTIVIDAD_LABELS[tipo], atrasada ? `Tocaba: ${fecha}` : fecha, responsable]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            {comentario ? <p className="mt-1 text-ui wrap-anywhere">{comentario}</p> : null}
-          </div>
-        </div>
-        <Button
-          id={idBotonHecho(id)}
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-11 shrink-0 px-3 sm:h-8"
-          aria-label={`Ya lo hice: ${TIPO_ACTIVIDAD_LABELS[tipo]}, ${nombre}`}
-          onClick={onRegistrar}
-        >
-          Ya lo hice
-        </Button>
-      </div>
+    <li>
+      <TarjetaAgenda
+        marca={<KindMark icon={icon} tone={tone} size="md" />}
+        titulo={queHacer(tipo, contacto_nombre)}
+        destino={destinoActividad(actividad)}
+        cuando={
+          <>
+            <span className={atrasada ? "text-destructive-texto" : undefined}>
+              {atrasada ? `Tocaba ${fecha}` : mayuscula(fecha)}
+            </span>
+            {responsable ? ` · ${responsable}` : null}
+          </>
+        }
+        nota={comentario || feedback}
+        persona={contacto_nombre}
+        telefono={contacto_telefono}
+        idHecha={idBotonHecho(id)}
+        idFecha={idBotonFecha(id)}
+        onHecha={() => onRegistrar()}
+        // A un cliente nuevo hay que responderle ya.
+        onFecha={tipo === "atender_lead" ? undefined : onFecha}
+        onContactar={onRegistrar}
+      />
     </li>
   )
 }

@@ -1,33 +1,51 @@
+import { AgendarAqui } from "@/components/calendario/AgendarAqui"
 import { CalendarioEventoChip } from "@/components/calendario/CalendarioEventoFila"
-import { formatDateOnly } from "@/lib/datetime-local"
 import { claveEvento, type CeldaCalendario } from "@/lib/calendario-rango"
 import { cn } from "@/lib/utils"
 
-const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
-export function CalendarioSemana({ celdas }: { celdas: CeldaCalendario[] }) {
+/** Un día debajo de otro hasta que las siete columnas dejan leer los nombres. */
+export function CalendarioSemana({
+  celdas,
+  hoy,
+  onAgendar,
+}: {
+  celdas: CeldaCalendario[]
+  hoy: string
+  onAgendar: (dia: string) => void
+}) {
   return (
-    <div className="overflow-x-auto">
-      <div className="grid min-w-[52rem] grid-cols-7 gap-px overflow-hidden rounded-xl bg-border">
-        {celdas.map((celda, index) => (
-          <div
-            key={celda.iso}
-            className={cn("min-h-48 bg-background p-2", celda.hoy && "ring-1 ring-inset ring-highlight")}
-          >
-            <p className="text-micro">{DIAS[index]}</p>
-            <p className={cn("text-ui-medium", celda.hoy && "text-primary")}>{formatDateOnly(celda.iso)}</p>
-            <div className="mt-2 space-y-1">
-              {celda.eventos.length === 0 ? (
-                <p className="text-kicker">—</p>
-              ) : (
-                celda.eventos.map((evento) => (
-                  <CalendarioEventoChip key={claveEvento(evento)} evento={evento} />
-                ))
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+    <div className="grid gap-2 xl:grid-cols-7">
+      {celdas.map((celda, i) => (
+        <section
+          key={celda.iso}
+          aria-labelledby={`dia-${celda.iso}`}
+          className={cn(
+            "flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-2 xl:min-h-64 xl:p-1.5",
+            celda.hoy ? "border-2 border-primary" : "border-border",
+          )}
+        >
+          <h3 id={`dia-${celda.iso}`} className="px-1 text-ui-medium">
+            {DIAS[i]} {celda.dia}
+            {celda.hoy ? <span className="text-primary"> · Hoy</span> : null}
+          </h3>
+          {celda.eventos.length > 0 ? (
+            <ul role="list" className="space-y-1.5">
+              {celda.eventos.map((evento) => (
+                <li key={claveEvento(evento)}>
+                  <CalendarioEventoChip evento={evento} />
+                </li>
+              ))}
+            </ul>
+          ) : celda.iso < hoy ? (
+            <p className="px-1 text-kicker">Sin nada</p>
+          ) : null}
+          {celda.iso < hoy ? null : (
+            <AgendarAqui dia={celda.iso} onAgendar={onAgendar} className="mt-auto xl:h-auto xl:min-h-9 xl:px-1 xl:py-1.5 xl:text-xs xl:whitespace-normal" />
+          )}
+        </section>
+      ))}
     </div>
   )
 }

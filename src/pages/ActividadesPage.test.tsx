@@ -9,6 +9,7 @@ import { ECUADOR, setRegional } from "@/lib/regional-store"
 import { listPerfiles } from "@/lib/perfil-api"
 import { ActividadesPage } from "@/pages/ActividadesPage"
 import { useAuthStore } from "@/store/auth-store"
+import { elegirContacto, rutaContactos } from "@/test/contactos"
 import { elegirOpcion, enEspera, escribir, OPORTUNIDAD, pulsar, servidor, SUPERVISOR, VENDEDOR } from "@/test/mover"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -23,6 +24,7 @@ const act_ = (id: string, programada_para: string | null, extra: object = {}) =>
   id, tipo: "llamada", contacto_id: `c-${id}`, contacto_nombre: `Persona ${id}`, oportunidad_id: null,
   responsable_id: "p1", programada_para, reportada_en: null, feedback: null, created_at: "2026-01-01T00:00:00Z", ...extra,
 })
+const hecha = (id: string, extra: object = {}) => act_(id, AHORA, { reportada_en: AHORA, ...extra })
 const sinRed = () => {
   throw new TypeError("Failed to fetch")
 }
@@ -48,7 +50,7 @@ function montar(actividades: () => object[], { ruta = "/agenda/actividades", rut
       return { json: actividades() }
     },
     "POST /mi-dia/registrar": (c) => ({ json: registro(String(c!.actividad_id)) }),
-    "GET /google-calendar/estado": () => ({ json: { conectado: true } }),
+    "GET /google/estado-calendar": () => ({ json: { conectado: true } }),
     ...rutas,
   })
   render(
@@ -61,8 +63,8 @@ function montar(actividades: () => object[], { ruta = "/agenda/actividades", rut
 }
 
 const grupo = (nombre: string) => screen.findByRole("region", { name: new RegExp(`^${nombre}`) })
-const personas = (region: HTMLElement) => within(region).getAllByRole("link").map((a) => a.textContent)
-const fila = (id: string) => within(screen.getByText(`Persona ${id}`).closest("li")!)
+const personas = (region: HTMLElement) => within(region).getAllByRole("link", { name: /Persona \w+$/ }).map((a) => a.textContent!.replace("Llama a ", ""))
+const fila = (id: string) => within(screen.getByText(new RegExp(`Persona ${id}$`)).closest("li")!)
 const yaLoHice = (id: string) =>
   act(async () => void fireEvent.click(fila(id).getByRole("button", { name: /^Ya lo hice/ })))
 const registro = (id: string) => ({
@@ -85,11 +87,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("«Pendientes»", () => {
+describe("«Por hacer»", () => {
   it("es lo primero que se ve, y pide solo lo pendiente propio", async () => {
     montar(() => [act_("a", "2026-03-09T15:00:00Z")])
-    expect(await screen.findByText("Persona a")).toBeTruthy()
-    expect(screen.getByRole("tab", { name: "Pendientes" }).getAttribute("aria-selected")).toBe("true")
+    expect(await screen.findByText(/Persona a$/)).toBeTruthy()
+    expect(screen.getByRole("tab", { name: "Por hacer" }).getAttribute("aria-selected")).toBe("true")
     expect(consultas.map(String)).toEqual(["pendientes=true&responsable_id=p1"])
     expect(screen.queryByRole("table")).toBeNull()
     expect(document.body.textContent).not.toMatch(/report/i)
@@ -100,10 +102,10 @@ describe("«Pendientes»", () => {
     let filas = [act_("a", "2026-03-09T15:00:00Z")]
     montar(() => filas, { rutas: { "GET /actividades/x": () => ({ json: act_("x", null) }) } })
     render(<NotaSinGuardar />)
-    expect(await screen.findByText("Persona a")).toBeTruthy()
+    expect(await screen.findByText(/Persona a$/)).toBeTruthy()
     filas = [act_("b", "2026-03-09T15:00:00Z")]
     await pulsar("Guardar")
-    expect(await screen.findByText("Persona b")).toBeTruthy()
+    expect(await screen.findByText(/Persona b$/)).toBeTruthy()
   })
 
   // Ninguna de las dos zonas es la de este equipo ni la de la integración continua.
@@ -135,31 +137,34 @@ describe("«Pendientes»", () => {
     expect(personas(await grupo("Hoy"))).toEqual(["Persona hoy1", "Persona hoy2"])
     expect(personas(await grupo("Próximas"))).toEqual(["Persona cerca", "Persona lejos", "Persona sinfecha"])
     expect(fila("sinfecha").getByText(/Sin fecha/)).toBeTruthy()
-    expect(screen.queryByText("Persona hecha")).toBeNull()
+    expect(screen.queryByText(/Persona hecha$/)).toBeNull()
   })
 
   it("lleva a la venta; sin venta, al contacto", async () => {
     montar(() => [act_("a", AHORA, { oportunidad_id: "o1" }), act_("b", AHORA)])
-    const enlace = async (n: string) => (await screen.findByRole("link", { name: n })).getAttribute("href")
+    const enlace = async (n: string) => (await screen.findByRole("link", { name: `Llama a ${n}` })).getAttribute("href")
     expect(await enlace("Persona a")).toBe("/pipeline/o1")
     expect(await enlace("Persona b")).toBe("/contactos/c-b")
   })
 
-  it("vacío: dice qué hacer, con botón a Contactos", async () => {
-    montar(() => [])
-    expect(await screen.findByText("No tienes nada pendiente.")).toBeTruthy()
-    expect(screen.getByText("Agenda el siguiente paso desde un contacto o una venta.")).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Ir a Contactos" }).getAttribute("href")).toBe("/contactos")
+  it("vacío: dice para qué sirve y agenda ahí mismo", async () => {
+    const s = montar(() => [], { rutas: { "GET /contactos": rutaContactos([{ id: "c1", nombre_completo: "Ana" }] as never) } })
+    expect(await screen.findByText("No tienes nada por hacer.")).toBeTruthy()
+    await pulsar("Agendar algo")
+    await elegirContacto("Ana")
+    await pulsar("Agendar")
+    expect(s.de("POST", "/actividades")[0].cuerpo).toMatchObject({ tipo: "llamada", contacto_id: "c1" })
+    await waitFor(() => expect(consultas).toHaveLength(2))
   })
 
   it("si no se pudo leer, no parece que no hay nada, y se puede repetir", async () => {
     let caida = true
     montar(() => (caida ? sinRed() : [act_("a", AHORA)]))
-    await screen.findByText("No se pudieron cargar los pendientes")
-    expect(screen.queryByText("No tienes nada pendiente.")).toBeNull()
+    await screen.findByText("No se pudo cargar lo que tienes por hacer")
+    expect(screen.queryByText("No tienes nada por hacer.")).toBeNull()
     caida = false
     await pulsar("Intentar de nuevo")
-    expect(await screen.findByText("Persona a")).toBeTruthy()
+    expect(await screen.findByText(/Persona a$/)).toBeTruthy()
   })
 })
 
@@ -197,7 +202,7 @@ describe("al volver a la página", () => {
 
   it("no hace nada mientras está oculta", async () => {
     montar(() => [act_("a", AHORA)])
-    await screen.findByText("Persona a")
+    await screen.findByText(/Persona a$/)
     const oculta = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
     await volver()
     oculta.mockRestore()
@@ -208,7 +213,7 @@ describe("al volver a la página", () => {
 describe("«Ya lo hice»", () => {
   const DOS = [act_("a", "2026-03-09T15:00:00Z"), act_("b", "2026-03-08T15:00:00Z")]
   const abrirA = async () => {
-    await screen.findByText("Persona a")
+    await screen.findByText(/Persona a$/)
     await yaLoHice("a")
   }
 
@@ -222,7 +227,7 @@ describe("«Ya lo hice»", () => {
     expect(s.de("POST", "/mi-dia/registrar").map((l) => l.cuerpo)).toEqual([
       expect.objectContaining({ actividad_id: "a", contacto_id: "c-a", resultado: "le_interesa" }),
     ])
-    expect(screen.queryByText("Persona a")).toBeNull()
+    expect(screen.queryByText(/Persona a$/)).toBeNull()
     const foco = vi.spyOn(HTMLElement.prototype, "focus")
     await pulsar("Listo")
     const titulo = within(await grupo("Atrasadas")).getByRole("heading")
@@ -242,7 +247,7 @@ describe("«Ya lo hice»", () => {
     await abrirA()
     await pulsar("Le interesa")
     await pulsar("Listo")
-    await screen.findByText("No tienes nada pendiente.")
+    await screen.findByText("No tienes nada por hacer.")
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"))
   })
 
@@ -257,8 +262,8 @@ describe("«Ya lo hice»", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la pantalla no se actualizó. Recarga la página."),
     )
-    expect(screen.queryByText("Persona a")).toBeNull()
-    expect(screen.getByText("Persona b")).toBeTruthy()
+    expect(screen.queryByText(/Persona a$/)).toBeNull()
+    expect(screen.getByText(/Persona b$/)).toBeTruthy()
   })
 
   it("pregunta para qué venta, solo entre las de ese contacto", async () => {
@@ -283,7 +288,7 @@ describe("«Ya lo hice»", () => {
     await pulsar("Le interesa")
     expect(screen.getByRole("alert").textContent).toMatch(/No hay conexión/)
     await pulsar("Cancelar")
-    await waitFor(() => expect(screen.queryByText("Persona a")).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/Persona a$/)).toBeNull())
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Atrasadas1"))
   })
 })
@@ -293,13 +298,13 @@ describe("quien dirige", () => {
 
   it("abre con lo suyo y «Responsable» deja ver al equipo, diciendo de quién es", async () => {
     montar(() => [act_("a", AHORA, { responsable_id: "p2" })])
-    await screen.findByText("Persona a")
+    await screen.findByText(/Persona a$/)
     expect(consultas[0].get("responsable_id")).toBe("p1")
     await elegirOpcion("Responsable", "Todo el equipo")
     await waitFor(() => expect(consultas).toHaveLength(2))
     expect(consultas[1].get("responsable_id")).toBeNull()
     expect(consultas[1].get("pendientes")).toBe("true")
-    await screen.findByText("Persona a")
+    await screen.findByText(/Persona a$/)
     expect(fila("a").getByText(/María Paz/)).toBeTruthy()
   })
 
@@ -309,7 +314,7 @@ describe("quien dirige", () => {
     const s = montar(() => [act_("a", AHORA, { responsable_id: "p2" })], {
       rutas: { "GET /oportunidades": () => ({ json: [venta("o1", "p2"), venta("o2", "p3")] }) },
     })
-    await screen.findByText("Persona a")
+    await screen.findByText(/Persona a$/)
     await yaLoHice("a")
     await pulsar("Le interesa")
     expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o1")
@@ -324,8 +329,8 @@ describe("quien dirige", () => {
     expect(direccion()).toBe("/agenda/actividades?responsable=p1")
     await elegirOpcion("Responsable", "Todo el equipo")
     expect(direccion()).toBe("/agenda/actividades?responsable=equipo")
-    await elegirPestana("Todas")
-    expect(direccion()).toBe("/agenda/actividades?responsable=equipo&tab=todas")
+    await elegirPestana("Hechas")
+    expect(direccion()).toBe("/agenda/actividades?responsable=equipo&tab=hechas")
   })
 
   it("si no cargan los nombres, la de otra persona lo dice", async () => {
@@ -333,7 +338,7 @@ describe("quien dirige", () => {
     montar(() => [act_("a", AHORA, { responsable_id: "p2" }), act_("b", AHORA)], {
       ruta: "/agenda/actividades?responsable=equipo",
     })
-    await screen.findByText("Persona a")
+    await screen.findByText(/Persona a$/)
     expect(fila("a").getByText(/De otra persona/)).toBeTruthy()
     expect(fila("b").queryByText(/De otra persona/)).toBeNull()
   })
@@ -348,17 +353,17 @@ describe("quien dirige", () => {
     })
     await waitFor(() => screen.getByRole("combobox", { name: "Responsable" }))
     await elegirOpcion("Responsable", "María Paz")
-    await screen.findByText("Persona b")
+    await screen.findByText(/Persona b$/)
     await lenta.llega({ json: [act_("a", AHORA)] })
-    expect(screen.queryByText("Persona a")).toBeNull()
+    expect(screen.queryByText(/Persona a$/)).toBeNull()
   })
 
   it("sin nada pendiente de otra persona no dice «No tienes»", async () => {
     montar(() => [])
-    await screen.findByText("No tienes nada pendiente.")
+    await screen.findByText("No tienes nada por hacer.")
     await elegirOpcion("Responsable", "María Paz")
-    expect(await screen.findByText("Nada pendiente")).toBeTruthy()
-    expect(screen.queryByText("No tienes nada pendiente.")).toBeNull()
+    expect(await screen.findByText("Nada por hacer")).toBeTruthy()
+    expect(screen.queryByText("No tienes nada por hacer.")).toBeNull()
   })
 
   it("el enlace de una sugerencia puede ser de alguien del equipo: abre con todos", async () => {
@@ -370,17 +375,17 @@ describe("quien dirige", () => {
 
 it("un vendedor con «responsable=equipo» ve lo suyo", async () => {
   montar(() => [act_("a", AHORA)], { ruta: "/agenda/actividades?responsable=equipo" })
-  await screen.findByText("Persona a")
+  await screen.findByText(/Persona a$/)
   expect(consultas.map(String)).toEqual(["pendientes=true&responsable_id=p1"])
   expect(screen.queryByRole("combobox", { name: "Responsable" })).toBeNull()
 })
 
-describe("«Todas»", () => {
+describe("«Hechas»", () => {
   it("la pestaña va en la dirección, y «atrás» vuelve", async () => {
-    montar(() => [act_("a", AHORA)])
-    await screen.findByText("Persona a")
-    await elegirPestana("Todas")
-    expect(direccion()).toBe("/agenda/actividades?tab=todas")
+    montar(() => [act_("a", AHORA), hecha("b")])
+    await screen.findByText(/Persona a$/)
+    await elegirPestana("Hechas")
+    expect(direccion()).toBe("/agenda/actividades?tab=hechas")
     expect(await screen.findByRole("table")).toBeTruthy()
     await act(async () => void fireEvent.click(screen.getByTestId("direccion")))
     expect(direccion()).toBe("/agenda/actividades")
@@ -388,43 +393,139 @@ describe("«Todas»", () => {
   })
 
   it("el enlace abre la tabla del mes, con lo hecho", async () => {
-    montar(() => [act_("a", AHORA, { reportada_en: AHORA })], { ruta: "/agenda/actividades?tab=todas" })
+    montar(() => [hecha("a")], { ruta: "/agenda/actividades?tab=todas" })
     const tabla = within(await screen.findByRole("table"))
-    expect(tabla.getByText("Persona a")).toBeTruthy()
-    expect(tabla.getByRole("columnheader", { name: "Hecha" })).toBeTruthy()
+    expect(tabla.getByText(/Persona a$/)).toBeTruthy()
+    expect(tabla.getByRole("columnheader", { name: "Cuándo" })).toBeTruthy()
     expect(consultas.map(String)).toEqual(["mes=2026-03&responsable_id=p1"])
     expect(document.body.textContent).not.toMatch(/report/i)
   })
 
   it("quien dirige ve al equipo, como antes; lo que elige vale para las dos", async () => {
     useAuthStore.setState({ perfil: SUPERVISOR })
-    montar(() => [act_("a", AHORA)], { ruta: "/agenda/actividades?tab=todas" })
+    montar(() => [hecha("a")], { ruta: "/agenda/actividades?tab=todas" })
     await screen.findByRole("table")
     const delMes = () => consultas.filter((q) => q.has("mes"))
     expect(delMes()[0].get("responsable_id")).toBeNull()
     await elegirOpcion("Responsable", "María Paz")
     await waitFor(() => expect(delMes()).toHaveLength(2))
     expect(delMes()[1].get("responsable_id")).toBe("p2")
-    await elegirPestana("Pendientes")
+    await elegirPestana("Por hacer")
     expect(consultas.at(-1)!.get("pendientes")).toBe("true")
     expect(consultas.at(-1)!.get("responsable_id")).toBe("p2")
   })
 
   it("el tipo aplica a las dos", async () => {
-    montar(() => [act_("a", AHORA), act_("b", AHORA, { tipo: "visita" })])
-    await screen.findByText("Persona a")
+    montar(() => [
+      act_("a", AHORA), act_("b", AHORA, { tipo: "visita" }), hecha("c"), hecha("d", { tipo: "visita" }),
+    ])
+    await screen.findByText(/Persona a$/)
     await elegirOpcion("Tipo", "Visita")
-    expect(screen.queryByText("Persona a")).toBeNull()
-    expect(screen.getByText("Persona b")).toBeTruthy()
-    await elegirPestana("Todas")
+    expect(screen.queryByText(/Persona a$/)).toBeNull()
+    expect(screen.getByText(/Persona b$/)).toBeTruthy()
+    await elegirPestana("Hechas")
     const tabla = within(await screen.findByRole("table"))
-    expect(tabla.queryByText("Persona a")).toBeNull()
-    expect(tabla.getByText("Persona b")).toBeTruthy()
+    expect(tabla.queryByText(/Persona c$/)).toBeNull()
+    expect(tabla.getByText(/Persona d$/)).toBeTruthy()
   })
 
   it("si no se pudo leer, no dice que no hay actividades", async () => {
     montar(sinRed, { ruta: "/agenda/actividades?tab=todas" })
     expect(await screen.findByText("No se pudieron cargar las actividades")).toBeTruthy()
     expect(screen.queryByText(/No hay actividades/)).toBeNull()
+  })
+
+  it("solo lo ya hecho en ese mes, con la respuesta", async () => {
+    montar(() => [
+      act_("falta", AHORA), hecha("a", { resultado: "le_interesa" }),
+      hecha("b", { resultado: "no_contesto", tipo: "visita" }), hecha("c"),
+      // Estaba para este mes y se hizo en el anterior.
+      hecha("antes", { reportada_en: "2026-02-20T14:00:00Z" }),
+    ], { ruta: "/agenda/actividades?tab=todas" })
+    const filas = (await screen.findAllByRole("row")).slice(1).map((f) => f.textContent)
+    expect(filas).toHaveLength(3)
+    expect(filas[0]).toMatch(/Persona a.*Le interesa/)
+    expect(filas[1]).toMatch(/Persona b.*No asistió/)
+    expect(screen.queryByRole("combobox", { name: "Estado" })).toBeNull()
+  })
+
+  it("un rango va con la hora de la empresa", async () => {
+    setRegional({ ...ECUADOR, zona_horaria: "Asia/Tokyo" })
+    montar(() => [hecha("a")], { ruta: "/agenda/actividades?tab=todas" })
+    await screen.findByRole("table")
+    escribir("Desde", "2026-03-01")
+    escribir("Hasta", "2026-03-10")
+    await pulsar("Aplicar")
+    await waitFor(() => expect(consultas.at(-1)!.get("desde")).toBe("2026-03-01T00:00:00+09:00"))
+    expect(consultas.at(-1)!.get("hasta")).toBe("2026-03-10T23:59:59.999+09:00")
+  })
+})
+
+describe("la tarjeta", () => {
+  it("dice a quién, qué y cuándo, sin aviso fijo de Google Calendar", async () => {
+    setRegional({ ...ECUADOR, zona_horaria: "Asia/Tokyo" })
+    const s = montar(() => [
+      act_("a", "2026-03-09T01:00:00Z", { comentario: "Pidió precios" }),
+      act_("b", "2026-03-12T01:00:00Z", { tipo: "visita", feedback: "Ver el local" }),
+      act_("c", "2026-03-12T02:00:00Z", { contacto_nombre: null, contacto_id: null }),
+    ], { rutas: { "GET /google/estado-calendar": () => ({ json: { conectado: false } }) } })
+    await screen.findByText("Llama a Persona a")
+    expect(fila("a").getByText("Tocaba ayer, 10:00")).toBeTruthy()
+    expect(fila("a").getByText("Pidió precios")).toBeTruthy()
+    expect(screen.getByText("Visita a Persona b")).toBeTruthy()
+    expect(fila("b").getByText("El jueves 12 de marzo, 10:00")).toBeTruthy()
+    expect(fila("b").getByText("Ver el local")).toBeTruthy()
+    expect(screen.getByText("Llamada sin contacto")).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Google/)
+    expect(s.de("GET", "/google/estado-calendar")).toHaveLength(0)
+  })
+
+  it("Llamar y WhatsApp con el teléfono que vino en la lista; después pregunta cómo te fue", async () => {
+    const s = montar(() => [act_("a", AHORA, { contacto_telefono: "0991234567", tipo: "visita" }), act_("b", AHORA)])
+    await screen.findByText(/Persona a$/)
+    expect(fila("b").queryByRole("link", { name: /^Llamar a/ })).toBeNull()
+    expect(fila("a").getByRole("link", { name: "Llamar a Persona a" }).getAttribute("href")).toMatch(/^tel:/)
+    await act(async () => void fireEvent.click(fila("a").getByRole("link", { name: "WhatsApp de Persona a" })))
+    await pulsar("Le interesa")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({ actividad_id: "a", tipo: "whatsapp" })
+    expect(s.llamadas.filter((l) => l.ruta.startsWith("/contactos"))).toEqual([])
+  })
+
+  it("«Cambiar fecha» la mueve de grupo, a la hora de la empresa", async () => {
+    setRegional({ ...ECUADOR, zona_horaria: "Asia/Tokyo" })
+    let filas = [act_("a", "2026-03-09T01:00:00Z")]
+    const s = montar(() => filas, {
+      rutas: { "PATCH /actividades/a": (c) => { filas = [act_("a", String(c!.programada_para))]; return { json: filas[0] } } },
+    })
+    await screen.findByText(/Persona a$/)
+    await pulsar("Cambiar fecha: Llama a Persona a")
+    escribir("Día", "2026-03-12")
+    escribir(/^Hora/, "15:30")
+    await pulsar("Guardar")
+    expect(s.de("PATCH", "/actividades/a")[0].cuerpo).toEqual({ programada_para: "2026-03-12T15:30:00+09:00" })
+    expect(toast.success).toHaveBeenCalledWith("Listo, quedó para el jueves 12 de marzo, 15:30.")
+    expect(personas(await grupo("Próximas"))).toEqual(["Persona a"])
+    // El foco no se va con ella al otro grupo; el suyo quedó vacío, así que pasa al título.
+    expect(document.activeElement?.tagName).toBe("H1")
+  })
+
+  it("sin hora, o con una que ya pasó, lo dice y no guarda", async () => {
+    const s = montar(() => [act_("a", AHORA)])
+    await screen.findByText(/Persona a$/)
+    await pulsar("Cambiar fecha: Llama a Persona a")
+    escribir("Día", "2026-03-09")
+    await pulsar("Guardar")
+    expect(screen.getByRole("alert").textContent).toBe("Ese momento ya pasó. Elige otro.")
+    escribir(/^Hora/, "")
+    await pulsar("Guardar")
+    expect(screen.getByRole("alert").textContent).toBe("Elige qué día y a qué hora.")
+    expect(s.de("PATCH", "/actividades/a")).toHaveLength(0)
+  })
+
+  it("la de un cliente nuevo no se cambia de fecha", async () => {
+    montar(() => [act_("a", AHORA, { tipo: "atender_lead" })])
+    await screen.findByText("Atiende a Persona a")
+    expect(fila("a").queryByRole("button", { name: /^Cambiar fecha/ })).toBeNull()
+    expect(fila("a").getByRole("button", { name: /^Ya lo hice/ })).toBeTruthy()
   })
 })

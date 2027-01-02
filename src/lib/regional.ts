@@ -330,6 +330,23 @@ export function rangoDatetimeEmpresa(
   }
 }
 
+/**
+ * El instante (ISO con desfase) de un día `AAAA-MM-DD` y una hora `HH:MM` de la empresa. Si el cambio de horario se
+ * salta esa hora, la misma cantidad de tiempo después.
+ */
+export function instanteEmpresa(dia: string, hora: string, reg: Regional = leerRegional()): string {
+  const zona = reg.zona_horaria
+  const pared = Date.parse(`${dia}T${hora}:00Z`)
+  const desfase = (ms: number) => {
+    const p = partesEn(ms, zona)
+    return Date.UTC(p.anio, p.mes - 1, p.dia, p.hora, p.minuto) - Math.floor(ms / 60_000) * 60_000
+  }
+  const antes = pared - desfase(pared - 24 * HORA_MS)
+  const despues = pared - desfase(pared + 24 * HORA_MS)
+  const cae = (ms: number) => ms + desfase(ms) === pared
+  return isoConDesfase(!cae(antes) && cae(despues) ? despues : antes, zona)
+}
+
 /** El español del país de la empresa (`es-EC`), para formatear fechas y textos; `es` si no es un país con código. */
 export function localeEmpresa(reg: Regional = leerRegional()): string {
   // `es-PA` pone el mes primero en las fechas cortas; el PDF y el resto de países ponen primero el día.

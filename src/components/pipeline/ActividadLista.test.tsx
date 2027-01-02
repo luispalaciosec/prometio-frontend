@@ -52,9 +52,9 @@ it("lo ya registrado dice cómo fue; en una reunión, «No asistió»", () => {
   expect(screen.getByText(/No asistió/)).toBeTruthy()
 })
 
-it("también en la agenda", async () => {
+it("también en lo hecho de la agenda", async () => {
   useAuthStore.setState({ perfil: VENDEDOR })
-  servidor({ "GET /actividades": () => ({ json: [manual, automatica] }) })
+  servidor({ "GET /actividades": () => ({ json: [manual, automatica].map((a) => ({ ...a, reportada_en: new Date().toISOString() })) }) })
   render(
     <MemoryRouter initialEntries={["/agenda/actividades?tab=todas"]}>
       <ActividadesPage />

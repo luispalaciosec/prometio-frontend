@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
-import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { CalendarCheck, CalendarClock } from "lucide-react"
 
+import { CambiarFechaDialog } from "@/components/actividades/CambiarFechaDialog"
 import { PendienteFila } from "@/components/actividades/PendienteFila"
 import { EmptyState } from "@/components/empty-state"
 import { RegistroRapido } from "@/components/registro/RegistroRapido"
@@ -10,9 +10,10 @@ import { Skeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import { useActividadCambiada } from "@/hooks/use-actividad-cambiada"
 import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
-import { GRUPOS, grupoDe, idBotonHecho, ordenarGrupo, type Grupo } from "@/lib/actividades-pendientes"
+import { GRUPOS, grupoDe, idBotonFecha, idBotonHecho, ordenarGrupo, queHacer, type Grupo } from "@/lib/actividades-pendientes"
 import { listActividades } from "@/lib/api/actividad"
 import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
+import type { CanalTelefono } from "@/lib/mi-dia"
 import { ventasPara } from "@/lib/venta-actividad"
 import type { Actividad, TipoActividad } from "@/types/actividad"
 import type { Perfil } from "@/types/perfil"
@@ -29,6 +30,8 @@ export function ActividadesPendientes({
   contactoId,
   nombres,
   refTitulo,
+  lectura,
+  onAgendar,
   onLimpiar,
 }: {
   perfil: Perfil
@@ -38,6 +41,9 @@ export function ActividadesPendientes({
   contactoId: string | null
   nombres: Map<string, string>
   refTitulo: RefObject<HTMLHeadingElement>
+  /** Cambia cuando hay que volver a leer. */
+  lectura: number
+  onAgendar: () => void
   onLimpiar: () => void
 }) {
   const [carga, setCarga] = useState<Carga | null>(null)
@@ -45,7 +51,13 @@ export function ActividadesPendientes({
   // Lo que se dice si falla la próxima lectura.
   const aviso = useRef<string | null>(null)
   /** `hecha`: ya se guardó, aunque el diálogo siga abierto. */
-  const [registrando, setRegistrando] = useState<{ actividad: Actividad; grupo: Grupo; hecha?: boolean } | null>(null)
+  const [registrando, setRegistrando] = useState<{
+    actividad: Actividad
+    grupo: Grupo
+    canal?: CanalTelefono
+    hecha?: boolean
+  } | null>(null)
+  const [cambiando, setCambiando] = useState<{ actividad: Actividad; grupo: Grupo } | null>(null)
   const enfocar = useRef<Grupo | null>(null)
   const sinVenta = registrando && !registrando.actividad.oportunidad_id ? registrando.actividad.contacto_id : null
   const ventas = useVentasAbiertas(sinVenta)
@@ -75,7 +87,7 @@ export function ActividadesPendientes({
     return () => {
       vigente = false
     }
-  }, [perfil, responsableId, pedido])
+  }, [perfil, responsableId, pedido, lectura])
 
   // La pestaña pudo quedar abierta horas: lo que ya pasó de hora sube a «Atrasadas» sin esperar la lectura.
   useEffect(() => {
@@ -112,6 +124,12 @@ export function ActividadesPendientes({
   const quitar = (id: string) =>
     setCarga((prev) => prev && { ...prev, filas: prev.filas?.filter((fila) => fila.id !== id) ?? null })
 
+  const mover = (id: string, programada_para: string) =>
+    setCarga(
+      (prev) =>
+        prev && { ...prev, filas: prev.filas?.map((fila) => (fila.id === id ? { ...fila, programada_para } : fila)) ?? null },
+    )
+
   const alDia = carga?.de === responsableId ? carga : null
   const filas = alDia?.filas ?? []
   const visibles = filas.filter(
@@ -127,7 +145,7 @@ export function ActividadesPendientes({
       {alDia && !alDia.filas ? (
         <EmptyState
           icon={CalendarClock}
-          title="No se pudieron cargar los pendientes"
+          title="No se pudo cargar lo que tienes por hacer"
           body="Revisa tu conexión e intenta de nuevo."
           action={
             <Button
@@ -165,7 +183,8 @@ export function ActividadesPendientes({
                     actividad={actividad}
                     atrasada={clave === "atrasadas"}
                     responsable={responsable_id === perfil.id ? undefined : (nombres.get(responsable_id) ?? "De otra persona")}
-                    onRegistrar={() => setRegistrando({ actividad, grupo: clave })}
+                    onRegistrar={(canal) => setRegistrando({ actividad, grupo: clave, canal })}
+                    onFecha={() => setCambiando({ actividad, grupo: clave })}
                   />
                 )
               })}
@@ -180,7 +199,7 @@ export function ActividadesPendientes({
           <Skeleton className="h-16 w-full rounded-xl" />
         </div>
       ) : alDia.filas && visibles.length === 0 ? (
-        <SinPendientes filtrado={filas.length > 0} propio={responsableId === perfil.id} onLimpiar={onLimpiar} />
+        <SinPendientes filtrado={filas.length > 0} propio={responsableId === perfil.id} onAgendar={onAgendar} onLimpiar={onLimpiar} />
       ) : null}
       {registrando ? (
         <RegistroRapido
@@ -189,7 +208,7 @@ export function ActividadesPendientes({
             actividadId: registrando.actividad.id,
             contactoId: registrando.actividad.contacto_id ?? undefined,
             oportunidadId: registrando.actividad.oportunidad_id ?? undefined,
-            tipo: registrando.actividad.tipo,
+            tipo: registrando.canal ?? registrando.actividad.tipo,
           }}
           ventas={ventasPara(registrando.actividad, ventas, perfil.id)}
           onRegistrado={() => {
@@ -212,6 +231,30 @@ export function ActividadesPendientes({
           }}
         />
       ) : null}
+      {cambiando ? (
+        <CambiarFechaDialog
+          perfil={perfil}
+          actividad={{
+            id: cambiando.actividad.id,
+            titulo: queHacer(cambiando.actividad.tipo, cambiando.actividad.contacto_nombre),
+            programada_para: cambiando.actividad.programada_para,
+          }}
+          onCambiada={(programada_para) => {
+            mover(cambiando.actividad.id, programada_para)
+            recargar(SIN_PANTALLA)
+          }}
+          onCerrar={() => setCambiando(null)}
+          onFoco={() => {
+            // Si cambió de grupo, el foco se queda donde se estaba trabajando.
+            const boton = document.getElementById(idBotonFecha(cambiando.actividad.id))
+            if (boton?.closest("section")?.getAttribute("aria-labelledby") === `pendientes-${cambiando.grupo}`) {
+              boton.focus({ preventScroll: true })
+            } else {
+              enfocarGrupo(cambiando.grupo)
+            }
+          }}
+        />
+      ) : null}
     </div>
   )
 }
@@ -219,10 +262,12 @@ export function ActividadesPendientes({
 function SinPendientes({
   filtrado,
   propio,
+  onAgendar,
   onLimpiar,
 }: {
   filtrado: boolean
   propio: boolean
+  onAgendar: () => void
   onLimpiar: () => void
 }) {
   if (filtrado) {
@@ -230,7 +275,7 @@ function SinPendientes({
       <EmptyState
         icon={CalendarClock}
         title="Nada coincide"
-        body="Ningún pendiente pasa esos filtros. Prueba otro tipo o contacto."
+        body="Nada por hacer pasa esos filtros. Prueba otro tipo o contacto."
         action={
           <Button type="button" variant="ghost" size="sm" className={BOTON} onClick={onLimpiar}>
             Limpiar filtros
@@ -241,17 +286,17 @@ function SinPendientes({
   }
   if (!propio) {
     return (
-      <EmptyState icon={CalendarCheck} title="Nada pendiente" body="Aquí no hay actividades por hacer." />
+      <EmptyState icon={CalendarCheck} title="Nada por hacer" body="Aquí no hay nada agendado." />
     )
   }
   return (
     <EmptyState
       icon={CalendarCheck}
-      title="No tienes nada pendiente."
-      body="Agenda el siguiente paso desde un contacto o una venta."
+      title="No tienes nada por hacer."
+      body="Aquí sale a quién contactar y cuándo. Agenda tu próxima llamada o visita."
       action={
-        <Button asChild size="sm" className={BOTON}>
-          <Link to="/contactos">Ir a Contactos</Link>
+        <Button type="button" variant="outline" size="sm" className={BOTON} onClick={onAgendar}>
+          Agendar algo
         </Button>
       }
     />

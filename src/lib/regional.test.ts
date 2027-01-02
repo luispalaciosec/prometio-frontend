@@ -8,6 +8,7 @@ import {
   anchoEjeMonto,
   formatPorcentaje,
   hoyEmpresa,
+  instanteEmpresa,
   localeEmpresa,
   mesActualEmpresa,
   rangoDatetimeEmpresa,
@@ -193,6 +194,20 @@ describe("hoy y mes en la hora de la empresa", () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-12-01T04:30:00Z"))
     expect(hoyEmpresa(PRUEBA_ESPANA)).toBe("2026-12-01")
+  })
+})
+
+describe("instanteEmpresa", () => {
+  it("un día y una hora de la empresa, con su desfase", () => {
+    usarRegional(PRUEBA_JAPON)
+    expect(instanteEmpresa("2026-03-11", "00:30")).toBe("2026-03-11T00:30:00+09:00")
+  })
+
+  it("una hora que el cambio de horario salta pasa a la que sigue", () => {
+    usarRegional(PRUEBA_ESPANA)
+    expect(instanteEmpresa("2026-03-29", "02:30")).toBe("2026-03-29T03:30:00+02:00")
+    expect(instanteEmpresa("2026-03-29", "10:00")).toBe("2026-03-29T10:00:00+02:00")
+    expect(instanteEmpresa("2026-03-28", "10:00")).toBe("2026-03-28T10:00:00+01:00")
   })
 })
 
