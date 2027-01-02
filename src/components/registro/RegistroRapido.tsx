@@ -17,6 +17,7 @@ import { useUnaVez } from "@/hooks/use-una-vez"
 import { ApiError } from "@/lib/api-client"
 import { getAvance, registrar } from "@/lib/api/mi-dia"
 import { updateOportunidad } from "@/lib/api/oportunidad"
+import { POR_QUE_SE_PREGUNTA, preguntaDeCampo } from "@/lib/campos-propios"
 import { cargarAlta, cargarMovimiento } from "@/lib/registro"
 import { NINGUNA, type VentasParaElegir } from "@/lib/venta-actividad"
 import { useAuthStore } from "@/store/auth-store"
@@ -246,7 +247,7 @@ export function RegistroRapido({
     venta: "¿Para qué venta?",
     respuesta: primerNombre ? `¿Cómo te fue con ${primerNombre}?` : "¿Cómo te fue?",
     sigue: ofreceCerrar ? "Listo, quedó registrado. ¿Cerramos la venta?" : "Listo, quedó registrado",
-    pregunta: falta ? falta.pregunta?.trim() || `¿${falta.etiqueta}?` : "",
+    pregunta: falta ? preguntaDeCampo(falta) : "",
     avance: !avance
       ? ""
       : avance.condicion?.trim()
@@ -257,7 +258,7 @@ export function RegistroRapido({
     venta: null,
     respuesta: registro ? "Toca la respuesta correcta. La anterior se cambia." : "Toca una respuesta y queda registrado.",
     sigue: ofreceCerrar ? "Pasa a perdidas. La puedes reabrir cuando quieras." : null,
-    pregunta: "Así sabes qué ofrecerle. Queda en la venta.",
+    pregunta: POR_QUE_SE_PREGUNTA,
     avance: null,
   }[visible]
 

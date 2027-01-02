@@ -19,6 +19,7 @@ import { listAlertas } from "@/lib/api/alerta"
 import { listContactos } from "@/lib/api/contacto"
 import { listEmpresas } from "@/lib/api/empresa"
 import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
+import { listCamposOportunidad } from "@/lib/api/requisitos"
 import {
   createOportunidad,
   listOportunidades,
@@ -32,6 +33,7 @@ import {
   listEtapasPipeline,
   listServicios,
 } from "@/lib/config-api"
+import { pidenCampos } from "@/lib/campos-propios"
 import { leerConfigGeneralCompartida } from "@/lib/config-general-compartida"
 import { esCierre } from "@/lib/etapa-tono"
 import { coincideTexto } from "@/lib/lista-filtros"
@@ -43,6 +45,7 @@ import type { Empresa } from "@/types/empresa"
 import type { OportunidadCreate, OportunidadKanban, PipelineScope } from "@/types/oportunidad"
 import type { Perfil } from "@/types/perfil"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
+import type { CampoOportunidad } from "@/types/requisitos"
 import type { Servicio } from "@/types/servicio"
 import { Columns3 } from "lucide-react"
 
@@ -100,6 +103,7 @@ export function PipelinePage() {
     serviciosRef.current = servicios
   }, [servicios])
   const [categorias, setCategorias] = useState<CategoriaServicio[]>([])
+  const [campos, setCampos] = useState<CampoOportunidad[]>([])
   const [causas, setCausas] = useState<CausaPerdida[]>([])
   const [cargadas, setCargadas] = useState<OportunidadKanban[]>([])
   const [alertasPorId, setAlertasPorId] = useState<Map<string, EstadoAlerta>>(new Map())
@@ -238,6 +242,14 @@ export function PipelinePage() {
       () => {},
     )
   }, [])
+
+  // Solo para nombrar lo que le falta a cada venta: si falla, las tarjetas no lo dicen.
+  const conCampos = pidenCampos(etapas)
+  useEffect(() => {
+    if (conCampos) {
+      listCamposOportunidad().then(setCampos, () => {})
+    }
+  }, [conCampos])
 
   // Una acción puede terminar después de cambiar de alcance o de filtro: recarga lo que se ve entonces.
   const reloadVigente = useRef(reload)
@@ -453,6 +465,7 @@ export function PipelinePage() {
         <PipelineBoard
           etapas={etapas}
           items={filtradas}
+          campos={campos}
           sinCorte={sinContrato}
           alertasPorId={alertasPorId}
           enCurso={enCurso}

@@ -21,11 +21,11 @@ las necesitan.
 | Catálogo y precios | Servicios | Catálogo de servicios, categorías y pilares, wizard de alta |
 | | Tarifas internas | Costo interno por rol |
 | | Tipos de documento | Catálogo de documentos que un servicio puede requerir |
-| Reglas de negocio | Tu proceso de venta | Etapas: nombre, orden, textos, avisos y probabilidad. Multiplicador de escalamiento |
+| Reglas de negocio | Tu proceso de venta | Etapas: nombre, orden, textos, avisos y probabilidad. Reglas y automatismos: campos propios, sugerir pasar de etapa, resumen diario. Multiplicador de escalamiento |
 | | Márgenes e impuestos | Margen y comisión por defecto, umbral de aprobación, tasa de impuesto, horas laborales del mes |
 | | Parámetros generales | Vender también a personas, validez de cotizaciones, documento de alcance, aviso de renovación, LinkedIn, cumpleaños y reloj de respuesta |
 | | Asignación de leads | Quién recibe leads, reglas por producto, provincia, campaña u origen, método base, respaldo y simulador (ver [Bandeja y formulario web](./07-bandeja-formulario.md#asignacion-automatica)) |
-| | Meta comercial | Meta de la agencia y por vendedor (también supervisor de ventas) |
+| | Meta comercial | Meta de la agencia y por vendedor (también supervisor de ventas). Metas por semana de cada persona (solo admin) |
 | | Causas de pérdida | Catálogo para Cierre Perdido |
 | Marca e integraciones | Marca | Logos, colores y datos de contacto de la organización |
 | | Conectores | Permiso para conectar Claude y ChatGPT, y las conexiones del equipo |
@@ -208,6 +208,26 @@ etapa que ya se usó hay que elegir a cuál pasan sus oportunidades y su histori
 reemplaza todas las etapas abiertas y solo aparece si la empresa no tiene ninguna oportunidad. Con un backend sin
 `activa` ni `tono`, la pantalla solo edita probabilidad y avisos.
 
+### Campos propios y preguntas guiadas
+
+En **Reglas y automatismos → Campos propios** se definen los datos de cada venta que solo usa la empresa; una etapa los puede
+pedir. Cada campo admite:
+
+- **Pregunta para el vendedor** (hasta 120 letras): cómo se le pregunta al registrar una conversación, si el dato falta.
+  Vacía, se pregunta con el nombre del campo.
+- **Respuestas para tocar** (solo en campos de texto, hasta 6 distintas, de hasta 100 letras): el vendedor toca una en lugar
+  de escribir.
+
+El formulario muestra al lado cómo la verá el vendedor: es la misma pieza que usa el registro (`PasoPregunta`), sin poder
+tocarse. Solo se envía lo que cambió: una pregunta vacía se borra y una lista vacía quita las respuestas. Sin la migración
+0121, guardarlas responde 409.
+
+### Sugerir pasar de etapa
+
+Después de una buena conversación, prometIO pregunta si la venta ya puede avanzar. Nunca la mueve sola. Nace apagado; «Usar
+el método recomendado» lo enciende y trae cuatro campos con su pregunta. Con un backend que no manda `sugerir_avance`, la
+sección no sale.
+
 Aquí también está el multiplicador de escalamiento global. Cómo se usan estos valores está en [Pipeline](./02-pipeline.md).
 
 ## Causas de pérdida
@@ -235,6 +255,9 @@ Metas de venta para el dashboard (ver [Dashboard, metas y forecast](./06-dashboa
 Es la única pantalla del Panel de Configuración que también puede abrir un supervisor de ventas, igual que la API
 (`require_supervisor_o_admin`). El supervisor no ve el resto del panel: entra con «Gestionar metas» desde el
 Dashboard.
+
+Debajo, solo para `administrativo`, están las **metas por semana de cada persona** (ver
+[Equipo hoy](./06-dashboard.md#equipo-hoy)).
 
 ## Marca de la organización
 
@@ -298,8 +321,10 @@ sección de Mi cuenta no sale.
 | `GET`, `POST`, `PATCH`, `DELETE` | `/config/tipos-documento` (+ `/{id}/plantilla`) | Admin |
 | `GET`, `POST`, `PATCH`, `DELETE` | `/config/causas-perdida` | Admin |
 | `GET`, `PATCH` | `/config/etapas-pipeline` | Admin |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/config/campos-oportunidad` | Admin |
 | `GET`, `POST`, `PATCH` | `/config/general` | Admin |
 | `GET`, `POST`, `PATCH`, `DELETE` | `/metas-comerciales` | Supervisor o admin (lectura incluida) |
+| `GET`, `PUT` | `/metas-semanales` | Admin (lectura incluida) |
 | `GET`, `PATCH` | `/organizacion` (+ `/logo`, `/logo-oscuro`) | Admin |
 
 Las escrituras de `/config/*` y de metas quedan en la bitácora de auditoría, igual que archivar un servicio. Crear y

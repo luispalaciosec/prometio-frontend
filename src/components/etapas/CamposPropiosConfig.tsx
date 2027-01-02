@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useId, useState, type ChangeEvent, type FormEvent } from "react"
 import { TextCursorInput } from "lucide-react"
 import { toast } from "sonner"
 
@@ -6,6 +6,8 @@ import { EmptyState } from "@/components/empty-state"
 import { CampoConError } from "@/components/etapas/CampoEtapa"
 import { SeccionPlegable } from "@/components/etapas/SeccionPlegable"
 import { MensajeError } from "@/components/marca/MensajeError"
+import { BOTON } from "@/components/registro/estilos"
+import { VistaPregunta } from "@/components/registro/VistaPregunta"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,12 +32,16 @@ import { INACTIVO } from "@/lib/etapa-borrador"
 import type { CampoOportunidad } from "@/types/requisitos"
 
 const MAX_ACTIVOS = 20
+const MAX_RESPUESTAS = 6
+const ALTO = "h-11 sm:h-9"
 const TIPOS: Record<CampoOportunidad["tipo"], string> = {
   texto: "Texto",
   numero: "Número",
   fecha: "Fecha",
   lista: "Lista de opciones",
 }
+const lineas = (texto: string) => texto.split("\n").map((linea) => linea.trim()).filter(Boolean)
+const hayRepetidas = (lista: string[]) => new Set(lista.map((o) => o.toLowerCase())).size < lista.length
 const mensaje = (error: unknown) => (error instanceof Error ? error.message : "No se pudo guardar.")
 
 /** Los datos que la empresa agrega a sus ventas. Cada cambio se guarda al momento. */
@@ -201,7 +207,11 @@ function DialogoCampo({
   return (
     <>
       <Dialog open={abierto === "editar"} onOpenChange={(v) => !v && cerrar()}>
-        <DialogContent showCloseButton={false} className="sm:max-w-md" onCloseAutoFocus={alCerrar("editar")}>
+        <DialogContent
+          showCloseButton={false}
+          className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto sm:max-w-3xl"
+          onCloseAutoFocus={alCerrar("editar")}
+        >
           <FormularioCampo
             campo={campo}
             {...comunes}
@@ -233,6 +243,9 @@ function DialogoCampo({
 
 type Comunes = { ocupado: boolean; setOcupado: (ocupado: boolean) => void; onCancelar: () => void }
 
+/** De arriba abajo: el foco va al primero que esté mal. */
+const ORDEN = ["etiqueta", "opciones", "pregunta", "respuestas"] as const
+
 function FormularioCampo({
   campo,
   ocupado,
@@ -243,7 +256,9 @@ function FormularioCampo({
   const [etiqueta, setEtiqueta] = useState(campo?.etiqueta ?? "")
   const [tipo, setTipo] = useState<CampoOportunidad["tipo"]>(campo?.tipo ?? "texto")
   const [opciones, setOpciones] = useState(campo?.opciones.join("\n") ?? "")
-  const [errores, setErrores] = useState<{ etiqueta?: string; opciones?: string; general?: string }>({})
+  const [pregunta, setPregunta] = useState(campo?.pregunta ?? "")
+  const [respuestas, setRespuestas] = useState(campo?.sugerencias?.join("\n") ?? "")
+  const [errores, setErrores] = useState<Partial<Record<(typeof ORDEN)[number] | "general", string>>>({})
 
   async function enviar(event: FormEvent) {
     event.preventDefault()
@@ -253,7 +268,10 @@ function FormularioCampo({
       return
     }
     const nombre = etiqueta.trim()
-    const lista = opciones.split("\n").map((o) => o.trim()).filter(Boolean)
+    const lista = lineas(opciones)
+    const suPregunta = pregunta.trim()
+    // Lo escrito antes de pasar a otro tipo no cuenta.
+    const sugerencias = tipo === "texto" ? lineas(respuestas) : []
     const revision: typeof errores = {}
     if (!nombre) {
       revision.etiqueta = "Escribe el nombre del campo."
@@ -261,15 +279,24 @@ function FormularioCampo({
       revision.etiqueta = "Usa 60 caracteres como máximo."
     }
     if (tipo === "lista") {
-      if (lista.length < 2 || lista.length > 30 || new Set(lista.map((o) => o.toLowerCase())).size < lista.length) {
+      if (lista.length < 2 || lista.length > 30 || hayRepetidas(lista)) {
         revision.opciones = "Escribe de 2 a 30 opciones distintas, una por línea."
       } else if (lista.some((o) => o.length > 100)) {
         revision.opciones = "Cada opción puede tener 100 caracteres como máximo."
       }
     }
+    if (suPregunta.length > 120) {
+      revision.pregunta = "Usa 120 caracteres como máximo."
+    }
+    if (sugerencias.length > MAX_RESPUESTAS || hayRepetidas(sugerencias)) {
+      revision.respuestas = `Escribe hasta ${MAX_RESPUESTAS} respuestas distintas, una por línea.`
+    } else if (sugerencias.some((o) => o.length > 100)) {
+      revision.respuestas = "Cada respuesta puede tener 100 caracteres como máximo."
+    }
     setErrores(revision)
-    if (revision.etiqueta || revision.opciones) {
-      document.getElementById(revision.etiqueta ? "campo-etiqueta" : "campo-opciones")?.focus()
+    const primero = ORDEN.find((cual) => revision[cual])
+    if (primero) {
+      document.getElementById(`campo-${primero}`)?.focus()
       return
     }
 
@@ -280,6 +307,13 @@ function FormularioCampo({
     if (campo && tipo === "lista" && lista.join("\n") !== campo.opciones.join("\n")) {
       cambios.opciones = lista
     }
+    // Solo si cambiaron: un servidor sin ellas rechazaría también lo demás.
+    if (suPregunta !== (campo?.pregunta ?? "").trim()) {
+      cambios.pregunta = suPregunta || null
+    }
+    if (sugerencias.join("\n") !== (campo?.sugerencias ?? []).join("\n")) {
+      cambios.sugerencias = sugerencias
+    }
     if (campo && Object.keys(cambios).length === 0) {
       onCancelar()
       return
@@ -289,7 +323,7 @@ function FormularioCampo({
       onGuardado(
         campo
           ? await actualizarCampoOportunidad(campo.id, cambios)
-          : await crearCampoOportunidad({ etiqueta: nombre, tipo, ...(tipo === "lista" ? { opciones: lista } : {}) }),
+          : await crearCampoOportunidad({ ...cambios, etiqueta: nombre, tipo, ...(tipo === "lista" ? { opciones: lista } : {}) }),
       )
     } catch (error) {
       setErrores({ general: mensaje(error) })
@@ -297,8 +331,16 @@ function FormularioCampo({
     setOcupado(false)
   }
 
+  const escribir = (cual: (typeof ORDEN)[number], guardar: (texto: string) => void) => ({
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      guardar(event.target.value)
+      setErrores((prev) => ({ ...prev, [cual]: undefined }))
+    },
+  })
+  const id = useId()
+
   return (
-    <form noValidate className="grid gap-4" onSubmit={(event) => void enviar(event)}>
+    <>
       <DialogHeader>
         <DialogTitle>{campo ? "Editar campo" : "Agregar campo"}</DialogTitle>
         <DialogDescription>
@@ -307,63 +349,83 @@ function FormularioCampo({
             : "Aparecerá en todas tus ventas. El tipo de respuesta no se puede cambiar después."}
         </DialogDescription>
       </DialogHeader>
-      <CampoConError id="campo-etiqueta" etiqueta="Nombre del campo" error={errores.etiqueta}>
-        {(atributos) => (
-          <Input
-            {...atributos}
-            className="h-9"
-            autoComplete="off"
-            value={etiqueta}
-            onChange={(event) => {
-              setEtiqueta(event.target.value)
-              setErrores((prev) => ({ ...prev, etiqueta: undefined }))
-            }}
-          />
-        )}
-      </CampoConError>
-      {campo ? null : (
-        <CampoConError id="campo-tipo" etiqueta="Tipo de respuesta">
-          {(atributos) => (
-            <Select value={tipo} onValueChange={(v) => setTipo(v as CampoOportunidad["tipo"])}>
-              <SelectTrigger {...atributos}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(TIPOS).map(([valor, nombre]) => (
-                  <SelectItem key={valor} value={valor}>
-                    {nombre}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 sm:gap-6">
+        <form id={id} noValidate className="grid gap-4" onSubmit={(event) => void enviar(event)}>
+          <CampoConError id="campo-etiqueta" etiqueta="Nombre del campo" error={errores.etiqueta}>
+            {(atributos) => (
+              <Input {...atributos} className={ALTO} autoComplete="off" value={etiqueta} {...escribir("etiqueta", setEtiqueta)} />
+            )}
+          </CampoConError>
+          {campo ? null : (
+            <CampoConError id="campo-tipo" etiqueta="Tipo de respuesta">
+              {(atributos) => (
+                <Select value={tipo} onValueChange={(v) => setTipo(v as CampoOportunidad["tipo"])}>
+                  <SelectTrigger {...atributos} className="data-[size=default]:h-11 sm:data-[size=default]:h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(TIPOS).map(([valor, nombre]) => (
+                      <SelectItem key={valor} value={valor}>
+                        {nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </CampoConError>
           )}
-        </CampoConError>
-      )}
-      {tipo === "lista" ? (
-        <CampoConError id="campo-opciones" etiqueta="Opciones" ayuda="Una por línea." error={errores.opciones}>
-          {(atributos) => (
-            <Textarea
-              {...atributos}
-              rows={4}
-              value={opciones}
-              onChange={(event) => {
-                setOpciones(event.target.value)
-                setErrores((prev) => ({ ...prev, opciones: undefined }))
-              }}
-            />
-          )}
-        </CampoConError>
-      ) : null}
+          {tipo === "lista" ? (
+            <CampoConError id="campo-opciones" etiqueta="Opciones" ayuda="Una por línea." error={errores.opciones}>
+              {(atributos) => (
+                <Textarea {...atributos} rows={4} value={opciones} {...escribir("opciones", setOpciones)} />
+              )}
+            </CampoConError>
+          ) : null}
+          <CampoConError
+            id="campo-pregunta"
+            etiqueta="Pregunta para el vendedor"
+            ayuda="Aparece al anotar cómo le fue, si la etapa pide este dato y todavía falta. Vacía: se usa el nombre del campo."
+            error={errores.pregunta}
+          >
+            {(atributos) => (
+              <Input {...atributos} className={ALTO} autoComplete="off" value={pregunta} {...escribir("pregunta", setPregunta)} />
+            )}
+          </CampoConError>
+          {tipo === "texto" ? (
+            <CampoConError
+              id="campo-respuestas"
+              etiqueta="Respuestas para tocar"
+              ayuda={`Una por línea, hasta ${MAX_RESPUESTAS}. También podrá escribir otra.`}
+              error={errores.respuestas}
+            >
+              {(atributos) => (
+                <Textarea {...atributos} rows={4} value={respuestas} {...escribir("respuestas", setRespuestas)} />
+              )}
+            </CampoConError>
+          ) : null}
+        </form>
+        {/* Fuera del formulario: trae el suyo, y uno dentro de otro no vale. */}
+        <VistaPregunta
+          pregunta={{
+            clave: "vista",
+            etiqueta: etiqueta.trim() || "Tu campo",
+            tipo,
+            opciones: lineas(opciones),
+            pregunta,
+            sugerencias: lineas(respuestas).slice(0, MAX_RESPUESTAS),
+          }}
+        />
+      </div>
       {errores.general ? <MensajeError>{errores.general}</MensajeError> : null}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancelar}>
+        <Button type="button" variant="outline" className={BOTON} onClick={onCancelar}>
           Cancelar
         </Button>
-        <Button type="submit" aria-disabled={ocupado}>
+        <Button type="submit" form={id} className={BOTON} aria-disabled={ocupado}>
           {ocupado ? "Guardando…" : campo ? "Guardar" : "Agregar"}
         </Button>
       </DialogFooter>
-    </form>
+    </>
   )
 }
 

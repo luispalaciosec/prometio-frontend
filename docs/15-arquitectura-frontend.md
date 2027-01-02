@@ -57,7 +57,7 @@ prometio-frontend/
 │   │   ├── *-visual.ts   Catálogos de ícono y color por tipo (ver sección 7)
 │   │   ├── supabase.ts   Cliente de Supabase (auth)
 │   │   ├── theme.ts      Tokens --brand-* de la organización
-│   │   ├── rango-datetime-ecuador.ts  Rangos de día calendario en -05:00
+│   │   ├── regional.ts   Moneda, números, días y horas de la empresa
 │   │   └── mock-*.ts     Restos de la etapa localStorage. No usar (ver sección 9)
 │   ├── store/            auth-store.ts, org-store.ts (Zustand)
 │   ├── hooks/            use-dashboard-datos.ts
@@ -90,7 +90,7 @@ flowchart TD
   C --> P3["ProtectedRoute + AppShell"]
   C --> P4["/tv (KioskRoute, sin AppShell)"]
   P3 --> R1["/ (HomePage) y /cuenta: cualquier sesión"]
-  P3 --> R2["VentasRoute: pipeline, bandeja, contactos, empresas, cotizaciones, contratos, facturas, dashboard, embudo, agenda, alertas, cumpleaños, prospección LinkedIn, resumen"]
+  P3 --> R2["VentasRoute: pipeline, bandeja, contactos, empresas, cotizaciones, contratos, facturas, dashboard, embudo, equipo hoy, agenda, alertas, cumpleaños, prospección LinkedIn, resumen"]
   P3 --> R3["MarketingRoute: /seo"]
   P3 --> R4["ProveedoresRoute: /proveedores"]
   P3 --> R5["AdminRoute: /configuracion/*, /usuarios, /salud, /auditoria"]
@@ -197,8 +197,9 @@ errores de validación de Pydantic (une los `msg`). La convención en pantalla e
 `documento-alcance.ts`, `prospeccion-linkedin.ts`, ...). La configuración de admin (etapas, márgenes, catálogos,
 categorías) vive en `src/lib/config-api.ts`. Los tipos de cada respuesta están en `src/types/`.
 
-Fechas y horas se tratan en hora de Ecuador, offset fijo `-05:00` sin horario de verano. Para filtrar "un día
-calendario" se usan los helpers de `src/lib/rango-datetime-ecuador.ts`, nunca la zona del navegador.
+Los días y los filtros usan la zona de la empresa, igual que la hora de lo que se agenda en Mi día, Actividades y Calendario,
+con los helpers de `src/lib/regional.ts` (`hoyEmpresa`, `rangoDatetimeEmpresa`, `instanteEmpresa`). Las pantallas que muestran
+una hora con `src/lib/datetime-local.ts` siguen en la del navegador.
 
 ---
 
@@ -233,7 +234,7 @@ donde se define su ícono y su color: un archivo `src/lib/*-visual.ts`. Los comp
 | `timeline-visual.ts` | `TIMELINE_EVENTO_VISUAL`: tipos de evento del timeline |
 | `tarifa-visual.ts` | `TARIFA_MODELO_VISUAL`: por hora, por sueldo, por evento |
 | `salud-visual.ts` | `SALUD_SERVICIO_VISUAL`: servicios del panel de salud |
-| `inicio-sugerencias-visual.ts` | `SUGERENCIA_TIPO_VISUAL`, `PRIORIDAD_BADGE`: sugerencias de la pantalla de Bienvenida |
+| `inicio-sugerencias-visual.ts` | `SUGERENCIA_TIPO_VISUAL`, `PRIORIDAD_BADGE`: sugerencias de Mi día |
 | `conectores-visual.ts` | `CONECTOR_VISUAL`: Claude, ChatGPT, Gemini |
 
 Los colores son clases de tokens (`bg-kind-llamada/15 text-kind-llamada`), no hex. El render lo hace `KindMark`. Las
@@ -251,13 +252,20 @@ reglas completas están en [Sistema de diseño](./19-sistema-diseno.md).
    carga (`skeleton`), vacío (`EmptyState`) y error (`toast.error(detail)`).
 5. **Ruta.** En `src/App.tsx`, dentro de `ProtectedRoute` + `AppShell` y con el guard que espeja la dependencia del
    backend (`VentasRoute` si el endpoint usa `require_acceso_ventas`, etc.).
-6. **Navegación.** Entrada en el nav (`src/components/app-nav.tsx` / `sidebar-nav.ts`, o `config-nav.ts` para
-   Configuración) con su ícono de wayfinding.
+6. **Navegación.** Entrada en el nav (`src/components/app-nav.tsx`, o `config-nav.ts` para Configuración) con su ícono de
+   wayfinding. Arriba, sin grupo, solo lo de todos los días; lo demás va en su grupo.
 7. **Diseño.** Nace con el lenguaje de Fase C y usable en móvil (ver [Sistema de diseño](./19-sistema-diseno.md)). No
    es un pase posterior.
 8. **Listas.** Si la pantalla necesita un dato por fila, pide un endpoint agregado. Un `GET` por fila en paralelo ya
    tumbó el backend una vez (ver [Arquitectura del backend](./16-arquitectura-backend.md#cliente-supabase-compartido)).
 9. **Antes de commitear:** `npm run build` (`tsc -b` + Vite + este sitio) y `npm run lint`.
+
+### Registrar lo que pasó con un cliente
+
+Hay un solo registro rápido, `src/components/registro/RegistroRapido.tsx`. Lo abren Mi día, Actividades, el Calendario y la ficha
+de la venta: una pantalla nueva que necesite «Ya lo hice» lo reutiliza, no arma otro formulario. Genera el `id` en la pantalla,
+así que repetir un envío que se cortó no duplica nada. `VistaPregunta` muestra su paso de pregunta, sin poder tocarse, en
+Configuración. Lo que falta en una etapa lo calcula `src/lib/campos-propios.ts`.
 
 ---
 
@@ -287,7 +295,7 @@ reglas completas están en [Sistema de diseño](./19-sistema-diseno.md).
 | Colores de cotización o widget incorrectos | `GET /organizacion` y `src/lib/theme.ts` (`--brand-*`) |
 | Flash claro al cargar en modo oscuro | `public/theme-init.js` y la clave `prometio-theme` |
 | Una pantalla se queda en blanco | Sentry (si `VITE_SENTRY_DSN` está cargado) y la consola; el `ErrorBoundary` de `main.tsx` muestra `ErrorFallback` |
-| Fechas corridas un día | Usar `rango-datetime-ecuador.ts`, no `new Date()` local |
+| Fechas corridas un día | Usar `src/lib/regional.ts`, no `new Date()` local |
 
 Relacionado: [Arquitectura del backend](./16-arquitectura-backend.md), [API REST](./18-api.md),
 [Sistema de diseño](./19-sistema-diseno.md), [Operación](./operacion.md).

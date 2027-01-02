@@ -9,12 +9,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.join(__dirname, "../docs/manual-screenshots");
 
 const shots = [
-  { name: "02-bienvenida", url: "https://prometio.vercel.app/", wait: 4000 },
+  { name: "02-mi-dia", url: "https://prometio.vercel.app/", wait: 4000 },
   { name: "03-pipeline", url: "https://prometio.vercel.app/pipeline", wait: 5000 },
   { name: "04-contactos", url: "https://prometio.vercel.app/contactos", wait: 5000 },
   { name: "05-cotizaciones", url: "https://prometio.vercel.app/cotizaciones", wait: 5000 },
   { name: "06-dashboard", url: "https://prometio.vercel.app/dashboard", wait: 5000 },
-  { name: "08-actividades", url: "https://prometio.vercel.app/actividades", wait: 5000 },
+  { name: "08-actividades", url: "https://prometio.vercel.app/agenda/actividades", wait: 5000 },
   {
     name: "07-formulario-demo",
     url: "https://prometio.vercel.app/formulario-demo",

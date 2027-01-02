@@ -210,10 +210,10 @@
     <li><span class="toc-num">3</span><span>CRM: contactos y empresas</span><span class="toc-page">5</span></li>
     <li><span class="toc-num">4</span><span>Negocios: pipeline y cotizaciones</span><span class="toc-page">6</span></li>
     <li><span class="toc-num">5</span><span>Dashboard ejecutivo</span><span class="toc-page">8</span></li>
-    <li><span class="toc-num">6</span><span>Agenda y actividades</span><span class="toc-page">9</span></li>
-    <li><span class="toc-num">7</span><span>Configuración (admin)</span><span class="toc-page">10</span></li>
-    <li><span class="toc-num">8</span><span>Formulario web y medición</span><span class="toc-page">11</span></li>
-    <li><span class="toc-num">9</span><span>Pendientes y soporte</span><span class="toc-page">13</span></li>
+    <li><span class="toc-num">6</span><span>Mi día, equipo y agenda</span><span class="toc-page">9</span></li>
+    <li><span class="toc-num">7</span><span>Configuración (admin)</span><span class="toc-page">11</span></li>
+    <li><span class="toc-num">8</span><span>Formulario web y medición</span><span class="toc-page">12</span></li>
+    <li><span class="toc-num">9</span><span>Pendientes y soporte</span><span class="toc-page">14</span></li>
   </ul>
 
   <div class="callout callout-tip" style="margin-top: 10mm;">
@@ -230,14 +230,14 @@
 
   <h3>1.1 Ingresar al sistema</h3>
   <ol class="steps">
-    <li>Abrí <code>https://prometio.vercel.app</code> en el navegador.</li>
-    <li>Iniciá sesión con Google o email/contraseña (cuenta previamente invitada).</li>
+    <li>Abre <code>https://prometio.vercel.app</code> en el navegador.</li>
+    <li>Inicia sesión con Google o email/contraseña (cuenta previamente invitada).</li>
     <li>La app carga tu perfil, tema claro/oscuro y permisos según tu rol.</li>
   </ol>
 
   <figure class="figure">
-    <img src="manual-screenshots/02-bienvenida.png" alt="Pantalla Bienvenida" />
-    <figcaption><strong>Fig. 1</strong> — Bienvenida: resumen del día con actividades próximas, cotizaciones por vencer, alertas y meta comercial.</figcaption>
+    <img src="manual-screenshots/02-mi-dia.png" alt="Pantalla Mi día" />
+    <figcaption><strong>Fig. 1</strong> — Mi día: qué hacer ahora, con quién y por qué, y lo que sigue.</figcaption>
   </figure>
 
   <div class="callout">
@@ -254,21 +254,23 @@
   <table>
     <tr><th>Rol</th><th>Qué puede hacer</th></tr>
     <tr><td>administrativo</td><td>Todo: ventas, configuración, usuarios, salud del sistema, auditoría, proveedores.</td></tr>
-    <tr><td>ventas</td><td>CRM, pipeline, cotizaciones, alertas, dashboard, agenda.</td></tr>
+    <tr><td>ventas</td><td>Mi día, ventas, cotizaciones, contactos, calendario, alertas, dashboard. Quien supervisa ve también Equipo hoy.</td></tr>
     <tr><td>marketing</td><td>SEO, Modo TV.</td></tr>
     <tr><td>proveedores</td><td>Solo catálogo de proveedores.</td></tr>
   </table>
 
-  <h3>Menú lateral</h3>
+  <h3>El menú</h3>
   <div class="feature-grid">
-    <div class="feature-card"><strong>CRM</strong><span>Resumen, Contactos, Empresas, Bandeja, Cumpleaños</span></div>
-    <div class="feature-card"><strong>Negocios</strong><span>Pipeline, Cotizaciones, Facturas, Alertas, Dashboard</span></div>
-    <div class="feature-card"><strong>Agenda</strong><span>Actividades, Calendario, Timeline</span></div>
+    <div class="feature-card"><strong>Arriba, todos los días</strong><span>Mi día, Ventas, Cotizaciones, Calendario y, para administración y supervisión, Equipo hoy</span></div>
+    <div class="feature-card"><strong>CRM</strong><span>Resumen, Clientes nuevos, LinkedIn, Contactos, Empresas, Bandeja, Cumpleaños</span></div>
+    <div class="feature-card"><strong>Negocios</strong><span>Contratos, Facturas, Alertas, Dashboard, Embudo, Proveedores</span></div>
+    <div class="feature-card"><strong>Agenda</strong><span>Actividades, Timeline</span></div>
+    <div class="feature-card"><strong>Para todos</strong><span>Mi cuenta y «Algo no me funciona»</span></div>
     <div class="feature-card"><strong>Admin</strong><span>Configuración, Salud, Auditoría, Usuarios</span></div>
   </div>
 
   <div class="callout callout-tip">
-    En móvil el sidebar se oculta: usá el menú hamburguesa. Las tablas hacen scroll horizontal sin romper el viewport.
+    En el celular hay una barra abajo: Mi día, Ventas, Cotizar, Calendario y Más. «Cotizar» abre tus cotizaciones y «Más», el menú completo.
   </div>
 </section>
 
@@ -303,7 +305,7 @@
   <h2>Negocios: pipeline</h2>
 
   <h3>4.1 Pipeline (Kanban)</h3>
-  <p>Una columna por cada etapa de tu empresa. Arrastra tarjetas para cambiar etapa. El valor se muestra como <em>estimado</em> (<code>valor_referencial</code>) o <em>cotizado</em> cuando existe <code>valor_cotizado</code>.</p>
+  <p>En el menú dice <strong>Ventas</strong>. Hay una columna por cada etapa de tu empresa; arrastra una tarjeta para cambiarla de etapa. «Falta: …» en una tarjeta es un dato que su etapa pide y la venta todavía no tiene. El valor se muestra como <em>estimado</em> (<code>valor_referencial</code>) o <em>cotizado</em> cuando existe <code>valor_cotizado</code>.</p>
 
   <figure class="figure">
     <img src="manual-screenshots/03-pipeline.png" alt="Pipeline Kanban" />
@@ -353,27 +355,59 @@
   </figure>
 </section>
 
-<!-- ═══ 6. AGENDA ═══ -->
+<!-- ═══ 6. MI DÍA ═══ -->
 <section class="page">
   <div class="page-header"><span><strong>prometIO</strong> · Manual de usuario</span><span>§ 6</span></div>
   <span class="section-tag">Sección 6</span>
-  <h2>Agenda y actividades</h2>
+  <h2>Mi día</h2>
+  <p class="lead">Al entrar ves qué hacer ahora, con quién y por qué. No tienes que armar una lista.</p>
 
+  <h3>6.1 Hacer lo que toca</h3>
+  <ol class="steps">
+    <li>Lee la tarjeta <strong>Ahora</strong>.</li>
+    <li>Toca <strong>Llamar</strong> o <strong>WhatsApp</strong>.</li>
+    <li>Al terminar, toca <strong>Ya lo hice</strong>.</li>
+    <li>Toca cómo te fue. Con eso queda guardado y la tarea siguiente, lista.</li>
+  </ol>
+
+  <table>
+    <tr><th>Tocas</th><th>Lo que sigue</th></tr>
+    <tr><td>Le interesa</td><td>El siguiente paso, para el próximo día hábil.</td></tr>
+    <tr><td>Pidió tiempo</td><td>Volver a llamar en tres días hábiles.</td></tr>
+    <tr><td>No contestó</td><td>Intentar otra vez el próximo día hábil. En una visita o videollamada dice «No asistió».</td></tr>
+    <tr><td>No le interesa</td><td>Nada. Te ofrece cerrar la venta como perdida.</td></tr>
+  </table>
+
+  <div class="callout callout-tip">
+    ¿Hoy no alcanzas? Toca <strong>Mañana</strong> (un viernes, <strong>Pasar al lunes</strong>). A un cliente nuevo hay que responderle hoy: no se puede pasar.
+  </div>
+</section>
+
+<!-- ═══ 6b. EQUIPO Y AGENDA ═══ -->
+<section class="page">
+  <div class="page-header"><span><strong>prometIO</strong> · Manual de usuario</span><span>§ 6</span></div>
+  <span class="section-tag">Sección 6</span>
+  <h2>Equipo y agenda</h2>
+
+  <h3>6.2 Equipo hoy (administración y supervisión)</h3>
+  <ul>
+    <li><strong>Cómo va cada persona:</strong> cuánto hizo de lo que le tocaba hoy. «De antes» es lo que lleva más de 14 días atrasado. «Ver su día» es solo para mirar.</li>
+    <li><strong>Necesita tu decisión:</strong> lo que espera tu aprobación. Toca «Ver y decidir»; al terminar, «Volver a Equipo hoy».</li>
+    <li><strong>Dónde se caen las ventas:</strong> en qué etapa se quedan, según los últimos 90 días.</li>
+  </ul>
+
+  <h3>6.3 Actividades y calendario</h3>
   <figure class="figure">
     <img src="manual-screenshots/08-actividades.png" alt="Actividades" />
-    <figcaption><strong>Fig. 6</strong> — Actividades: filtros por fecha, tipo, contacto y estado. Empty state cuando no hay registros.</figcaption>
+    <figcaption><strong>Fig. 6</strong> — Actividades: «Por hacer» con lo atrasado, lo de hoy y lo próximo; «Hechas» con lo que te respondieron.</figcaption>
   </figure>
 
-  <div class="two-col">
-    <ul>
-      <li><strong>Actividades:</strong> llamadas, WhatsApp, visitas, videollamadas, emails.</li>
-      <li><strong>Calendario:</strong> actividades + cumpleaños + vencimiento de cotizaciones.</li>
-    </ul>
-    <ul>
-      <li><strong>Timeline:</strong> feed del equipo (cierres, cotizaciones aprobadas).</li>
-      <li>Conectá Google Calendar en <strong>Mi cuenta</strong> para sincronizar y generar Meet.</li>
-    </ul>
-  </div>
+  <ul>
+    <li>Lo de hoy sigue en «Hoy» aunque diga «Ya pasó la hora». En una videollamada con enlace, toca <strong>Unirse</strong>.</li>
+    <li><strong>Calendario:</strong> tus actividades, los cumpleaños y las cotizaciones que vencen, por día, semana, mes o agenda. Toca un día para agendar ahí. Quien dirige ve de quién es cada actividad.</li>
+    <li><strong>Timeline:</strong> lo que va pasando en el equipo.</li>
+    <li>Conecta Google Calendar en <strong>Mi cuenta</strong>: tus visitas y videollamadas llegan a tu calendario, y las videollamadas con su enlace de Meet.</li>
+  </ul>
 </section>
 
 <!-- ═══ 7. CONFIG ═══ -->
@@ -381,7 +415,7 @@
   <div class="page-header"><span><strong>prometIO</strong> · Manual de usuario</span><span>§ 7</span></div>
   <span class="section-tag">Sección 7</span>
   <h2>Configuración (admin)</h2>
-  <p class="lead">Sidebar → Configuración. Solo usuarios con rol <strong>administrativo</strong>.</p>
+  <p class="lead">Menú → Configuración. Solo usuarios con rol <strong>administrativo</strong>.</p>
 
   <table>
     <tr><th>Área</th><th>Pantallas</th></tr>
@@ -391,6 +425,18 @@
     <tr><td>Integraciones</td><td>Conectores (Claude MCP), Formulario web</td></tr>
     <tr><td>Organización</td><td>Usuarios e invitaciones</td></tr>
   </table>
+
+  <h3>Preguntas para el vendedor</h3>
+  <ol class="steps">
+    <li>En <strong>Tu proceso de venta</strong>, abre <strong>Campos propios</strong>.</li>
+    <li>Agrega un campo, o toca el lápiz de uno que ya tengas.</li>
+    <li>Escribe la pregunta y, si es de texto, hasta seis respuestas para tocar.</li>
+    <li>Mira al lado cómo la verá el vendedor y guarda.</li>
+    <li>Abre la etapa que necesita ese dato y busca <strong>Datos antes de avanzar</strong>.</li>
+    <li>Elige <strong>Avisa</strong> o <strong>Bloquea</strong>, marca el dato y toca <strong>Guardar</strong>.</li>
+  </ol>
+  <p><strong>Sugerir pasar de etapa</strong>, en la misma página: después de una buena conversación, prometIO pregunta si la venta ya puede avanzar. Nunca la mueve sola.</p>
+  <p><strong>Metas por semana de cada persona</strong>, en Meta comercial: hasta tres por persona. Cada casilla se guarda al salir de ella.</p>
 
   <div class="callout">
     Solo el equipo <strong>administrativo</strong> puede activar servicios al final del wizard de 8 pasos (validado también server-side).

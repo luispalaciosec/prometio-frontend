@@ -25,6 +25,7 @@ export function OportunidadCard({
   ocupada = false,
   onMover,
   estadoAlerta,
+  falta,
   mostrarEjecutivo,
   onReasignar,
   onAbrir,
@@ -35,6 +36,8 @@ export function OportunidadCard({
   ocupada?: boolean
   onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
   estadoAlerta?: EstadoAlerta
+  /** Lo que su etapa pide y todavía no tiene. */
+  falta?: string | null
   /** Solo con «Todo el equipo»: un vendedor ve únicamente lo suyo. */
   mostrarEjecutivo: boolean
   onReasignar?: (id: string) => void
@@ -84,6 +87,7 @@ export function OportunidadCard({
             {estadoAlerta ? <AlertaEstadoBadge estado={estadoAlerta} /> : null}
           </p>
         )}
+        {falta ? <p className="text-kicker wrap-anywhere">{falta}</p> : null}
         {valorEfectivoOportunidad(oportunidad) > 0 ? (
           <p className="text-ui">
             <OportunidadValor

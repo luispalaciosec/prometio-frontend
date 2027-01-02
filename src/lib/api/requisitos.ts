@@ -30,10 +30,11 @@ export function listCamposOportunidad(): Promise<CampoOportunidad[]> {
   return apiFetch<CampoOportunidad[]>("/config/campos-oportunidad").catch(sinRuta([]))
 }
 
-export type CampoOportunidadAlta = Pick<CampoOportunidad, "etiqueta" | "tipo"> & { opciones?: string[] }
+export type CampoOportunidadAlta = Pick<CampoOportunidad, "etiqueta" | "tipo"> &
+  Partial<Pick<CampoOportunidad, "opciones" | "pregunta" | "sugerencias">>
 
 /** El tipo no se puede cambiar. */
-export type CampoOportunidadCambios = Partial<Pick<CampoOportunidad, "etiqueta" | "opciones" | "activo">>
+export type CampoOportunidadCambios = Partial<Pick<CampoOportunidad, "etiqueta" | "opciones" | "activo" | "pregunta" | "sugerencias">>
 
 /** Escribir campos y reglas es solo de administrativo; los 409 y 422 traen el motivo en `detail`. */
 export function crearCampoOportunidad(alta: CampoOportunidadAlta): Promise<CampoOportunidad> {

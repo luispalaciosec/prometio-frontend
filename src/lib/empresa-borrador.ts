@@ -11,6 +11,7 @@ export type FormularioEmpresa = Record<CampoIntentos | "seguimiento_dias", strin
   contrato_al_ganar: boolean
   resumen_diario: boolean
   horas_habiles: boolean
+  sugerir_avance: boolean
 }
 /** Lo escrito y sin guardar. */
 export type BorradorEmpresa = Partial<FormularioEmpresa>
@@ -19,7 +20,7 @@ export type ErroresEmpresa = Partial<Record<CampoEmpresa, string>>
 /** Etapa elegida por evento; vacío = no mover. */
 export type BorradorReglas = Partial<Record<EventoRegla, string>>
 
-export type SeccionEmpresa = "campos" | "perder" | "mover" | "ganar" | "resumen" | "horas"
+export type SeccionEmpresa = "campos" | "perder" | "mover" | "avance" | "ganar" | "resumen" | "horas"
 
 export const idEmpresa = (campo: CampoEmpresa) => `empresa-${campo}`
 export const ERROR_SIN_INTENTOS = "Pide al menos un intento o un día de contacto."
@@ -35,6 +36,7 @@ export function guardadoEmpresa(general: ConfiguracionGeneral): FormularioEmpres
     seguimiento_dias: (general.seguimiento_dias ?? []).join(", "),
     resumen_diario: Boolean(general.resumen_diario),
     horas_habiles: Boolean(general.horas_habiles),
+    sugerir_avance: Boolean(general.sugerir_avance),
   }
 }
 
@@ -76,11 +78,13 @@ export function revisarEmpresa(
 ): { cambios: ParametrosGeneralesUpdate; errores: ErroresEmpresa } {
   const cambios: ParametrosGeneralesUpdate = {}
   const errores: ErroresEmpresa = {}
-  const { intentos_nivel, contrato_al_ganar, resumen_diario, horas_habiles } = borrador
+  const { intentos_nivel, contrato_al_ganar, resumen_diario, horas_habiles, sugerir_avance } = borrador
   Object.assign(
     cambios,
     Object.fromEntries(
-      Object.entries({ intentos_nivel, contrato_al_ganar, resumen_diario, horas_habiles }).filter(([, v]) => v !== undefined),
+      Object.entries({ intentos_nivel, contrato_al_ganar, resumen_diario, horas_habiles, sugerir_avance }).filter(
+        ([, v]) => v !== undefined,
+      ),
     ),
   )
 

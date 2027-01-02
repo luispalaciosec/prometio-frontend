@@ -28,6 +28,10 @@ export type CampoOportunidad = {
   opciones: string[]
   orden: number
   activo: boolean
+  /** Cómo se lo pregunta al vendedor; sin ella, «¿<etiqueta>?». Ausentes en un servidor anterior. */
+  pregunta?: string | null
+  /** Respuestas para tocar; solo en los de texto. */
+  sugerencias?: string[]
 }
 
 export type EventoRegla = "reunion_agendada" | "reunion_realizada" | "cotizacion_creada" | "cotizacion_enviada"

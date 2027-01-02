@@ -4,7 +4,7 @@
 
 Una **oportunidad** es un negocio posible con una empresa o, si la empresa lo activa, con una persona: un contacto,
 una empresa (opcional en ese caso), un ejecutivo responsable y un valor. El pipeline es el tablero donde viven todas
-las oportunidades activas, ordenadas en las etapas de la empresa.
+las oportunidades activas, ordenadas en las etapas de la empresa. En el menú se llama **Ventas**.
 
 Esta página explica cómo se mueve una oportunidad, de dónde sale cada número de la tarjeta (valor, probabilidad,
 lead score, alerta) y quién puede hacer qué.
@@ -86,12 +86,19 @@ estimado). Cada tarjeta muestra el nombre de la oportunidad, el contacto, la emp
 actividad con su alerta y el valor si lo tiene; el ejecutivo aparece solo al ver «Todo el equipo». Abrir y reasignar
 están en el menú «⋯» de la tarjeta.
 
+**«Falta: …».** Si la etapa pide campos propios (Configuración → Tu proceso de venta) y la venta todavía no los tiene, la
+tarjeta nombra el primero: «Falta: Quién decide» o «Falta: Quién decide y 2 más». Si la etapa no los pide, no dice nada. Lo
+calcula `textoDeLoQueFalta()` (`src/lib/campos-propios.ts`) con la etapa, los campos y los valores de la venta: los campos se
+leen una vez al abrir la página, y solo si alguna etapa pide uno. Si esa lectura falla, las tarjetas salen sin la línea.
+
 **Ganado y Perdido muestran solo los últimos 30 días.** Si no, esas columnas crecerían para siempre con negocios que
 ya no están en juego. «Ver todas» abre la vista de lista filtrada por esa etapa, con el historial completo. Una
 oportunidad cerrada sin fecha de cierre (datos viejos) cuenta como antigua.
 
 El movimiento es libre: puedes avanzar, retroceder o reabrir una oportunidad cerrada. No hay orden obligatorio entre
-etapas ni reglas que bloqueen un salto.
+etapas. Lo único que puede frenar un avance, o pasar a perdida, es lo que la empresa haya puesto como «Bloquea» en Tu
+proceso de venta: administración y supervisión pueden seguir escribiendo un motivo. Ganar, retroceder y reabrir nunca se
+bloquean.
 
 ```mermaid
 flowchart LR
@@ -126,8 +133,9 @@ Lo que pasa solo al cambiar de etapa:
 
 Lo que **no** pasa solo:
 
-- No existen reglas configurables de transición automática entre etapas. El backend las menciona como parámetro del
-  Panel de Configuración, pero no están construidas.
+- Una venta no cambia de etapa sola, salvo que la empresa encienda «Mover de etapa sola» en Tu proceso de venta.
+- «Sugerir pasar de etapa» (apagado hasta que la empresa lo encienda) solo **pregunta**: después de registrar «Le interesa»,
+  si ya no faltan datos, ofrece «Sí, pasar» o «Todavía no». Nunca la mueve sola. Ver [Mi día](./10-agenda.md#mi-dia).
 
 Si un movimiento falla (por ejemplo, porque la oportunidad ya no te pertenece), el tablero muestra el error del
 backend y recarga.
@@ -226,12 +234,12 @@ Márgenes e impuestos (es el mismo valor).
 
 Las etapas de cierre no tienen umbral y nunca generan alerta. Tampoco las oportunidades desactivadas.
 
-Dónde se ve: badge en la tarjeta del Kanban, pantalla de Alertas y sugerencias de Inicio (una escalada pesa más que
-una alerta). En la pantalla de Alertas, una venta a una persona lleva su nombre en Empresa y «—» en Contacto. No hay notificación por correo: el supervisor ve la escalada porque ve las oportunidades de todo el
-equipo.
+Dónde se ve: badge en la tarjeta del Kanban, pantalla de Alertas y sugerencias de [Mi día](./10-agenda.md#sugerencias) (una escalada pesa más que
+una alerta). En la pantalla de Alertas, una venta a una persona lleva su nombre en Empresa y «—» en Contacto. El supervisor ve la escalada porque ve las oportunidades de todo el
+equipo. Por correo solo llegan en el resumen diario, si la empresa lo enciende.
 
-**Qué la apaga.** Reportar una actividad sobre la oportunidad actualiza `fecha_ultima_actividad` y reinicia la
-cuenta. Agendar una actividad no cuenta: solo las reportadas.
+**Qué la apaga.** Registrar algo que ya se hizo con esa oportunidad actualiza `fecha_ultima_actividad` y reinicia la
+cuenta. Agendar algo para después no cuenta.
 
 ## Filtros, alcance y vistas
 
@@ -284,7 +292,7 @@ su historia queda. Se puede reactivar.
 
 | Método | Ruta | Quién |
 |---|---|---|
-| `GET` | `/oportunidades` | Ventas y admin (el vendedor recibe solo las suyas) |
+| `GET` | `/oportunidades` | Ventas y admin (el vendedor recibe solo las suyas). `contacto_id` trae solo las de una persona |
 | `POST` | `/oportunidades` | Ventas y admin. Nace en la primera etapa abierta, con el creador como ejecutivo |
 | `GET` | `/oportunidades/{id}` | Dueño, supervisor o admin |
 | `PATCH` | `/oportunidades/{id}` | Dueño, supervisor o admin. Mover de etapa es un `PATCH` con `etapa` |
@@ -293,5 +301,6 @@ su historia queda. Se puede reactivar.
 | `POST` | `/oportunidades/{id}/reactivar` | Supervisor o admin |
 | `GET` | `/alertas` | Ventas y admin (el vendedor recibe solo las suyas) |
 | `GET` | `/config/etapas-pipeline` | Cualquier usuario autenticado |
+| `GET` | `/config/campos-oportunidad` | Cualquier usuario autenticado |
 
 Marketing no tiene acceso a ninguno de estos endpoints. Ver el [mapa de la API](./18-api.md).

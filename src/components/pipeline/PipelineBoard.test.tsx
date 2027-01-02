@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { PipelineBoard } from "@/components/pipeline/PipelineBoard"
 import type { EtapaPipeline } from "@/types/etapa-pipeline"
 import type { OportunidadKanban } from "@/types/oportunidad"
+import type { CampoOportunidad } from "@/types/requisitos"
 
 type Soltar = (event: { active: { id: string }; over: { id: string } | null }) => void
 const dnd = vi.hoisted(() => ({ soltar: null as unknown }))
@@ -140,5 +141,33 @@ describe("PipelineBoard con etapas de la empresa", () => {
   it("tono del servidor: manda sobre el código", () => {
     montar([etapa("demo_hecha", "Demo hecha", 1, { tono: "media" })], [])
     expect(screen.getByRole("heading", { name: "Demo hecha" }).className).toContain("text-warning")
+  })
+})
+
+describe("lo que le falta a cada venta", () => {
+  const campo = (clave: string, etiqueta: string, activo = true) =>
+    ({ id: clave, clave, etiqueta, tipo: "texto", opciones: [], orden: 1, activo }) as CampoOportunidad
+  const campos = [campo("decide", "quién decide"), campo("plazo", "para cuándo"), campo("monto", "presupuesto"), campo("viejo", "dato viejo", false)]
+  const pide = (nivel_datos: "no" | "avisa") =>
+    etapa("demo", "Demo", 1, { nivel_datos, datos_obligatorios: ["valor", "campo:decide", "campo:plazo", "campo:viejo", "campo:monto"] })
+
+  function ver(propiedades_custom: Record<string, unknown>, deEtapa = pide("avisa")) {
+    const venta = { ...oportunidad("o1", "demo"), propiedades_custom } as OportunidadKanban
+    render(
+      <PipelineBoard etapas={[deEtapa]} items={[venta]} campos={campos} onMover={onMover} onAbrir={onAbrir} mostrarEjecutivo={false} onVerCerradas={vi.fn()} />,
+    )
+    return screen.queryByText(/^Falta:/)?.textContent
+  }
+
+  it("uno: lo nombra", () => {
+    expect(ver({ plazo: "Este mes", monto: 0, decide: " " })).toBe("Falta: quién decide")
+  })
+  it("varios: el primero que pide la etapa y cuántos más", () => {
+    expect(ver({})).toBe("Falta: quién decide y 2 más")
+  })
+  it("ninguno, o una etapa que no pide datos: nada", () => {
+    expect(ver({ plazo: "Ya", monto: 5, decide: "Ella" })).toBeUndefined()
+    cleanup()
+    expect(ver({}, pide("no"))).toBeUndefined()
   })
 })

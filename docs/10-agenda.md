@@ -1,17 +1,17 @@
-# 10 · Agenda: actividades, calendario, alertas y Bienvenida
+# 10 · Mi día y agenda: actividades, calendario y alertas
 
 > Revisado contra el código el 13/10/2026.
 
 La agenda es todo lo que le dice a un vendedor **qué hacer y cuándo**: las actividades que programó o
 reportó, el calendario del período, las oportunidades que se enfriaron, los cumpleaños de sus
-contactos y, al entrar, un resumen del día con sugerencias.
+contactos y, al entrar, **Mi día**: una sola cosa por hacer a la vez.
 
 Todas estas pantallas son del área de Ventas (`administrativo` y `ventas`). Un vendedor ve lo suyo;
 `administrativo` y supervisores ven al equipo.
 
 | Pantalla | Ruta | Para qué |
 |---|---|---|
-| Bienvenida | `/` | El día en el CRM: próximas actividades, cotizaciones por vencer, alertas, meta y sugerencias |
+| Mi día | `/` | Qué toca ahora, con quién y por qué; registrar cómo fue y dejar lista la tarea siguiente |
 | Actividades | `/agenda/actividades` | A quién contactar y cuándo, y lo ya hecho |
 | Calendario | `/agenda/calendario` | Actividades, cumpleaños y vencimientos por día, semana, mes o agenda |
 | Timeline | `/agenda/timeline` | Feed de lo que pasó en el equipo |
@@ -48,20 +48,20 @@ El backend exige:
 
 - **Al menos uno de** contacto u oportunidad.
 - **Al menos una de** fecha programada o fecha reportada.
-- **Notas (feedback) obligatorias si hay fecha reportada.** Una actividad hecha sin nada que contar no
-  aporta al seguimiento.
+- **Una respuesta o una nota si hay fecha reportada.** Una actividad hecha sin nada que contar no
+  aporta al seguimiento; con la respuesta («Le interesa», «Pidió tiempo», «No contestó», «No le interesa») la nota es opcional.
 
 El responsable es siempre quien la crea. Un vendedor solo puede registrar actividades sobre
 oportunidades propias, y solo ve, edita o borra las suyas.
 
 ### Programar y reportar
 
-Se hacen desde la ficha de la oportunidad, desde Actividades y desde el Calendario.
+Se hacen desde Mi día, la ficha de la oportunidad, Actividades y el Calendario.
 
 | Acción | Qué guarda |
 |---|---|
 | **Programar** | Tipo y fecha programada |
-| **Reportar** | Fecha reportada y notas. Se puede reportar una programada o registrar una directamente como hecha |
+| **Reportar** («Ya lo hice») | Fecha reportada, respuesta y, si se quiere, una nota. Se puede reportar una programada o registrar una directamente como hecha |
 
 Reportar tiene efectos:
 
@@ -76,15 +76,17 @@ Al borrar una actividad, la fecha de última actividad de la oportunidad se reca
 ### Pantalla Actividades
 
 **Por hacer** (`?tab=` ausente) agrupa lo pendiente en Atrasadas, Hoy y Próximas. Cada tarjeta dice qué hacer, con quién,
-cuándo y para qué, con «Ya lo hice», «Cambiar fecha» (menos en un cliente nuevo), Llamar y WhatsApp. El teléfono viene en
+cuándo y para qué, con «Ya lo hice», «Cambiar fecha» (menos en un cliente nuevo), Llamar, WhatsApp y, en una videollamada con
+enlace, «Unirse». Si es de otra persona, dice de quién es. Lo atrasado se cuenta por día de la empresa, igual que en Mi día: lo de
+hoy sigue en «Hoy» con «Ya pasó la hora». El teléfono viene en
 `GET /actividades` (`contacto_telefono`): no se pide un contacto por tarjeta.
 
 **Hechas** (`?tab=hechas`; el antiguo `?tab=todas` sigue funcionando) lista lo que se hizo en el período, con la respuesta.
 Arranca en el **mes actual**, con flechas y «Todos los meses», o un rango Desde / Hasta que se aplica con «Aplicar». El
 backend también devuelve lo que estaba programado para ese período; la pantalla deja solo lo que se hizo en él, por el día
-de la empresa.
+de la empresa. En el teléfono, parte de los filtros está en «Más filtros».
 
-«Nueva actividad» abre `AgendarDialog`: contacto (o alguien nuevo), qué, día, hora y para qué. Día y hora son siempre los de
+«Nueva actividad» abre `AgendarDialog`: contacto (o alguien nuevo), qué, día, hora y «¿Para qué?» (opcional). Día y hora son siempre los de
 la empresa (`instanteEmpresa()` en `src/lib/regional.ts`) y viajan con su desfase.
 
 ### Google Calendar y Meet
@@ -117,10 +119,10 @@ Detalle técnico del permiso en [Integraciones](./11-integraciones.md#google-cal
 | Cumpleaños | Contactos activos con fecha de nacimiento | El próximo cumpleaños (29 de febrero cae el 28 en años no bisiestos) |
 | Vencimiento de cotización | Cotizaciones en estado `enviada` | `valido_hasta` |
 
-Cuatro vistas: **Día**, **Semana**, **Mes** y **Agenda** (lista del mes). Vista y fecha van en la dirección
-(`?vista=semana&fecha=2026-03-25`). En el teléfono abre en Día; en pantallas grandes, en Mes. Cada evento cae en el día de la
+Cuatro vistas: **Día**, **Semana**, **Mes** y **Agenda** (lista del mes). Vista y fecha van siempre en la dirección
+(`?vista=semana&fecha=2026-03-25`), así un enlace compartido abre lo mismo otro día. En el teléfono abre en Día; en pantallas grandes, en Mes. Cada evento cae en el día de la
 empresa y dice con quién es. Tocar un día del mes agenda ahí; uno que ya pasó solo se mira. En Día y Agenda cada actividad
-tiene los mismos botones que en «Por hacer».
+tiene los mismos botones que en «Por hacer» y, si es de otra persona, dice de quién es.
 
 En el calendario la ventana de cumpleaños es el propio rango visible, no los días de anticipación
 configurados.
@@ -173,24 +175,58 @@ la alerta mide contacto real con el cliente.
 
 `/cumpleanos` lista los contactos activos cuyo próximo cumpleaños cae dentro de los días de anticipación
 configurados (`configuracion_general.dias_anticipacion_cumpleanos`, 7 por defecto), ordenados por
-cercanía, con la edad que cumplen. El "hoy" se calcula en hora de Ecuador: el servidor corre en UTC y,
-sin esa corrección, entre las 19:00 y las 23:59 tomaría el día siguiente.
+cercanía, con la edad que cumplen. El "hoy" se calcula en la hora de la empresa, no en la del
+servidor.
 
-## Bienvenida
+## Mi día {#mi-dia}
 
-Es la pantalla de inicio para `administrativo` y `ventas` (`/`). Tiene dos partes.
+Es la pantalla de inicio para `administrativo` y `ventas` (`/`, `GET /mi-dia`). Siempre es de una sola persona, también para
+administración; el día de otra se mira desde [Equipo hoy](./06-dashboard.md#equipo-hoy).
 
-### El día
-
-Cinco bloques, cada uno con enlace a su pantalla:
+### Qué se ve
 
 | Bloque | Contenido |
 |---|---|
-| Leads por atender | Leads sin primer contacto y cuántos están fuera de tiempo. Se refresca cada minuto |
-| Actividades próximas | Programadas y todavía sin reportar en los próximos 7 días |
-| Cotizaciones por vencer | Enviadas con `valido_hasta` en los próximos 7 días |
-| Alertas | Las mismas de [Alertas](#alertas) |
-| Meta vs. venta | La meta vigente y su avance, mismo cálculo que el [Dashboard](./06-dashboard.md#_2-meta-comercial) |
+| **Ahora** | Una tarjeta con lo primero: qué hacer, con quién, por qué y «Falta: …» con los datos que pide la etapa |
+| **Después** | Lo demás de hoy |
+| **Mañana** (o «Lunes», un viernes) | Lo del próximo día de lunes a viernes |
+| «Tienes N de antes» | Lo atrasado más de 14 días, que no va en la lista. «Repásalas» las muestra una por una |
+| Tu meta y Tu semana | El avance en dinero y el de las [metas por semana](./06-dashboard.md#equipo-hoy), si tiene |
+| Debajo | Cotizaciones por vencer y [sugerencias](#sugerencias) |
+
+**El orden.** Clientes nuevos que ya esperaron de más, lo atrasado, clientes nuevos dentro del plazo, lo de hoy y, al final,
+hasta tres ventas al día sin nada agendado (una cotización sin respuesta o sin próximo paso). Una venta sale una sola vez. Lo
+decide el backend (`app/core/mi_dia.py`), sin IA.
+
+La pantalla se pone al día sola cada minuto, sin cambiar la tarjeta mientras su tarea siga pendiente.
+
+### Qué se puede hacer
+
+- **Llamar** y **WhatsApp**, o **Agregar teléfono** si no lo tiene.
+- **Ya lo hice** abre el registro.
+- **Mañana** («Pasar al lunes», un viernes) la mueve al próximo día hábil a la misma hora, con «Deshacer». Si ya se pasó dos
+  veces, pregunta «¿Todavía vale la pena?» y deja borrarla con «Ya no hace falta». Un cliente nuevo no se pasa ni se borra.
+- **Anotar algo que hice** registra algo que no estaba agendado, también con alguien nuevo.
+
+### ¿Cómo te fue? {#registro}
+
+Una respuesta basta y se guarda al tocarla (`POST /mi-dia/registrar`, `src/components/registro/`). El backend deja lista la
+tarea siguiente:
+
+| Respuesta | Lo que sigue |
+|---|---|
+| Le interesa | El próximo día hábil a las 9:00, según lo que falte: conocer qué necesita, agendar la reunión, enviar la cotización o darle seguimiento |
+| Pidió tiempo | Volver a llamar en 3 días hábiles, a las 10:00 |
+| No contestó («No asistió» en una visita o videollamada) | Intentar otra vez el próximo día hábil a las 11:00. Desde la tercera vez seguida cambia de llamada a WhatsApp, o al revés |
+| No le interesa | Nada; ofrece cerrar la venta como perdida |
+
+Las horas se ajustan al horario de atención. Si ya hay algo agendado con esa venta no se crea otra, y una respuesta nueva retira
+la tarea anterior que nadie tocó.
+
+Después se puede cambiar la fecha, agregar una nota, decir «Fue otro día» o «Cambiar respuesta». Con «Le interesa», si falta
+un dato de la etapa, hace **una** pregunta (la del [campo propio](./09-servicios-configuracion.md#campos-propios-y-preguntas-guiadas),
+con «No sé aún» y «Ahora no») y, si la empresa lo encendió, ofrece pasar de etapa. Si la persona no tiene venta, ofrece «Crear
+su venta».
 
 ### Sugerencias
 
@@ -222,5 +258,5 @@ sirven sin recalcular nada. Si los candidatos no cambiaron, se reutilizan hasta 
 fuerza una nueva generación. La fecha forma parte de la huella porque los textos dicen "vence en 3 días":
 al cambiar el día se regeneran.
 
-Las sugerencias se piden aparte del resto de la Bienvenida para que la espera de la IA no frene la
+Las sugerencias se piden aparte del resto de Mi día para que la espera de la IA no frene la
 pantalla.

@@ -280,6 +280,11 @@ Ver [Documento de alcance](./04-documento-alcance.md).
 | DELETE | `/actividades/{id}` | Ventas | Borrar |
 | POST | `/actividades/{id}/sincronizar-calendar` | Ventas | Reintentar la sincronización con Google Calendar |
 | GET | `/calendario` | Ventas | Vista de calendario: actividades, cumpleaños y vencimientos |
+| GET | `/mi-dia` | Ventas | Qué le toca hoy a una persona, en orden. Administración y supervisión pueden pedir el de otra con `perfil_id` |
+| GET | `/mi-dia/antiguas` | Ventas | Lo atrasado más de 14 días |
+| POST | `/mi-dia/registrar` | Ventas | Registrar cómo fue y dejar lista la tarea siguiente. La pantalla manda el `id`: repetirlo completa o corrige, nunca duplica |
+| POST | `/mi-dia/actividades/{id}/manana` | Ventas | Pasar una tarea al próximo día hábil |
+| GET | `/mi-dia/ventas/{id}/avance` | Ventas | Qué dato falta y a qué etapa se puede ofrecer pasar |
 | GET | `/cumpleanos-proximos` | Usuario | Cumpleaños de contactos en la ventana configurada |
 | POST | `/google/conectar-calendar` | Ventas | Guardar el token de Google Calendar del vendedor |
 | GET | `/google/estado-calendar` | Ventas | ¿Está conectado? |
@@ -331,7 +336,8 @@ Estas tres rutas aceptan cualquier origen (CORS abierto solo para ellas). Ver [B
 
 | Método | Ruta | Quién | Para qué |
 |---|---|---|---|
-| GET | `/inicio` | Ventas | Pantalla de Bienvenida |
+| GET | `/equipo-hoy` | Sup/Admin | Cómo va el día de cada persona y qué espera una decisión |
+| GET | `/inicio` | Ventas | Cotizaciones por vencer y otros datos del día; Mi día usa los de cotizaciones |
 | GET | `/inicio/sugerencias` | Ventas | Sugerencias de IA (cacheadas; `refrescar=true` fuerza) |
 | GET | `/resumen` | Usuario | Conteos del resumen |
 | GET | `/resumen/series` | Usuario | Series diarias (30 días por defecto) |
@@ -345,6 +351,8 @@ Estas tres rutas aceptan cualquier origen (CORS abierto solo para ellas). Ver [B
 | GET | `/metas-comerciales/{id}` | Sup/Admin | Detalle |
 | PATCH | `/metas-comerciales/{id}` | Sup/Admin | Editar |
 | DELETE | `/metas-comerciales/{id}` | Sup/Admin | Borrar |
+| GET | `/metas-semanales` | Admin | Metas por semana de cada persona |
+| PUT | `/metas-semanales` | Admin | Poner, cambiar o quitar una. Hasta tres por persona |
 
 ---
 
@@ -415,6 +423,7 @@ Lectura: Usuario. Escritura: Admin. Salvo donde se indica, cada catálogo tiene 
 | Clientes "Medios" | `/config/clientes-medios` | Solo `GET`, `POST`, `DELETE /{id}` |
 | Asignación geográfica | `/config/asignacion-geografica` | Heredado: responde sobre las reglas de tipo provincia. La pantalla usa `/config/asignacion-leads` |
 | Etapas del pipeline | `/config/etapas-pipeline` | `GET`, `POST`, `PATCH /{id}`, `PUT /orden`, `GET /{id}/uso`, `POST /{id}/quitar` y `POST /metodo`. Escribir es solo de administrativo |
+| Campos propios de la venta | `/config/campos-oportunidad` | Leer, cualquier sesión. `pregunta` y `sugerencias` (solo en campos de texto, hasta 6) necesitan la migración 0121 |
 | Configuración general | `/config/general` | `GET` (404 si no existe), `POST` (409 si ya existe), `PATCH` |
 
 Solo admin, también para leer:

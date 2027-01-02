@@ -27,7 +27,7 @@ npm run lint     # oxlint
 - Todo el dominio: HTTP vía `apiFetch` / `apiFetchBlob` en `src/lib/api-client.ts`, con el JWT de la sesión. Un archivo por dominio en `src/lib/api/*.ts`; config admin en `src/lib/config-api.ts`. Tipos en `src/types/*.ts`.
 - Errores: mostrar `error.message`, nunca `error.detail` (texto crudo del servidor: solo para interpretarlo). Lo vigila `src/lib/sin-detail-en-pantalla.test.ts`.
 - `src/lib/mock-*.ts` son leftover de cuando el dominio vivía en `localStorage`. No los uses para pantallas nuevas.
-- Moneda, formato de números, hora y nombres (impuesto, identificación fiscal) son de la empresa, no de Ecuador: `src/lib/regional.ts` (`formatMoney`, `hoyEmpresa`, `mesActualEmpresa`, `rangoDatetimeEmpresa`…) lee los datos de `regional-store.ts`, que `RegionalGate` carga al entrar. Nunca escribas `$`, `USD`, `es-EC` ni `America/Guayaquil` a mano, ni calcules «hoy» o el mes al importar un módulo. Días y meses de informes y filtros usan la zona de la empresa; la hora de una reunión o evento sigue en la del navegador.
+- Moneda, formato de números, hora y nombres (impuesto, identificación fiscal) son de la empresa, no de Ecuador: `src/lib/regional.ts` (`formatMoney`, `hoyEmpresa`, `mesActualEmpresa`, `rangoDatetimeEmpresa`…) lee los datos de `regional-store.ts`, que `RegionalGate` carga al entrar. Nunca escribas `$`, `USD`, `es-EC` ni `America/Guayaquil` a mano, ni calcules «hoy» o el mes al importar un módulo. Días y meses de informes y filtros usan la zona de la empresa, y también la hora de lo que se agenda en Mi día, Actividades y Calendario (`instanteEmpresa`, `horaEmpresa`); las pantallas que usan `datetime-local.ts` siguen en la del navegador.
 
 ## Dirección visual
 
@@ -37,7 +37,7 @@ Referencia **app shell**: Stripe / DesignMD — canvas claro, ink `#0d253d`, pri
 
 **Toda pantalla nueva nace con el lenguaje de Fase C + presencia visual aprobada (ago 2026) y usable en móvil.** No es un pase posterior. Referencia: Dashboard, Resumen, Actividades, Cumpleaños. Un canvas de texto chico sin wells no se mergea.
 
-- Móvil: el sidebar de escritorio no existe bajo `md` (hamburger + cajón). Filtros `filter-bar` / `filter-field` (full width en teléfono). Tablas hacen scroll horizontal, no rompen el viewport. Bandeja es lista o hilo, no los dos. Padding de página `px-4` en móvil.
+- Móvil: el sidebar de escritorio no existe bajo `md`; hasta 1024 px hay una barra abajo (`BarraCelular`) y «Más» abre el menú en un cajón. Filtros `filter-bar` / `filter-field` (full width en teléfono). Tablas hacen scroll horizontal, no rompen el viewport. Bandeja es lista o hilo, no los dos. Padding de página `px-4` en móvil.
 - Escala (no bajarla): `text-page` 28, `text-section` 16, `text-ui` / `text-ui-medium` 14, `text-kicker` 13, `text-micro` 12. Labels de form usan `text-kicker`, no `text-micro`. Inputs/select `h-9`.
 - Tablas: `Table` del sistema (14px). Primera columna `text-ui-medium`; el resto `text-ui` o `text-muted-foreground`. `TableRow` con hover (`hover:bg-muted/50`) y `cursor-pointer` si la fila navega.
 - Cards y KPIs: `KpiCard` o `KindMark` `lg` (well 44px) + número en `text-page`. Una card solo-texto tipo sello (nombre 14px, sin icono) no se acepta.
@@ -76,5 +76,5 @@ Aplica a `LineaCotizacionForm.tsx`, `CotizacionConstructor.tsx`, `src/lib/api/co
 
 ## Convenciones
 
-- Código, nombres de dominio y copy de UI en español (voseo rioplatense en el copy: "Elegí", "dejala"). Commits en inglés, imperativo, terminando en punto.
+- Código, nombres de dominio y copy de UI en español, siempre de tú y nunca de vos ("Elige", "déjala"). Commits en inglés, imperativo, terminando en punto.
 - Alias `@/` → `src/`.
