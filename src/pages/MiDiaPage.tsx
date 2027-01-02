@@ -21,10 +21,10 @@ import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { updateActividad } from "@/lib/api/actividad"
 import { getMiDia, pasarAManana } from "@/lib/api/mi-dia"
 import { FALLO_NUESTRO } from "@/lib/api-client"
-import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
 import {
   AVISO_CALENDARIO,
   borrarTarea,
+  conLaMismaTarjeta,
   contactoSinVenta,
   cuantas,
   destinoTarea,
@@ -37,14 +37,17 @@ import {
   primerNombre,
   saludo,
   sinTarea,
+  yaNoEsta,
   type CanalTelefono,
 } from "@/lib/mi-dia"
 import { hoyEmpresa } from "@/lib/regional"
+import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
 import type { MiDia, TareaDia } from "@/types/mi-dia"
 import type { Perfil } from "@/types/perfil"
 
 const ID_DESPUES = "mi-dia-despues"
+const CADA_MS = 60_000
 const mensajeDe = (error: unknown) => (error instanceof Error ? error.message : FALLO_NUESTRO)
 const enfocar = (id: string) => {
   const destino = document.getElementById(id)
@@ -79,7 +82,9 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
   const [lectura, setLectura] = useState(0)
   const [actualizando, setActualizando] = useState(false)
   /** A quién se llamó o se escribió desde aquí: falta anotar cómo fue. */
-  const [contactada, setContactada] = useState<{ clave: string; tipo: CanalTelefono } | null>(null)
+  const [contactada, setContactada] = useState<{ clave: string; contactoId: string | null; tipo: CanalTelefono } | null>(
+    null,
+  )
   const [registrando, setRegistrando] = useState<Registrando | null>(null)
   const [anotando, setAnotando] = useState(false)
   const [repasando, setRepasando] = useState(false)
@@ -92,7 +97,7 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
 
   const ahora = dia?.ahora ?? null
   const despues = dia?.despues ?? []
-  const sinToqueDoble = useToqueDoble([ahora, ...despues].map((t) => t?.clave).join())
+  const sinToqueDoble = useToqueDoble([ahora, ...despues].map((t) => t?.clave).join() + String(fallo))
 
   /** Lo que se ve sigue en pantalla mientras llega lo nuevo. Responde si se pudo leer. */
   const leer = useCallback(async (): Promise<boolean> => {
@@ -114,19 +119,47 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
   }, [ajeno])
   useEffect(() => void leer(), [leer])
 
-  // La pestaña pudo quedar abierta horas. Con algo a medias no se cambia nada: al volver de una llamada tiene que
-  // estar la misma persona. Al día siguiente sí.
+  // Con algo a medias no se cambia nada: al volver de una llamada tiene que estar la misma persona. Al día siguiente sí,
+  // y el día se compara en ese momento: la pestaña pudo quedar abierta toda la noche.
   const aMedias = registrando !== null || anotando || repasando || actualizando
-  const esperaAnotar = contactada !== null && dia?.fecha === hoyEmpresa()
+  const esperaAnotar = [ahora, ...despues].some((t) => t && t.clave === contactada?.clave)
+  const sePuedeCambiar = useRef<() => boolean>(() => false)
   useEffect(() => {
-    function alVolver() {
-      if (document.visibilityState === "visible" && !aMedias && !esperaAnotar) {
-        void leer()
-      }
-    }
+    sePuedeCambiar.current = () =>
+      document.visibilityState === "visible" &&
+      !aMedias &&
+      !(esperaAnotar && dia?.fecha === hoyEmpresa()) &&
+      // Los diálogos y campos de lo que esta pantalla solo contiene.
+      !document.querySelector('[role="dialog"]') &&
+      !document.activeElement?.matches("input, textarea, select")
+  })
+  useEffect(() => {
+    const alVolver = () => void (sePuedeCambiar.current() && leer())
     document.addEventListener("visibilitychange", alVolver)
     return () => document.removeEventListener("visibilitychange", alVolver)
-  }, [leer, aMedias, esperaAnotar])
+  }, [leer])
+
+  // Un cliente nuevo no espera a que alguien recargue. En silencio: no cambia la tarjeta, no avisa si falla (lo dirá la
+  // próxima acción) y descarta lo que llegó tarde. Con el aviso de fallo a la vista, quitarlo movería la tarjeta.
+  const conDia = dia !== null && fallo === null
+  useEffect(() => {
+    if (!conDia) {
+      return
+    }
+    const reloj = setInterval(async () => {
+      if (!sePuedeCambiar.current()) {
+        return
+      }
+      const este = ++pedido.current
+      const nuevo = await getMiDia(ajeno).catch(() => null)
+      if (nuevo && este === pedido.current && sePuedeCambiar.current()) {
+        // Si se va la fila que tenía el foco, el foco no se pierde.
+        focoPendiente.current = document.activeElement === document.body ? null : ID_DESPUES
+        setDia((previo) => (previo ? conLaMismaTarjeta(previo, nuevo) : nuevo))
+      }
+    }, CADA_MS)
+    return () => clearInterval(reloj)
+  }, [ajeno, conDia])
   useActividadCambiada(() => void (aMedias || leer()))
 
   useEffect(() => {
@@ -149,14 +182,25 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
     setActualizando(true)
     if (!(await leer()) && ida) {
       setDia((previo) => previo && sinTarea(previo, ida))
-      toast.error(SIN_PANTALLA)
     }
     setActualizando(false)
   }
 
   async function pasar(tarea: TareaDia) {
-    const { programada_para } = await pasarAManana(tarea.actividad_id!)
+    let programada_para: string | null
+    try {
+      programada_para = (await pasarAManana(tarea.actividad_id!)).programada_para
+    } catch (error) {
+      if (!yaNoEsta(error)) {
+        throw error
+      }
+      // En un aviso: la tarjeta que lo diría está por irse.
+      toast.error(error.message)
+      await ponerAlDia(ID_AHORA)
+      return
+    }
     toast.success(programada_para ? pasoAl(programada_para) : "Listo.", {
+      duration: 9000,
       action: { label: "Deshacer", onClick: () => void deshacer(tarea) },
     })
     await ponerAlDia(ID_AHORA, tarea.clave)
@@ -190,6 +234,15 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
     await leer()
   }
 
+  /** Desde el aviso, con el día a la vista. Si vuelve a fallar, el foco sigue en el botón. */
+  async function actualizar() {
+    setActualizando(true)
+    if (await leer()) {
+      focoPendiente.current = ID_AHORA
+    }
+    setActualizando(false)
+  }
+
   const cosas = dia ? despues.length + (ahora ? 1 : 0) : null
   const hoy = dia?.fecha ?? hoyEmpresa()
   const resumen = [
@@ -197,12 +250,13 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
     ajeno && cosas !== null ? `Le ${cosas === 1 ? "toca" : "tocan"} ${cuantas(cosas, "cosa", "cosas")}` : null,
     dia && dia.hechas_hoy > 0 ? `${ajeno ? "Ya hizo" : "Ya hiciste"} ${dia.hechas_hoy}` : null,
   ]
-  const alContactar = (tarea: TareaDia) => (tipo: CanalTelefono) => setContactada({ clave: tarea.clave, tipo })
+  const alContactar = (tarea: TareaDia) => (tipo: CanalTelefono) => 
+    setContactada({ clave: tarea.clave, contactoId: tarea.contacto_id, tipo })
 
   return (
     <>
       {/* En el teléfono pesa más la tarjeta que el saludo. */}
-      <div className="max-sm:[&_h1]:text-[20px] max-sm:[&_h1]:leading-snug">
+      <div className="max-sm:[&_h1]:text-[20px] max-sm:[&_h1]:leading-snug [&_h1]:text-balance">
         <PageHeader
           refTitulo={refTitulo}
           title={ajeno ? (dia ? `El día de ${dia.nombre}` : "Su día") : saludo(perfil.nombre_completo, cosas)}
@@ -223,10 +277,29 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
           }
         />
       </div>
-      <div className={dia?.meta || dia?.semana.length ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]" : "max-w-3xl"}>
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-8",
+          dia?.meta || dia?.semana.length ? "lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_1fr]" : "max-w-3xl",
+        )}
+      >
         <div className="min-w-0 space-y-8" {...sinToqueDoble}>
           {dia ? (
             <>
+              {fallo ? (
+                <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-1 text-ui">
+                  <p>No pudimos actualizar tu día.</p>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-11 px-1 aria-disabled:cursor-progress aria-disabled:opacity-50 sm:h-9"
+                    aria-disabled={actualizando || undefined}
+                    onClick={() => !actualizando && void actualizar()}
+                  >
+                    {actualizando ? "Actualizando…" : "Intentar de nuevo"}
+                  </Button>
+                </div>
+              ) : null}
               {ahora ? (
                 <TarjetaAhora
                   key={ahora.clave}
@@ -247,7 +320,12 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
                   }
                 />
               ) : (
-                <NadaPendiente propuesta={dia.propuesta} ajeno={Boolean(ajeno)} />
+                <NadaPendiente
+                  propuesta={dia.propuesta}
+                  antiguas={dia.antiguas}
+                  ajeno={Boolean(ajeno)}
+                  onRepasar={() => !actualizando && setRepasando(true)}
+                />
               )}
               {despues.length > 0 ? (
                 <Lista id={ID_DESPUES} titulo="Después">
@@ -263,7 +341,7 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
                   ))}
                 </Lista>
               ) : null}
-              {dia.antiguas > 0 ? (
+              {ahora && dia.antiguas > 0 ? (
                 <p className="flex flex-wrap items-center gap-x-1 text-ui">
                   {ajeno ? "Tiene" : "Tienes"} {dia.antiguas} de antes.
                   {ajeno ? null : (
@@ -309,17 +387,17 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
           )}
         </div>
         {dia?.meta || dia?.semana.length ? (
-          <aside className="min-w-0 space-y-8" aria-label={ajeno ? "Cómo va" : "Cómo vas"}>
+          <aside className="min-w-0 space-y-8 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label={ajeno ? "Cómo va" : "Cómo vas"}>
             {dia.meta ? <TuMeta meta={dia.meta} ajena={Boolean(ajeno)} /> : null}
             {dia.semana.length > 0 ? <TuSemana semana={dia.semana} ajena={Boolean(ajeno)} /> : null}
           </aside>
         ) : null}
+        {!ajeno && (dia || fallo) ? (
+          <div className="min-w-0 lg:col-start-1">
+            <AdemasDeHoy lectura={lectura} />
+          </div>
+        ) : null}
       </div>
-      {!ajeno && (dia || fallo) ? (
-        <div className="mt-10 max-w-3xl">
-          <AdemasDeHoy arriba={[ahora, ...despues].map((t) => t?.actividad_id ?? null)} lectura={lectura} />
-        </div>
-      ) : null}
 
       {anotando ? (
         <AnotarAlgo
@@ -350,10 +428,13 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
           ventas={ventas}
           onRegistrado={() => setRegistrando({ ...registrando, hecha: true })}
           onCerrar={() => {
-            const { clave, enFila, hecha } = registrando
+            const { clave, enFila, hecha, objetivo } = registrando
             setRegistrando(null)
-            if (hecha && clave) {
-              setContactada((previa) => (previa?.clave === clave ? null : previa))
+            if (hecha) {
+              // También si anotó la llamada desde «Anotar algo que hice».
+              setContactada((previa) =>
+                (clave ? previa?.clave === clave : previa?.contactoId === objetivo.contactoId) ? null : previa,
+              )
             }
             // También sin respuesta: un envío que falló quizá sí se guardó.
             void ponerAlDia(clave ? (enFila ? ID_DESPUES : ID_AHORA) : null, hecha ? clave : undefined)
@@ -385,7 +466,17 @@ function Lista({ id, titulo, children }: { id: string; titulo: string; children:
   )
 }
 
-function NadaPendiente({ propuesta, ajeno }: { propuesta: TareaDia | null; ajeno: boolean }) {
+function NadaPendiente({
+  propuesta,
+  antiguas,
+  ajeno,
+  onRepasar,
+}: {
+  propuesta: TareaDia | null
+  antiguas: number
+  ajeno: boolean
+  onRepasar: () => void
+}) {
   const quien = propuesta?.persona ?? propuesta?.cliente
   const destino = propuesta && destinoTarea(propuesta)
   const cliente = propuesta && otroCliente(propuesta)
@@ -397,9 +488,20 @@ function NadaPendiente({ propuesta, ajeno }: { propuesta: TareaDia | null; ajeno
         tabIndex={-1}
         className="font-heading text-[22px] leading-tight font-semibold tracking-tight outline-none"
       >
-        {ajeno ? "No le queda nada pendiente" : "No te queda nada pendiente"}
+        {antiguas > 0 ? "Nada más para hoy" : ajeno ? "No le queda nada pendiente" : "No te queda nada pendiente"}
       </h2>
-      {ajeno ? null : propuesta && quien && destino ? (
+      {antiguas > 0 ? (
+        <>
+          <p className="mt-2 text-[15px] leading-relaxed">
+            {ajeno ? "Tiene" : "Tienes"} {antiguas} de antes.
+          </p>
+          {ajeno ? null : (
+            <Button type="button" className="mt-5 h-11 px-4 sm:h-10" onClick={onRepasar}>
+              Repásalas
+            </Button>
+          )}
+        </>
+      ) : ajeno ? null : propuesta && quien && destino ? (
         <>
           <p className="mt-2 max-w-prose text-[15px] leading-relaxed text-pretty wrap-anywhere">
             ¿Tienes un rato?{" "}

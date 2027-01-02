@@ -3,15 +3,14 @@ import { Link } from "react-router-dom"
 import { ChevronRight, FileText } from "lucide-react"
 
 import { SugerenciasCard } from "@/components/bienvenida/SugerenciasCard"
-import { TeQuedoPendiente } from "@/components/bienvenida/TeQuedoPendiente"
 import { KindMark } from "@/components/kind-mark"
 import { TarjetaAvance } from "@/components/puesta-en-marcha/TarjetaAvance"
 import { getInicio } from "@/lib/api/inicio"
 import { cuantas } from "@/lib/mi-dia"
 import type { Inicio } from "@/types/inicio"
 
-/** Lo que no es de ahora. `lectura` cambia cada vez que se vuelve a leer el día. */
-export function AdemasDeHoy({ arriba, lectura }: { arriba: (string | null)[]; lectura: number }) {
+/** Lo que no es de ahora. `lectura` cambia cuando hay que volver a leerlo. */
+export function AdemasDeHoy({ lectura }: { lectura: number }) {
   const [inicio, setInicio] = useState<Inicio | null>(null)
   const [fallo, setFallo] = useState(false)
 
@@ -31,16 +30,9 @@ export function AdemasDeHoy({ arriba, lectura }: { arriba: (string | null)[]; le
     }
   }, [lectura])
 
-  const vencidas = inicio?.actividades_vencidas
   const porVencer = inicio?.cotizaciones_por_vencer.length ?? 0
   return (
     <div className="max-sm:[&_[data-slot=button]]:min-h-11">
-      {vencidas ? (
-        // Sin lo que ya está arriba: una tarea no sale dos veces.
-        <TeQuedoPendiente
-          vencidas={{ ...vencidas, filas: vencidas.filas.filter((fila) => !arriba.includes(fila.id)) }}
-        />
-      ) : null}
       <TarjetaAvance />
       {porVencer > 0 ? (
         <Link to="/cotizaciones" className="surface-interactive mb-4 flex min-h-14 items-center gap-3 px-4 py-3">

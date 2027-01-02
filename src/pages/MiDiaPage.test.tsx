@@ -17,6 +17,7 @@ vi.mock("@/components/bienvenida/SugerenciasCard", () => ({ SugerenciasCard: () 
 type Rutas = Parameters<typeof servidor>[0]
 const ANA = { ...VENDEDOR, nombre_completo: "Ana Inventada" } as Perfil
 const A_MANANA = "Pasar a mañana"
+const SIN_ACTUALIZAR = /^No pudimos actualizar tu día\./
 
 /** `dias`: lo que responde cada `GET /mi-dia`; el último se repite. */
 function montar(dias: Partial<MiDia>[], rutas: Rutas = {}, perfilId?: string) {
@@ -186,7 +187,7 @@ describe("registrar", () => {
     await pulsar("No contestó")
     await pulsar("Listo")
     expect(await screen.findByRole("heading", { level: 2, name: "Llama a Persona 2" })).toBeTruthy()
-    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(SIN_ACTUALIZAR)).toBeTruthy()
   })
 
   it("desde «Después» también", async () => {
@@ -210,6 +211,7 @@ describe("«Mañana»", () => {
     const [mensaje, opciones] = toast.success.mock.calls[0]
     expect(mensaje).toBe("Pasó al martes.")
     expect(opciones.action.label).toBe("Deshacer")
+    expect(opciones.duration).toBeGreaterThanOrEqual(8000)
     await act(async () => opciones.action.onClick())
     expect(api.de("PATCH", "/actividades/a1")[0].cuerpo).toEqual({ programada_para: "2027-01-02T15:00:00Z" })
     expect(await screen.findByText("Llama a Persona 1")).toBeTruthy()
@@ -250,10 +252,10 @@ describe("«Mañana»", () => {
 
   it("si falla, lo dice ahí y la tarea sigue", async () => {
     montar([{ ahora: tarea(1) }], {
-      "POST /mi-dia/actividades/a1/manana": () => ({ status: 409, json: { detail: "Esa actividad ya estaba registrada." } }),
+      "POST /mi-dia/actividades/a1/manana": () => ({ status: 422, json: { detail: "Elige qué día y a qué hora." } }),
     })
     await enTarjeta(A_MANANA)
-    expect((await tarjeta()).getByRole("alert").textContent).toBe("Esa actividad ya estaba registrada.")
+    expect((await tarjeta()).getByRole("alert").textContent).toBe("Elige qué día y a qué hora.")
   })
 
   describe("a la tercera", () => {
@@ -270,6 +272,17 @@ describe("«Mañana»", () => {
       await pulsar(A_MANANA)
       expect(api.de("POST", "/mi-dia/actividades/a1/manana")).toHaveLength(1)
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    })
+
+    it("un toque doble en «Ya no hace falta» no la borra", async () => {
+      const api = montar([{ ahora: tarea(1, { pospuesta_veces: 2 }) }, {}], rutas)
+      await enTarjeta(A_MANANA)
+      await act(async () => new Promise((listo) => setTimeout(listo, 450)))
+      const tocar = (nombre: string) =>
+        act(async () => void fireEvent.click(screen.getByRole("button", { name: nombre }), { detail: 1 }))
+      await tocar("Ya no hace falta")
+      await tocar("Borrar")
+      expect(api.de("DELETE", "/actividades/a1")).toHaveLength(0)
     })
 
     it("o borrarla, con confirmación", async () => {
@@ -305,7 +318,7 @@ describe("las de antes", () => {
     const dialogo = within(screen.getByRole("dialog"))
     expect(dialogo.getByText("Llama a Persona 8")).toBeTruthy()
     expect(dialogo.queryByText("Llama a Persona 9")).toBeNull()
-    await pulsar("Pasar a esta semana")
+    await pulsar("Pasar a mañana")
     expect(dialogo.getByText("2 de 2")).toBeTruthy()
     expect(dialogo.getByText("Pasó al martes.")).toBeTruthy()
     await pulsar("Ya no hace falta")
@@ -333,21 +346,32 @@ describe("las de antes", () => {
     expect(await screen.findByText("Llama a Persona 9")).toBeTruthy()
   })
 
-  it("un cliente nuevo no se pasa de día: se registra, se borra o se deja para después", async () => {
+  it("un cliente nuevo no se pasa de día: ni se borra: se registra o se deja para después", async () => {
     await abrir({}, [tarea(8, NUEVO), tarea(9)])
-    expect(screen.queryByRole("button", { name: "Pasar a esta semana" })).toBeNull()
-    expect(screen.getByRole("button", { name: "Ya no hace falta" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Pasar a mañana" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Ya no hace falta" })).toBeNull()
     await pulsar("Dejar para después")
     expect(screen.getByText("Llama a Persona 9")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Pasar a esta semana" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Pasar a mañana" })).toBeTruthy()
   })
 
   it("también si el cliente nuevo llega con otro tipo de tarea", async () => {
     await abrir({}, [tarea(8, { ...NUEVO, tipo: "llamada" }), tarea(9)])
     expect(screen.getByText(/^Espera hace/)).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Pasar a esta semana" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Pasar a mañana" })).toBeNull()
     expect(screen.getByRole("button", { name: "Ya lo hice" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Dejar para después" })).toBeTruthy()
+  })
+
+  it("si ya la completaron en otro lado, sigue con lo que queda", async () => {
+    let veces = 0
+    await abrir({
+      "GET /mi-dia/antiguas": () => ({ json: veces++ ? [tarea(9)] : [tarea(8), tarea(9)] }),
+      "POST /mi-dia/actividades/a8/manana": () => ({ status: 409, json: { detail: "Esa actividad ya estaba registrada." } }),
+    })
+    await pulsar(A_MANANA)
+    expect(await screen.findByText("Llama a Persona 9")).toBeTruthy()
+    expect(screen.getByRole("status").textContent).toBe("Esa actividad ya estaba registrada.")
   })
 })
 
@@ -474,19 +498,164 @@ describe("el día de otra persona", () => {
   })
 })
 
-it("abajo sigue lo pendiente que no está arriba, las cotizaciones por vencer y las sugerencias", async () => {
-  const vencida = (i: number) => ({
-    id: `a${i}`, tipo: "llamada", contacto_id: `c${i}`, contacto_nombre: `Vieja ${i}`, oportunidad_id: null,
-    programada_para: "2026-12-01T15:00:00Z",
+const volver = () => act(async () => void document.dispatchEvent(new Event("visibilitychange")))
+const llamarA = async (persona: string) => fireEvent.click(await screen.findByRole("link", { name: `Llamar a ${persona}` }))
+
+describe("al volver a la pestaña", () => {
+  it("después de llamar y al día siguiente, sí se actualiza", async () => {
+    const api = montar([{ ahora: tarea(1) }, { fecha: "2027-01-05", ahora: tarea(2) }])
+    await llamarA("Persona 1")
+    vi.setSystemTime(new Date("2027-01-05T14:30:00Z"))
+    await volver()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(2)
+    expect(await screen.findByText("Llama a Persona 2")).toBeTruthy()
   })
+
+  it("si la que se llamó ya no está para anotar, se actualiza", async () => {
+    const api = montar([{ ahora: tarea(1) }, { ahora: tarea(2) }], {
+      "POST /mi-dia/actividades/a1/manana": () => ({ json: { programada_para: "2027-01-05T15:00:00Z" } }),
+    })
+    await llamarA("Persona 1")
+    await enTarjeta(A_MANANA)
+    await screen.findByText("Llama a Persona 2")
+    await volver()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(3)
+  })
+
+  it("si se llamó a alguien de mañana, también", async () => {
+    const api = montar([{ ahora: tarea(1), manana: [tarea(3, { estado: "manana", cuando: "2027-01-05T15:00:00Z" })] }])
+    await llamarA("Persona 3")
+    await volver()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(2)
+  })
+})
+
+describe("mientras está abierta", () => {
+  beforeEach(() => void vi.useFakeTimers({ now: LUNES, toFake: ["Date", "setInterval", "clearInterval"] }))
+  const minuto = () => act(async () => void (await vi.advanceTimersByTimeAsync(61_000)))
+
+  it("un cliente nuevo aparece solo, sin cambiar la tarjeta ni mover el foco", async () => {
+    const nueva = { ahora: tarea(5, NUEVO), despues: [tarea(1), tarea(2)] }
+    const api = montar([{ ahora: tarea(1), despues: [tarea(2)] }, nueva])
+    const boton = (await tarjeta()).getByRole("button", { name: "Ya lo hice" })
+    boton.focus()
+    await minuto()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(2)
+    expect(await screen.findByRole("button", { name: "Ya lo hice: Atiende a Persona 5" })).toBeTruthy()
+    expect((await tarjeta()).getByText("Llama a Persona 1")).toBeTruthy()
+    expect(document.activeElement).toBe(boton)
+    expect(titulo()).toContain("3 cosas")
+    expect(api.de("GET", "/inicio")).toHaveLength(1)
+    await volver()
+    expect(await (await tarjeta()).findByText("Atiende a Persona 5")).toBeTruthy()
+  })
+
+  it("no lee con algo abierto, tras llamar ni mientras se escribe", async () => {
+    const api = montar([{ ahora: tarea(1, { pospuesta_veces: 2 }) }])
+    await enTarjeta(A_MANANA)
+    await minuto()
+    await pulsar("Cancelar")
+    await pulsar("Anotar algo que hice")
+    await minuto()
+    await pulsar("Cancelar")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    const campo = document.body.appendChild(document.createElement("textarea"))
+    campo.focus()
+    await minuto()
+    campo.remove()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(1)
+    await llamarA("Persona 1")
+    await minuto()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(1)
+  })
+
+  it("lo que llega cuando ya se abrió algo no cambia la pantalla", async () => {
+    const espera = enEspera()
+    let veces = 0
+    montar([], { "GET /mi-dia": () => (veces++ ? espera.respuesta : { json: miDia({ ahora: tarea(1) }) }) })
+    await tarjeta()
+    await minuto()
+    await pulsar("Anotar algo que hice")
+    await espera.llega({ json: miDia({ ahora: tarea(1), despues: [tarea(2)] }) })
+    expect(screen.queryByText("Llama a Persona 2")).toBeNull()
+  })
+
+  it("con la pestaña escondida no lee", async () => {
+    const api = montar([{ ahora: tarea(1) }])
+    await tarjeta()
+    const visible = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+    await minuto()
+    visible.mockRestore()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(1)
+  })
+})
+
+it("si no se puede actualizar lo dice arriba de la tarjeta, sin quitarla, y se puede intentar de nuevo", async () => {
+  let veces = 0
+  montar([], {
+    "GET /mi-dia": () => (veces++ === 1 ? { status: 500, json: {} } : { json: miDia({ ahora: tarea(veces > 2 ? 2 : 1) }) }),
+  })
+  await tarjeta()
+  await volver()
+  const aviso = await screen.findByText(SIN_ACTUALIZAR)
+  const region = screen.getByRole("region", { name: "Ahora" })
+  expect(aviso.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getByText("Llama a Persona 1")).toBeTruthy()
+  await pulsar("Intentar de nuevo")
+  const siguiente = await screen.findByText("Llama a Persona 2")
+  expect(screen.queryByText(SIN_ACTUALIZAR)).toBeNull()
+  await waitFor(() => expect(document.activeElement).toBe(siguiente))
+})
+
+it("si ya la completaron en otro lado, lo dice y se actualiza", async () => {
+  montar([{ ahora: tarea(1) }, { ahora: tarea(2) }], {
+    "POST /mi-dia/actividades/a1/manana": () => ({ status: 409, json: { detail: "Esa actividad ya estaba registrada." } }),
+  })
+  await enTarjeta(A_MANANA)
+  expect(await screen.findByText("Llama a Persona 2")).toBeTruthy()
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Esa actividad ya estaba registrada."))
+})
+
+it("un viernes, lo del sábado dice que es el sábado", async () => {
+  const otra = (i: number, cuando: string) => tarea(i, { estado: "manana", tipo: "visita", cuando })
+  montar([{ fecha: "2027-01-08", manana: [otra(3, "2027-01-09T15:00:00Z"), otra(4, "2027-01-11T15:00:00Z")] }])
+  expect(await screen.findByText("Sábado, 10:00")).toBeTruthy()
+  expect(screen.getByText("10:00")).toBeTruthy()
+})
+
+it("con solo antiguas, lo principal es repasarlas", async () => {
+  montar([{ antiguas: 3, propuesta: tarea(4, { clase: "sin_proximo_paso" }) }])
+  const t = await tarjeta()
+  expect(t.getByRole("heading", { level: 2 }).textContent).toBe("Nada más para hoy")
+  expect(t.getByText("Tienes 3 de antes.")).toBeTruthy()
+  expect(Array.from(principales()).map((e) => e.textContent)).toEqual(["Repásalas"])
+  expect(screen.queryByText("No te queda nada pendiente")).toBeNull()
+  expect(screen.getAllByText(/de antes/)).toHaveLength(1)
+})
+
+it("en «Después», una tarea interna o sin persona dice qué es", async () => {
+  montar([{
+    ahora: tarea(1),
+    despues: [
+      tarea(2, { ...SIN_PERSONA, por_que: "Enviar el contrato firmado." }),
+      tarea(3, { tipo: "tarea_interna", por_que: "Preparar la propuesta." }),
+      tarea(4, { por_que: "Quedaste en llamar hoy." }),
+    ],
+  }])
+  expect(await screen.findByText("Enviar el contrato firmado.")).toBeTruthy()
+  expect(screen.getByText("Preparar la propuesta.")).toBeTruthy()
+  expect(screen.queryByText("Quedaste en llamar hoy.")).toBeNull()
+})
+
+it("abajo siguen las cotizaciones por vencer y las sugerencias; lo atrasado no se repite", async () => {
+  const vencida = { id: "a7", tipo: "llamada", contacto_id: "c7", contacto_nombre: "Vieja 7", oportunidad_id: null, programada_para: "2026-12-01T15:00:00Z" }
   montar([{ ahora: tarea(1) }], {
     "GET /inicio": () => ({
-      json: { dias_ventana: 7, cotizaciones_por_vencer: [{}, {}], actividades_vencidas: { total: 2, filas: [vencida(1), vencida(7)] } },
+      json: { dias_ventana: 7, cotizaciones_por_vencer: [{}, {}], actividades_vencidas: { total: 1, filas: [vencida] } },
     }),
   })
-  const b = within(await screen.findByRole("region", { name: "Te quedó pendiente" }))
-  expect(b.getAllByRole("listitem")).toHaveLength(1)
-  expect(b.getByText("Vieja 7")).toBeTruthy()
-  expect(screen.getByRole("link", { name: /2 cotizaciones por vencer/ }).getAttribute("href")).toBe("/cotizaciones")
+  expect((await screen.findByRole("link", { name: /2 cotizaciones por vencer/ })).getAttribute("href")).toBe("/cotizaciones")
+  expect(screen.queryByText("Te quedó pendiente")).toBeNull()
+  expect(screen.queryByText("Vieja 7")).toBeNull()
   expect(screen.getByText("Sugerencias")).toBeTruthy()
 })

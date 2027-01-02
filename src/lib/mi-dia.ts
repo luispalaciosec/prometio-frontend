@@ -69,7 +69,7 @@ const ACCIONES: Record<TipoActividad, string> = {
 }
 
 /** «Llama a Pablo Cruz». Sin persona puede quedar el cliente; sin ninguno, es que la venta ahora es de otra persona. */
-export function accionDe({ tipo, persona, cliente }: TareaDia): string {
+export function accionDe({ tipo, persona, cliente }: Pick<TareaDia, "tipo" | "persona" | "cliente">): string {
   if (persona) {
     return `${ACCIONES[tipo]} ${persona}`
   }
@@ -94,7 +94,12 @@ export function estadoDe({ estado, cuando }: TareaDia, hoy: string): string {
     const dias = Math.round((enUtc(hoy).getTime() - enUtc(diaEmpresa(cuando)).getTime()) / 86_400_000)
     return `Atrasada ${cuantas(dias, "día", "días")}`
   }
-  return estado === "hoy" ? `Hoy, ${horaEmpresa(cuando)}` : horaEmpresa(cuando)
+  if (estado === "hoy") {
+    return `Hoy, ${horaEmpresa(cuando)}`
+  }
+  // La lista lleva el nombre del próximo día hábil; un viernes también trae lo del sábado.
+  const dia = diaEmpresa(cuando)
+  return dia === proximoDia(hoy) ? horaEmpresa(cuando) : `${mayuscula(diaSemana(dia))}, ${horaEmpresa(cuando)}`
 }
 
 // ---------------------------------------------------------------- qué se puede hacer
@@ -126,6 +131,24 @@ export async function borrarTarea(perfil: Perfil, id: string): Promise<void> {
     if (!(error instanceof ApiError && error.status === 404)) {
       throw error
     }
+  }
+}
+
+/** La terminaron o la borraron en otro lado: hay que volver a leer. */
+export const yaNoEsta = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.status === 404 || error.status === 409)
+
+/** Lo nuevo, sin cambiar la tarjeta que alguien puede estar leyendo: lo que iría primero queda primero en «Después». */
+export function conLaMismaTarjeta(previo: MiDia, nuevo: MiDia): MiDia {
+  const clave = previo.ahora?.clave
+  if (!clave || nuevo.ahora?.clave === clave) {
+    return nuevo
+  }
+  const todas = [nuevo.ahora, ...nuevo.despues].filter((t) => t !== null)
+  return {
+    ...nuevo,
+    ahora: todas.find((t) => t.clave === clave) ?? previo.ahora,
+    despues: todas.filter((t) => t.clave !== clave),
   }
 }
 

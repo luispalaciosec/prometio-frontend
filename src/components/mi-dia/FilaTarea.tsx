@@ -52,6 +52,10 @@ export function FilaTarea({
             {estadoDe(tarea, hoy)}
           </span>
         </p>
+        {/* El título no dice qué hay que hacer. */}
+        {tarea.tipo === "tarea_interna" || !tarea.persona ? (
+          <p className="mt-0.5 line-clamp-2 text-kicker wrap-anywhere">{tarea.por_que}</p>
+        ) : null}
       </div>
       {onHecha ? (
         <Button

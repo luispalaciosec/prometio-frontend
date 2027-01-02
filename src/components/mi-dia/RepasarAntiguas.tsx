@@ -12,7 +12,7 @@ import { useUnaVez } from "@/hooks/use-una-vez"
 import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { FALLO_NUESTRO } from "@/lib/api-client"
 import { getAntiguas, pasarAManana } from "@/lib/api/mi-dia"
-import { accionDe, AVISO_CALENDARIO, borrarTarea, contactoSinVenta, objetivoDe, otroCliente, pasoAl, sePuedePasar } from "@/lib/mi-dia"
+import { accionDe, AVISO_CALENDARIO, borrarTarea, contactoSinVenta, nombresProximoDia, objetivoDe, otroCliente, pasoAl, sePuedePasar, yaNoEsta } from "@/lib/mi-dia"
 import type { TareaDia } from "@/types/mi-dia"
 import type { Perfil } from "@/types/perfil"
 
@@ -48,7 +48,7 @@ export function RepasarAntiguas({
   const fin = filas?.length === 0
   const total = Math.max(cuantas, vistas + (filas?.length ?? 0))
   const ventas = useVentasAbiertas(registrando && tarea ? contactoSinVenta(tarea) : null)
-  const sinToqueDoble = useToqueDoble(tarea?.clave ?? "")
+  const sinToqueDoble = useToqueDoble(`${tarea?.clave} ${borrando}`)
 
   const leer = useCallback(async () => {
     setFallo(null)
@@ -140,21 +140,41 @@ export function RepasarAntiguas({
               >
                 Ya lo hice
               </Button>
+              {/* A un cliente nuevo se le responde: borrarlo lo quitaría del registro de tiempos de respuesta. */}
               {sePuedePasar(tarea) ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={BOTON}
+                    aria-disabled={ocupada || undefined}
+                    onClick={() =>
+                      void hacer("pasar", async () => {
+                        try {
+                          const { programada_para } = await pasarAManana(tarea.actividad_id!)
+                          seguir(programada_para ? pasoAl(programada_para) : "Listo.")
+                        } catch (e) {
+                          if (!yaNoEsta(e)) {
+                            throw e
+                          }
+                          setDicho(e.message)
+                          await leer()
+                        }
+                      })
+                    }
+                  >
+                    {ocupada ? "Pasando…" : nombresProximoDia(hoy).pasar}
+                  </Button>
                 <Button
                   type="button"
                   variant="outline"
                   className={BOTON}
                   aria-disabled={ocupada || undefined}
-                  onClick={() =>
-                    void hacer("pasar", async () => {
-                      const { programada_para } = await pasarAManana(tarea.actividad_id!)
-                      seguir(programada_para ? pasoAl(programada_para) : "Listo.")
-                    })
-                  }
+                  onClick={() => !ocupada && setBorrando(true)}
                 >
-                  {ocupada ? "Pasando…" : "Pasar a esta semana"}
+                  Ya no hace falta
                 </Button>
+                </>
               ) : (
                 <Button
                   type="button"
@@ -169,15 +189,6 @@ export function RepasarAntiguas({
                   Dejar para después
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                className={BOTON}
-                aria-disabled={ocupada || undefined}
-                onClick={() => !ocupada && setBorrando(true)}
-              >
-                Ya no hace falta
-              </Button>
             </div>
           </>
         ) : null}

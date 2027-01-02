@@ -86,7 +86,7 @@ function Acciones({
   const { hacer, haciendo, error } = useUnaVez()
   const [preguntando, setPreguntando] = useState(false)
   const [borrando, setBorrando] = useState(false)
-  const sinToqueDoble = useToqueDoble(String(preguntando))
+  const sinToqueDoble = useToqueDoble(`${preguntando} ${borrando}`)
   const inactiva = ocupada || haciendo !== null
   const proximo = nombresProximoDia(hoy)
 
