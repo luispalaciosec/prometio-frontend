@@ -185,7 +185,7 @@ async function pedirConSesion(path: string, init: RequestInit, headers: Headers)
     if (segunda.status !== 401) {
       return segunda
     }
-    terminarSesion(acceso)
+    terminarSesion({ ...session, access_token: acceso })
   }
   throw new ApiError(401, SESION_TERMINADA)
 }
@@ -241,7 +241,12 @@ export async function apiFetch<T>(
     if (response.status === 204) {
       return undefined as T
     }
-    return conRed(() => response.json() as Promise<T>, init.signal)
+    try {
+      return await conRed(() => response.json() as Promise<T>, init.signal)
+    } catch (error) {
+      // Una respuesta que no es JSON: el navegador lo explica en inglés.
+      throw error instanceof SyntaxError ? new ApiError(response.status, SIN_DETALLE, null, FALLO_NUESTRO) : error
+    }
   })
 }
 

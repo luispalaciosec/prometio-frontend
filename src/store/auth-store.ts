@@ -3,6 +3,7 @@ import { flushSync } from "react-dom"
 import { create } from "zustand"
 
 import { borrarDestino, borrarDestinoDeSesion } from "@/lib/destino"
+import { marcarSalida } from "@/lib/salida"
 import { sentryUsuario } from "@/lib/sentry"
 import { supabase } from "@/lib/supabase"
 import { clearOrganizationTheme } from "@/lib/theme"
@@ -71,6 +72,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signOut: async (scope = "global") => {
     const cerrada = get().session
     saliendo = true
+    marcarSalida(cerrada)
     borrarDestinoDeSesion()
     await supabase.auth.signOut({ scope })
     // El cierre local quita la sesión antes de avisar al servidor. Si ese aviso tarda, puede haber entrado otra

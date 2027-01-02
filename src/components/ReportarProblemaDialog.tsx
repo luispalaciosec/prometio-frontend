@@ -19,6 +19,26 @@ const MINIMO = 5
 const MAXIMO = 1000
 const BOTON = "h-11 sm:h-9"
 
+/** Al cerrar: a lo que lo abrió o, si ya no está (un aviso, el menú del celular), a lo que quede a la vista. */
+function devolverFoco(origen: Element | null) {
+  const sirve =
+    origen?.isConnected &&
+    origen !== document.body &&
+    !origen.closest("[data-sonner-toaster]") &&
+    origen.getBoundingClientRect().right >= 0
+  const destinos = [
+    sirve ? origen : null,
+    Array.from(document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[data-state="open"]')).at(-1),
+    document.querySelector('[aria-label="Abrir menú"]'),
+    document.querySelector("[data-abre-reporte]"),
+  ]
+  for (const destino of destinos) {
+    // Enfocar algo oculto no hace nada: se sigue con el siguiente.
+    if (destino instanceof HTMLElement) destino.focus()
+    if (destino && destino === document.activeElement) return
+  }
+}
+
 /** «Algo no me funciona»: se abre desde el menú o desde «Avisar» en un aviso de error. */
 export function ReportarProblemaDialog() {
   const sesion = useReporteProblema((state) => state.sesion)
@@ -86,11 +106,7 @@ function Reporte() {
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          const boton = origen.current
-          // En el celular se abre desde el menú, que ya se cerró y quedó fuera de la pantalla.
-          const fuera = !boton?.isConnected || boton.getBoundingClientRect().right < 0
-          const destino = fuera ? document.querySelector('[aria-label="Abrir menú"]') : boton
-          if (destino instanceof HTMLElement) destino.focus()
+          devolverFoco(origen.current)
         }}
       >
         {estado === "enviado" ? (

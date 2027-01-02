@@ -267,6 +267,7 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
         </NavLink>
         <button
           type="button"
+          data-abre-reporte=""
           className={cn(sidebarNavClass(false), "min-h-11 w-full text-left md:min-h-0")}
           onClick={() => {
             onNavigate?.()

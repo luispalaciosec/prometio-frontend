@@ -1,12 +1,15 @@
 import { act, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "sonner"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AuthProvider } from "@/components/auth-provider"
 import { usePilares } from "@/hooks/use-pilares"
 import { listPilares } from "@/lib/api/pilar"
+import { leerDestinoDeSesion } from "@/lib/destino"
 import { leerSnapshotPilares, reiniciarPilares } from "@/lib/pilares-store"
 import { getOrganizacion } from "@/lib/api/organizacion"
 import { fetchPerfil } from "@/lib/perfil-api"
+import { AVISO_SESION, SESION_TERMINADA } from "@/lib/sesion-api"
 import { supabase } from "@/lib/supabase"
 import { useAuthStore } from "@/store/auth-store"
 import { useOrgStore } from "@/store/org-store"
@@ -175,6 +178,77 @@ describe("AuthProvider: respuestas que llegan tarde", () => {
       await volver("otra")
       expect(useAuthStore.getState().perfil).toBeNull()
       expect(useOrgStore.getState().organizacion).toBeNull()
+    })
+  })
+
+  describe("Supabase cierra la sesión sin que haya una petición", () => {
+    const access_token = `x.${btoa(JSON.stringify({ session_id: "s1" }))}.x`
+    let aviso: ReturnType<typeof vi.spyOn>
+    const esperar = () => act(async () => void (await vi.advanceTimersByTimeAsync(1_000)))
+
+    beforeEach(async () => {
+      aviso = vi.spyOn(toast, "error")
+      window.sessionStorage.clear()
+      window.localStorage.clear()
+      window.history.replaceState(null, "", "/pipeline/op-1?vista=notas")
+      await act(async () => oyente("SIGNED_IN", { access_token, user: { id: "u" } }))
+      vi.useFakeTimers()
+    })
+    afterEach(() => void vi.useRealTimers())
+
+    const callado = () => {
+      expect(aviso).not.toHaveBeenCalled()
+      expect(leerDestinoDeSesion("u")).toBeNull()
+    }
+
+    it("avisa una vez y guarda dónde estaba", async () => {
+      await salir()
+      window.history.replaceState(null, "", "/login")
+      await esperar()
+      expect(aviso).toHaveBeenCalledExactlyOnceWith(SESION_TERMINADA, expect.objectContaining({ id: AVISO_SESION }))
+      expect(leerDestinoDeSesion("u")).toBe("/pipeline/op-1?vista=notas")
+    })
+
+    it("salir a propósito en esta pestaña no avisa, y deja la marca para las demás", async () => {
+      vi.mocked(supabase.auth.signOut).mockImplementation(async () => {
+        expect(window.localStorage.getItem("prometio-salida")).toBe("s1")
+        oyente("SIGNED_OUT", null)
+        return { error: null }
+      })
+      await act(() => useAuthStore.getState().signOut())
+      await esperar()
+      callado()
+    })
+
+    it("salir a propósito en otra pestaña tampoco, aunque la marca llegue un poco después", async () => {
+      await salir()
+      window.localStorage.setItem("prometio-salida", "s1")
+      await esperar()
+      callado()
+    })
+
+    it("la marca de una sesión anterior no calla el aviso de la siguiente", async () => {
+      window.localStorage.setItem("prometio-salida", "s0")
+      await salir()
+      await esperar()
+      expect(aviso).toHaveBeenCalledTimes(1)
+    })
+
+    it("si alguien ya entró, no avisa", async () => {
+      await salir()
+      await entrar()
+      await esperar()
+      callado()
+    })
+
+    it("abrir la app sin sesión no avisa", async () => {
+      await salir()
+      await esperar()
+      aviso.mockClear()
+      window.sessionStorage.clear()
+      await act(async () => oyente("INITIAL_SESSION", null))
+      await esperar()
+      callado()
     })
   })
 })

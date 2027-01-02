@@ -61,7 +61,7 @@ export function GuestRoute({ children }: { children: ReactNode }) {
   }
 
   if (session) {
-    return <Navigate to={regresoDesdeEstado(location.state) ?? leerDestinoDeSesion() ?? "/"} replace />
+    return <Navigate to={regresoDesdeEstado(location.state) ?? leerDestinoDeSesion(session.user.id) ?? "/"} replace />
   }
 
   return children

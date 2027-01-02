@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ApiError } from "@/lib/api-client"
 import { createClienteMedios, deleteClienteMedios, listClientesMedios } from "@/lib/config-api"
 import type { ClienteMedios } from "@/types/cliente-medios"
 
@@ -58,7 +57,7 @@ export function ClientesMediosDialog({
       onChange?.()
       toast.success("Cliente de medios agregado.")
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "No se pudo agregar.")
+      toast.error(error instanceof Error ? error.message : "No se pudo agregar.")
     } finally {
       setGuardando(false)
     }

@@ -2,6 +2,7 @@ import { isAuthRetryableFetchError, type AuthError, type Session } from "@supaba
 import { toast } from "sonner"
 
 import { guardarDestinoDeSesion } from "@/lib/destino"
+import { salioEnOtraPestana } from "@/lib/salida"
 import { supabase } from "@/lib/supabase"
 import { limpiarSesion, salioAProposito, useAuthStore } from "@/store/auth-store"
 
@@ -76,19 +77,35 @@ export async function accesoNuevo(usada: Session): Promise<string | null> {
   if (despues && (resultado === "renovada" || despues.access_token !== usada.access_token)) {
     return despues.access_token
   }
-  if (resultado === "sin-conexion") throw new ErrorSinConexion()
-  terminarSesion(usada.access_token, donde)
+  // Supabase puede haber cerrado la sesión en un fallo que parecía pasajero (un 429 con el acceso ya vencido).
+  if (resultado === "sin-conexion" && despues) throw new ErrorSinConexion()
+  terminarSesion(usada, donde)
   return null
 }
 
-/** El servidor ya no acepta `acceso`: cierra la sesión de este navegador, avisa y guarda dónde estaba la persona. */
-export function terminarSesion(acceso: string, donde = rutaActual()) {
+/** El servidor ya no acepta `terminada`: cierra la sesión de este navegador, avisa y guarda dónde estaba la persona. */
+export function terminarSesion(terminada: Session, donde = rutaActual()) {
   const { session } = useAuthStore.getState()
-  if (salioAProposito() || (session && session.access_token !== acceso)) return
-  guardarDestinoDeSesion(donde)
-  toast.error(SESION_TERMINADA, { id: AVISO_SESION, duration: 15_000 })
+  if (salioAProposito() || (session && session.access_token !== terminada.access_token)) return
+  avisarFin(terminada, donde)
   if (session) {
     limpiarSesion()
     void supabase.auth.signOut({ scope: "local" }).catch(() => {})
   }
+}
+
+function avisarFin(terminada: Session, donde: string) {
+  if (salioEnOtraPestana(terminada)) return
+  guardarDestinoDeSesion(donde, terminada.user.id)
+  toast.error(SESION_TERMINADA, { id: AVISO_SESION, duration: 15_000 })
+}
+
+/** Supabase cerró la sesión sin que hubiera una petición: al renovar sola, al despertar la pestaña o desde otra. */
+export function alCerrarseSola(terminada: Session) {
+  if (salioAProposito()) return
+  const donde = rutaActual()
+  // La marca de quien salió en otra pestaña puede llegar un poco después que el cierre.
+  window.setTimeout(() => {
+    if (!useAuthStore.getState().session) avisarFin(terminada, donde)
+  }, 300)
 }

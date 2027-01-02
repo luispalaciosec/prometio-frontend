@@ -26,12 +26,12 @@ export function AuthCallbackPage() {
   const [volverA, setVolverA] = useState("/login")
   const [mensaje, setMensaje] = useState("Completando acceso…")
   // Se lee una sola vez: el efecto puede correr dos veces y lo guardado se borra al usarlo.
-  const [guardado] = useState(() => leerDestino() ?? leerDestinoDeSesion())
+  const [guardado] = useState(leerDestino)
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
     const calendar = query.get("calendar") === "1"
-    const next = query.has("next") ? destinoSeguro(query.get("next")) : (guardado ?? "/")
+    const next = query.has("next") ? destinoSeguro(query.get("next")) : guardado
 
     const oauthError = errorDesdeUrl()
     if (oauthError) {
@@ -101,7 +101,7 @@ export function AuthCallbackPage() {
       done = true
       window.clearTimeout(timeout)
       borrarDestino()
-      navigate(next, { replace: true })
+      navigate(next ?? leerDestinoDeSesion(session.user.id) ?? "/", { replace: true })
     }
 
     const pendingCode = query.has("code")

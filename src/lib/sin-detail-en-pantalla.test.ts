@@ -23,13 +23,16 @@ const PERMITIDOS = [
   /error\.explicado \? error\.detail/g,
 ]
 
+/** Sin red, `ErrorSinConexion` no es un `ApiError`: estos avisos la tapaban con un texto genérico. */
+const SOLO_API = /toast\.error\(\w+ instanceof ApiError \?/
+
 function revisar(fuentes: Record<string, string>): string[] {
   return Object.entries(fuentes).flatMap(([ruta, texto]) =>
     sinComentarios(texto)
       .split("\n")
       .flatMap((linea, i) => {
         const resto = PERMITIDOS.reduce((t, permitido) => t.replace(permitido, ""), linea)
-        return /\.detail\b/.test(resto) ? [`${ruta}:${i + 1}: ${linea.trim()}`] : []
+        return /\.detail\b/.test(resto) || SOLO_API.test(linea) ? [`${ruta}:${i + 1}: ${linea.trim()}`] : []
       }),
   )
 }
@@ -50,12 +53,13 @@ describe("el texto crudo del servidor no se muestra", () => {
     "toast.error(error.detail)",
     'toast.error(err instanceof ApiError ? err.detail : "No se pudo.")',
     "return error.detail || error.message",
+    'toast.error(error instanceof ApiError ? error.message : "No se pudo.")',
     "? error.detail",
   ])("encuentra «%s»", (linea) => {
     expect(revisar({ a: linea })).toHaveLength(1)
   })
 
-  it.each(["/ese nombre/.test(error.detail)", "error.detail === NO_INICIADA", "extraerUuid(error.detail)", "error.message"])(
+  it.each(["/ese nombre/.test(error.detail)", "error.detail === NO_INICIADA", "extraerUuid(error.detail)", "error instanceof Error ? error.message : x"])(
     "deja pasar «%s»",
     (linea) => {
       expect(revisar({ a: linea })).toEqual([])

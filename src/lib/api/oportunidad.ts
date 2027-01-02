@@ -28,7 +28,7 @@ export {
 
 export class OportunidadNotFoundError extends Error {
   constructor() {
-    super("oportunidad no encontrada")
+    super("No encontramos esta oportunidad.")
     this.name = "OportunidadNotFoundError"
   }
 }

@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react"
 import { getOrganizacion } from "@/lib/api/organizacion"
 import { debeEsperarProcesamientoAuth } from "@/lib/auth-invite"
 import { fetchPerfil } from "@/lib/perfil-api"
+import { alCerrarseSola } from "@/lib/sesion-api"
 import { supabase } from "@/lib/supabase"
 import { applyOrganizationTheme, clearOrganizationTheme } from "@/lib/theme"
 import { limpiarSesion, useAuthStore } from "@/store/auth-store"
@@ -76,6 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       const { session: anterior, perfil } = useAuthStore.getState()
+      // Antes de quitarla: la pantalla todavía es la de la persona.
+      if (event === "SIGNED_OUT" && anterior) {
+        alCerrarseSola(anterior)
+      }
       setSession(session)
       // Solo cambió el acceso: volver a leer el perfil, si falla, sacaría a la persona de la pantalla.
       if (event === "TOKEN_REFRESHED" && perfil && session && session.user.id === anterior?.user.id) {

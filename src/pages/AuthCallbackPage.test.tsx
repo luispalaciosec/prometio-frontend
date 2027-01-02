@@ -3,6 +3,7 @@ import { StrictMode } from "react"
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { guardarDestinoDeSesion } from "@/lib/destino"
 import { AuthCallbackPage } from "@/pages/AuthCallbackPage"
 
 const auth = vi.hoisted(() => ({
@@ -72,6 +73,15 @@ describe("AuthCallbackPage: a dónde vuelve", () => {
     })
     renderCallback("?code=abc")
     expect(await ruta()).toBe(PERMITIR)
+  })
+
+  it.each([
+    ["la misma persona vuelve", "u1", "/pipeline/op-1"],
+    ["otra persona va a Inicio", "otra", "/"],
+  ])("si la sesión terminó sola, %s", async (_caso, persona, esperada) => {
+    guardarDestinoDeSesion("/pipeline/op-1", persona)
+    renderCallback()
+    expect(await ruta()).toBe(esperada)
   })
 
   it("lleva a Inicio sin destino guardado", async () => {

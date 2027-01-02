@@ -7,7 +7,6 @@ import { FacturasResumenPanel } from "@/components/facturas/FacturasResumenPanel
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
-import { ApiError } from "@/lib/api-client"
 import {
   FACTURAS_PAGE_SIZE,
   etiquetaPeriodoFacturas,
@@ -235,7 +234,7 @@ export function FacturasPage() {
       setMediosRucs((prev) => new Set(prev).add(row.cliente_ruc!.trim()))
       void getFacturasResumen(bounds).then(setResumen)
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "No se pudo marcar como medios.")
+      toast.error(err instanceof Error ? err.message : "No se pudo marcar como medios.")
     } finally {
       setMarcandoRuc(null)
     }

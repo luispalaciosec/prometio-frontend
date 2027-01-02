@@ -127,26 +127,32 @@ describe("destino guardado", () => {
 
 describe("dónde estaba al terminar la sesión", () => {
   it("vale cualquier pantalla propia y no se mezcla con el otro destino", () => {
-    guardarDestinoDeSesion("/pipeline/op-1?vista=notas#x")
-    expect(leerDestinoDeSesion()).toBe("/pipeline/op-1?vista=notas#x")
+    guardarDestinoDeSesion("/pipeline/op-1?vista=notas#x", "u1")
+    expect(leerDestinoDeSesion("u1")).toBe("/pipeline/op-1?vista=notas#x")
     expect(leerDestino()).toBeNull()
     borrarDestino()
-    expect(leerDestinoDeSesion()).not.toBeNull()
+    expect(leerDestinoDeSesion("u1")).not.toBeNull()
     borrarDestinoDeSesion()
-    expect(leerDestinoDeSesion()).toBeNull()
+    expect(leerDestinoDeSesion("u1")).toBeNull()
   })
 
   it.each(["/", "/login", "/auth/callback?code=1", "/restablecer", "//evil.com", "/\\evil.com"])(
     "%j no se guarda ni pisa lo que había",
     (ruta) => {
-      guardarDestinoDeSesion("/contactos")
-      guardarDestinoDeSesion(ruta)
-      expect(leerDestinoDeSesion()).toBe("/contactos")
+      guardarDestinoDeSesion("/contactos", "u1")
+      guardarDestinoDeSesion(ruta, "u1")
+      expect(leerDestinoDeSesion("u1")).toBe("/contactos")
     },
   )
 
   it("no devuelve un valor manipulado", () => {
-    window.sessionStorage.setItem("prometio-destino-sesion", "//evil.com")
-    expect(leerDestinoDeSesion()).toBeNull()
+    window.sessionStorage.setItem("prometio-destino-sesion", "u1 //evil.com")
+    expect(leerDestinoDeSesion("u1")).toBeNull()
+  })
+
+  it("si entra otra persona se ignora y se borra", () => {
+    guardarDestinoDeSesion("/pipeline/op-1", "u1")
+    expect(leerDestinoDeSesion("u2")).toBeNull()
+    expect(window.sessionStorage.length).toBe(0)
   })
 })

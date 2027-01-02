@@ -1,3 +1,4 @@
+import { ErrorSinConexion } from "@/lib/sesion-api"
 import { supabase } from "@/lib/supabase"
 import type { Perfil } from "@/types/perfil"
 
@@ -19,10 +20,11 @@ export async function fetchPerfil(userId: string): Promise<Perfil | null> {
 }
 
 export async function listPerfiles(): Promise<Perfil[]> {
-  const { data, error } = await supabase.from("perfil").select(PERFIL_COLUMNS)
+  const { data, error, status } = await supabase.from("perfil").select(PERFIL_COLUMNS)
 
   if (error) {
-    throw new Error(error.message)
+    // Supabase lo explica en inglés; el estado 0 es que no hubo respuesta.
+    throw status === 0 ? new ErrorSinConexion() : new Error("No se pudieron cargar las personas del equipo.")
   }
 
   return (data ?? []) as Perfil[]

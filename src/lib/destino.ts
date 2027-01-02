@@ -58,8 +58,8 @@ export function borrarDestino() {
 }
 
 /**
- * Dónde estaba la persona cuando la sesión terminó sola. Va aparte y admite cualquier pantalla propia: lo guarda la
- * app con la sesión abierta, nunca sale de un enlace.
+ * Dónde estaba la persona cuando la sesión terminó sola: «<id de la persona> <ruta>». Va aparte y admite cualquier
+ * pantalla propia: lo guarda la app con la sesión abierta, nunca sale de un enlace. Solo le sirve a esa persona.
  */
 const CLAVE_SESION = "prometio-destino-sesion"
 /** Pantallas de entrar: volver a ellas no lleva a ningún lado. */
@@ -70,17 +70,21 @@ function pantallaPropia(raw: string | null): string | null {
   return DE_ENTRADA.test(new URL(destino, BASE).pathname) ? null : destino
 }
 
-export function guardarDestinoDeSesion(ruta: string) {
+export function guardarDestinoDeSesion(ruta: string, persona: string) {
   const destino = pantallaPropia(ruta)
-  if (destino) escribir(CLAVE_SESION, destino)
+  if (destino) escribir(CLAVE_SESION, `${persona} ${destino}`)
 }
 
-export function leerDestinoDeSesion(): string | null {
+/** Si lo guardado es de otra persona, se borra. */
+export function leerDestinoDeSesion(persona: string): string | null {
   try {
-    return pantallaPropia(window.sessionStorage.getItem(CLAVE_SESION))
+    const guardado = window.sessionStorage.getItem(CLAVE_SESION)
+    if (guardado?.startsWith(`${persona} `)) return pantallaPropia(guardado.slice(persona.length + 1))
+    if (guardado) borrarDestinoDeSesion()
   } catch {
-    return null
+    // almacenamiento no disponible: se ignora
   }
+  return null
 }
 
 export function borrarDestinoDeSesion() {

@@ -64,6 +64,7 @@ beforeEach(() => {
   auth.signOut.mockReset()
   auth.signOut.mockResolvedValue({ error: null })
   window.sessionStorage.clear()
+  window.localStorage.clear()
   window.history.replaceState(null, "", "/pipeline/op-1?vista=notas")
   useAuthStore.setState({ session: null, user: null, perfil: null })
   reiniciarReporte()
@@ -180,7 +181,7 @@ describe("acceso vencido", () => {
     expect(useAuthStore.getState().session?.access_token).toBe("viejo")
     expect(auth.signOut).not.toHaveBeenCalled()
     expect(aviso).not.toHaveBeenCalled()
-    expect(leerDestinoDeSesion()).toBeNull()
+    expect(leerDestinoDeSesion("u1")).toBeNull()
   })
 
   const terminada = async (pedidos: Promise<unknown>[], aviso: { mock: { calls: unknown[][] } }) => {
@@ -188,7 +189,7 @@ describe("acceso vencido", () => {
       expect(error).toMatchObject({ status: 401, message: SESION_TERMINADA })
     }
     expect(useAuthStore.getState().session).toBeNull()
-    expect(leerDestinoDeSesion()).toBe("/pipeline/op-1?vista=notas")
+    expect(leerDestinoDeSesion("u1")).toBe("/pipeline/op-1?vista=notas")
     // Un solo aviso en pantalla: los repetidos llevan el mismo identificador.
     expect(new Set(aviso.mock.calls.map(([texto, o]) => `${texto}|${(o as { id: string }).id}`)).size).toBe(1)
     expect(aviso.mock.calls[0][0]).toBe(SESION_TERMINADA)
@@ -204,15 +205,38 @@ describe("acceso vencido", () => {
     expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" })
   })
 
-  it("renovación rechazada: igual, aunque Supabase ya haya cerrado y cambiado de pantalla", async () => {
-    const aviso = vi.spyOn(toast, "error")
+  /** Como la librería: con el acceso ya vencido, todo rechazo que no sea de red borra la sesión y emite SIGNED_OUT. */
+  const supabaseCierra = (error: unknown) =>
     auth.refreshSession.mockImplementation(async () => {
       useAuthStore.setState({ session: null, user: null })
       window.history.replaceState(null, "", "/login")
-      return { data: { session: null }, error: new AuthApiError("usado", 400, "refresh_token_not_found") }
+      return { data: { session: null }, error }
     })
+
+  it("renovación rechazada: igual, aunque Supabase ya haya cerrado y cambiado de pantalla", async () => {
+    const aviso = vi.spyOn(toast, "error")
+    supabaseCierra(new AuthApiError("usado", 400, "refresh_token_not_found"))
     servidor()
     await terminada([apiFetch("/a"), apiFetch("/b")], aviso)
+  })
+
+  it("un 429 al renovar con el acceso vencido también termina la sesión: no es falta de conexión", async () => {
+    const aviso = vi.spyOn(toast, "error")
+    supabaseCierra(new AuthApiError("rate limit", 429, "over_request_rate_limit"))
+    servidor()
+    await terminada([apiFetch("/a"), apiFetch("/b")], aviso)
+  })
+
+  it("si se salió a propósito en otra pestaña, no avisa ni guarda destino", async () => {
+    const aviso = vi.spyOn(toast, "error")
+    const acceso = `x.${btoa(JSON.stringify({ session_id: "s1" }))}.x`
+    useAuthStore.setState({ session: sesion(acceso) })
+    window.localStorage.setItem("prometio-salida", "s1")
+    supabaseCierra(new AuthApiError("sin sesión", 400, "session_not_found"))
+    servidor()
+    await falla(apiFetch("/a"))
+    expect(aviso).not.toHaveBeenCalled()
+    expect(leerDestinoDeSesion("u1")).toBeNull()
   })
 
   it("salir a propósito en medio de la renovación no avisa ni guarda destino", async () => {
@@ -224,11 +248,16 @@ describe("acceso vencido", () => {
     servidor()
     await falla(apiFetch("/a"))
     expect(aviso).not.toHaveBeenCalled()
-    expect(leerDestinoDeSesion()).toBeNull()
+    expect(leerDestinoDeSesion("u1")).toBeNull()
   })
 })
 
 describe("fallos del servidor", () => {
+  it("una respuesta correcta que no se entiende no muestra texto técnico", async () => {
+    responde(200, "<html>")
+    expect((await falla(apiFetch("/x"))).message).toBe(FALLO_NUESTRO)
+  })
+
   it.each([
     ["el 500 genérico", 500, { detail: "Error interno del servidor" }],
     ["un 502 del alojamiento", 502, { message: "Application failed to respond" }],

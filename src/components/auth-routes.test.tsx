@@ -132,15 +132,23 @@ describe("volver a donde ibas después de entrar", () => {
   })
 
   it("si la sesión terminó sola, vuelve a donde estaba y lo olvida", async () => {
-    guardarDestinoDeSesion("/pipeline/op-1?vista=notas")
+    guardarDestinoDeSesion("/pipeline/op-1?vista=notas", "u1")
     renderApp("/login")
     await entrarConCorreo()
     expect(ruta()).toBe("/pipeline/op-1?vista=notas")
     expect(window.sessionStorage.length).toBe(0)
   })
 
+  it("si quien entra es otra persona, va a Inicio y se olvida", async () => {
+    guardarDestinoDeSesion("/pipeline/op-1", "otra")
+    renderApp("/login")
+    await entrarConCorreo()
+    expect(ruta()).toBe("/")
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
   it("salir a propósito no deja dónde volver", async () => {
-    guardarDestinoDeSesion("/pipeline/op-1")
+    guardarDestinoDeSesion("/pipeline/op-1", "u1")
     await act(() => useAuthStore.getState().signOut())
     renderApp("/login")
     await entrarConCorreo()

@@ -456,7 +456,7 @@ export function ProspeccionLinkedInPage() {
       }
       toast.success("Investigación completada.")
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "No se pudo investigar.")
+      toast.error(error instanceof Error ? error.message : "No se pudo investigar.")
     } finally {
       setInvestigandoId(null)
     }
@@ -469,7 +469,7 @@ export function ProspeccionLinkedInPage() {
       toast.success(next === "revisado" ? "Marcado como revisado." : "Lead descartado.")
       await recargar.current()
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "No se pudo actualizar.")
+      toast.error(error instanceof Error ? error.message : "No se pudo actualizar.")
     } finally {
       setAccionLeadId(null)
     }
@@ -506,7 +506,7 @@ export function ProspeccionLinkedInPage() {
           return
         }
       }
-      toast.error(error instanceof ApiError ? error.message : "No se pudo convertir.")
+      toast.error(error instanceof Error ? error.message : "No se pudo convertir.")
     } finally {
       setConvirtiendo(false)
     }

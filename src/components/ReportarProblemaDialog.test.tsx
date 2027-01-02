@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ReportarProblemaDialog } from "@/components/ReportarProblemaDialog"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { ApiError, ErrorSinConexion, SIN_CONEXION } from "@/lib/api-client"
 import { abrirReporte, anotarError, reiniciarReporte } from "@/lib/reporte-problema-store"
 
@@ -116,5 +117,62 @@ describe("Algo no me funciona", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }))
     await waitFor(() => expect(document.activeElement).toBe(boton))
     boton.remove()
+  })
+
+  describe("si lo que lo abrió ya no está (el aviso con «Avisar»)", () => {
+    const abrirDesdeAviso = () => {
+      const avisos = document.body.appendChild(document.createElement("ol"))
+      avisos.setAttribute("data-sonner-toaster", "")
+      const boton = avisos.appendChild(document.createElement("button"))
+      act(() => boton.focus())
+      abrir()
+      return avisos
+    }
+    const cancelar = () => fireEvent.click(screen.getByRole("button", { name: "Cancelar" }))
+
+    it.each([
+      ["vuelve al campo donde estaba", false],
+      ["si ese campo ya no está, va al diálogo", true],
+    ])("con otro diálogo abierto debajo, %s", async (_caso, quitado) => {
+      const debajo = (conCampo: boolean) => (
+        <Dialog open>
+          <DialogContent aria-describedby={undefined} showCloseButton={false}>
+            <DialogTitle>Nueva venta</DialogTitle>
+            {conCampo ? <input aria-label="Valor" /> : null}
+          </DialogContent>
+        </Dialog>
+      )
+      const { rerender } = render(debajo(true))
+      const dialogo = screen.getByRole("dialog", { name: "Nueva venta" })
+      const campoValor = screen.getByLabelText("Valor")
+      abrirDesdeAviso().remove()
+      if (quitado) rerender(debajo(false))
+      cancelar()
+      await waitFor(() => expect(document.activeElement).toBe(quitado ? dialogo : campoValor))
+    })
+
+    it("sin otro diálogo va al menú, también si el aviso todavía se está yendo", async () => {
+      const menu = document.body.appendChild(document.createElement("button"))
+      menu.setAttribute("aria-label", "Abrir menú")
+      const avisos = abrirDesdeAviso()
+      cancelar()
+      await waitFor(() => expect(document.activeElement).toBe(menu))
+      avisos.remove()
+      menu.remove()
+    })
+
+    it("en el computador, sin botón de menú, va al enlace que abre este diálogo", async () => {
+      const menu = document.body.appendChild(document.createElement("button"))
+      menu.setAttribute("aria-label", "Abrir menú")
+      // Oculto: el navegador ignora `focus()`; jsdom no, así que se imita.
+      menu.focus = () => {}
+      const enlace = document.body.appendChild(document.createElement("button"))
+      enlace.setAttribute("data-abre-reporte", "")
+      abrirDesdeAviso().remove()
+      cancelar()
+      await waitFor(() => expect(document.activeElement).toBe(enlace))
+      menu.remove()
+      enlace.remove()
+    })
   })
 })
