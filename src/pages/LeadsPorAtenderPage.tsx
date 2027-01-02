@@ -29,7 +29,7 @@ import type { LeadPendiente } from "@/types/atencion-lead"
 
 const BOTON = "h-11 sm:h-9"
 /** Mientras la tabla no quepa entera, cada fila es una tarjeta: las acciones quedan a la vista, sin desplazar a un lado. */
-const CELDA = "@max-4xl:py-1"
+const CELDA = "@max-[59rem]:py-1"
 
 /** Abre la ficha con el alta de actividad lista. Registrarla cierra el lead en el backend. */
 function enlaceFicha(lead: LeadPendiente): string {
@@ -151,7 +151,7 @@ export function LeadsPorAtenderPage() {
             />
           ) : (
             <Table>
-              <TableHeader className="@max-4xl:hidden">
+              <TableHeader className="@max-[59rem]:hidden">
                 <TableRow>
                   <TableHead>Contacto</TableHead>
                   <TableHead>Producto</TableHead>
@@ -169,7 +169,7 @@ export function LeadsPorAtenderPage() {
                   return (
                     <TableRow
                       key={lead.actividad_id}
-                      className="cursor-pointer @max-4xl:flex @max-4xl:flex-col @max-4xl:py-2"
+                      className="cursor-pointer @max-[59rem]:flex @max-[59rem]:flex-col @max-[59rem]:py-2"
                       onClick={() => navigate(`/contactos/${lead.contacto_id}`)}
                     >
                       <TableCell className={`whitespace-normal ${CELDA}`}>
@@ -191,9 +191,9 @@ export function LeadsPorAtenderPage() {
                           )}
                         </p>
                       </TableCell>
-                      <TableCell className={`whitespace-normal text-ui ${CELDA} ${lead.producto_interes ? "" : "@max-4xl:hidden"}`}>{lead.producto_interes || "—"}</TableCell>
+                      <TableCell className={`whitespace-normal text-ui ${CELDA} ${lead.producto_interes ? "" : "@max-[59rem]:hidden"}`}>{lead.producto_interes || "—"}</TableCell>
                       {mostrarResponsable ? (
-                        <TableCell className={`whitespace-normal text-muted-foreground ${CELDA} ${lead.responsable_nombre ? "" : "@max-4xl:hidden"}`}>{lead.responsable_nombre || "—"}</TableCell>
+                        <TableCell className={`whitespace-normal text-muted-foreground ${CELDA} ${lead.responsable_nombre ? "" : "@max-[59rem]:hidden"}`}>{lead.responsable_nombre || "—"}</TableCell>
                       ) : null}
                       <TableCell className={`whitespace-normal text-muted-foreground ${CELDA}`}>{formatDateTime(lead.ingreso_en)}</TableCell>
                       <TableCell className={CELDA}>
@@ -202,8 +202,8 @@ export function LeadsPorAtenderPage() {
                           <span className="tabular-nums text-ui">{textoReloj(lead.minutos_restantes)}</span>
                         </span>
                       </TableCell>
-                      <TableCell className="@max-4xl:pt-2 @4xl:min-w-72 @4xl:text-right" onClick={(event) => event.stopPropagation()}>
-                        <span className="inline-flex flex-wrap gap-2 @4xl:justify-end">
+                      <TableCell className="@max-[59rem]:pt-2 @min-[59rem]:min-w-72 @min-[59rem]:text-right" onClick={(event) => event.stopPropagation()}>
+                        <span className="inline-flex flex-wrap gap-2 @min-[59rem]:justify-end">
                           {llamar ? (
                             <BotonesTelefono
                               nombre={lead.contacto_nombre || "esta persona"}
