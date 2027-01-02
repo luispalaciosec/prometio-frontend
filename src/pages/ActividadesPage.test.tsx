@@ -3,6 +3,8 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { NotaSinGuardar } from "@/components/registro/NotaSinGuardar"
+import { guardarBorrador } from "@/lib/borrador-nota"
 import { ECUADOR, setRegional } from "@/lib/regional-store"
 import { listPerfiles } from "@/lib/perfil-api"
 import { ActividadesPage } from "@/pages/ActividadesPage"
@@ -91,6 +93,17 @@ describe("«Pendientes»", () => {
     expect(consultas.map(String)).toEqual(["pendientes=true&responsable_id=p1"])
     expect(screen.queryByRole("table")).toBeNull()
     expect(document.body.textContent).not.toMatch(/report/i)
+  })
+
+  it("se vuelve a leer al guardar una nota desde el aviso", async () => {
+    guardarBorrador("p1", "x", "Nota valiosa.", "Ana")
+    let filas = [act_("a", "2026-03-09T15:00:00Z")]
+    montar(() => filas, { rutas: { "GET /actividades/x": () => ({ json: act_("x", null) }) } })
+    render(<NotaSinGuardar />)
+    expect(await screen.findByText("Persona a")).toBeTruthy()
+    filas = [act_("b", "2026-03-09T15:00:00Z")]
+    await pulsar("Guardar")
+    expect(await screen.findByText("Persona b")).toBeTruthy()
   })
 
   // Ninguna de las dos zonas es la de este equipo ni la de la integración continua.

@@ -6,6 +6,7 @@ import { ActividadForm, type ActividadFormValores } from "@/components/pipeline/
 import { ActividadLista } from "@/components/pipeline/ActividadLista"
 import { RegistroRapido, type ObjetivoRegistro } from "@/components/registro/RegistroRapido"
 import { Button } from "@/components/ui/button"
+import { useActividadCambiada } from "@/hooks/use-actividad-cambiada"
 import { useGuardar } from "@/hooks/use-guardar"
 import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { ApiError } from "@/lib/api-client"
@@ -102,6 +103,15 @@ export function ActividadesSection({
     void recargar()
   }, [recargar, version])
 
+  /** Si un envío falló sin respuesta, quizá sí se guardó: que se vea en la lista. */
+  const recargarPorSiAcaso = () => void reload().catch(() => {})
+
+  // Lo guardado se ve enseguida: «Editar» no puede abrir con el texto de antes.
+  useActividadCambiada((cambiada) => {
+    setActividades((prev) => prev?.map((fila) => (fila.id === cambiada.id ? { ...fila, ...cambiada } : fila)) ?? null)
+    recargarPorSiAcaso()
+  })
+
   async function guardada() {
     if (onCambio) {
       onCambio()
@@ -111,9 +121,6 @@ export function ActividadesSection({
   }
 
   const cerrar = (id: string) => setAbiertos((prev) => prev.filter((abierto) => abierto.id !== id))
-
-  /** Si un envío falló sin respuesta, quizá sí se guardó: que se vea en la lista. */
-  const recargarPorSiAcaso = () => void reload().catch(() => {})
 
   function abrir(nuevo: Abierto) {
     if (abiertos.some(({ id }) => id !== nuevo.id && estadoDe(id).error)) {

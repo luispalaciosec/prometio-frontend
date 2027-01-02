@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
 import { formatDateTime } from "@/lib/datetime-local"
+import { NotaSinGuardar } from "@/components/registro/NotaSinGuardar"
+import { guardarBorrador } from "@/lib/borrador-nota"
 import { useAuthStore } from "@/store/auth-store"
 import { enEspera, escribir, OPORTUNIDAD, pulsar, servidor, SUPERVISOR, VENDEDOR } from "@/test/mover"
 
@@ -616,6 +618,38 @@ describe("borrar", () => {
     await act(async () => void fireEvent.click(dialogo.getByRole("button", { name: "Borrar" })))
     expect(dialogo.getByRole("alert").textContent).toBe("Esta actividad no te pertenece")
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe("la nota que se guarda desde el aviso", () => {
+  const HECHA = { ...PENDIENTE, reportada_en: "2026-01-01T14:00:00Z", feedback: null as string | null }
+
+  it.each([
+    ["con la lista al día", false],
+    ["aunque la lista no se pueda volver a leer", true],
+  ])("aparece al editar esa actividad, %s", async (_, sinLista) => {
+    guardarBorrador("p1", "a1", "Nota valiosa.", "Ana Ruiz")
+    let feedback: string | null = null
+    let lecturas = 0
+    const s = await montar({
+      actividades: [HECHA],
+      rutas: {
+        "GET /actividades": () => (++lecturas > 1 && sinLista ? { status: 500, json: {} } : { json: [{ ...HECHA, feedback }] }),
+        "GET /actividades/a1": () => ({ json: { ...HECHA, feedback } }),
+        "PATCH /actividades/a1": (c) => {
+          feedback = c!.feedback as string
+          return { json: { ...HECHA, feedback } }
+        },
+      },
+    })
+    render(<NotaSinGuardar />)
+    await pulsar("Guardar")
+    expect(s.de("GET", "/actividades")).toHaveLength(2)
+    expect(toast.error).not.toHaveBeenCalled()
+    await pulsar("Editar")
+    expect(campo("Qué pasó").value).toBe("Nota valiosa.")
+    await pulsar("Guardar")
+    expect(feedback).toBe("Nota valiosa.")
   })
 })
 

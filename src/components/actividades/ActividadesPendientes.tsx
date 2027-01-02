@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/empty-state"
 import { RegistroRapido } from "@/components/registro/RegistroRapido"
 import { Skeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
+import { useActividadCambiada } from "@/hooks/use-actividad-cambiada"
 import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { GRUPOS, grupoDe, idBotonHecho, ordenarGrupo, type Grupo } from "@/lib/actividades-pendientes"
 import { listActividades } from "@/lib/api/actividad"
@@ -105,6 +106,8 @@ export function ActividadesPendientes({
     aviso.current = siFalla ?? aviso.current
     setPedido({})
   }
+
+  useActividadCambiada(() => recargar())
 
   const quitar = (id: string) =>
     setCarga((prev) => prev && { ...prev, filas: prev.filas?.filter((fila) => fila.id !== id) ?? null })

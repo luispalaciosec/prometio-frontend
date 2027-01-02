@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from "react"
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react"
 import { toast } from "sonner"
 
 import { MensajeError } from "@/components/marca/MensajeError"
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useEscrito } from "@/hooks/use-escrito"
 import { useSalirSinGuardar } from "@/hooks/use-salir-sin-guardar"
+import { useToqueDoble } from "@/hooks/use-toque-doble"
 import { useUnaVez } from "@/hooks/use-una-vez"
 import { ApiError } from "@/lib/api-client"
 import { getAvance, registrar } from "@/lib/api/mi-dia"
@@ -34,9 +35,6 @@ export type ObjetivoRegistro = {
 }
 
 type Paso = "respuesta" | "sigue" | "pregunta" | "avance"
-
-/** Lo que tarda en llegar el segundo toque de un toque doble. */
-const TOQUE_DOBLE_MS = 400
 
 const sinPunto = (texto: string) => texto.trim().replace(/\.$/, "")
 /** A un cliente nuevo se le responde por algún canal: de entrada, llamada. */
@@ -118,19 +116,9 @@ export function RegistroRapido({
     }
   }, [visible, moviendo, alta])
 
-  // Lo que aparece bajo el dedo no recibe el segundo toque de un toque doble. El teclado no espera.
-  const aparecio = useRef(0)
-  const enPantalla = [visible, moviendo, alta, escrito.fecha.valor, escrito.fue.valor].map((x, i) => (i ? x !== null : x)).join()
-  useLayoutEffect(() => {
-    aparecio.current = performance.now()
-  }, [enPantalla])
-  function frenarToqueDoble(event: MouseEvent) {
-    const conTeclado = event.detail === 0
-    if (!conTeclado && performance.now() - aparecio.current < TOQUE_DOBLE_MS) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
-  }
+  const sinToqueDoble = useToqueDoble(
+    [visible, moviendo, alta, escrito.fecha.valor, escrito.fue.valor].map((x, i) => (i ? x !== null : x)).join(),
+  )
 
   const enviarAhora = useRef(enviar)
   useEffect(() => {
@@ -279,9 +267,7 @@ export function RegistroRapido({
         showCloseButton={false}
         className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto sm:max-w-md"
         {...(descripcion ? {} : { "aria-describedby": undefined })}
-        // También al apoyar el dedo: un campo que queda debajo abriría el teclado.
-        onMouseDownCapture={frenarToqueDoble}
-        onClickCapture={frenarToqueDoble}
+        {...sinToqueDoble}
         // Un toque fuera, al volver de la llamada, no lo cierra.
         onInteractOutside={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => {
