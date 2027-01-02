@@ -194,17 +194,18 @@ export function AnotarAlgo({
           </form>
         ) : (
           <>
-            <div className="grid gap-1.5 max-sm:[&_input]:min-h-11">
+            <div className="grid gap-1.5">
               <Label htmlFor={`${uid}-buscar`}>Contacto</Label>
               <ContactoBuscador
                 id={`${uid}-buscar`}
                 elegido={null}
                 onElegir={(contacto) => contacto && elegir(contacto)}
+                onNuevo={(escrito) => {
+                  setNombre(escrito)
+                  setNueva(crypto.randomUUID())
+                }}
               />
             </div>
-            <Button type="button" variant="outline" className={BOTON} onClick={() => setNueva(crypto.randomUUID())}>
-              Es alguien nuevo
-            </Button>
             {/* Con su alto reservado: al llegar no corre lo de arriba. */}
             <div className="min-h-[13.5rem]">
               <h3 id={`${uid}-recientes`} className="text-kicker">

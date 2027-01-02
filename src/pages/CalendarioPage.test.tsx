@@ -204,6 +204,15 @@ describe("agendar", () => {
     expect(s.de("GET", "/google/estado-calendar")).toHaveLength(1)
   })
 
+  it("si nadie coincide, lo escrito pasa a ser el nombre de alguien nuevo", async () => {
+    montar(() => [], { ruta: "/?vista=dia", rutas: { "GET /contactos": () => ({ json: [] }) } })
+    await pulsar("Nueva actividad")
+    act(() => screen.getByRole("combobox", { name: "Contacto" }).focus())
+    escribir("Contacto", "Gabriela Nueva")
+    fireEvent.click(await within(screen.getByRole("listbox")).findByRole("button", { name: "Es alguien nuevo: «Gabriela Nueva»" }))
+    expect(valor("Nombre")).toBe("Gabriela Nueva")
+  })
+
   it("alguien nuevo se crea ahí mismo, una sola vez aunque falle lo siguiente", async () => {
     let caida = true
     const s = montar(() => [], {
@@ -252,6 +261,21 @@ describe("hacer desde el día", () => {
     expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({ actividad_id: "a", contacto_id: "c-a" })
     await pulsar("Listo")
     await waitFor(() => expect(pedidos).toHaveLength(2))
+  })
+
+  it("una tarea interna dice qué es y basta «Ya quedó»", async () => {
+    const s = montar(() => [actividad("a", "2026-03-10T01:00:00Z", { tipo_actividad: "tarea_interna", contacto_id: null, contacto_nombre: null, comentario: "Pagar la licencia" })], {
+      ruta: "/?vista=dia",
+      rutas: {
+        "POST /mi-dia/registrar": () => ({
+          json: { actividad: { id: "a", tipo: "tarea_interna", reportada_en: AHORA }, siguiente: null, etapa_movida: null, faltan: [], avance: null },
+        }),
+      },
+    })
+    expect(await screen.findAllByText("Pagar la licencia")).toHaveLength(1)
+    await pulsar("Ya lo hice: Pagar la licencia")
+    await pulsar("Ya quedó")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo).toEqual({ id: expect.any(String), actividad_id: "a" })
   })
 
   it("«Cambiar fecha» la mueve", async () => {

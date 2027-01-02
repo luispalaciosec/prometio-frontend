@@ -177,7 +177,7 @@ export function AgendarDialog({
             event.preventDefault()
           }
         }}
-        // El foco va al título: en el buscador abriría el teclado y su lista taparía lo demás.
+        // El foco va al título: en el buscador abriría el teclado y su lista empujaría lo demás.
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           document.getElementById(`${uid}-titulo`)?.focus()
@@ -249,9 +249,8 @@ export function AgendarDialog({
               </div>
             </div>
           ) : (
-            <div className="grid gap-1.5 max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
+            <div className="grid gap-1.5">
               <Label htmlFor={`${uid}-persona`}>Contacto</Label>
-              {/* Arriba del campo: debajo la taparía la lista, que se abre con el foco. */}
               {errorPersona}
               <ContactoBuscador
                 id={`${uid}-persona`}
@@ -259,6 +258,10 @@ export function AgendarDialog({
                 disabled={guardando || enDuda}
                 onElegir={(elegido) => {
                   setContacto(elegido)
+                  setFalta(null)
+                }}
+                onNuevo={(nombre) => {
+                  setNuevo({ id: crypto.randomUUID(), nombre, telefono: "" })
                   setFalta(null)
                 }}
               />
@@ -269,7 +272,7 @@ export function AgendarDialog({
               ) : null}
             </div>
           )}
-          {contacto ? null : (
+          {nuevo ? (
             <Button
               type="button"
               variant="outline"
@@ -277,14 +280,14 @@ export function AgendarDialog({
               aria-disabled={guardando || undefined}
               onClick={() => {
                 if (!guardando) {
-                  setNuevo(nuevo ? null : { id: crypto.randomUUID(), nombre: "", telefono: "" })
+                  setNuevo(null)
                   setFalta(null)
                 }
               }}
             >
-              {nuevo ? "Ya está en mis contactos" : "Es alguien nuevo"}
+              Ya está en mis contactos
             </Button>
-          )}
+          ) : null}
           <fieldset className="grid gap-1.5" disabled={guardando}>
             <legend className="mb-1.5 text-sm font-medium">¿Qué?</legend>
             <div className="flex flex-wrap gap-2">
