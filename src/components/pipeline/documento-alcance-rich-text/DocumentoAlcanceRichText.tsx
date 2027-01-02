@@ -79,7 +79,7 @@ export function DocumentoAlcanceRichText({
           variant="outline"
           size="xs"
           disabled={disabled}
-          className="shrink-0 gap-1"
+          className="shrink-0 gap-1 max-sm:h-11"
           onClick={() => {
             onAmpliar?.()
             setModalOpen(true)
