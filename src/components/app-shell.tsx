@@ -5,6 +5,7 @@ import { Menu, X } from "lucide-react"
 import { AppNav } from "@/components/app-nav"
 import { BarraCelular } from "@/components/barra-celular"
 import { PrometioLogo } from "@/components/prometio-logo"
+import { NotaSinGuardar } from "@/components/registro/NotaSinGuardar"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -135,6 +136,7 @@ export function AppShell() {
 
       {/* La barra del celular va en el flujo, debajo del contenido: no tapa nada. */}
       <div {...detras} data-contenido className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <NotaSinGuardar />
         <main
           className={cn(
             "min-h-0 min-w-0 flex-1 bg-background",

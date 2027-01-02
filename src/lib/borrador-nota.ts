@@ -1,15 +1,29 @@
 /**
- * Lo escrito en una nota que aún no se guarda, por persona y por a quién se refiere. Sirve si la sesión termina o el
+ * Lo escrito en una nota que aún no se guarda, por persona y por dónde se escribió. Sirve si la sesión termina o el
  * teléfono descarta la pestaña. Solo lo ve quien lo escribió: si entra alguien más, se borra.
  */
 const CLAVE = "prometio-notas"
 
-type Guardado = { persona: string; notas: Record<string, string> }
+/** `nombres`: las que son de algo ya registrado, con el nombre de la persona. Esas se ofrecen al volver. */
+type Guardado = { persona: string; notas: Record<string, string>; nombres?: Record<string, string> }
+export type NotaPendiente = { actividadId: string; nombre: string; texto: string }
+
+const oyentes = new Set<() => void>()
+/** Las que tienen su diálogo abierto: todavía se están escribiendo. */
+const enUso = new Set<string>()
+let version = 0
+
+function avisar() {
+  version += 1
+  oyentes.forEach((oyente) => oyente())
+}
+
+const esObjeto = (dato: unknown) => typeof dato === "object" && dato !== null
 
 function leerTodo(): Guardado | null {
   try {
     const datos = JSON.parse(window.sessionStorage.getItem(CLAVE) ?? "null") as Guardado | null
-    return datos && typeof datos.persona === "string" && datos.notas && typeof datos.notas === "object" ? datos : null
+    return datos && typeof datos.persona === "string" && esObjeto(datos.notas) ? datos : null
   } catch {
     return null
   }
@@ -22,27 +36,41 @@ function escribirTodo(datos: Guardado | null) {
   } catch {
     // almacenamiento no disponible: se ignora
   }
+  avisar()
 }
 
-const notasDe = (persona: string) => {
+function deLaPersona(persona: string) {
   const datos = leerTodo()
-  return datos?.persona === persona ? datos.notas : {}
+  return datos?.persona === persona
+    ? { notas: datos.notas, nombres: esObjeto(datos.nombres) ? datos.nombres! : {} }
+    : { notas: {}, nombres: {} }
 }
 
-/** Con el texto vacío, la borra. */
-export function guardarBorrador(persona: string, objetivo: string, texto: string) {
-  const { [objetivo]: _, ...resto } = notasDe(persona)
-  escribirTodo({ persona, notas: texto.trim() ? { ...resto, [objetivo]: texto } : resto })
+/** Con el texto vacío, la borra. Con `nombre`, `clave` es la actividad ya registrada a la que pertenece. */
+export function guardarBorrador(persona: string, clave: string, texto: string, nombre?: string) {
+  const { notas, nombres } = deLaPersona(persona)
+  const { [clave]: _nota, ...otras } = notas
+  const { [clave]: antes, ...otros } = nombres
+  const suNombre = nombre ?? antes
+  escribirTodo(
+    texto.trim()
+      ? {
+          persona,
+          notas: { ...otras, [clave]: texto },
+          nombres: suNombre === undefined ? otros : { ...otros, [clave]: suNombre },
+        }
+      : { persona, notas: otras, nombres: otros },
+  )
 }
 
-export function leerBorrador(persona: string, objetivo: string): string | null {
+export function leerBorrador(persona: string, clave: string): string | null {
   borrarBorradoresDeOtra(persona)
-  const nota = notasDe(persona)[objetivo]
+  const nota = deLaPersona(persona).notas[clave]
   return typeof nota === "string" ? nota : null
 }
 
-export function borrarBorrador(persona: string, objetivo: string) {
-  guardarBorrador(persona, objetivo, "")
+export function borrarBorrador(persona: string, clave: string) {
+  guardarBorrador(persona, clave, "")
 }
 
 export function borrarBorradores() {
@@ -53,3 +81,28 @@ export function borrarBorradoresDeOtra(persona: string) {
   const datos = leerTodo()
   if (datos && datos.persona !== persona) borrarBorradores()
 }
+
+/** Notas de algo ya registrado que se quedaron sin guardar. */
+export function notasPendientes(persona: string): NotaPendiente[] {
+  const { notas, nombres } = deLaPersona(persona)
+  return Object.keys(nombres)
+    .filter((id) => typeof notas[id] === "string" && !enUso.has(id))
+    .map((id) => ({ actividadId: id, nombre: String(nombres[id]), texto: notas[id] }))
+}
+
+/** Mientras se escribe no se ofrece. Devuelve cómo soltarla. */
+export function usarNota(actividadId: string): () => void {
+  enUso.add(actividadId)
+  avisar()
+  return () => {
+    enUso.delete(actividadId)
+    avisar()
+  }
+}
+
+export function suscribirNotas(oyente: () => void) {
+  oyentes.add(oyente)
+  return () => void oyentes.delete(oyente)
+}
+
+export const versionNotas = () => version

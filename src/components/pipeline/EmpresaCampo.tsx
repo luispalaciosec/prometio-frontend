@@ -6,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { OPCIONES_CELULAR } from "@/lib/controles-celular"
 
 const SIN_EMPRESA = "none"
 
@@ -33,7 +34,7 @@ export function EmpresaCampo({
         <SelectTrigger id={id}>
           <SelectValue placeholder="Elige una empresa" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className={OPCIONES_CELULAR}>
           {opcional ? <SelectItem value={SIN_EMPRESA}>Sin empresa</SelectItem> : null}
           {empresas.map((row) => (
             <SelectItem key={row.id} value={row.id}>

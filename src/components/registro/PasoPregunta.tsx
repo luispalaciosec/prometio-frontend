@@ -1,12 +1,11 @@
 import { useId, useState, type FormEvent } from "react"
 
 import { CampoPropioInput } from "@/components/pipeline/CamposPropios"
+import { BOTON } from "@/components/registro/estilos"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { FECHA_A_MEDIAS, fechaAMedias, leerCampo } from "@/lib/campos-propios"
 import type { CampoPregunta } from "@/types/mi-dia"
-
-const BOTON = "h-11 px-4 sm:h-9 aria-disabled:cursor-progress aria-disabled:opacity-50"
 
 /** Una respuesta sugerida se guarda al tocarla; lo escrito, con «Guardar». */
 export function PasoPregunta({

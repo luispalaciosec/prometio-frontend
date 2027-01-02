@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppShell } from "@/components/app-shell"
 import { ThemeProvider } from "@/components/theme-provider"
+import { borrarBorradores, guardarBorrador } from "@/lib/borrador-nota"
 import { reiniciarModulos } from "@/lib/modulos-store"
 import { esperarConfiguracion } from "@/test/modulos"
 import { useAuthStore } from "@/store/auth-store"
@@ -59,6 +60,16 @@ describe("La barra del celular", () => {
       ["Calendario", "/agenda/calendario"],
     ])
     expect(within(barra()!).getByRole("button", { name: "Más" })).toBeTruthy()
+  })
+
+  it("una nota sin guardar se ofrece en cualquier pantalla, en el flujo y antes de la página", async () => {
+    guardarBorrador("p1", "a1", "Pidió precios.", "Luz Prueba")
+    await montar("ventas", <p>página</p>, "/cotizaciones/c1")
+    const aviso = screen.getByRole("region", { name: "Nota sin guardar" })
+    expect(aviso.textContent).toContain("Tienes una nota sin guardar de Luz Prueba")
+    expect(aviso.nextElementSibling).toBe(screen.getByRole("main"))
+    expect(aviso.className).not.toMatch(/fixed|absolute|sticky/)
+    borrarBorradores()
   })
 
   it.each([

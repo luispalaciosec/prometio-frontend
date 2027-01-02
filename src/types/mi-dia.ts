@@ -32,9 +32,13 @@ export type Registro = AvanceDeVenta & {
     texto: string
     cuando: string
     ya_existia: boolean
+    /** Quién la tiene, si no es quien registra. */
+    responsable?: string | null
   } | null
   /** Una regla movió la venta con este registro. */
   etapa_movida: { codigo: string; nombre: string } | null
+  /** Hay venta, sigue abierta y quien registra la ve. Si falta, no se sabe: como `false`. */
+  venta_abierta?: boolean
 }
 
 export type TareaDia = {

@@ -48,7 +48,7 @@ async function montar({
 }
 
 const abrir = async () => {
-  await pulsar("Agregar detalles")
+  await pulsar("Registrar con detalles")
   await waitFor(() => expect(screen.queryByText("Buscando sus ventas…")).toBeNull())
 }
 const enviar = (campo = "Qué pasó") =>
@@ -189,7 +189,7 @@ describe("no se duplica", () => {
 
   it.each([
     ["abrir otro formulario", "Programar"],
-    ["el mismo botón", "Agregar detalles"],
+    ["el mismo botón", "Registrar con detalles"],
   ])("si tras un fallo sin respuesta se descarta con %s, también", async (_, boton) => {
     let guardada = false
     const s = await montar({
@@ -268,7 +268,7 @@ describe.each([
   const tocar = (boton: HTMLElement) => act(async () => void fireEvent.click(boton))
 
   it.each([
-    ["el mismo botón", () => pulsar("Agregar detalles"), null],
+    ["el mismo botón", () => pulsar("Registrar con detalles"), null],
     ["«Programar»", () => pulsar("Programar"), "Cuándo será"],
     ["otra fila", () => tocar(fila(1).getByRole("button", { name: "Editar" })), "Cuándo será"],
   ])("en un alta, %s: sigue con su texto, su id y el error", async (_, otraCosa, abierto) => {
@@ -327,7 +327,7 @@ describe("sin fecha", () => {
 
   it.each([
     ["programar", "Programar", "Cuándo será"],
-    ["registrar", "Agregar detalles", "Cuándo fue"],
+    ["registrar", "Registrar con detalles", "Cuándo fue"],
   ])("al %s, el error va junto al campo y el foco ahí", async (_, boton, nombre) => {
     const s = await montar()
     await pulsar(boton)
@@ -418,7 +418,7 @@ describe("para qué venta", () => {
   it("mientras las busca no deja guardar sin saber", async () => {
     const lectura = enEspera()
     const s = await montar({ rutas: { "GET /oportunidades": () => lectura.respuesta } })
-    await pulsar("Agregar detalles")
+    await pulsar("Registrar con detalles")
     expect(screen.getByText("Buscando sus ventas…")).toBeTruthy()
     await enviar()
     expect(s.creadas()).toHaveLength(0)
@@ -455,6 +455,16 @@ describe("el registro en dos toques", () => {
   const DOS = [venta("o1"), venta("o2")]
   const titulo = () => screen.getByRole("dialog").querySelector("h2")!.textContent
 
+  it("lo escrito en el formulario largo no aparece en su nota", async () => {
+    await montar()
+    await abrir()
+    escribir("Qué pasó", "Texto del formulario largo.")
+    await pulsar("Registrar algo hecho")
+    await pulsar("No contestó")
+    expect((screen.getByLabelText(/^Nota/) as HTMLTextAreaElement).value).toBe("")
+    expect(campo("Qué pasó").value).toBe("Texto del formulario largo.")
+  })
+
   it("«Registrar algo hecho»: una respuesta lo guarda, la lista se actualiza al cerrar y el foco vuelve", async () => {
     const s = await montar()
     const boton = screen.getByRole("button", { name: "Registrar algo hecho" })
@@ -463,7 +473,7 @@ describe("el registro en dos toques", () => {
     await pulsar("Le interesa")
     expect(s.rapidas()).toEqual([expect.objectContaining({ contacto_id: "c1", tipo: "llamada", resultado: "le_interesa" })])
     expect(s.de("GET", "/actividades")).toHaveLength(1)
-    await pulsar("Seguir")
+    await pulsar("Listo")
     await waitFor(() => expect(s.de("GET", "/actividades")).toHaveLength(2))
     await waitFor(() => expect(document.activeElement).toBe(boton))
   })
@@ -483,7 +493,7 @@ describe("el registro en dos toques", () => {
     await pulsar("Ya lo hice")
     await pulsar("No contestó")
     expect(s.rapidas()[0]).toMatchObject({ actividad_id: "a1", contacto_id: "c1", tipo: "llamada" })
-    await pulsar("Seguir")
+    await pulsar("Listo")
     await waitFor(() => expect(screen.queryByRole("button", { name: "Ya lo hice" })).toBeNull())
     expect(document.activeElement?.textContent).toBe("Actividades")
   })
@@ -539,7 +549,7 @@ describe("el registro en dos toques", () => {
 
 describe("el formulario largo no pierde lo escrito", () => {
   it.each([
-    ["un alta", "Agregar detalles"],
+    ["un alta", "Registrar con detalles"],
     ["una edición", "Editar"],
   ])("%s: al volver sigue ahí, también si la sesión terminó; guardarlo lo olvida", async (_, boton) => {
     await montar({ actividades: [PENDIENTE] })
@@ -611,7 +621,7 @@ describe("borrar", () => {
 
 describe("«Cancelar» con algo escrito", () => {
   it.each([
-    ["registrar", "Agregar detalles", "Qué pasó", "Pidió precios."],
+    ["registrar", "Registrar con detalles", "Qué pasó", "Pidió precios."],
     ["programar", "Programar", "Cuándo será", "2030-02-03T10:30"],
     ["editar", "Editar", "Qué pasó", "Pidió precios."],
   ])("al %s pregunta antes", async (_caso, boton, nombre, valor) => {

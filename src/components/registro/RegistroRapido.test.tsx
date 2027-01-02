@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { RegistroRapido, type ObjetivoRegistro } from "@/components/registro/RegistroRapido"
+import { NotaSinGuardar } from "@/components/registro/NotaSinGuardar"
 import { leerBorrador } from "@/lib/borrador-nota"
 import type { VentasParaElegir } from "@/lib/venta-actividad"
 import { useAuthStore } from "@/store/auth-store"
@@ -103,7 +104,7 @@ describe("registrar", () => {
     expect(document.body.textContent).toContain("Llamar para conocer qué necesita")
     expect(screen.getByText(/^Ana Ruiz · mañana, 9:00/)).toBeTruthy()
     // Sin esperar a nadie: cerrar aquí no pierde nada ni pregunta.
-    await pulsar("Seguir")
+    await pulsar("Listo")
     expect(onCerrar).toHaveBeenCalledOnce()
     expect(s.llamadas.filter((l) => l.metodo !== "GET")).toHaveLength(1)
   })
@@ -273,7 +274,9 @@ describe("lo que sigue", () => {
   it("ya tienes una cita no dice que creó otra", async () => {
     montar({ respuesta: registro({ siguiente: { ...SIGUIENTE, texto: "Reunión de diseño", ya_existia: true } }) })
     await pulsar("Le interesa")
-    expect(screen.getByText(/^Ya tienes: Reunión de diseño mañana, 9:00/)).toBeTruthy()
+    expect(screen.getByText("Ya tienes:")).toBeTruthy()
+    expect(screen.getByText("Reunión de diseño")).toBeTruthy()
+    expect(screen.getByText(/^Ana Ruiz · mañana, 9:00/)).toBeTruthy()
     expect(document.body.textContent).not.toContain("Lo que sigue, ya en tu agenda")
   })
 
@@ -290,19 +293,19 @@ describe("lo que sigue", () => {
     expect(screen.getByRole("status").textContent).toBe("Pasó a Demo.")
   })
 
-  it("«Seguir» guarda la nota en lo registrado y la fecha en lo que sigue", async () => {
+  it("«Listo» guarda la nota en lo registrado y la fecha en lo que sigue", async () => {
     const s = montar()
     await pulsar("Le interesa")
     escribir(/^Nota/, "Pidió precios.")
     await pulsar("Cambiar fecha")
     escribir("Cuándo será", "2026-03-12T15:30")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     expect(s.de("PATCH", "/actividades/a9").map((l) => l.cuerpo)).toEqual([{ feedback: "Pidió precios." }])
     expect(s.de("PATCH", "/actividades/s1").map((l) => l.cuerpo)).toEqual([
       { programada_para: new Date("2026-03-12T15:30").toISOString() },
     ])
     expect(onCerrar).toHaveBeenCalledOnce()
-    expect(leerBorrador("p1", "c1")).toBeNull()
+    expect(leerBorrador("p1", "a9")).toBeNull()
   })
 
   it("si la nota no se guarda, sigue ahí y se puede repetir", async () => {
@@ -310,11 +313,11 @@ describe("lo que sigue", () => {
     const s = montar({ rutas: { "PATCH /actividades/a9": (c) => (caida ? sinRed() : { json: c }) } })
     await pulsar("Le interesa")
     escribir(/^Nota/, "Pidió precios.")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     expect(screen.getByRole("alert").textContent).toMatch(/No hay conexión/)
     expect((screen.getByLabelText(/^Nota/) as HTMLTextAreaElement).value).toBe("Pidió precios.")
     caida = false
-    await pulsar("Seguir")
+    await pulsar("Listo")
     expect(s.de("PATCH", "/actividades/a9")).toHaveLength(2)
     expect(onCerrar).toHaveBeenCalledOnce()
   })
@@ -324,7 +327,7 @@ describe("lo que sigue", () => {
     await pulsar("Le interesa")
     await pulsar("Cambiar fecha")
     escribir("Cuándo será", "")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     expect(screen.getByText("Elige qué día y a qué hora.")).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByLabelText("Cuándo será"))
     expect(s.de("PATCH", "/actividades/s1")).toHaveLength(0)
@@ -339,7 +342,7 @@ describe("lo que sigue", () => {
     expect(onCerrar).not.toHaveBeenCalled()
     await pulsar("Salir")
     await waitFor(() => expect(onCerrar).toHaveBeenCalledOnce())
-    expect(leerBorrador("p1", "c1")).toBeNull()
+    expect(leerBorrador("p1", "a9")).toBeNull()
     expect(s.de("PATCH", "/actividades/a9")).toHaveLength(0)
   })
 
@@ -355,23 +358,65 @@ describe("lo que sigue", () => {
 })
 
 describe("la nota a medio escribir", () => {
-  it("recupera la nota si la sesión terminó", async () => {
-    const s = montar()
+  const conNota = async (opciones: Parameters<typeof montar>[0] = {}) => {
+    const s = montar(opciones)
     await pulsar("Le interesa")
     escribir(/^Nota/, "Pidió precios.")
+    return s
+  }
+  const aviso = () => render(<MemoryRouter><NotaSinGuardar /></MemoryRouter>)
+  const TEXTO = "Tienes una nota sin guardar de Ana Ruiz"
+
+  it.each([
+    ["una pendiente, que ya no está en la lista", { actividadId: "a9" }],
+    ["un contacto", {}],
+  ])("al volver se ofrece y se guarda en lo registrado: %s", async (_, objetivo) => {
+    const s = await conNota({ objetivo })
     s.unmount()
-    montar()
-    await pulsar("Le interesa")
-    expect((screen.getByLabelText(/^Nota/) as HTMLTextAreaElement).value).toBe("Pidió precios.")
+    aviso()
+    expect(screen.getByText(TEXTO)).toBeTruthy()
+    expect(screen.getByText("Pidió precios.")).toBeTruthy()
+    await pulsar("Guardar")
+    expect(s.de("PATCH", "/actividades/a9").map((l) => l.cuerpo)).toEqual([{ feedback: "Pidió precios." }])
+    expect(s.enviados()).toHaveLength(1)
+    expect(screen.queryByText(TEXTO)).toBeNull()
+    expect(window.sessionStorage.length).toBe(0)
   })
 
-  it("no la muestra a otra persona", async () => {
-    const s = montar()
-    await pulsar("Le interesa")
-    escribir(/^Nota/, "Pidió precios.")
+  it("si no se guarda, sigue ahí; «Descartar» la borra sin enviar nada", async () => {
+    const s = await conNota({ rutas: { "PATCH /actividades/a9": sinRed } })
+    s.unmount()
+    aviso()
+    await pulsar("Guardar")
+    expect(screen.getByRole("alert").textContent).toMatch(/No hay conexión/)
+    expect(screen.getByText(TEXTO)).toBeTruthy()
+    await pulsar("Descartar")
+    expect(screen.queryByText(TEXTO)).toBeNull()
+    expect(s.de("PATCH", "/actividades/a9")).toHaveLength(1)
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it("no se avisa mientras se escribe ni después de guardarla", async () => {
+    aviso()
+    await conNota()
+    expect(screen.queryByText(TEXTO)).toBeNull()
+    await pulsar("Listo")
+    expect(screen.queryByText(TEXTO)).toBeNull()
+  })
+
+  it("nunca a otra persona", async () => {
+    const s = await conNota()
     s.unmount()
     useAuthStore.setState({ perfil: { ...VENDEDOR, id: "p2" } })
-    montar()
+    aviso()
+    expect(screen.queryByText(/nota sin guardar/)).toBeNull()
+    expect(document.body.textContent).not.toContain("Pidió precios.")
+  })
+
+  it("un registro nuevo de la misma persona empieza sin ella", async () => {
+    const s = await conNota()
+    s.unmount()
+    montar({ respuesta: registro({}, { id: "a10" }) })
     await pulsar("Le interesa")
     expect((screen.getByLabelText(/^Nota/) as HTMLTextAreaElement).value).toBe("")
   })
@@ -444,7 +489,7 @@ describe("calificar", () => {
   it("no ofrece avanzar tras no contestó", async () => {
     con({ avance: AVANCE, faltan: [pregunta("plata")] })
     await pulsar("No contestó")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     expect(onCerrar).toHaveBeenCalledOnce()
   })
 })
@@ -483,7 +528,7 @@ describe("avanzar", () => {
 })
 
 describe("no le interesa", () => {
-  const SIN_SIGUIENTE = registro({ siguiente: null })
+  const SIN_SIGUIENTE = registro({ siguiente: null, venta_abierta: true })
 
   it("ofrece cerrar la venta, con la causa de siempre", async () => {
     const s = montar({ respuesta: SIN_SIGUIENTE })
@@ -560,5 +605,132 @@ describe("crear su venta", () => {
     montar()
     await pulsar("Le interesa")
     expect(screen.queryByRole("button", { name: "Crear su venta" })).toBeNull()
+  })
+})
+
+describe("toques dobles de verdad", () => {
+  const tocar = (nombre: string, detail = 1) =>
+    act(async () => void fireEvent.click(screen.getByRole("button", { name: nombre }), { detail }))
+  const pasa = (ms: number) => act(() => new Promise((listo) => setTimeout(listo, ms)))
+
+  it("el segundo toque de quien lo abrió no responde nada; después sí", async () => {
+    const s = montar()
+    await tocar("No contestó")
+    expect(s.enviados()).toHaveLength(0)
+    await pasa(450)
+    await tocar("Le interesa")
+    expect(s.enviados()).toHaveLength(1)
+    // Recién cambió de paso: tampoco vale.
+    await tocar("Listo")
+    expect(onCerrar).not.toHaveBeenCalled()
+    await pasa(450)
+    await tocar("Listo")
+    expect(onCerrar).toHaveBeenCalledOnce()
+  })
+
+  it("con el teclado no hay que esperar", async () => {
+    const s = montar()
+    await tocar("Le interesa", 0)
+    expect(s.enviados()).toHaveLength(1)
+  })
+})
+
+describe("corregir", () => {
+  it("la fecha cambiada se guarda antes de cambiar la respuesta", async () => {
+    const s = montar()
+    await pulsar("Le interesa")
+    await pulsar("Cambiar fecha")
+    escribir("Cuándo será", "2026-03-12T15:30")
+    await pulsar("Cambiar respuesta")
+    await pulsar("Pidió tiempo")
+    const orden = s.llamadas.filter((l) => l.metodo !== "GET").map((l) => `${l.metodo} ${l.ruta}`)
+    expect(orden).toEqual(["POST /mi-dia/registrar", "PATCH /actividades/s1", "POST /mi-dia/registrar"])
+    expect(s.de("PATCH", "/actividades/s1")[0].cuerpo).toEqual({ programada_para: new Date("2026-03-12T15:30").toISOString() })
+  })
+
+  it("también se corrige por dónde fue; si se vuelve sin responder, no cambia", async () => {
+    const s = montar()
+    await pulsar("Le interesa")
+    await pulsar("Cambiar respuesta")
+    await elegirOpcion("Por dónde", "WhatsApp")
+    await pulsar("Volver")
+    await pulsar("Cambiar respuesta")
+    expect(screen.getByLabelText("Por dónde").textContent).toBe("Llamada")
+    await elegirOpcion("Por dónde", "WhatsApp")
+    await pulsar("Le interesa")
+    expect(s.enviados().map((c) => c.tipo)).toEqual(["llamada", "whatsapp"])
+  })
+
+  it("si el cambio se quedó sin respuesta, pide repetirlo en vez de volver", async () => {
+    let intentos = 0
+    const s = montar({ rutas: { "POST /mi-dia/registrar": () => (++intentos === 2 ? sinRed() : { json: registro() }) } })
+    await pulsar("Le interesa")
+    await pulsar("Cambiar respuesta")
+    await pulsar("Pidió tiempo")
+    expect(screen.queryByRole("button", { name: "Volver" })).toBeNull()
+    expect(screen.getByRole("alert").textContent).toMatch(/No sabemos si se cambió/)
+    await pulsar("Pidió tiempo")
+    expect(s.enviados()).toHaveLength(3)
+    expect(titulo()).toBe("Listo, quedó registrado")
+    await pulsar("Cambiar respuesta")
+    expect(screen.getByRole("button", { name: "Volver" })).toBeTruthy()
+  })
+
+  it("«Fue otro día» corrige cuándo pasó; en el futuro no", async () => {
+    const s = montar({ objetivo: { actividadId: "a9" } })
+    await pulsar("Le interesa")
+    await pulsar("Fue otro día")
+    escribir("Cuándo fue", "2026-03-10T15:30")
+    await pulsar("Listo")
+    expect(screen.getByText("Elige un momento que ya pasó.")).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByLabelText("Cuándo fue"))
+    escribir("Cuándo fue", "2026-03-06T15:30")
+    await pulsar("Listo")
+    expect(s.de("PATCH", "/actividades/a9").map((l) => l.cuerpo)).toEqual([
+      { reportada_en: new Date("2026-03-06T15:30").toISOString() },
+    ])
+    expect(onCerrar).toHaveBeenCalledOnce()
+  })
+})
+
+describe("revisión: otros casos", () => {
+  it("tras «Pidió tiempo», responder lo último que faltaba sí ofrece avanzar", async () => {
+    montar({
+      respuesta: registro({ faltan: [pregunta("plata")] }),
+      rutas: { "GET /mi-dia/ventas/o1/avance": () => ({ json: { faltan: [], avance: AVANCE } }) },
+    })
+    await pulsar("Pidió tiempo")
+    await pulsar("Seguir")
+    await pulsar("Hasta 500")
+    expect(titulo()).toBe("Para pasar a Demo: Aceptó reunirse. ¿Ya pasó?")
+  })
+
+  it.each([
+    ["ganada, perdida o de otra persona", false],
+    ["sin saberlo", undefined],
+  ])("no ofrece cerrar una venta %s", async (_, venta_abierta) => {
+    montar({ respuesta: registro({ siguiente: null, venta_abierta }) })
+    await pulsar("No le interesa")
+    expect(titulo()).toBe("Listo, quedó registrado")
+    expect(screen.queryByRole("button", { name: "Cerrar la venta" })).toBeNull()
+  })
+
+  it.each([
+    [false, "Lo que sigue, en la agenda de Luz Prueba:"],
+    [true, "Luz Prueba ya tiene:"],
+  ])("dice de quién es lo que sigue (ya existía: %s)", async (ya_existia, texto) => {
+    montar({ respuesta: registro({ siguiente: { ...SIGUIENTE, ya_existia, responsable: "Luz Prueba" } }) })
+    await pulsar("Le interesa")
+    expect(screen.getByText(texto)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/tu agenda|Ya tienes/)
+  })
+
+  it("mientras solo espera la lista de ventas, se puede salir", async () => {
+    const s = montar({ objetivo: { oportunidadId: undefined }, ventas: null })
+    await pulsar("Pidió tiempo")
+    expect(screen.getByRole("button", { name: "Un momento…" })).toBeTruthy()
+    await pulsar("Cancelar")
+    expect(onCerrar).toHaveBeenCalledOnce()
+    expect(s.enviados()).toHaveLength(0)
   })
 })

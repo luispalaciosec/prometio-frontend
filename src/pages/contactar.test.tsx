@@ -92,7 +92,7 @@ describe.each(["/leads", "/contactos/c1"])("«Llamar» llama y «WhatsApp» abre
     expect(s.de("POST", "/mi-dia/registrar").map((l) => l.cuerpo)).toEqual([
       expect.objectContaining({ tipo, contacto_id: "c1", resultado: "le_interesa" }),
     ])
-    await pulsar("Seguir")
+    await pulsar("Listo")
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: nombre })))
   })
@@ -142,7 +142,7 @@ describe("clientes nuevos", () => {
     await pulsar("Le interesa")
     // Con la nota por escribir, la lista no se toca: la pantalla no debe cambiar debajo.
     expect(s.de("GET", "/atencion-leads/pendientes")).toHaveLength(1)
-    await pulsar("Seguir")
+    await pulsar("Listo")
     expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o1")
     await waitFor(() => expect(s.de("GET", "/atencion-leads/pendientes")).toHaveLength(2))
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"))
@@ -209,7 +209,7 @@ describe("ficha del contacto", () => {
       },
     })
     await enlace("Llamar a Ana Ruiz")
-    await pulsar("Agregar detalles")
+    await pulsar("Registrar con detalles")
     escribir("Qué pasó", "A medias")
     await elegirOpcion("Etapa del ciclo de vida", "Cliente")
     await waitFor(() => expect(lecturas).toBe(2))
@@ -231,7 +231,7 @@ describe("ficha del contacto", () => {
     await pulsar("Redes")
     await pulsar("Le interesa")
     expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo!.oportunidad_id).toBe("o2")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     await waitFor(() => expect(s.de("GET", "/actividades").length).toBe(antes + 1))
   })
 
@@ -263,7 +263,7 @@ describe.each([
     await tocar("WhatsApp de Ana Ruiz")
     await pulsar("Pidió tiempo")
     expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo).toMatchObject({ contacto_id: "c1", tipo: "whatsapp" })
-    await pulsar("Seguir")
+    await pulsar("Listo")
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "WhatsApp de Ana Ruiz" })))
   })
 })

@@ -1,38 +1,25 @@
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react"
-import { CalendarClock, Clock, PhoneMissed, ThumbsDown, ThumbsUp, UserX } from "lucide-react"
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from "react"
 import { toast } from "sonner"
 
 import { MensajeError } from "@/components/marca/MensajeError"
-import { CampoFecha } from "@/components/pipeline/CampoFecha"
 import { CrearVenta } from "@/components/registro/CrearVenta"
-import { Dictar } from "@/components/registro/Dictar"
+import { BOTON } from "@/components/registro/estilos"
 import { MoverVenta } from "@/components/registro/MoverVenta"
 import { PasoPregunta } from "@/components/registro/PasoPregunta"
+import { PasoRespuesta, type CanalRegistro } from "@/components/registro/PasoRespuesta"
+import { PasoSigue } from "@/components/registro/PasoSigue"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
+import { useEscrito } from "@/hooks/use-escrito"
 import { useSalirSinGuardar } from "@/hooks/use-salir-sin-guardar"
 import { useUnaVez } from "@/hooks/use-una-vez"
-import { FALTA_FECHA, leerFecha } from "@/lib/actividad-formulario"
 import { ApiError } from "@/lib/api-client"
-import { updateActividad } from "@/lib/api/actividad"
 import { getAvance, registrar } from "@/lib/api/mi-dia"
 import { updateOportunidad } from "@/lib/api/oportunidad"
-import { borrarBorrador, guardarBorrador, leerBorrador } from "@/lib/borrador-nota"
-import { formatDiaHora, toDatetimeLocalValue } from "@/lib/datetime-local"
 import { cargarAlta, cargarMovimiento } from "@/lib/registro"
 import { NINGUNA, type VentasParaElegir } from "@/lib/venta-actividad"
 import { useAuthStore } from "@/store/auth-store"
-import {
-  CANALES,
-  etiquetaResultado,
-  TIPO_ACTIVIDAD_LABELS,
-  type Canal,
-  type Resultado,
-  type TipoActividad,
-} from "@/types/actividad"
+import type { Resultado, TipoActividad } from "@/types/actividad"
 import type { Avance, Registro } from "@/types/mi-dia"
 
 export type ObjetivoRegistro = {
@@ -48,23 +35,12 @@ export type ObjetivoRegistro = {
 
 type Paso = "respuesta" | "sigue" | "pregunta" | "avance"
 
-const RESPUESTAS = [
-  ["le_interesa", ThumbsUp],
-  ["pidio_tiempo", Clock],
-  ["no_contesto", PhoneMissed],
-  ["no_le_interesa", ThumbsDown],
-] as const
+/** Lo que tarda en llegar el segundo toque de un toque doble. */
+const TOQUE_DOBLE_MS = 400
 
-const BOTON = "h-11 px-4 sm:h-9 aria-disabled:cursor-progress aria-disabled:opacity-50"
-const OPCION = "h-auto min-h-14 px-3 py-2 text-ui-medium whitespace-normal aria-disabled:cursor-progress aria-disabled:opacity-50"
-
-const esReunion = (tipo: TipoActividad) => tipo === "visita" || tipo === "videollamada"
 const sinPunto = (texto: string) => texto.trim().replace(/\.$/, "")
-
-/** De quién es la nota a medias. Si lo registrado no es la pendiente, va por persona: al reabrir hay otro id. */
-function claveDeNota({ actividad }: Registro, { actividadId, contactoId, oportunidadId }: ObjetivoRegistro) {
-  return (actividad.id === actividadId ? actividadId : (contactoId ?? oportunidadId ?? actividadId)) ?? null
-}
+/** A un cliente nuevo se le responde por algún canal: de entrada, llamada. */
+const canalDe = (tipo?: TipoActividad): CanalRegistro => (tipo && tipo !== "atender_lead" ? tipo : "llamada")
 
 /**
  * «¿Cómo te fue?»: el único registro rápido de la app. Una respuesta basta; lo demás (nota, fecha, un dato que falta,
@@ -97,22 +73,15 @@ export function RegistroRapido({
   const [id] = useState(() => crypto.randomUUID())
   const { hacer, haciendo, error, olvidar } = useUnaVez()
   const [paso, setPaso] = useState<Paso>("respuesta")
-  const [tipo, setTipo] = useState<Canal | "tarea_interna">(() =>
-    objetivo.tipo && objetivo.tipo !== "atender_lead" ? objetivo.tipo : "llamada",
-  )
+  const [tipo, setTipo] = useState(() => canalDe(objetivo.tipo))
   const [venta, setVenta] = useState<string | null>(null)
   /** La que quedó registrada. */
   const [respuesta, setRespuesta] = useState<Resultado | null>(null)
   /** Tocada mientras se buscaban sus ventas: se envía apenas se sepa para cuál es. */
   const [enEspera, setEnEspera] = useState<Resultado | null>(null)
-  /** Un envío quedó sin respuesta y quizá se guardó: repetirlo con otro canal u otra venta no los cambiaría. */
-  const [fijo, setFijo] = useState(false)
+  /** Un envío quedó sin respuesta y quizá se guardó: repetirlo no cambiaría la venta, y no se sabe qué respuesta vale. */
+  const [enDuda, setEnDuda] = useState(false)
   const [registro, setRegistro] = useState<Registro | null>(null)
-  const [nota, setNota] = useState("")
-  const [notaGuardada, setNotaGuardada] = useState("")
-  /** `null`: no se está cambiando. */
-  const [fecha, setFecha] = useState<string | null>(null)
-  const [faltaFecha, setFaltaFecha] = useState(false)
   const [dato, setDato] = useState("")
   const [avance, setAvance] = useState<Avance | null>(null)
   const [moviendo, setMoviendo] = useState<{ etapa: string; datos: Awaited<ReturnType<typeof cargarMovimiento>> } | null>(null)
@@ -125,17 +94,21 @@ export function RegistroRapido({
   const visible = pideVenta ? "venta" : paso
   const ventaId = registro?.actividad.oportunidad_id ?? null
   const siguiente = registro?.siguiente ?? null
-  const fechaInicial = toDatetimeLocalValue(siguiente?.cuando ?? null)
-  const claveNota = registro && claveDeNota(registro, objetivo)
+  const idFecha = `${uid}-fecha`
+  const idFue = `${uid}-fue`
+  const escrito = useEscrito({ perfil, nombre: objetivo.nombre, registro, onRegistro: setRegistro, idFecha, idFue })
 
-  const escrito = registro !== null && (nota !== notaGuardada || (fecha !== null && fecha !== fechaInicial) || dato.trim() !== "")
-  const { salir, pregunta } = useSalirSinGuardar(escrito, () => {
-    if (perfil && claveNota) {
-      borrarBorrador(perfil.id, claveNota)
-    }
+  const { salir, pregunta } = useSalirSinGuardar(escrito.hayAlgo || (registro !== null && dato.trim() !== ""), () => {
+    escrito.descartar()
     onCerrar()
   })
-  const intentarSalir = () => !ocupado && !enEspera && salir()
+  // Mientras solo espera la lista de ventas no se ha enviado nada: se puede salir.
+  const intentarSalir = () => {
+    if (!ocupado) {
+      setEnEspera(null)
+      salir()
+    }
+  }
   useImperativeHandle(refSalir, () => intentarSalir)
 
   // Cada paso empieza por su título: así se anuncia y el teclado sigue desde ahí. También al volver de mover la venta.
@@ -144,6 +117,20 @@ export function RegistroRapido({
       titulo.current?.focus()
     }
   }, [visible, moviendo, alta])
+
+  // Lo que aparece bajo el dedo no recibe el segundo toque de un toque doble. El teclado no espera.
+  const aparecio = useRef(0)
+  const enPantalla = [visible, moviendo, alta, escrito.fecha.valor, escrito.fue.valor].map((x, i) => (i ? x !== null : x)).join()
+  useLayoutEffect(() => {
+    aparecio.current = performance.now()
+  }, [enPantalla])
+  function frenarToqueDoble(event: MouseEvent) {
+    const conTeclado = event.detail === 0
+    if (!conTeclado && performance.now() - aparecio.current < TOQUE_DOBLE_MS) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }
 
   const enviarAhora = useRef(enviar)
   useEffect(() => {
@@ -187,7 +174,7 @@ export function RegistroRapido({
           resultado,
         })
       } catch (fallo) {
-        setFijo((antes) => antes || !(fallo instanceof ApiError && fallo.status < 500))
+        setEnDuda((antes) => antes || !(fallo instanceof ApiError && fallo.status < 500))
         throw fallo
       }
       recibir(nuevo, resultado)
@@ -196,71 +183,30 @@ export function RegistroRapido({
 
   function recibir(nuevo: Registro, resultado: Resultado) {
     setRespuesta(resultado)
-    if (!registro) {
-      const guardada = nuevo.actividad.feedback ?? ""
-      const clave = claveDeNota(nuevo, objetivo)
-      setNotaGuardada(guardada)
-      setNota((perfil && clave && leerBorrador(perfil.id, clave)) ?? guardada)
-    }
+    setEnDuda(false)
+    escrito.recibir(nuevo)
     setRegistro(nuevo)
-    setFecha(null)
-    setFaltaFecha(false)
     ir("sigue")
     onRegistrado?.(nuevo)
   }
 
-  function escribirNota(texto: string) {
-    setNota(texto)
-    if (perfil && claveNota) {
-      guardarBorrador(perfil.id, claveNota, texto === notaGuardada ? "" : texto)
-    }
-  }
-
-  /** La nota y la fecha, si cambiaron. `false`: falta la fecha. */
-  async function guardarEscrito(): Promise<boolean> {
-    if (!perfil || !registro) {
-      return false
-    }
-    const campo = document.getElementById(`${uid}-fecha`) as HTMLInputElement | null
-    const cuando = fecha === null ? null : leerFecha(fecha)
-    if (fecha !== null && (!cuando || campo?.validity.badInput)) {
-      setFaltaFecha(true)
-      campo?.focus()
-      return false
-    }
-    if (nota !== notaGuardada) {
-      await updateActividad({ perfil, id: registro.actividad.id, feedback: nota })
-      setNotaGuardada(nota)
-      if (claveNota) {
-        borrarBorrador(perfil.id, claveNota)
-      }
-    }
-    if (siguiente && cuando && fecha !== fechaInicial) {
-      await updateActividad({ perfil, id: siguiente.actividad_id, programada_para: cuando })
-      setRegistro({ ...registro, siguiente: { ...siguiente, cuando } })
-    }
-    setFecha(null)
-    return true
-  }
-
   const trasGuardar = (nombre: string, accion: () => void | Promise<void>) =>
     void hacer(nombre, async () => {
-      if (await guardarEscrito()) {
+      if (await escrito.guardar()) {
         await accion()
       }
     })
 
   function seguir() {
-    const sigueVivo = respuesta === "le_interesa" || respuesta === "pidio_tiempo"
-    if (sigueVivo && ventaId && registro?.faltan.length) {
+    if (hayPregunta) {
       ir("pregunta")
     } else {
-      ofrecer(registro?.avance ?? null)
+      ofrecer(avanceInicial)
     }
   }
 
   function ofrecer(nuevo: Avance | null) {
-    if (nuevo && ventaId && respuesta === "le_interesa" && !registro?.etapa_movida) {
+    if (nuevo && ventaId && !registro?.etapa_movida) {
       setAvance(nuevo)
       ir("avance")
     } else {
@@ -300,10 +246,13 @@ export function RegistroRapido({
 
   const primerNombre = objetivo.nombre.trim().split(/\s+/)[0]
   const falta = registro?.faltan[0]
-  const ofreceCerrar = respuesta === "no_le_interesa" && ventaId !== null
+  const ofreceCerrar = respuesta === "no_le_interesa" && ventaId !== null && registro?.venta_abierta === true
+  const hayPregunta = (respuesta === "le_interesa" || respuesta === "pidio_tiempo") && ventaId !== null && falta !== undefined
+  // El que vino con el registro solo vale si le interesa; el de después de responder lo que faltaba, siempre.
+  const avanceInicial = respuesta === "le_interesa" && !registro?.etapa_movida && ventaId ? (registro?.avance ?? null) : null
   const puedeCrearVenta = respuesta === "le_interesa" && !ventaId && registro?.actividad.contacto_id
   const nombreVenta = varias && venta ? ventas?.find((v) => v.id === venta)?.nombre : null
-  const inactivo = ocupado || enEspera !== null || undefined
+  const inactivo = ocupado || enEspera !== null
 
   const titulos: Record<typeof visible, string> = {
     venta: "¿Para qué venta?",
@@ -330,6 +279,9 @@ export function RegistroRapido({
         showCloseButton={false}
         className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto sm:max-w-md"
         {...(descripcion ? {} : { "aria-describedby": undefined })}
+        // También al apoyar el dedo: un campo que queda debajo abriría el teclado.
+        onMouseDownCapture={frenarToqueDoble}
+        onClickCapture={frenarToqueDoble}
         // Un toque fuera, al volver de la llamada, no lo cierra.
         onInteractOutside={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => {
@@ -367,10 +319,7 @@ export function RegistroRapido({
               type="button"
               variant="ghost"
               className={BOTON}
-              onClick={() => {
-                setEnEspera(null)
-                salir()
-              }}
+              onClick={intentarSalir}
             >
               Cancelar
             </Button>
@@ -378,206 +327,77 @@ export function RegistroRapido({
         ) : null}
 
         {visible === "respuesta" ? (
-          <div className="space-y-4">
-            {registro ? null : (
-              <div className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <Label htmlFor={`${uid}-tipo`} className="shrink-0">
-                    Por dónde
-                  </Label>
-                  <Select
-                    value={tipo}
-                    disabled={inactivo || fijo}
-                    onValueChange={(valor) => setTipo(valor as typeof tipo)}
-                  >
-                    <SelectTrigger
-                      id={`${uid}-tipo`}
-                      className="min-w-0 flex-1 data-[size=default]:h-11 sm:data-[size=default]:h-9"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent position="popper" align="start">
-                      {[...(objetivo.tipo === "tarea_interna" ? (["tarea_interna"] as const) : []), ...CANALES].map((canal) => (
-                        <SelectItem key={canal} value={canal}>
-                          {canal === "email" ? "Correo" : TIPO_ACTIVIDAD_LABELS[canal]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                {nombreVenta ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="min-w-0 text-kicker wrap-anywhere">Para la venta {nombreVenta}</p>
-                    {fijo ? null : (
-                      <Button
-                        type="button"
-                        variant="link"
-                        className="h-11 shrink-0 px-1 sm:h-9"
-                        aria-label="Cambiar la venta"
-                        aria-disabled={inactivo}
-                        onClick={() => !inactivo && setVenta(null)}
-                      >
-                        Cambiar
-                      </Button>
-                    )}
-                  </div>
-                ) : null}
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-2">
-              {RESPUESTAS.map(([resultado, Icono]) => {
-                const enviando = haciendo === resultado || enEspera === resultado
-                const Dibujo = resultado === "no_contesto" && esReunion(tipo) ? UserX : Icono
-                return (
-                  <Button
-                    key={resultado}
-                    type="button"
-                    variant="outline"
-                    className={OPCION}
-                    aria-disabled={inactivo}
-                    onClick={() => responder(resultado)}
-                  >
-                    <Dibujo className="size-4 text-muted-foreground" strokeWidth={1.75} aria-hidden />
-                    {enviando ? "Guardando…" : etiquetaResultado(resultado, tipo)}
-                  </Button>
-                )
-              })}
-            </div>
-            {error ? <MensajeError>{error}</MensajeError> : null}
-            <Button
-              type="button"
-              variant="ghost"
-              className={`${BOTON} w-full`}
-              aria-disabled={inactivo}
-              onClick={() => (registro ? !inactivo && ir("sigue") : intentarSalir())}
-            >
-              {registro ? "Volver" : "Cancelar"}
-            </Button>
-          </div>
+          <PasoRespuesta
+            tipo={tipo}
+            conTareaInterna={objetivo.tipo === "tarea_interna" && (registro?.actividad.tipo ?? "tarea_interna") === "tarea_interna"}
+            onTipo={setTipo}
+            venta={registro ? null : nombreVenta}
+            onCambiarVenta={enDuda ? undefined : () => setVenta(null)}
+            guardando={haciendo}
+            esperando={enEspera}
+            inactivo={inactivo}
+            error={error && registro && enDuda ? `${error} No sabemos si se cambió: toca la respuesta otra vez.` : error}
+            onResponder={responder}
+            salida={
+              registro && !enDuda
+                ? {
+                    texto: "Volver",
+                    inactiva: inactivo,
+                    onClick: () => {
+                      setTipo(canalDe(registro.actividad.tipo))
+                      ir("sigue")
+                    },
+                  }
+                : { texto: registro ? "Salir" : "Cancelar", inactiva: ocupado, onClick: intentarSalir }
+            }
+          />
         ) : null}
 
         {visible === "sigue" && registro ? (
-          <div className="space-y-4">
-            {registro.etapa_movida ? (
-              <p role="status" className="text-ui-medium">
-                Pasó a {registro.etapa_movida.nombre}.
-              </p>
-            ) : null}
-            {siguiente?.ya_existia ? (
-              <p className="text-ui text-pretty wrap-anywhere">
-                Ya tienes: {sinPunto(siguiente.texto)} {formatDiaHora(siguiente.cuando)}
-              </p>
-            ) : siguiente ? (
-              <div className="space-y-2">
-                <p className="text-kicker">Lo que sigue, ya en tu agenda:</p>
-                <div className="surface-muted flex items-start gap-3 p-3">
-                  <CalendarClock className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
-                  <div className="min-w-0">
-                    <p className="text-ui-medium wrap-anywhere">{siguiente.texto}</p>
-                    <p className="text-kicker wrap-anywhere">
-                      {[objetivo.nombre, formatDiaHora(siguiente.cuando)].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-            {fecha !== null ? (
-              <CampoFecha
-                id={`${uid}-fecha`}
-                etiqueta="Cuándo será"
-                valor={fecha}
-                readOnly={ocupado}
-                error={faltaFecha ? FALTA_FECHA : null}
-                onValor={(valor) => {
-                  setFecha(valor)
-                  setFaltaFecha(false)
-                }}
-              />
-            ) : null}
-            <div className="space-y-2">
-              <Label htmlFor={`${uid}-nota`}>Nota, si quieres</Label>
-              <Textarea
-                id={`${uid}-nota`}
-                rows={2}
-                className="max-h-[30svh] min-h-11"
-                placeholder="¿Algo que recordar?"
-                value={nota}
-                readOnly={ocupado}
-                onChange={(event) => escribirNota(event.target.value)}
-              />
-              <Dictar valor={nota} onValor={escribirNota} />
-            </div>
-            {error ? <MensajeError>{error}</MensajeError> : null}
-            <div className="space-y-2">
-              {ofreceCerrar ? (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <Button
-                    type="button"
-                    className={BOTON}
-                    aria-disabled={inactivo}
-                    onClick={() => !inactivo && trasGuardar("cerrar", () => abrirMovimiento("cierre_perdido"))}
-                  >
-                    {haciendo === "cerrar" ? "Un momento…" : "Cerrar la venta"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={BOTON}
-                    aria-disabled={inactivo}
-                    onClick={() => !inactivo && trasGuardar("seguir", onCerrar)}
-                  >
-                    {haciendo === "seguir" ? "Guardando…" : "Seguir intentando"}
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  <Button
-                    type="button"
-                    className={`${BOTON} w-full`}
-                    aria-disabled={inactivo}
-                    onClick={() => !inactivo && trasGuardar("seguir", seguir)}
-                  >
-                    {haciendo === "seguir" ? "Guardando…" : "Seguir"}
-                  </Button>
-                  {puedeCrearVenta ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={`${BOTON} w-full`}
-                      aria-disabled={inactivo}
-                      onClick={() =>
-                        !inactivo && trasGuardar("alta", async () => setAlta(await cargarAlta(puedeCrearVenta)))
-                      }
-                    >
-                      {haciendo === "alta" ? "Un momento…" : "Crear su venta"}
-                    </Button>
-                  ) : null}
-                </>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {siguiente && fecha === null ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className={`${BOTON} flex-1`}
-                    aria-disabled={inactivo}
-                    onClick={() => !inactivo && setFecha(fechaInicial)}
-                  >
-                    Cambiar fecha
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={`${BOTON} flex-1`}
-                  aria-disabled={inactivo}
-                  onClick={() => !inactivo && ir("respuesta")}
-                >
-                  Cambiar respuesta
-                </Button>
-              </div>
-            </div>
-          </div>
+          <PasoSigue
+            registro={registro}
+            persona={objetivo.nombre}
+            escrito={escrito}
+            idFecha={idFecha}
+            idFue={idFue}
+            haciendo={haciendo}
+            inactivo={inactivo}
+            error={error}
+            juntas={ofreceCerrar}
+            principal={
+              ofreceCerrar
+                ? {
+                    nombre: "cerrar",
+                    texto: "Cerrar la venta",
+                    ocupado: "Un momento…",
+                    onClick: () => trasGuardar("cerrar", () => abrirMovimiento("cierre_perdido")),
+                  }
+                : {
+                    nombre: "seguir",
+                    texto: hayPregunta || avanceInicial ? "Seguir" : "Listo",
+                    ocupado: "Guardando…",
+                    onClick: () => trasGuardar("seguir", seguir),
+                  }
+            }
+            otra={
+              ofreceCerrar
+                ? {
+                    nombre: "seguir",
+                    texto: "Seguir intentando",
+                    ocupado: "Guardando…",
+                    onClick: () => trasGuardar("seguir", onCerrar),
+                  }
+                : puedeCrearVenta
+                  ? {
+                      nombre: "alta",
+                      texto: "Crear su venta",
+                      ocupado: "Un momento…",
+                      onClick: () => trasGuardar("alta", async () => setAlta(await cargarAlta(puedeCrearVenta))),
+                    }
+                  : null
+            }
+            onCambiarRespuesta={() => trasGuardar("cambiar", () => ir("respuesta"))}
+          />
         ) : null}
 
         {visible === "pregunta" && falta ? (
@@ -591,7 +411,7 @@ export function RegistroRapido({
               onGuardar={(valor) => guardarDato(falta.clave, valor)}
               onNoSe={() => {
                 setDato("")
-                ofrecer(registro?.avance ?? null)
+                ofrecer(avanceInicial)
               }}
               onAhoraNo={onCerrar}
             />
@@ -605,7 +425,7 @@ export function RegistroRapido({
               <Button
                 type="button"
                 className={BOTON}
-                aria-disabled={inactivo}
+                aria-disabled={inactivo || undefined}
                 onClick={() => !inactivo && void hacer("avance", () => abrirMovimiento(avance.codigo))}
               >
                 {inactivo ? "Pasando…" : "Sí, pasar"}
@@ -614,7 +434,7 @@ export function RegistroRapido({
                 type="button"
                 variant="outline"
                 className={BOTON}
-                aria-disabled={inactivo}
+                aria-disabled={inactivo || undefined}
                 onClick={() => !inactivo && onCerrar()}
               >
                 Todavía no

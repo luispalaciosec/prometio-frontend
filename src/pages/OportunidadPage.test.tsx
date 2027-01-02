@@ -70,7 +70,7 @@ const enLista = () => within(screen.getByRole("button", { name: "Borrar" }).clos
 async function reportar() {
   fireEvent.click(enLista().getByRole("button", { name: "Ya lo hice" }))
   await pulsar("Le interesa")
-  if (screen.queryByRole("button", { name: "Seguir" })) await pulsar("Seguir")
+  if (screen.queryByRole("button", { name: "Listo" })) await pulsar("Listo")
 }
 
 describe("ficha: la venta se mueve sola", () => {
@@ -113,7 +113,7 @@ describe("ficha: la venta se mueve sola", () => {
     await ficha({ "GET /oportunidades/o1": () => (++cargas === 1 ? { json: OPORTUNIDAD } : segunda.respuesta) })
     await reportar()
     // Mientras llega la venta: una actividad nueva y la edición, a medio escribir.
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Agregar detalles" })))
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Registrar con detalles" })))
     fireEvent.change(screen.getByLabelText("Qué pasó"), { target: { value: "A medias" } })
     await pulsar("Ajustar")
     fireEvent.change(screen.getByLabelText("Probabilidad de cierre en porcentaje"), { target: { value: "35" } })
@@ -145,7 +145,7 @@ describe("ficha: la venta se mueve sola", () => {
       "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, etapa } }),
       "PATCH /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, etapa: (etapa = "demo") } }),
     })
-    await pulsar("Agregar detalles")
+    await pulsar("Registrar con detalles")
     fireEvent.change(screen.getByLabelText("Qué pasó"), { target: { value: "A medias" } })
     await elegirEtapa("Demo", "Mover a…")
     await waitFor(() => expect(etapaVisible()).toBe("Demo"))

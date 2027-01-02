@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { CONTROLES_CELULAR, OPCIONES_CELULAR } from "@/lib/controles-celular"
 import type { CausaPerdida } from "@/types/causa-perdida"
 import type { Faltante, Requisitos } from "@/types/requisitos"
 
@@ -115,7 +116,7 @@ export function CierrePerdidoDialog({
       }}
     >
       <DialogContent
-        className="max-h-[90svh] overflow-y-auto rounded-2xl shadow-modal"
+        className={`max-h-[90svh] overflow-y-auto rounded-2xl shadow-modal ${CONTROLES_CELULAR}`}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <DialogHeader>
@@ -131,7 +132,7 @@ export function CierrePerdidoDialog({
               <SelectTrigger id="causa-principal">
                 <SelectValue placeholder="Elige una causa" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className={OPCIONES_CELULAR}>
                 {causas.map((causa) => (
                   <SelectItem key={causa.id} value={causa.id}>
                     {causa.nombre}
@@ -146,7 +147,7 @@ export function CierrePerdidoDialog({
               <SelectTrigger id="causa-secundaria">
                 <SelectValue placeholder="Ninguna" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className={OPCIONES_CELULAR}>
                 <SelectItem value={SIN_SECUNDARIA}>Ninguna</SelectItem>
                 {causas
                   .filter((causa) => causa.id !== principal)

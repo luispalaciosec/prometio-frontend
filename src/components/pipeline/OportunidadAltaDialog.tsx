@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label"
 import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { escapeCierraLista } from "@/lib/lista-abierta"
 import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
+import { CONTROLES_CELULAR } from "@/lib/controles-celular"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
@@ -123,7 +124,7 @@ export function OportunidadAltaDialog({
         }
       }}
     >
-      <DialogContent className="rounded-2xl shadow-modal sm:max-w-lg" onEscapeKeyDown={escapeCierraLista}>
+      <DialogContent className={`rounded-2xl shadow-modal ${CONTROLES_CELULAR} sm:max-w-lg`} onEscapeKeyDown={escapeCierraLista}>
         <DialogHeader>
           <DialogTitle>Nueva oportunidad</DialogTitle>
         </DialogHeader>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { borrarBorrador, borrarBorradores, guardarBorrador, leerBorrador } from "@/lib/borrador-nota"
+import { borrarBorrador, borrarBorradores, guardarBorrador, leerBorrador, notasPendientes, usarNota } from "@/lib/borrador-nota"
 
 beforeEach(() => window.sessionStorage.clear())
 
@@ -35,5 +35,21 @@ describe("borrador de la nota", () => {
     expect(leerBorrador("p1", "c1")).toBe("x")
     borrarBorradores()
     expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it("solo ofrece las de algo registrado, a quien las escribió y cuando ya no se escriben", () => {
+    guardarBorrador("p1", "detalles:c1", "Del formulario.")
+    const soltar = usarNota("a1")
+    guardarBorrador("p1", "a1", "Pidió precios.", "Ana")
+    expect(notasPendientes("p1")).toEqual([])
+    soltar()
+    expect(notasPendientes("p1")).toEqual([{ actividadId: "a1", nombre: "Ana", texto: "Pidió precios." }])
+    expect(notasPendientes("p2")).toEqual([])
+    // Editarla desde la lista sigue siendo la misma nota; guardarla ahí la quita.
+    guardarBorrador("p1", "a1", "Pidió precios y fecha.")
+    expect(notasPendientes("p1")[0].nombre).toBe("Ana")
+    borrarBorrador("p1", "a1")
+    expect(notasPendientes("p1")).toEqual([])
+    expect(leerBorrador("p1", "detalles:c1")).toBe("Del formulario.")
   })
 })

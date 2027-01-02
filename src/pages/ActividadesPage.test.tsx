@@ -167,7 +167,7 @@ describe("al volver a la página", () => {
     await waitFor(() => expect(consultas).toHaveLength(2))
     expect(texto.isConnected).toBe(true)
     expect(texto.value).toBe("A medias")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     expect(personas(await grupo("Atrasadas"))).toEqual(["Persona c", "Persona b"])
   })
 
@@ -211,7 +211,7 @@ describe("«Ya lo hice»", () => {
     ])
     expect(screen.queryByText("Persona a")).toBeNull()
     const foco = vi.spyOn(HTMLElement.prototype, "focus")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     const titulo = within(await grupo("Atrasadas")).getByRole("heading")
     expect(titulo.textContent).toBe("Atrasadas1")
     await waitFor(() => expect(document.activeElement).toBe(titulo))
@@ -228,7 +228,7 @@ describe("«Ya lo hice»", () => {
     })
     await abrirA()
     await pulsar("Le interesa")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     await screen.findByText("No tienes nada pendiente.")
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"))
   })
@@ -240,7 +240,7 @@ describe("«Ya lo hice»", () => {
     })
     await abrirA()
     await pulsar("Le interesa")
-    await pulsar("Seguir")
+    await pulsar("Listo")
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la pantalla no se actualizó. Recarga la página."),
     )

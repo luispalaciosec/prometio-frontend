@@ -76,7 +76,7 @@ export function ActividadesSection({
   const alta = (modo: ModoAlta) => abiertos.find((abierto) => abierto.modo === modo)
   const preguntaVenta = registrando ? !registrando.objetivo.oportunidadId : abiertos.some(({ modo }) => modo !== "programar")
   const ventas = useVentasAbiertas(listarPor === "contacto" && preguntaVenta ? contactoId : null)
-  const claveAlta = contactoId ?? oportunidadId
+  const claveAlta = `detalles:${contactoId ?? oportunidadId}`
 
   const reload = useCallback(async () => {
     if (!perfil) {
@@ -150,9 +150,7 @@ export function ActividadesSection({
       }),
     )
     if (ok) {
-      if (claveAlta) {
-        borrarBorrador(perfil.id, claveAlta)
-      }
+      borrarBorrador(perfil.id, claveAlta)
       cerrar(id)
       await guardada()
     }
@@ -239,7 +237,7 @@ export function ActividadesSection({
             variant={alta("reportar") ? "secondary" : "outline"}
             onClick={() => alternarAlta("reportar")}
           >
-            Agregar detalles
+            Registrar con detalles
           </Button>
           <Button type="button" size="sm" className={BOTON} onClick={(event) => registrarRapido(event.currentTarget)}>
             Registrar algo hecho
