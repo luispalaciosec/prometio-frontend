@@ -114,6 +114,32 @@ describe.each(["/leads", "/contactos/c1"])("«Llamar» llama y «WhatsApp» abre
     expect(s.llamadas.filter((l) => l.metodo !== "GET")).toEqual([])
   })
 
+  it("con algo escrito pregunta antes de salir: se puede seguir escribiendo o salir", async () => {
+    const s = montar(ruta)
+    const dialogo = await tocar("Llamar a Ana Ruiz")
+    const nota = dialogo.getByLabelText("Qué pasó") as HTMLTextAreaElement
+    nota.focus()
+    fireEvent.change(nota, { target: { value: "Contestó." } })
+    await act(async () => void fireEvent.keyDown(nota, { key: "Escape" }))
+    const pregunta = () => within(screen.getByRole("dialog", { name: "¿Salir sin guardar?" }))
+    await pulsarEn(pregunta(), "Seguir escribiendo")
+    await waitFor(() => expect(document.activeElement).toBe(nota))
+    expect(nota.value).toBe("Contestó.")
+
+    await pulsarEn(dialogo, "Cancelar")
+    await pulsarEn(pregunta(), "Salir")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "Llamar a Ana Ruiz" })))
+    expect(s.llamadas.filter((l) => l.metodo !== "GET")).toEqual([])
+  })
+
+  it("sin nada escrito, Escape cierra de una vez", async () => {
+    montar(ruta)
+    const dialogo = await tocar("Llamar a Ana Ruiz")
+    await act(async () => void fireEvent.keyDown(dialogo.getByLabelText("Qué pasó"), { key: "Escape" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
   it("si falla, el diálogo sigue con lo escrito", async () => {
     montar(ruta, { rutas: { "POST /actividades": () => { throw new TypeError("Failed to fetch") } } })
     const dialogo = await tocar("Llamar a Ana Ruiz")
@@ -162,6 +188,18 @@ describe("clientes nuevos", () => {
     await pulsarEn(dialogo, "Cancelar")
     expect(await screen.findByText("Nadie esperando", { selector: ".text-section" })).toBeTruthy()
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"))
+  })
+
+  it("si no carga, se puede intentar de nuevo", async () => {
+    let caida = true
+    montar("/leads", {
+      rutas: { "GET /atencion-leads/pendientes": () => (caida ? { status: 500, json: {} } : { json: [LEAD] }) },
+    })
+    await screen.findByText("No se pudieron cargar los clientes nuevos")
+    caida = false
+    await pulsar("Intentar de nuevo")
+    expect(await enlace("Llamar a Ana Ruiz")).toBeTruthy()
+    expect(document.activeElement?.tagName).toBe("H1")
   })
 
   it("sin teléfono, «Agregar teléfono» lleva al campo en la ficha", async () => {

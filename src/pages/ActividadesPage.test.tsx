@@ -491,3 +491,28 @@ describe("«Todas»", () => {
     expect(screen.queryByText(/No hay actividades/)).toBeNull()
   })
 })
+
+describe("el formulario de «Ya lo hice»", () => {
+  it("al abrirlo se ve y el foco va a su primer campo", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }))
+    const mostrar = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {})
+    montar(() => [act_("a", "2026-03-09T15:00:00Z")])
+    await screen.findByText("Persona a")
+    await yaLoHice("a")
+    expect(document.activeElement).toBe(screen.getByLabelText("Cuándo fue"))
+    expect(mostrar).toHaveBeenCalledExactlyOnceWith({ behavior: "auto", block: "nearest" })
+    expect((mostrar.mock.contexts[0] as Element).contains(document.activeElement)).toBe(true)
+    mostrar.mockRestore()
+  })
+
+  it("con algo escrito, «Cancelar» pregunta; al salir, el foco vuelve a su botón", async () => {
+    montar(() => [act_("a", "2026-03-09T15:00:00Z")])
+    await screen.findByText("Persona a")
+    await yaLoHice("a")
+    escribir("Qué pasó", "Pidió precios.")
+    await pulsar("Cancelar")
+    await pulsar("Salir")
+    await waitFor(() => expect(screen.queryByLabelText("Qué pasó")).toBeNull())
+    expect(document.activeElement).toBe(fila("a").getByRole("button", { name: /^Ya lo hice/ }))
+  })
+})

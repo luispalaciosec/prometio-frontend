@@ -6,6 +6,7 @@ import { CampoVenta } from "@/components/pipeline/CampoVenta"
 import { TipoActividadMark } from "@/components/pipeline/TipoActividadMark"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { useSalirSinGuardar } from "@/hooks/use-salir-sin-guardar"
 import { FALTA_FECHA, FALTA_VENTA, leerFecha } from "@/lib/actividad-formulario"
 import { toDatetimeLocalValue } from "@/lib/datetime-local"
 import { ventaElegida, type VentaElegida, type VentasParaElegir } from "@/lib/venta-actividad"
@@ -32,6 +33,8 @@ export function ActividadReportar({
   const id = useId()
   const [reportadaRaw, setReportadaRaw] = useState(() => toDatetimeLocalValue(new Date().toISOString()))
   const [feedbackRaw, setFeedbackRaw] = useState("")
+  const [reportadaInicial] = useState(reportadaRaw)
+  const { salir, pregunta } = useSalirSinGuardar(feedbackRaw !== "" || reportadaRaw !== reportadaInicial, onCancel)
   const [venta, setVenta] = useState<string | null>(null)
   const [falta, setFalta] = useState<"reportada" | "venta" | null>(null)
 
@@ -93,7 +96,8 @@ export function ActividadReportar({
           setFalta(null)
         }}
       />
-      <BotonesGuardar texto="Guardar" guardando={guardando} error={error} esperando={ventas === null} onCancel={onCancel} />
+      <BotonesGuardar texto="Guardar" guardando={guardando} error={error} esperando={ventas === null} onCancel={salir} />
+      {pregunta}
     </form>
   )
 }

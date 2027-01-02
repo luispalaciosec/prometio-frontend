@@ -517,3 +517,30 @@ describe("borrar", () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 })
+
+describe("«Cancelar» con algo escrito", () => {
+  it.each([
+    ["registrar", "Registrar algo hecho", "Qué pasó", "Pidió precios."],
+    ["programar", "Programar", "Cuándo será", "2030-02-03T10:30"],
+    ["editar", "Editar", "Qué pasó", "Pidió precios."],
+    ["completar", "Ya lo hice", "Qué pasó", "Pidió precios."],
+  ])("al %s pregunta antes", async (_caso, boton, nombre, valor) => {
+    await montar({ actividades: [PENDIENTE] })
+    await pulsar(boton)
+    escribir(nombre, valor)
+    await pulsar("Cancelar")
+    await pulsar("Seguir escribiendo")
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(campo(nombre).value).toBe(valor)
+    await pulsar("Cancelar")
+    await pulsar("Salir")
+    await waitFor(() => expect(screen.queryByLabelText(nombre)).toBeNull())
+  })
+
+  it("sin nada escrito cierra de una vez", async () => {
+    await montar()
+    await abrir()
+    await pulsar("Cancelar")
+    expect(screen.queryByLabelText("Qué pasó")).toBeNull()
+  })
+})

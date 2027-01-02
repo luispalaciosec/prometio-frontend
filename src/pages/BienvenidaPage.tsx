@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import {
@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/empty-state"
 import { KindMark } from "@/components/kind-mark"
 import { PageHeader } from "@/components/page-header"
 import { TarjetaAvance } from "@/components/puesta-en-marcha/TarjetaAvance"
+import { Button } from "@/components/ui/button"
 import { Skeleton, TilesSkeleton } from "@/components/skeleton"
 import { useLeadsPendientes } from "@/hooks/use-leads-pendientes"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
@@ -128,6 +129,8 @@ export function BienvenidaPage() {
   const [bloques, setBloques] = useState<Bloque[] | null>(null)
   const [vencidas, setVencidas] = useState<ActividadesVencidas>()
   const [error, setError] = useState(false)
+  const [intento, setIntento] = useState(0)
+  const refTitulo = useRef<HTMLHeadingElement>(null)
   const { leads } = useLeadsPendientes()
   const veEquipo = useAuthStore(({ perfil }) => perfil != null && puedeVerEquipo(perfil))
 
@@ -151,11 +154,19 @@ export function BienvenidaPage() {
     return () => {
       cancelled = true
     }
-  }, [veEquipo])
+  }, [veEquipo, intento])
+
+  function reintentar() {
+    setError(false)
+    setBloques(null)
+    setIntento((n) => n + 1)
+    // El botón desaparece mientras carga.
+    refTitulo.current?.focus({ preventScroll: true })
+  }
 
   return (
     <>
-      <PageHeader title="Bienvenida" description="Tu día en el CRM." />
+      <PageHeader refTitulo={refTitulo} title="Bienvenida" description="Tu día en el CRM." />
       {bloques == null ? (
         <div aria-hidden>
           <Skeleton className="mb-4 h-28 w-full rounded-xl" />
@@ -172,8 +183,13 @@ export function BienvenidaPage() {
           <div className="sm:col-span-2">
             <EmptyState
               icon={CalendarClock}
-              title="Sin el día"
-              body="No se pudieron cargar actividades, cotizaciones, alertas ni la meta."
+              title="No pudimos cargar tu día"
+              body="Revisa tu conexión e intenta de nuevo."
+              action={
+                <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={reintentar}>
+                  Intentar de nuevo
+                </Button>
+              }
             />
           </div>
         ) : (

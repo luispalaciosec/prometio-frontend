@@ -28,8 +28,8 @@ import { useAuthStore } from "@/store/auth-store"
 import type { LeadPendiente } from "@/types/atencion-lead"
 
 const BOTON = "h-11 sm:h-9"
-/** En pantallas angostas cada fila es una tarjeta: las acciones quedan a la vista, sin desplazar a un lado. */
-const CELDA = "max-lg:py-1"
+/** Mientras la tabla no quepa entera, cada fila es una tarjeta: las acciones quedan a la vista, sin desplazar a un lado. */
+const CELDA = "@max-4xl:py-1"
 
 /** Abre la ficha con el alta de actividad lista. Registrarla cierra el lead en el backend. */
 function enlaceFicha(lead: LeadPendiente): string {
@@ -67,6 +67,29 @@ export function LeadsPorAtenderPage() {
   const mostrarResponsable = perfil ? puedeVerEquipo(perfil) : false
   const vencidos = leads?.filter((lead) => lead.estado === "vencido").length ?? 0
   const escalados = leads?.filter((lead) => lead.estado === "escalado").length ?? 0
+  const cifras = [
+    {
+      title: "Por atender",
+      value: leads?.length ?? 0,
+      hint: leads?.length ? "Sin primer contacto" : "Nadie esperando",
+      icon: AlarmClock,
+      tone: "bg-primary/15 text-primary",
+    },
+    {
+      title: "Vencidos",
+      value: vencidos,
+      hint: "Pasaron la meta de respuesta",
+      icon: TimerOff,
+      tone: "bg-warning/15 text-warning",
+    },
+    {
+      title: "Escalados",
+      value: escalados,
+      hint: "Superaron el límite: le toca al supervisor",
+      icon: Siren,
+      tone: "bg-destructive/15 text-destructive",
+    },
+  ]
 
   return (
     <>
@@ -87,33 +110,38 @@ export function LeadsPorAtenderPage() {
           icon={AlarmClock}
           title="No se pudieron cargar los clientes nuevos"
           body="Revisa tu conexión. La lista se vuelve a pedir sola cada minuto."
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              className={BOTON}
+              onClick={() => {
+                recargar()
+                // El botón desaparece mientras carga.
+                refTitulo.current?.focus({ preventScroll: true })
+              }}
+            >
+              Intentar de nuevo
+            </Button>
+          }
         />
       ) : leads == null ? (
         <TableSkeleton rows={4} />
       ) : (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <KpiCard
-              title="Por atender"
-              value={leads.length}
-              hint={leads.length === 0 ? "Nadie esperando" : "Sin primer contacto"}
-              icon={AlarmClock}
-              tone="bg-primary/15 text-primary"
-            />
-            <KpiCard
-              title="Vencidos"
-              value={vencidos}
-              hint="Pasaron la meta de respuesta"
-              icon={TimerOff}
-              tone="bg-warning/15 text-warning"
-            />
-            <KpiCard
-              title="Escalados"
-              value={escalados}
-              hint="Superaron el límite: le toca al supervisor"
-              icon={Siren}
-              tone="bg-destructive/15 text-destructive"
-            />
+        <div className="@container space-y-6">
+          {/* En el teléfono, en una fila: la primera persona queda a la vista con su «Llamar». */}
+          <dl className="surface-card grid grid-cols-3 divide-x divide-border py-3 text-center sm:hidden">
+            {cifras.map(({ title, value }) => (
+              <div key={title} className="flex flex-col-reverse px-1">
+                <dt className="text-kicker">{title}</dt>
+                <dd className="text-page tabular-nums leading-tight">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="hidden gap-4 sm:grid sm:grid-cols-3">
+            {cifras.map((cifra) => (
+              <KpiCard key={cifra.title} {...cifra} />
+            ))}
           </div>
           {leads.length === 0 ? (
             <EmptyState
@@ -123,7 +151,7 @@ export function LeadsPorAtenderPage() {
             />
           ) : (
             <Table>
-              <TableHeader className="max-lg:hidden">
+              <TableHeader className="@max-4xl:hidden">
                 <TableRow>
                   <TableHead>Contacto</TableHead>
                   <TableHead>Producto</TableHead>
@@ -141,7 +169,7 @@ export function LeadsPorAtenderPage() {
                   return (
                     <TableRow
                       key={lead.actividad_id}
-                      className="cursor-pointer max-lg:flex max-lg:flex-col max-lg:py-2"
+                      className="cursor-pointer @max-4xl:flex @max-4xl:flex-col @max-4xl:py-2"
                       onClick={() => navigate(`/contactos/${lead.contacto_id}`)}
                     >
                       <TableCell className={`whitespace-normal ${CELDA}`}>
@@ -163,19 +191,19 @@ export function LeadsPorAtenderPage() {
                           )}
                         </p>
                       </TableCell>
-                      <TableCell className={`whitespace-normal text-ui ${CELDA} ${lead.producto_interes ? "" : "max-lg:hidden"}`}>{lead.producto_interes || "—"}</TableCell>
+                      <TableCell className={`whitespace-normal text-ui ${CELDA} ${lead.producto_interes ? "" : "@max-4xl:hidden"}`}>{lead.producto_interes || "—"}</TableCell>
                       {mostrarResponsable ? (
-                        <TableCell className={`text-muted-foreground ${CELDA} ${lead.responsable_nombre ? "" : "max-lg:hidden"}`}>{lead.responsable_nombre || "—"}</TableCell>
+                        <TableCell className={`whitespace-normal text-muted-foreground ${CELDA} ${lead.responsable_nombre ? "" : "@max-4xl:hidden"}`}>{lead.responsable_nombre || "—"}</TableCell>
                       ) : null}
-                      <TableCell className={`text-muted-foreground ${CELDA}`}>{formatDateTime(lead.ingreso_en)}</TableCell>
+                      <TableCell className={`whitespace-normal text-muted-foreground ${CELDA}`}>{formatDateTime(lead.ingreso_en)}</TableCell>
                       <TableCell className={CELDA}>
                         <span className="inline-flex items-center gap-2">
                           <LeadSlaBadge estado={lead.estado} />
                           <span className="tabular-nums text-ui">{textoReloj(lead.minutos_restantes)}</span>
                         </span>
                       </TableCell>
-                      <TableCell className="max-lg:pt-2 lg:text-right" onClick={(event) => event.stopPropagation()}>
-                        <span className="inline-flex flex-wrap gap-2 lg:flex-nowrap">
+                      <TableCell className="@max-4xl:pt-2 @4xl:min-w-72 @4xl:text-right" onClick={(event) => event.stopPropagation()}>
+                        <span className="inline-flex flex-wrap gap-2 @4xl:justify-end">
                           {llamar ? (
                             <BotonesTelefono
                               nombre={lead.contacto_nombre || "esta persona"}

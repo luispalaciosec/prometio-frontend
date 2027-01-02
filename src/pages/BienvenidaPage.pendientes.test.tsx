@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -69,12 +69,23 @@ describe("«Te quedó pendiente»", () => {
     expect(screen.queryByText("Te quedó pendiente")).toBeNull()
   })
 
+  it("si falla, se puede intentar de nuevo", async () => {
+    let caida = true
+    montar(undefined, () => (caida ? { status: 500, json: {} as never } : { status: 200, json: INICIO as never }))
+    await screen.findByText("No pudimos cargar tu día")
+    caida = false
+    fireEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" }))
+    expect(await screen.findByText("Actividades próximas")).toBeTruthy()
+    expect(screen.queryByText("No pudimos cargar tu día")).toBeNull()
+    expect(document.activeElement?.tagName).toBe("H1")
+  })
+
   it("mientras carga no se anuncia nada; si falla, lo demás sigue", async () => {
     const espera = enEspera()
     montar(undefined, () => espera.respuesta as never)
     expect(screen.queryByText("Te quedó pendiente")).toBeNull()
     await espera.llega({ status: 500, json: {} })
-    await waitFor(() => expect(screen.getByText("Sin el día")).toBeTruthy())
+    await waitFor(() => expect(screen.getByText("No pudimos cargar tu día")).toBeTruthy())
     expect(screen.getByText("Clientes nuevos")).toBeTruthy()
     expect(screen.getByText("Sugerencias")).toBeTruthy()
   })

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 
 import { KindMark } from "@/components/kind-mark"
@@ -8,6 +9,7 @@ import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
 import { destinoActividad, idBotonHecho } from "@/lib/actividades-pendientes"
 import { formatDateTime } from "@/lib/datetime-local"
+import { desplazamiento } from "@/lib/movimiento"
 import { ventasPara } from "@/lib/venta-actividad"
 import { TIPO_ACTIVIDAD_LABELS, type Actividad } from "@/types/actividad"
 
@@ -37,6 +39,16 @@ export function PendienteFila({
   const ventas = useVentasAbiertas(abierta && !actividad.oportunidad_id ? actividad.contacto_id : null)
   const nombre = contacto_nombre || "Sin contacto"
   const destino = destinoActividad(actividad)
+  const formulario = useRef<HTMLDivElement>(null)
+
+  // En el teléfono el formulario abre casi fuera de la pantalla: parecía que no había pasado nada.
+  useEffect(() => {
+    if (abierta) {
+      formulario.current?.querySelector("input")?.focus({ preventScroll: true })
+      formulario.current?.scrollIntoView({ behavior: desplazamiento(), block: "nearest" })
+    }
+  }, [abierta])
+
   const fecha = programada_para ? formatDateTime(programada_para) : "Sin fecha"
 
   return (
@@ -79,13 +91,15 @@ export function PendienteFila({
         </Button>
       </div>
       {abierta ? (
-        <ActividadReportar
-          actividad={actividad}
-          ventas={actividad.oportunidad_id ? undefined : ventasPara(actividad, ventas, perfilId)}
-          {...estado}
-          onSubmit={onRegistrar}
-          onCancel={onCancelar}
-        />
+        <div ref={formulario} className="scroll-my-20">
+          <ActividadReportar
+            actividad={actividad}
+            ventas={actividad.oportunidad_id ? undefined : ventasPara(actividad, ventas, perfilId)}
+            {...estado}
+            onSubmit={onRegistrar}
+            onCancel={onCancelar}
+          />
+        </div>
       ) : null}
     </li>
   )

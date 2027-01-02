@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { ActividadForm, type ActividadFormValores } from "@/components/pipeline/ActividadForm"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -34,6 +34,7 @@ export function ComoTeFueDialog({
   const [id] = useState(() => crypto.randomUUID())
   const { guardar, estadoDe } = useGuardar()
   const estado = estadoDe(id)
+  const salir = useRef<() => void>(onCerrar)
 
   async function enviar({ oportunidad_id, ...input }: ActividadFormValores) {
     if (!perfil) {
@@ -54,7 +55,7 @@ export function ComoTeFueDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(abierto) => !abierto && !estado.guardando && onCerrar()}>
+    <Dialog open onOpenChange={(abierto) => !abierto && !estado.guardando && salir.current()}>
       <DialogContent
         showCloseButton={false}
         className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto sm:max-w-md"
@@ -78,6 +79,7 @@ export function ComoTeFueDialog({
           className=""
           onSubmit={enviar}
           onCancel={onCerrar}
+          refSalir={salir}
         />
       </DialogContent>
     </Dialog>

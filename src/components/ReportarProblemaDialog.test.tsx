@@ -33,7 +33,7 @@ describe("Algo no me funciona", () => {
     expect(screen.queryByRole("dialog")).toBeNull()
     abrir()
     expect(screen.getByRole("dialog").textContent).toContain(
-      "Se envía con tu nombre, la pantalla donde estás y el último error. No incluye fotos ni datos de tus clientes.",
+      "Se envía con tu nombre, la pantalla donde estás, tu navegador y el último error. No incluye fotos ni datos de tus clientes.",
     )
   })
 
@@ -81,6 +81,11 @@ describe("Algo no me funciona", () => {
   it.each([
     ["el correo no sale", new ApiError(503, NO_SALIO), NO_SALIO],
     ["no hay red", new ErrorSinConexion(), SIN_CONEXION],
+    [
+      "ya mandó varios",
+      new ApiError(429, "Ya enviaste varios avisos. Espera unos minutos.", 600, "Prueba de nuevo en 600 s."),
+      "Ya enviaste varios avisos. Espera unos minutos.",
+    ],
   ])("si %s, el texto sigue ahí y se puede copiar", async (_caso, error, mensaje) => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })

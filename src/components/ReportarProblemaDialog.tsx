@@ -11,13 +11,21 @@ import {
 } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { FALLO_NUESTRO } from "@/lib/api-client"
+import { ApiError, FALLO_NUESTRO } from "@/lib/api-client"
 import { enviarReporte } from "@/lib/api/reporte-problema"
 import { cerrarReporte, ultimoError, useReporteProblema } from "@/lib/reporte-problema-store"
 
 const MINIMO = 5
 const MAXIMO = 1000
 const BOTON = "h-11 sm:h-9"
+
+/** Con un 429 el servidor explica mejor que nadie cuándo se puede volver a avisar. */
+function motivo(error: unknown): string {
+  if (error instanceof ApiError) {
+    return error.status === 429 ? error.detail : error.message
+  }
+  return error instanceof Error ? error.message : FALLO_NUESTRO
+}
 
 /** Al cerrar: a lo que lo abrió o, si ya no está (un aviso, el menú del celular), a lo que quede a la vista. */
 function devolverFoco(origen: Element | null) {
@@ -82,7 +90,7 @@ function Reporte() {
       })
       setEstado("enviado")
     } catch (fallo) {
-      setError(fallo instanceof Error ? fallo.message : FALLO_NUESTRO)
+      setError(motivo(fallo))
       setEstado("escribiendo")
     }
   }
@@ -126,8 +134,8 @@ function Reporte() {
             <DialogHeader>
               <DialogTitle>Algo no me funciona</DialogTitle>
               <DialogDescription>
-                Se envía con tu nombre, la pantalla donde estás y el último error. No incluye fotos ni datos de tus
-                clientes.
+                Se envía con tu nombre, la pantalla donde estás, tu navegador y el último error. No incluye fotos ni
+                datos de tus clientes.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2">

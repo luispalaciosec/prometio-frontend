@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react"
+import { useId, useImperativeHandle, useState, type FormEvent, type Ref } from "react"
 
 import { BotonesGuardar } from "@/components/pipeline/BotonesGuardar"
 import { CampoFecha } from "@/components/pipeline/CampoFecha"
@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { useSalirSinGuardar } from "@/hooks/use-salir-sin-guardar"
 import { FALTA_FECHA, FALTA_VENTA, leerFecha } from "@/lib/actividad-formulario"
 import { toDatetimeLocalValue } from "@/lib/datetime-local"
 import { ventaElegida, type VentaElegida, type VentasParaElegir } from "@/lib/venta-actividad"
@@ -40,6 +41,7 @@ export function ActividadForm({
   className = "surface-muted p-3",
   onSubmit,
   onCancel,
+  refSalir,
 }: {
   modo: "programar" | "reportar" | "editar"
   actividad?: Actividad
@@ -54,6 +56,8 @@ export function ActividadForm({
   className?: string
   onSubmit: (input: ActividadFormValores) => Promise<void>
   onCancel?: () => void
+  /** Para salir desde afuera (Escape en un diálogo) con la misma pregunta que «Cancelar». */
+  refSalir?: Ref<() => void>
 }) {
   const id = useId()
   const [tipo, setTipo] = useState<TipoActividad>(actividad?.tipo ?? tipoInicial ?? "llamada")
@@ -62,6 +66,13 @@ export function ActividadForm({
     toDatetimeLocalValue(actividad?.reportada_en ?? (modo === "reportar" ? new Date().toISOString() : null)),
   )
   const [feedbackRaw, setFeedbackRaw] = useState(actividad?.feedback ?? "")
+  const [inicial] = useState({ programadaRaw, reportadaRaw, feedbackRaw })
+  const escrito =
+    programadaRaw !== inicial.programadaRaw ||
+    reportadaRaw !== inicial.reportadaRaw ||
+    feedbackRaw !== inicial.feedbackRaw
+  const { salir, pregunta } = useSalirSinGuardar(escrito, onCancel)
+  useImperativeHandle(refSalir, () => salir)
   const [venta, setVenta] = useState(ventaInicial)
   const [falta, setFalta] = useState<"programada" | "reportada" | "venta" | null>(null)
 
@@ -190,8 +201,9 @@ export function ActividadForm({
         guardando={guardando}
         error={error}
         esperando={buscandoVentas}
-        onCancel={onCancel}
+        onCancel={onCancel && salir}
       />
+      {pregunta}
     </form>
   )
 }
