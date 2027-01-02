@@ -277,6 +277,7 @@ export function PipelinePage() {
       return reload(true)
     },
     onRecargar: () => recargarTablero(true),
+    enTablero: vista === "tablero",
   })
   // Lo que se está moviendo se ve ya en su etapa nueva; si el servidor no lo acepta, vuelve.
   const items = useMemo(

@@ -348,6 +348,7 @@ export function CotizacionPage() {
             categoriaInteresId={oportunidad.categoria_interes_id}
             config={config}
             documentoIdInicial={documentoQuery}
+            volver={<VolverAEquipo />}
             documentos={documentos}
             onChange={reloadCotizacion}
             onContratoPendiente={() => void ofrecerContrato(oportunidad, cotizacion.id)}

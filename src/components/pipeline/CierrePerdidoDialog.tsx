@@ -34,12 +34,15 @@ export type CierrePerdidoInput = {
 
 export function CierrePerdidoDialog({
   causas,
+  enTablero,
   puedeExceptuar,
   consultar,
   onConfirm,
   onCancel,
 }: {
   causas: CausaPerdida[]
+  /** Se ve la tarjeta que se quiso mover. */
+  enTablero: boolean
   /** Si el servidor frena al confirmar, quién puede seguir con un motivo. */
   puedeExceptuar: boolean
   /** Los intentos que faltan dependen de la causa: se pregunta al elegirla. */
@@ -122,7 +125,7 @@ export function CierrePerdidoDialog({
         <DialogHeader>
           <DialogTitle>Marcar como perdida</DialogTitle>
           <DialogDescription>
-            La tarjeta no se mueve hasta que confirmes la causa principal.
+            {enTablero ? "La tarjeta no se mueve hasta que confirmes." : "La venta sigue abierta hasta que confirmes."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
@@ -186,7 +189,7 @@ export function CierrePerdidoDialog({
               </ul>
               {bloquea ? (
                 <p className="text-kicker text-muted-foreground">
-                  Reporta lo que falta en sus actividades y vuelve a intentarlo.
+                  Registra lo que falta en sus actividades y vuelve a intentarlo.
                 </p>
               ) : null}
             </div>

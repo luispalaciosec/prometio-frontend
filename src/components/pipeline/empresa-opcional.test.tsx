@@ -58,6 +58,7 @@ describe("con «También vendemos a personas» encendido", () => {
   it("crea solo con el contacto, sin empresa", async () => {
     alta()
     expect(apagado("Crear")).toBe(true)
+    expect(screen.getByText("Para crearla, elige el contacto.")).toBeTruthy()
     await elegirContacto("Beto")
     await pulsar("Crear")
     expect(enviado()).toBeNull()
@@ -130,11 +131,15 @@ describe("apagado", () => {
 
   it("crear exige empresa, como siempre", async () => {
     alta()
+    const falta = () => document.getElementById(screen.getByRole("button", { name: "Crear" }).getAttribute("aria-describedby") ?? "")?.textContent
+    expect(falta()).toBe("Para crearla, elige el contacto y la empresa.")
     await elegirContacto("Beto")
     expect(apagado("Crear")).toBe(true)
+    expect(falta()).toBe("Para crearla, elige la empresa.")
     expect(empresaElegida("Empresa")).toBe("Elige una empresa")
     await elegirOpcion("Empresa", "Acme")
     expect(apagado("Crear")).toBe(false)
+    expect(falta()).toBeUndefined()
   })
 
   it("al cambiar de contacto conserva la empresa, como siempre", async () => {

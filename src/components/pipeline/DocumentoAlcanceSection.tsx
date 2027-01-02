@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Loader2, ScrollText } from "lucide-react"
 import { toast } from "sonner"
 
@@ -71,6 +71,7 @@ export function DocumentoAlcanceSection({
   config,
   requiereDocumento,
   documentoIdInicial,
+  volver,
   onListaChange,
   clienteNombre,
   lineasResumen,
@@ -82,6 +83,8 @@ export function DocumentoAlcanceSection({
   config: ConfiguracionGeneral | null
   requiereDocumento: boolean
   documentoIdInicial?: string | null
+  /** Se muestra junto a las decisiones. */
+  volver?: ReactNode
   onListaChange?: (docs: DocumentoAlcance[]) => void
   clienteNombre?: string
   lineasResumen?: LineaCotizacionResumen[]
@@ -409,6 +412,7 @@ export function DocumentoAlcanceSection({
               {acciones.length === 0 ? (
                 <p className="text-kicker">{mensajeSinAccionDocumento(abierto, perfil)}</p>
               ) : null}
+              {volver}
               <DocumentoAlcanceWizard
                 key={abierto.id}
                 documento={abierto}

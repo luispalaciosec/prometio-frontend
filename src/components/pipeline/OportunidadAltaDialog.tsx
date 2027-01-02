@@ -83,8 +83,11 @@ export function OportunidadAltaDialog({
     })
   }
 
-  const puedeCrear =
-    draft.contacto !== null && (sinEmpresa || draft.empresa_id !== "") && !enviando
+  const falta = [
+    draft.contacto ? null : "el contacto",
+    sinEmpresa || draft.empresa_id ? null : "la empresa",
+  ].filter(Boolean)
+  const puedeCrear = falta.length === 0 && !enviando
 
   function confirmar() {
     if (!puedeCrear || !draft.contacto) {
@@ -196,6 +199,11 @@ export function OportunidadAltaDialog({
             </p>
           </div>
         </div>
+        {falta.length > 0 ? (
+          <p id="opp-falta" className="text-ui">
+            Para crearla, elige {falta.join(" y ")}.
+          </p>
+        ) : null}
         <DialogFooter className="rounded-b-2xl">
           <Button
             type="button"
@@ -208,7 +216,12 @@ export function OportunidadAltaDialog({
           >
             Cancelar
           </Button>
-          <Button type="button" disabled={!puedeCrear} onClick={confirmar}>
+          <Button
+            type="button"
+            disabled={!puedeCrear}
+            aria-describedby={falta.length > 0 ? "opp-falta" : undefined}
+            onClick={confirmar}
+          >
             {enviando ? "Creando…" : "Crear"}
           </Button>
         </DialogFooter>

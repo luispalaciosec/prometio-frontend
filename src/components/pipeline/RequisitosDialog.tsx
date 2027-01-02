@@ -35,7 +35,7 @@ import type { CampoOportunidad, Faltante } from "@/types/requisitos"
 
 /** Lo que no se llena aquí: se dice cómo se cumple. */
 const COMO_SE_CUMPLE: Record<string, string> = {
-  reunion_realizada: "Reporta una visita o una videollamada con el contacto.",
+  reunion_realizada: "Registra una visita o una videollamada con el contacto.",
   cotizacion_enviada: "Envía una cotización de esta oportunidad.",
 }
 

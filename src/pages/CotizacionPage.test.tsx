@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { toast } from "sonner"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -16,7 +17,9 @@ import { CotizacionPage } from "@/pages/CotizacionPage"
 import { useAuthStore } from "@/store/auth-store"
 import type { CotizacionConLineas, CotizacionEstado, CotizacionVersion } from "@/types/cotizacion"
 
-vi.mock("@/components/pipeline/CotizacionConstructor", () => ({ CotizacionConstructor: () => null }))
+vi.mock("@/components/pipeline/CotizacionConstructor", () => ({
+  CotizacionConstructor: ({ volver }: { volver: ReactNode }) => <div data-testid="constructor">{volver}</div>,
+}))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("@/lib/api/cotizacion", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/cotizacion")>()),
@@ -112,11 +115,13 @@ it.each([
 ])("la vuelta a Equipo hoy, %s", async (_, state, destino) => {
   useAuthStore.setState({ perfil: { id: "p1", equipo: "ventas", rol_ventas: "supervisor" } as never })
   vi.mocked(listVersionesCotizacion).mockResolvedValue([])
-  const href = () => screen.queryByRole("link", { name: "Volver a Equipo hoy" })?.getAttribute("href")
+  const href = () => screen.queryAllByRole("link", { name: "Volver a Equipo hoy" })[0]?.getAttribute("href")
   vi.mocked(getCotizacion).mockResolvedValue(cotizacion("1", "preparacion", 1))
   montar("1", state)
   await screen.findByRole("heading", { level: 1, name: "COT-1" })
   expect(href()).toBe(destino)
+  // Y junto a las decisiones del documento, que están más abajo.
+  expect(screen.getByTestId("constructor").querySelector("a")?.getAttribute("href")).toBe(destino)
   cleanup()
   // También si ya no se puede abrir.
   vi.mocked(getCotizacion).mockRejectedValueOnce(new ApiError(404, "No existe"))

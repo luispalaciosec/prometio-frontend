@@ -141,6 +141,7 @@ export function montarMover({
   otras = [] as OportunidadKanban[],
   perfil = VENDEDOR,
   ruta = "/",
+  enTablero = false,
 } = {}) {
   function Arnes() {
     const { mover, dialogos, enCurso } = useMoverOportunidad({
@@ -154,6 +155,7 @@ export function montarMover({
       servicios: SERVICIOS,
       onMovida,
       onRecargar,
+      enTablero,
     })
     return (
       <>

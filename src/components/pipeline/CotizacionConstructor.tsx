@@ -170,6 +170,7 @@ export function CotizacionConstructor({
   categoriaInteresId,
   config,
   documentoIdInicial,
+  volver,
   documentos,
   onChange,
   onContratoPendiente,
@@ -186,6 +187,8 @@ export function CotizacionConstructor({
   categoriaInteresId?: string | null
   config: ConfiguracionGeneral | null
   documentoIdInicial?: string | null
+  /** Regreso a donde se abrió para decidir: va junto a las decisiones del documento. */
+  volver?: ReactNode
   documentos?: DocumentoAlcance[]
   onChange: () => Promise<void>
   /** Al aprobarla, la venta quedó ganada y espera su contrato. */
@@ -827,6 +830,7 @@ export function CotizacionConstructor({
         config={config}
         requiereDocumento={requiereDocumento}
         documentoIdInicial={documentoIdInicial}
+        volver={volver}
         onListaChange={onDocumentosChange}
         clienteNombre={clienteNombre}
         lineasResumen={cotizacion.lineas.map((linea) => ({
