@@ -57,11 +57,11 @@ export function esTipoActividad(value: string): value is TipoActividad {
 /** Qué es y con quién: «Llama a Inés Paz»; si ya se hizo, «Llamada: Inés Paz». */
 export function tituloEvento(evento: EventoCalendario): string {
   if (evento.tipo === "actividad") {
-    const { tipo_actividad: tipo, contacto_nombre: persona, reportada } = evento
+    const { tipo_actividad: tipo, contacto_nombre: persona, comentario, reportada } = evento
     if (!esTipoActividad(tipo)) {
       return persona ? `${tipo}: ${persona}` : tipo
     }
-    return reportada && persona ? `${TIPO_ACTIVIDAD_LABELS[tipo]}: ${persona}` : queHacer(tipo, persona)
+    return reportada && persona ? `${TIPO_ACTIVIDAD_LABELS[tipo]}: ${persona}` : queHacer(tipo, persona, comentario)
   }
   if (evento.tipo === "cumpleanos") {
     return `Cumpleaños de ${evento.nombre_completo}`

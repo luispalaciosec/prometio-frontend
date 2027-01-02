@@ -100,6 +100,14 @@ describe("ficha: la venta se mueve sola", () => {
     expect(s.de("GET", "/actividades")).toHaveLength(2)
   })
 
+  it("una tarea interna se termina con «Ya quedó»", async () => {
+    const s = await ficha({ "GET /actividades": () => ({ json: [TAREA] }) })
+    fireEvent.click(enLista().getByRole("button", { name: "Ya lo hice" }))
+    expect(within(screen.getByRole("dialog")).getByRole("heading", { level: 2 }).textContent).toBe("Enviar la propuesta")
+    await pulsar("Ya quedó")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo).not.toHaveProperty("resultado")
+  })
+
   it("si la acción falla no recarga la venta", async () => {
     const s = await ficha({ "POST /mi-dia/registrar": () => ({ status: 422, json: { detail: "Elige con quién fue." } }) })
     await reportar()

@@ -10,7 +10,8 @@ export type RegistrarInput = {
   oportunidad_id?: string
   /** Sin él, una pendiente conserva el suyo. */
   tipo?: Canal
-  resultado: Resultado
+  /** Falta solo al terminar una tarea interna, o una que no es con nadie. */
+  resultado?: Resultado
 }
 
 /** Un dato de la venta que falta, con cómo preguntarlo. */

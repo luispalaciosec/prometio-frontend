@@ -18,6 +18,7 @@ import {
 } from "@/lib/api/actividad"
 import { borrarBorrador } from "@/lib/borrador-nota"
 import { formatDateTime } from "@/lib/datetime-local"
+import { terminaDe } from "@/lib/mi-dia"
 import { registrarActividad } from "@/lib/registrar-actividad"
 import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
 import { ventasPara } from "@/lib/venta-actividad"
@@ -188,6 +189,7 @@ export function ActividadesSection({
         contactoId: (actividad ? actividad.contacto_id : contactoId) ?? undefined,
         oportunidadId: (actividad ? actividad.oportunidad_id : oportunidadId) ?? undefined,
         tipo: actividad?.tipo,
+        termina: actividad && terminaDe(actividad, actividad.comentario),
       },
     })
   }

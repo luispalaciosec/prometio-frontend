@@ -12,7 +12,7 @@ import { useUnaVez } from "@/hooks/use-una-vez"
 import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { FALLO_NUESTRO } from "@/lib/api-client"
 import { getAntiguas, pasarAManana } from "@/lib/api/mi-dia"
-import { accionDe, AVISO_CALENDARIO, borrarTarea, contactoSinVenta, nombresProximoDia, objetivoDe, otroCliente, pasoAl, sePuedePasar, yaNoEsta } from "@/lib/mi-dia"
+import { accionDe, AVISO_CALENDARIO, borrarTarea, contactoSinVenta, nombresProximoDia, objetivoDe, otroCliente, pasoAl, porQueDe, sePuedePasar, yaNoEsta } from "@/lib/mi-dia"
 import type { TareaDia } from "@/types/mi-dia"
 import type { Perfil } from "@/types/perfil"
 
@@ -123,7 +123,7 @@ export function RepasarAntiguas({
                 {accionDe(tarea)}
               </h3>
               {otroCliente(tarea) ? <p className="text-kicker wrap-anywhere">{otroCliente(tarea)}</p> : null}
-              <p className="mt-2 text-ui text-pretty wrap-anywhere">{tarea.por_que}</p>
+              <p className="mt-2 text-ui text-pretty wrap-anywhere">{porQueDe(tarea)}</p>
             </div>
             {error ? <MensajeError>{error}</MensajeError> : null}
             <div className="grid gap-2">

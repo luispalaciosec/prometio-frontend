@@ -220,6 +220,106 @@ describe("registrar", () => {
   })
 })
 
+/** Una tarea interna no es una conversación: se termina, sin decir cómo le fue a nadie. */
+describe("una tarea que solo se termina", () => {
+  const TAREA = { actividadId: "a9", tipo: "tarea_interna", termina: "Enviar la cotización" } as const
+  const hecha = (extra: object = {}) => registro(extra, { tipo: "tarea_interna", feedback: "Ya quedó.", resultado: null })
+  const nota = () => screen.getByLabelText(/^Nota/) as HTMLTextAreaElement
+
+  it("dice la tarea y basta «Ya quedó»", async () => {
+    const s = montar({ objetivo: TAREA, respuesta: hecha({ avance: AVANCE, faltan: [pregunta("presupuesto")] }) })
+    expect(titulo()).toBe("Enviar la cotización")
+    expect(document.body.textContent).not.toContain("¿Cómo te fue")
+    for (const nombre of ["Le interesa", "Pidió tiempo", "No contestó", "No le interesa"]) {
+      expect(screen.queryByRole("button", { name: nombre })).toBeNull()
+    }
+    await pulsar("Ya quedó")
+    expect(s.enviados()).toEqual([{ id: expect.any(String), actividad_id: "a9", contacto_id: "c1", oportunidad_id: "o1" }])
+    expect(onRegistrado).toHaveBeenCalledOnce()
+    expect(titulo()).toBe("Listo, quedó registrado")
+    expect(document.body.textContent).toContain("Llamar para conocer qué necesita")
+    // No hay otra respuesta que elegir, y lo que puso el servidor no es una nota suya.
+    expect(screen.queryByRole("button", { name: "Cambiar respuesta" })).toBeNull()
+    expect(nota().value).toBe("")
+    await pulsar("Listo")
+    expect(onCerrar).toHaveBeenCalledOnce()
+    expect(s.llamadas.filter((l) => l.metodo !== "GET")).toHaveLength(1)
+  })
+
+  it("la nota reemplaza a la del servidor", async () => {
+    const s = montar({ objetivo: TAREA, respuesta: hecha() })
+    await pulsar("Ya quedó")
+    escribir(/^Nota/, "La mandé por correo.")
+    await pulsar("Listo")
+    expect(s.de("PATCH", "/actividades/a9")[0].cuerpo).toEqual({ feedback: "La mandé por correo." })
+  })
+
+  it("sin nada que siga también termina", async () => {
+    montar({ objetivo: { ...TAREA, nombre: "", contactoId: undefined, oportunidadId: undefined }, respuesta: hecha({ siguiente: null }) })
+    await pulsar("Ya quedó")
+    expect(titulo()).toBe("Listo, quedó registrado")
+    expect(document.body.textContent).not.toContain("Lo que sigue")
+  })
+
+  it("no pregunta para qué venta ni espera a la lista", async () => {
+    const suelta = { ...TAREA, oportunidadId: undefined }
+    const s = montar({ objetivo: suelta, ventas: null, respuesta: hecha() })
+    await pulsar("Ya quedó")
+    expect(s.enviados()).toHaveLength(1)
+    s.unmount()
+    montar({ objetivo: suelta, ventas: [{ id: "o1", nombre: "Web" }, { id: "o2", nombre: "Redes" }] })
+    expect(titulo()).toBe("Enviar la cotización")
+  })
+
+  it("doble toque envía una vez y no se cierra a medias", async () => {
+    const espera = enEspera()
+    const s = montar({ objetivo: TAREA, rutas: { "POST /mi-dia/registrar": () => espera.respuesta } })
+    const boton = screen.getByRole("button", { name: "Ya quedó" })
+    await act(async () => {
+      fireEvent.click(boton)
+      fireEvent.click(boton)
+    })
+    await pulsar("Cancelar")
+    expect(onCerrar).not.toHaveBeenCalled()
+    await espera.llega({ json: hecha() })
+    expect(s.enviados()).toHaveLength(1)
+  })
+
+  it.each([
+    ["sin conexión", sinRed, /No hay conexión/],
+    ["con un fallo nuestro", () => ({ status: 500, json: {} }), /Algo falló de nuestro lado/],
+  ])("si se pierde la respuesta, repite con el mismo id: %s", async (_, fallo, mensaje) => {
+    let intentos = 0
+    const s = montar({
+      objetivo: TAREA,
+      rutas: { "POST /mi-dia/registrar": () => (++intentos === 1 ? fallo() : { json: hecha() }) },
+    })
+    await pulsar("Ya quedó")
+    expect(screen.getByRole("alert").textContent).toMatch(mensaje)
+    expect(titulo()).toBe("Enviar la cotización")
+    await pulsar("Ya quedó")
+    const [uno, dos] = s.enviados()
+    expect(dos).toEqual(uno)
+    expect(titulo()).toBe("Listo, quedó registrado")
+  })
+
+  it("si el servidor pide la respuesta, la pregunta con el mismo id", async () => {
+    const s = montar({
+      objetivo: { ...TAREA, tipo: "llamada" },
+      rutas: {
+        "POST /mi-dia/registrar": (c) =>
+          c?.resultado ? { json: registro() } : { status: 422, json: { detail: "Elige cómo te fue." } },
+      },
+    })
+    await pulsar("Ya quedó")
+    expect(titulo()).toBe("¿Cómo te fue con Ana?")
+    await pulsar("Le interesa")
+    const [uno, dos] = s.enviados()
+    expect(dos).toMatchObject({ id: uno.id, tipo: "llamada", resultado: "le_interesa" })
+    expect(titulo()).toBe("Listo, quedó registrado")
+  })
+})
+
 describe("para qué venta", () => {
   const DOS = [{ id: "o1", nombre: "Web" }, { id: "o2", nombre: "Redes" }]
   const suelta = { oportunidadId: undefined }
@@ -278,6 +378,16 @@ describe("lo que sigue", () => {
     expect(screen.getByText("Reunión de diseño")).toBeTruthy()
     expect(screen.getByText(/^Ana Ruiz · mañana, 9:00/)).toBeTruthy()
     expect(document.body.textContent).not.toContain("Lo que sigue, ya en tu agenda")
+  })
+
+  it.each([
+    [-2, /^Ana Ruiz · Atrasada 2 días$/],
+    [-0.1, /^Ana Ruiz · Ya pasó la hora$/],
+  ])("lo que ya tenía de hace %s días se dice atrasado, no como algo por venir", async (dias, texto) => {
+    const cuando = new Date(Date.now() + dias * 86_400_000).toISOString()
+    montar({ respuesta: registro({ siguiente: { ...SIGUIENTE, cuando, ya_existia: true } }) })
+    await pulsar("Le interesa")
+    expect(screen.getByText(texto)).toBeTruthy()
   })
 
   it("si no quedó nada agendado no dice que sí", async () => {

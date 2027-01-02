@@ -54,7 +54,7 @@ export function CalendarioEventoFila({ evento, onRegistrar, onFecha }: { evento:
           ) : null}
         </span>
       }
-      nota={evento.comentario}
+      nota={evento.contacto_nombre ? evento.comentario : null}
       compacta={evento.reportada}
       {...(evento.reportada
         ? {}

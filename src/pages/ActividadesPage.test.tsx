@@ -490,6 +490,14 @@ describe("la tarjeta", () => {
     expect(s.de("GET", "/google/estado-calendar")).toHaveLength(0)
   })
 
+  it("una tarea interna dice qué es y basta «Ya quedó»", async () => {
+    const s = montar(() => [act_("a", AHORA, { tipo: "tarea_interna", contacto_id: null, contacto_nombre: null, comentario: "Pagar la licencia" })])
+    expect(await screen.findAllByText("Pagar la licencia")).toHaveLength(1)
+    await pulsar("Ya lo hice: Pagar la licencia")
+    await pulsar("Ya quedó")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo).toEqual({ id: expect.any(String), actividad_id: "a" })
+  })
+
   it("Llamar y WhatsApp con el teléfono que vino en la lista; después pregunta cómo te fue", async () => {
     const s = montar(() => [act_("a", AHORA, { contacto_telefono: "0991234567", tipo: "visita" }), act_("b", AHORA)])
     await screen.findByText(/Persona a$/)

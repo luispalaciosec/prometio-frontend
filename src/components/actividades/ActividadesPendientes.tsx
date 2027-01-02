@@ -13,7 +13,7 @@ import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { GRUPOS, grupoDe, idBotonFecha, idBotonHecho, ordenarGrupo, queHacer, type Grupo } from "@/lib/actividades-pendientes"
 import { listActividades } from "@/lib/api/actividad"
 import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
-import type { CanalTelefono } from "@/lib/mi-dia"
+import { terminaDe, type CanalTelefono } from "@/lib/mi-dia"
 import { ventasPara } from "@/lib/venta-actividad"
 import type { Actividad, TipoActividad } from "@/types/actividad"
 import type { Perfil } from "@/types/perfil"
@@ -211,6 +211,7 @@ export function ActividadesPendientes({
             contactoId: registrando.actividad.contacto_id ?? undefined,
             oportunidadId: registrando.actividad.oportunidad_id ?? undefined,
             tipo: registrando.canal ?? registrando.actividad.tipo,
+            termina: terminaDe(registrando.actividad, registrando.actividad.comentario),
           }}
           ventas={ventasPara(registrando.actividad, ventas, perfil.id)}
           onRegistrado={() => {
@@ -238,7 +239,7 @@ export function ActividadesPendientes({
           perfil={perfil}
           actividad={{
             id: cambiando.actividad.id,
-            titulo: queHacer(cambiando.actividad.tipo, cambiando.actividad.contacto_nombre),
+            titulo: queHacer(cambiando.actividad.tipo, cambiando.actividad.contacto_nombre, cambiando.actividad.comentario),
             programada_para: cambiando.actividad.programada_para,
             responsable: deOtra(cambiando.actividad.responsable_id),
           }}

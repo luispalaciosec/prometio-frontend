@@ -33,6 +33,8 @@ export type ObjetivoRegistro = {
   /** Con ella no se pregunta para qué venta. */
   oportunidadId?: string
   tipo?: TipoActividad
+  /** Lo que dice la tarea, si solo se termina: no se pregunta cómo le fue con nadie. */
+  termina?: string
 }
 
 type Paso = "respuesta" | "sigue" | "pregunta" | "avance"
@@ -72,6 +74,7 @@ export function RegistroRapido({
   const [id] = useState(() => crypto.randomUUID())
   const { hacer, haciendo, error, olvidar } = useUnaVez()
   const [paso, setPaso] = useState<Paso>("respuesta")
+  const [termina, setTermina] = useState(objetivo.termina)
   const [tipo, setTipo] = useState(() => canalDe(objetivo.tipo))
   const [venta, setVenta] = useState<string | null>(null)
   /** La que quedó registrada. */
@@ -88,9 +91,9 @@ export function RegistroRapido({
   const titulo = useRef<HTMLHeadingElement>(null)
 
   const ocupado = haciendo !== null || moviendo !== null || alta !== null
-  const varias = !objetivo.oportunidadId && (ventas?.length ?? 0) > 1
+  const varias = termina === undefined && !objetivo.oportunidadId && (ventas?.length ?? 0) > 1
   const pideVenta = paso === "respuesta" && !registro && varias && venta === null
-  const visible = pideVenta ? "venta" : paso
+  const visible = pideVenta ? "venta" : paso === "respuesta" && termina !== undefined ? "termina" : paso
   const ventaId = registro?.actividad.oportunidad_id ?? null
   const siguiente = registro?.siguiente ?? null
   const idFecha = `${uid}-fecha`
@@ -148,10 +151,11 @@ export function RegistroRapido({
     }
   }
 
-  function enviar(resultado: Resultado) {
-    const elegida = varias ? venta : ventas?.[0]?.id
+  /** Sin `resultado`, solo se termina la tarea. */
+  function enviar(resultado?: Resultado) {
+    const elegida = varias ? venta : resultado && ventas?.[0]?.id
     const oportunidad_id = objetivo.oportunidadId ?? (elegida && elegida !== NINGUNA ? elegida : undefined)
-    void hacer(resultado, async () => {
+    void hacer(resultado ?? "termina", async () => {
       let nuevo: Registro
       try {
         nuevo = await registrar({
@@ -159,10 +163,15 @@ export function RegistroRapido({
           actividad_id: objetivo.actividadId,
           contacto_id: objetivo.contactoId,
           oportunidad_id,
-          tipo: tipo === "tarea_interna" ? undefined : tipo,
+          tipo: !resultado || tipo === "tarea_interna" ? undefined : tipo,
           resultado,
         })
       } catch (fallo) {
+        if (!resultado && fallo instanceof ApiError && fallo.status === 422) {
+          // Para el servidor sí es con alguien: se pregunta como en las demás.
+          setTermina(undefined)
+          return
+        }
         setEnDuda((antes) => antes || !(fallo instanceof ApiError && fallo.status < 500))
         throw fallo
       }
@@ -170,8 +179,8 @@ export function RegistroRapido({
     })
   }
 
-  function recibir(nuevo: Registro, resultado: Resultado) {
-    setRespuesta(resultado)
+  function recibir(nuevo: Registro, resultado?: Resultado) {
+    setRespuesta(resultado ?? null)
     setEnDuda(false)
     escrito.recibir(nuevo)
     setRegistro(nuevo)
@@ -246,6 +255,7 @@ export function RegistroRapido({
   const titulos: Record<typeof visible, string> = {
     venta: "¿Para qué venta?",
     respuesta: primerNombre ? `¿Cómo te fue con ${primerNombre}?` : "¿Cómo te fue?",
+    termina: termina ?? "",
     sigue: ofreceCerrar ? "Listo, quedó registrado. ¿Cerramos la venta?" : "Listo, quedó registrado",
     pregunta: falta ? preguntaDeCampo(falta) : "",
     avance: !avance
@@ -257,6 +267,7 @@ export function RegistroRapido({
   const descripcion = {
     venta: null,
     respuesta: registro ? "Toca la respuesta correcta. La anterior se cambia." : "Toca una respuesta y queda registrado.",
+    termina: `${objetivo.nombre.trim() ? `Es una tarea con ${objetivo.nombre.trim()}. ` : ""}Al tocar «Ya quedó» sale de tus pendientes.`,
     sigue: ofreceCerrar ? "Pasa a perdidas. La puedes reabrir cuando quieras." : null,
     pregunta: POR_QUE_SE_PREGUNTA,
     avance: null,
@@ -281,7 +292,7 @@ export function RegistroRapido({
         }}
       >
         <DialogHeader>
-          <DialogTitle asChild className="leading-snug text-balance outline-none wrap-anywhere">
+          <DialogTitle asChild className={`leading-snug text-balance outline-none wrap-anywhere ${visible === "termina" ? "line-clamp-5" : ""}`}>
             <h2 key={visible} ref={titulo} tabIndex={-1}>
               {titulos[visible]}
             </h2>
@@ -308,6 +319,18 @@ export function RegistroRapido({
               className={BOTON}
               onClick={intentarSalir}
             >
+              Cancelar
+            </Button>
+          </div>
+        ) : null}
+
+        {visible === "termina" ? (
+          <div className="grid gap-2">
+            {error ? <MensajeError>{error}</MensajeError> : null}
+            <Button type="button" className={BOTON} aria-disabled={inactivo || undefined} onClick={() => !inactivo && enviar()}>
+              {haciendo ? "Guardando…" : "Ya quedó"}
+            </Button>
+            <Button type="button" variant="ghost" className={BOTON} aria-disabled={ocupado || undefined} onClick={intentarSalir}>
               Cancelar
             </Button>
           </div>
@@ -383,7 +406,7 @@ export function RegistroRapido({
                     }
                   : null
             }
-            onCambiarRespuesta={() => trasGuardar("cambiar", () => ir("respuesta"))}
+            onCambiarRespuesta={termina === undefined ? () => trasGuardar("cambiar", () => ir("respuesta")) : undefined}
           />
         ) : null}
 

@@ -4,6 +4,10 @@
  */
 const CLAVE = "prometio-notas"
 
+/** Lo que pone el servidor en una tarea que se terminó sin nota: no la escribió nadie. */
+const YA_QUEDO = "Ya quedó."
+export const notaEscrita = (feedback: string | null) => (feedback === YA_QUEDO ? "" : (feedback ?? ""))
+
 /**
  * `nombres`: las que son de algo ya registrado, con el nombre de la persona. Esas se ofrecen al volver.
  * `partieron`: lo que la actividad tenía guardado al empezar a escribir.

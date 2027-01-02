@@ -11,7 +11,7 @@ import { useToqueDoble } from "@/hooks/use-toque-doble"
 import { useUnaVez } from "@/hooks/use-una-vez"
 import { ApiError } from "@/lib/api-client"
 import { getActividad, updateActividad } from "@/lib/api/actividad"
-import { borrarBorrador, type NotaPendiente } from "@/lib/borrador-nota"
+import { borrarBorrador, notaEscrita, type NotaPendiente } from "@/lib/borrador-nota"
 import { useAuthStore } from "@/store/auth-store"
 
 /**
@@ -49,7 +49,7 @@ function Aviso({ actividadId, nombre, texto, partio }: NotaPendiente) {
     hacer("guardar", async () => {
       try {
         const { feedback } = await getActividad(actividadId, perfil)
-        const guardada = await updateActividad({ perfil, id: actividadId, feedback: unir(feedback ?? "", texto, partio) })
+        const guardada = await updateActividad({ perfil, id: actividadId, feedback: unir(notaEscrita(feedback), texto, partio) })
         avisarActividadCambiada(guardada)
       } catch (fallo) {
         if (fallo instanceof ApiError && fallo.status === 404) {

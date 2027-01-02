@@ -57,6 +57,9 @@ it("cada evento dice con quién", () => {
   expect(tituloEvento(llamada("2026-03-10T10:00:00Z", { contacto_nombre: "Inés Paz" }))).toBe("Llama a Inés Paz")
   expect(tituloEvento(llamada("2026-03-10T10:00:00Z", { contacto_nombre: "Inés Paz", reportada: true }))).toBe("Llamada: Inés Paz")
   expect(tituloEvento(llamada("2026-03-10T10:00:00Z"))).toBe("Llamada sin contacto")
+  const interna = { tipo_actividad: "tarea_interna", comentario: "Pagar la licencia" }
+  expect(tituloEvento(llamada("2026-03-10T10:00:00Z", interna))).toBe("Pagar la licencia")
+  expect(tituloEvento(llamada("2026-03-10T10:00:00Z", { ...interna, comentario: null }))).toBe("Tarea pendiente")
   expect(tituloEvento({ tipo: "cumpleanos", fecha: "2026-03-10", contacto_id: "c", nombre_completo: "Ana" })).toBe("Cumpleaños de Ana")
   const cotizacion = { tipo: "vencimiento_cotizacion", fecha: "2999-03-10", cotizacion_id: "q", numero: "COT-1", total: 1, oportunidad_id: "o" } as const
   expect(tituloEvento({ ...cotizacion, cliente_nombre: "Pablo Cruz" })).toBe("Vence la cotización de Pablo Cruz")

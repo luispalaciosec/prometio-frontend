@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import { FALTA_FECHA, leerFecha } from "@/lib/actividad-formulario"
 import { updateActividad } from "@/lib/api/actividad"
-import { borrarBorrador, guardarBorrador, leerBorrador, usarNota } from "@/lib/borrador-nota"
+import { borrarBorrador, guardarBorrador, leerBorrador, notaEscrita, usarNota } from "@/lib/borrador-nota"
 import { toDatetimeLocalValue } from "@/lib/datetime-local"
 import type { Registro } from "@/types/mi-dia"
 import type { Perfil } from "@/types/perfil"
@@ -46,7 +46,7 @@ export function useEscrito({
   /** Con cada respuesta guardada. La nota solo se lee la primera vez. */
   function recibir({ actividad }: Registro) {
     if (!registro) {
-      const guardada = actividad.feedback ?? ""
+      const guardada = notaEscrita(actividad.feedback)
       setNotaGuardada(guardada)
       setNota((perfil && leerBorrador(perfil.id, actividad.id)) ?? guardada)
     }

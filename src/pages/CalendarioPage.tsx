@@ -30,7 +30,7 @@ import {
   tituloEvento,
   toIsoDate,
 } from "@/lib/calendario-rango"
-import type { CanalTelefono } from "@/lib/mi-dia"
+import { terminaDe, type CanalTelefono } from "@/lib/mi-dia"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { hoyEmpresa } from "@/lib/regional"
 import { ventasPara } from "@/lib/venta-actividad"
@@ -302,6 +302,9 @@ function Calendario({ perfil }: { perfil: Perfil }) {
             tipo:
               registrando.canal ??
               (esTipoActividad(registrando.evento.tipo_actividad) ? registrando.evento.tipo_actividad : undefined),
+            termina: esTipoActividad(registrando.evento.tipo_actividad)
+              ? terminaDe({ ...registrando.evento, tipo: registrando.evento.tipo_actividad }, registrando.evento.comentario)
+              : undefined,
           }}
           ventas={responsable_id ? ventasPara({ responsable_id }, ventas, perfil.id) : undefined}
           onRegistrado={({ actividad }) => {

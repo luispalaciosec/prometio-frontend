@@ -33,7 +33,7 @@ export function PendienteFila({
     <li>
       <TarjetaAgenda
         marca={<KindMark icon={icon} tone={tone} size="md" />}
-        titulo={queHacer(tipo, contacto_nombre)}
+        titulo={queHacer(tipo, contacto_nombre, comentario)}
         destino={destinoActividad(actividad)}
         cuando={
           <>
@@ -41,7 +41,7 @@ export function PendienteFila({
             {responsable ? ` · ${responsable}` : null}
           </>
         }
-        nota={comentario || feedback}
+        nota={(contacto_nombre && comentario) || feedback}
         persona={contacto_nombre}
         telefono={contacto_telefono}
         enlaceReunion={google_meet_url}

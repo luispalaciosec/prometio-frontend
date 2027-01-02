@@ -68,13 +68,40 @@ const ACCIONES: Record<TipoActividad, string> = {
   atender_lead: "Atiende a",
 }
 
-/** «Llama a Pablo Cruz». Sin persona puede quedar el cliente; sin ninguno, es que la venta ahora es de otra persona. */
-export function accionDe({ tipo, persona, cliente }: Pick<TareaDia, "tipo" | "persona" | "cliente">): string {
+export const conPersona = (tipo: TipoActividad, persona: string) => `${ACCIONES[tipo]} ${persona}`
+
+/** De una tarea que no es con nadie se dice lo que alguien escribió en ella. */
+export const sinPersona = (tipo: TipoActividad, texto: string | null | undefined) =>
+  texto?.trim().replace(/[^.]\.$/, (fin) => fin[0]) ||
+  (tipo === "tarea_interna" ? "Tarea pendiente" : `${TIPO_ACTIVIDAD_LABELS[tipo]} sin contacto`)
+
+const ATRASADA = /(^| )Qued(aste|ó) en (llamar|escribirle|visitarle|reunirte|reunirse|hacer esto) [^.]+\.$/
+const AGENDADA = /(^| )Así lo agend(aste|ó) [^.]+\.$/
+/** Lo que dice la tarea: `por_que` sin la frase con que lo cierra el servidor, que no manda el texto aparte. */
+const textoDe = ({ clase, estado, por_que }: TareaDia) =>
+  clase === "actividad" ? por_que.replace(estado === "atrasada" ? ATRASADA : AGENDADA, "") : ""
+
+/** «Llama a Pablo Cruz». Sin persona puede quedar el cliente. */
+export function accionDe(tarea: TareaDia): string {
+  const { tipo, persona, cliente } = tarea
   if (persona) {
-    return `${ACCIONES[tipo]} ${persona}`
+    return conPersona(tipo, persona)
   }
-  return cliente ? `${TIPO_ACTIVIDAD_LABELS[tipo]}: ${cliente}` : "Tarea sin persona"
+  return cliente ? `${TIPO_ACTIVIDAD_LABELS[tipo]}: ${cliente}` : sinPersona(tipo, textoDe(tarea))
 }
+
+/** El porqué, sin lo que el título ya dijo. */
+export const porQueDe = (tarea: TareaDia) =>
+  tarea.persona || tarea.cliente ? tarea.por_que : tarea.por_que.slice(textoDe(tarea).length).trim()
+
+/**
+ * El nombre de la tarea si solo se termina: una interna, o una que no es con nadie. En las demás falta, y se pregunta
+ * cómo le fue.
+ */
+export const terminaDe = (
+  { tipo, contacto_id, oportunidad_id }: { tipo: TipoActividad; contacto_id?: string | null; oportunidad_id: string | null },
+  texto: string | null | undefined,
+) => (tipo === "tarea_interna" || !(contacto_id || oportunidad_id) ? sinPersona(tipo, texto) : undefined)
 
 /** El cliente, si dice algo que el título no dijo. */
 export const otroCliente = ({ persona, cliente }: TareaDia) => (persona && cliente !== persona ? cliente : null)
@@ -117,6 +144,7 @@ export const objetivoDe = (tarea: TareaDia, tipo: TipoActividad = tarea.tipo): O
   contactoId: tarea.contacto_id ?? undefined,
   oportunidadId: tarea.oportunidad_id ?? undefined,
   tipo,
+  termina: tarea.actividad_id ? terminaDe(tarea, textoDe(tarea)) : undefined,
 })
 
 /** De quién buscar ventas para elegir. Sin cliente, la tarea ya es de una venta de otra persona: no se le busca otra. */

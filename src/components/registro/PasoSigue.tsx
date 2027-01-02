@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { Escrito } from "@/hooks/use-escrito"
+import { demoraDe } from "@/lib/actividades-pendientes"
 import { formatDiaHora } from "@/lib/datetime-local"
 import type { Registro } from "@/types/mi-dia"
 
@@ -48,7 +49,8 @@ export function PasoSigue({
   otra?: Accion | null
   /** Las dos acciones son respuestas a la misma pregunta. */
   juntas: boolean
-  onCambiarRespuesta: () => void
+  /** Sin ella no hay otra que elegir. */
+  onCambiarRespuesta?: () => void
 }) {
   const id = useId()
   const alTocar = (accion: () => void) => ({
@@ -72,7 +74,7 @@ export function PasoSigue({
             <div className="min-w-0">
               <p className="text-ui-medium wrap-anywhere">{siguiente.texto}</p>
               <p className="text-kicker wrap-anywhere">
-                {[persona, formatDiaHora(siguiente.cuando)].filter(Boolean).join(" · ")}
+                {[persona, demoraDe(siguiente.tipo, siguiente.cuando)?.texto ?? formatDiaHora(siguiente.cuando)].filter(Boolean).join(" · ")}
               </p>
             </div>
           </div>
@@ -128,9 +130,11 @@ export function PasoSigue({
               Cambiar fecha
             </Button>
           ) : null}
-          <Button variant="ghost" className={`${BOTON} flex-1`} {...alTocar(onCambiarRespuesta)}>
-            {haciendo === "cambiar" ? "Guardando…" : "Cambiar respuesta"}
-          </Button>
+          {onCambiarRespuesta ? (
+            <Button variant="ghost" className={`${BOTON} flex-1`} {...alTocar(onCambiarRespuesta)}>
+              {haciendo === "cambiar" ? "Guardando…" : "Cambiar respuesta"}
+            </Button>
+          ) : null}
           {fue.valor === null ? (
             <Button variant="link" className={`${BOTON} w-full text-muted-foreground`} {...alTocar(fue.abrir)}>
               Fue otro día

@@ -5,7 +5,7 @@ import { KindMark } from "@/components/kind-mark"
 import { Button } from "@/components/ui/button"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
 import { enlaceLlamar, enlaceWhatsApp } from "@/lib/contactos-lista"
-import { accionDe, destinoTarea, estadoDe, idHecha, otroCliente, type CanalTelefono } from "@/lib/mi-dia"
+import { accionDe, destinoTarea, estadoDe, idHecha, otroCliente, porQueDe, type CanalTelefono } from "@/lib/mi-dia"
 import { cn } from "@/lib/utils"
 import type { TareaDia } from "@/types/mi-dia"
 
@@ -44,7 +44,7 @@ export function FilaTarea({
             {accion}
           </Link>
         ) : (
-          <p className="text-ui-medium">{accion}</p>
+          <p className="text-ui-medium wrap-anywhere">{accion}</p>
         )}
         <p className="text-kicker wrap-anywhere">
           {otroCliente(tarea) ? `${otroCliente(tarea)} · ` : null}
@@ -54,7 +54,7 @@ export function FilaTarea({
         </p>
         {/* El título no dice qué hay que hacer. */}
         {tarea.tipo === "tarea_interna" || !tarea.persona ? (
-          <p className="mt-0.5 line-clamp-2 text-kicker wrap-anywhere">{tarea.por_que}</p>
+          <p className="mt-0.5 line-clamp-2 text-kicker empty:hidden wrap-anywhere">{porQueDe(tarea)}</p>
         ) : null}
       </div>
       {onHecha ? (

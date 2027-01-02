@@ -64,7 +64,7 @@ export function PasoRespuesta({
             <SelectContent position="popper" align="start">
               {canales.map((canal) => (
                 <SelectItem key={canal} value={canal} className="max-sm:min-h-11">
-                  {canal === "email" ? "Correo" : TIPO_ACTIVIDAD_LABELS[canal]}
+                  {TIPO_ACTIVIDAD_LABELS[canal]}
                 </SelectItem>
               ))}
             </SelectContent>

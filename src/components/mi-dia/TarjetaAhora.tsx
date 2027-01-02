@@ -16,6 +16,7 @@ import {
   destinoTarea,
   nombresProximoDia,
   otroCliente,
+  porQueDe,
   sePuedePasar,
   type CanalTelefono,
 } from "@/lib/mi-dia"
@@ -63,7 +64,7 @@ export function TarjetaAhora({ tarea, hoy, acciones }: { tarea: TareaDia; hoy: s
           {cliente ?? (tarea.oportunidad_id ? "Ver la venta" : "Ver su ficha")}
         </Link>
       ) : null}
-      <p className="mt-3 max-w-prose text-[15px] leading-relaxed text-pretty wrap-anywhere">{tarea.por_que}</p>
+      <p className="mt-3 max-w-prose text-[15px] leading-relaxed text-pretty empty:hidden wrap-anywhere">{porQueDe(tarea)}</p>
       {tarea.faltan.length > 0 ? (
         <p className="mt-1 text-kicker wrap-anywhere">Falta: {tarea.faltan.join(", ")}</p>
       ) : null}

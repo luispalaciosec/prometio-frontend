@@ -1,6 +1,6 @@
-import { accionDe, diaCompleto, estadoDe } from "@/lib/mi-dia"
+import { conPersona, diaCompleto, estadoDe, sinPersona } from "@/lib/mi-dia"
 import { diaEmpresa, horaEmpresa, hoyEmpresa, localeEmpresa, sumarDias } from "@/lib/regional"
-import { TIPO_ACTIVIDAD_LABELS, type Actividad, type TipoActividad } from "@/types/actividad"
+import { type Actividad, type TipoActividad } from "@/types/actividad"
 import type { TareaDia } from "@/types/mi-dia"
 
 export const GRUPOS = [
@@ -50,9 +50,9 @@ export function ordenarGrupo(grupo: Grupo, filas: Actividad[]): Actividad[] {
   })
 }
 
-/** «Llama a Pablo Cruz»: nunca solo «Llamada». */
-export const queHacer = (tipo: TipoActividad, persona: string | null | undefined) =>
-  persona ? accionDe({ tipo, persona, cliente: null }) : `${TIPO_ACTIVIDAD_LABELS[tipo]} sin contacto`
+/** «Llama a Pablo Cruz» o, si no es con nadie, lo que dice la tarea: nunca solo «Llamada». */
+export const queHacer = (tipo: TipoActividad, persona: string | null | undefined, comentario?: string | null) =>
+  persona ? conPersona(tipo, persona) : sinPersona(tipo, comentario)
 
 /** «el jueves 7 de enero», para leer dentro de una frase; con el año si no es este. */
 export function diaDicho(dia: string): string {

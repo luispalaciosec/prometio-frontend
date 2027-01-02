@@ -15,7 +15,7 @@ export const TIPO_ACTIVIDAD_LABELS: Record<TipoActividad, string> = {
   whatsapp: "WhatsApp",
   visita: "Visita",
   videollamada: "Videollamada",
-  email: "Email",
+  email: "Correo",
   tarea_interna: "Tarea interna",
   atender_lead: "Atender cliente nuevo",
 }
