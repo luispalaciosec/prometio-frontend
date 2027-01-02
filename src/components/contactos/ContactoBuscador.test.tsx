@@ -20,7 +20,15 @@ const ANAS = [
 const VEINTE = Array.from({ length: 20 }, (_, i) => persona(`v${i}`, `Persona ${String(i).padStart(2, "0")}`))
 
 const onElegir = vi.fn()
-function Campo({ inicial = null, ...resto }: { inicial?: ContactoElegido | null; opcionTodos?: string; incluirInactivos?: boolean }) {
+function Campo({
+  inicial = null,
+  ...resto
+}: {
+  inicial?: ContactoElegido | null
+  opcionTodos?: string
+  incluirInactivos?: boolean
+  onNuevo?: (nombre: string) => void
+}) {
   const [elegido, setElegido] = useState(inicial)
   return (
     <>
@@ -172,6 +180,73 @@ describe("ContactoBuscador", () => {
     escribir("nadie")
     await pasar(300)
     expect(estado()).toBe("Ningún contacto coincide con «nadie»")
+  })
+
+  describe("si también puede ser alguien nuevo", () => {
+    const onNuevo = vi.fn()
+    const nuevo = (name = "Es alguien nuevo") => screen.queryByRole("button", { name })
+    const CON_NOMBRE = "Es alguien nuevo: «Gabriela Nueva»"
+
+    it("sin nadie que coincida lo ofrece en el resultado, con el nombre escrito, y es el único botón", async () => {
+      vi.mocked(listContactos).mockResolvedValue([])
+      render(<Campo onNuevo={onNuevo} />)
+      await abrir()
+      escribir(" Gabriela Nueva ")
+      expect(screen.getByRole("listbox").textContent).not.toContain("Es alguien nuevo")
+      await pasar(300)
+      expect(screen.getByRole("listbox").contains(nuevo(CON_NOMBRE))).toBe(true)
+      expect(screen.getAllByRole("button", { name: /^Es alguien nuevo/ })).toHaveLength(1)
+      fireEvent.mouseDown(nuevo(CON_NOMBRE)!)
+      fireEvent.click(nuevo(CON_NOMBRE)!)
+      expect(onNuevo).toHaveBeenCalledExactlyOnceWith("Gabriela Nueva")
+    })
+
+    it("mientras busca, o si alguien coincide, el botón de abajo también lleva el nombre", async () => {
+      vi.mocked(listContactos).mockResolvedValue(ANAS)
+      render(<Campo onNuevo={onNuevo} />)
+      fireEvent.click(nuevo()!)
+      expect(onNuevo).toHaveBeenLastCalledWith("")
+      await abrir()
+      escribir("Ana Nueva")
+      fireEvent.mouseDown(nuevo("Es alguien nuevo: «Ana Nueva»")!)
+      fireEvent.click(nuevo("Es alguien nuevo: «Ana Nueva»")!)
+      expect(onNuevo).toHaveBeenLastCalledWith("Ana Nueva")
+    })
+
+    it("si la búsqueda falla no dice que no existe, y se puede seguir", async () => {
+      vi.mocked(listContactos).mockRejectedValue(new Error("x"))
+      render(<Campo onNuevo={onNuevo} />)
+      await abrir()
+      escribir("Eva")
+      await pasar(300)
+      expect(screen.getByRole("listbox").textContent).not.toContain("Es alguien nuevo")
+      expect(nuevo("Es alguien nuevo: «Eva»")).toBeTruthy()
+    })
+
+    it("la lista no flota: un toque en otro botón llega antes de que se cierre", async () => {
+      vi.mocked(listContactos).mockResolvedValue(ANAS)
+      render(<Campo onNuevo={onNuevo} />)
+      await abrir()
+      expect(screen.getByRole("listbox").className).not.toMatch(/absolute/)
+      const siguiente = screen.getByRole("button", { name: "Siguiente" })
+      fireEvent.mouseDown(siguiente)
+      expect(screen.getByRole("listbox")).toBeTruthy()
+      fireEvent.click(siguiente)
+      expect(screen.queryByRole("listbox")).toBeNull()
+    })
+
+    it("con alguien elegido no se ofrece, y quien no lo pide sigue igual", async () => {
+      vi.mocked(listContactos).mockResolvedValue([])
+      const { unmount } = render(<Campo inicial={ANAS[0]} onNuevo={onNuevo} />)
+      expect(nuevo()).toBeNull()
+      unmount()
+      render(<Campo />)
+      await abrir()
+      escribir("nadie")
+      await pasar(300)
+      expect(screen.queryByRole("button", { name: /alguien nuevo/ })).toBeNull()
+      expect(screen.getByRole("listbox").className).toMatch(/absolute/)
+    })
   })
 
   it("si falla, Tab llega a «Reintentar» y al usarlo el foco vuelve al campo", async () => {

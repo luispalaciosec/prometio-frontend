@@ -20,10 +20,12 @@ const REUNION = {
   feedback: null,
 }
 const TAREA = { ...REUNION, id: "a2", tipo: "tarea_interna", comentario: "Enviar la propuesta.", automatica: "etapa" }
+const REGISTRO = { actividad: REUNION, siguiente: null, etapa_movida: null, faltan: [], avance: null }
 const TRASPASADA = "Esta venta pasó a otra persona del equipo."
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.sessionStorage.clear()
   useAuthStore.setState({ perfil: VENDEDOR })
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -40,6 +42,10 @@ async function ficha(rutas: Parameters<typeof servidor>[0] = {}) {
     "PATCH /actividades/a1": () => {
       movida = true
       return { json: REUNION }
+    },
+    "POST /mi-dia/registrar": () => {
+      movida = true
+      return { json: REGISTRO }
     },
     "POST /actividades": () => {
       movida = true
@@ -63,8 +69,8 @@ const enLista = () => within(screen.getByRole("button", { name: "Borrar" }).clos
 
 async function reportar() {
   fireEvent.click(enLista().getByRole("button", { name: "Ya lo hice" }))
-  fireEvent.change(screen.getByLabelText("Qué pasó"), { target: { value: "Aceptó." } })
-  await act(async () => void fireEvent.submit(screen.getByLabelText("Qué pasó").closest("form")!))
+  await pulsar("Le interesa")
+  if (screen.queryByRole("button", { name: "Listo" })) await pulsar("Listo")
 }
 
 describe("ficha: la venta se mueve sola", () => {
@@ -94,10 +100,18 @@ describe("ficha: la venta se mueve sola", () => {
     expect(s.de("GET", "/actividades")).toHaveLength(2)
   })
 
+  it("una tarea interna se termina con «Ya quedó»", async () => {
+    const s = await ficha({ "GET /actividades": () => ({ json: [TAREA] }) })
+    fireEvent.click(enLista().getByRole("button", { name: "Ya lo hice" }))
+    expect(within(screen.getByRole("dialog")).getByRole("heading", { level: 2 }).textContent).toBe("Enviar la propuesta")
+    await pulsar("Ya quedó")
+    expect(s.de("POST", "/mi-dia/registrar")[0].cuerpo).not.toHaveProperty("resultado")
+  })
+
   it("si la acción falla no recarga la venta", async () => {
-    const s = await ficha({ "PATCH /actividades/a1": () => ({ status: 422, json: { detail: "Falta el texto." } }) })
+    const s = await ficha({ "POST /mi-dia/registrar": () => ({ status: 422, json: { detail: "Elige con quién fue." } }) })
     await reportar()
-    expect(toast.error).toHaveBeenCalledWith("Falta el texto.")
+    expect(screen.getByRole("alert").textContent).toBe("Elige con quién fue.")
     expect(s.de("GET", "/oportunidades/o1")).toHaveLength(1)
   })
 
@@ -107,7 +121,7 @@ describe("ficha: la venta se mueve sola", () => {
     await ficha({ "GET /oportunidades/o1": () => (++cargas === 1 ? { json: OPORTUNIDAD } : segunda.respuesta) })
     await reportar()
     // Mientras llega la venta: una actividad nueva y la edición, a medio escribir.
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Registrar algo hecho" })))
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Registrar con detalles" })))
     fireEvent.change(screen.getByLabelText("Qué pasó"), { target: { value: "A medias" } })
     await pulsar("Ajustar")
     fireEvent.change(screen.getByLabelText("Probabilidad de cierre en porcentaje"), { target: { value: "35" } })
@@ -125,7 +139,8 @@ describe("ficha: la venta se mueve sola", () => {
   it("lo que se abre mientras se guarda la actividad sigue abierto", async () => {
     const guardado = enEspera()
     await ficha({ "PATCH /actividades/a1": () => guardado.respuesta })
-    await reportar()
+    fireEvent.click(enLista().getByRole("button", { name: "Editar" }))
+    await act(async () => void fireEvent.submit(screen.getByLabelText("Qué pasó").closest("form")!))
     fireEvent.click(screen.getAllByRole("button", { name: "Programar" })[0])
     await guardado.llega({ json: REUNION })
     expect(screen.getByLabelText("Cuándo será")).toBeTruthy()
@@ -138,7 +153,7 @@ describe("ficha: la venta se mueve sola", () => {
       "GET /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, etapa } }),
       "PATCH /oportunidades/o1": () => ({ json: { ...OPORTUNIDAD, etapa: (etapa = "demo") } }),
     })
-    fireEvent.click(enLista().getByRole("button", { name: "Ya lo hice" }))
+    await pulsar("Registrar con detalles")
     fireEvent.change(screen.getByLabelText("Qué pasó"), { target: { value: "A medias" } })
     await elegirEtapa("Demo", "Mover a…")
     await waitFor(() => expect(etapaVisible()).toBe("Demo"))
@@ -153,9 +168,9 @@ describe("ficha: la venta pasó a otra persona", () => {
     let suya = true
     await ficha({
       "GET /oportunidades/o1": () => (suya ? { json: OPORTUNIDAD } : ajena()),
-      "PATCH /actividades/a1": () => {
+      "POST /mi-dia/registrar": () => {
         suya = false
-        return { json: REUNION }
+        return { json: REGISTRO }
       },
     })
     await reportar()

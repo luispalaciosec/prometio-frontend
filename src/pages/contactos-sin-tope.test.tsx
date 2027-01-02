@@ -29,10 +29,10 @@ const LEJANA = { contacto_id: "c1100", contacto_nombre: "Persona 1100" }
 const venta = { ...OPORTUNIDAD, nombre: null, ...LEJANA }
 const actividad = (id: string, extra: object) => ({
   id, tipo: "llamada", responsable_id: "p1", oportunidad_id: "o1", programada_para: `${hoyEmpresa()}T12:00:00Z`,
-  reportada_en: null, comentario: null, ...extra,
+  reportada_en: new Date().toISOString(), comentario: null, ...extra,
 })
 
-// jsdom no lo trae: el calendario abre en «Agenda», que dice el contacto.
+// jsdom no lo trae: el calendario abre en «Día».
 window.matchMedia ??= (() => ({ matches: false })) as never
 
 let s: ReturnType<typeof servidor>
@@ -74,7 +74,7 @@ beforeEach(() => {
       ],
     }),
     "GET /calendario": () => ({
-      json: { eventos: [{ tipo: "actividad", id: "a1", fecha: hoyEmpresa(), titulo: "Llamada", actividad_id: "a1" }] },
+      json: { eventos: [{ tipo: "actividad", id: "a1", fecha: hoyEmpresa(), titulo: "Llamada", actividad_id: "a1", tipo_actividad: "llamada", contacto_nombre: "Persona 1100" }] },
     }),
   })
 })

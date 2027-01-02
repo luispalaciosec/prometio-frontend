@@ -1,6 +1,7 @@
 import { isAuthRetryableFetchError, type AuthError, type Session } from "@supabase/supabase-js"
 import { toast } from "sonner"
 
+import { borrarBorradores } from "@/lib/borrador-nota"
 import { guardarDestinoDeSesion } from "@/lib/destino"
 import { salioEnOtraPestana } from "@/lib/salida"
 import { supabase } from "@/lib/supabase"
@@ -95,7 +96,10 @@ export function terminarSesion(terminada: Session, donde = rutaActual()) {
 }
 
 function avisarFin(terminada: Session, donde: string) {
-  if (salioEnOtraPestana(terminada)) return
+  if (salioEnOtraPestana(terminada)) {
+    borrarBorradores()
+    return
+  }
   guardarDestinoDeSesion(donde, terminada.user.id)
   toast.error(SESION_TERMINADA, { id: AVISO_SESION, duration: 15_000 })
 }

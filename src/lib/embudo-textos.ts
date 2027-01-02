@@ -1,4 +1,14 @@
 import { formatNumero, formatPorcentaje } from "@/lib/regional"
+import type { EtapaConversion } from "@/types/embudo"
+
+/** Si alguna etapa tiene conversión esperada, el servidor solo compara las que la tienen. */
+export const hayEsperada = (etapas: EtapaConversion[]) => etapas.some((e) => e.conversion_esperada_pct != null)
+
+/** Si alguna quedó sin comparar. Las reglas son las del servidor (`_mas_debil` en app/core/embudo.py). */
+export const faltaComparar = (etapas: EtapaConversion[]) =>
+  etapas.some(
+    (e) => e.base < 10 || e.abiertas * 2 > e.base || (hayEsperada(etapas) && e.conversion_esperada_pct == null),
+  )
 
 /** «1 venta», «3 ventas». */
 export const contar = (n: number, uno: string, varios: string) => `${formatNumero(n)} ${n === 1 ? uno : varios}`

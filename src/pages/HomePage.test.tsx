@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -66,9 +66,25 @@ describe("inicio y ruta de Proveedores según el módulo", () => {
   })
 
   it("apagado, a un administrativo la ruta lo devuelve al inicio", async () => {
-    useAuthStore.setState({ perfil: { equipo: "administrativo" } as Perfil, loading: false })
+    useAuthStore.setState({ perfil: { equipo: "administrativo", nombre_completo: "Ana" } as Perfil, loading: false })
     vi.mocked(getConfiguracionGeneral).mockResolvedValue({ modulo_proveedores: false } as never)
     montar("/proveedores")
     await waitFor(() => expect(screen.queryByText("lista de proveedores")).toBeNull())
+  })
+})
+
+describe("qué inicio ve cada equipo", () => {
+  it.each([
+    ["ventas", true],
+    ["administrativo", true],
+    ["marketing", false],
+    ["proveedores", false],
+  ])("%s", async (equipo, conMiDia) => {
+    reiniciarModulos()
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue({} as never)
+    useAuthStore.setState({ perfil: { id: "p1", nombre_completo: "Ana", equipo, rol_ventas: "vendedor" } as Perfil, loading: false })
+    montar("/")
+    await act(async () => {})
+    expect(screen.queryByRole("button", { name: "Anotar algo que hice" }) !== null).toBe(conMiDia)
   })
 })

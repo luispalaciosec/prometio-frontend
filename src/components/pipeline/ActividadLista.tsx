@@ -4,14 +4,13 @@ import { EmptyState } from "@/components/empty-state"
 import { Skeleton } from "@/components/skeleton"
 import { ActividadCalendarEstado } from "@/components/pipeline/ActividadCalendarEstado"
 import { ActividadForm, type ActividadFormValores } from "@/components/pipeline/ActividadForm"
-import { ActividadReportar, type ActividadReportarValores } from "@/components/pipeline/ActividadReportar"
 import { ActividadEstadoBadge } from "@/components/pipeline/ActividadEstadoBadge"
 import { TipoActividadMark } from "@/components/pipeline/TipoActividadMark"
 import { Button } from "@/components/ui/button"
 import type { EstadoGuardado } from "@/hooks/use-guardar"
 import { formatDateTime } from "@/lib/datetime-local"
 import type { VentasParaElegir } from "@/lib/venta-actividad"
-import { ASIGNADO_VIA_LABELS, type Actividad } from "@/types/actividad"
+import { ASIGNADO_VIA_LABELS, etiquetaResultado, type Actividad } from "@/types/actividad"
 
 const ACCION =
   "h-11 px-3 text-sm sm:h-6 sm:px-2 sm:text-xs aria-disabled:cursor-progress aria-disabled:opacity-50"
@@ -21,30 +20,29 @@ export function ActividadLista({
   actividades,
   cargando = false,
   onProgramar,
-  formularioDe,
+  editando,
   estadoDe = () => QUIETO,
   ventasDe,
   onEditar,
   onReportar,
   onBorrar,
   onGuardarEdicion,
-  onConfirmarReporte,
   onSincronizar,
   onCancelar,
 }: {
   actividades: Actividad[]
   cargando?: boolean
   onProgramar?: () => void
-  /** Qué formulario tiene abierto cada una. */
-  formularioDe: (id: string) => "editar" | "completar" | undefined
+  /** ¿Tiene abierto su formulario? */
+  editando: (id: string) => boolean
   estadoDe?: (id: string) => EstadoGuardado
   /** Entre qué ventas elegir al completarla. */
   ventasDe?: (actividad: Actividad) => VentasParaElegir
   onEditar: (id: string) => void
-  onReportar: (id: string) => void
+  /** `boton`: el que se tocó, para devolverle el foco. */
+  onReportar: (actividad: Actividad, boton: HTMLElement) => void
   onBorrar: (id: string) => void
   onGuardarEdicion: (id: string, input: ActividadFormValores) => Promise<void>
-  onConfirmarReporte: (id: string, input: ActividadReportarValores) => Promise<void>
   onSincronizar?: (id: string) => void
   onCancelar: (id: string) => void
 }) {
@@ -77,11 +75,10 @@ export function ActividadLista({
   return (
     <ul className="space-y-3">
       {actividades.map((actividad) => {
-        const formulario = formularioDe(actividad.id)
         const estado = estadoDe(actividad.id)
         // Con su formulario guardándose, los botones de la fila no responden: se perdería lo escrito.
         const quieto = estado.guardando || undefined
-        if (formulario === "editar") {
+        if (editando(actividad.id)) {
           return (
             <li key={actividad.id}>
               <ActividadForm
@@ -89,6 +86,7 @@ export function ActividadLista({
                 actividad={actividad}
                 ventas={ventasDe?.(actividad)}
                 {...estado}
+                claveBorrador={actividad.id}
                 onSubmit={(input) => onGuardarEdicion(actividad.id, input)}
                 onCancel={() => onCancelar(actividad.id)}
               />
@@ -110,13 +108,14 @@ export function ActividadLista({
                   {[
                     actividad.programada_para ? `Programada: ${formatDateTime(actividad.programada_para)}` : null,
                     actividad.reportada_en ? `Hecha: ${formatDateTime(actividad.reportada_en)}` : null,
+                    actividad.resultado ? etiquetaResultado(actividad.resultado, actividad.tipo) : null,
                     actividad.automatica ? "La creó el sistema" : null,
                     actividad.asignado_via ? ASIGNADO_VIA_LABELS[actividad.asignado_via] : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
-                {actividad.automatica ? <p className="text-ui">{actividad.comentario}</p> : null}
+                {actividad.comentario ? <p className="text-ui">{actividad.comentario}</p> : null}
                 {actividad.feedback ? (
                   <p className="text-ui">{actividad.feedback}</p>
                 ) : null}
@@ -130,7 +129,7 @@ export function ActividadLista({
                     size="xs"
                     className={ACCION}
                     aria-disabled={quieto}
-                    onClick={() => !quieto && onReportar(actividad.id)}
+                    onClick={(event) => !quieto && onReportar(actividad, event.currentTarget)}
                   >
                     Ya lo hice
                   </Button>
@@ -158,15 +157,6 @@ export function ActividadLista({
                 </Button>
               </div>
             </div>
-            {formulario === "completar" ? (
-              <ActividadReportar
-                actividad={actividad}
-                ventas={ventasDe?.(actividad)}
-                {...estado}
-                onSubmit={(input) => onConfirmarReporte(actividad.id, input)}
-                onCancel={() => onCancelar(actividad.id)}
-              />
-            ) : null}
           </li>
         )
       })}

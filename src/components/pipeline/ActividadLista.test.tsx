@@ -24,30 +24,37 @@ const nada = async () => {}
 const lista = (actividades: Actividad[]) => (
   <ActividadLista
     actividades={actividades}
-    formularioDe={() => undefined}
+    editando={() => false}
     onEditar={nada}
     onReportar={nada}
     onBorrar={nada}
     onGuardarEdicion={nada}
-    onConfirmarReporte={nada}
     onCancelar={nada}
   />
 )
 
 afterEach(() => vi.unstubAllGlobals())
 
-it("una tarea automática muestra su texto y que la creó el sistema; una manual, no", () => {
+it("una tarea automática dice que la creó el sistema; una manual, no. Las dos dicen para qué son", () => {
   const { rerender } = render(lista([automatica]))
   expect(screen.getByText(TEXTO)).toBeTruthy()
   expect(screen.getByText(/La creó el sistema/)).toBeTruthy()
   rerender(lista([manual]))
   expect(screen.queryByText(/La creó el sistema/)).toBeNull()
-  expect(screen.queryByText("Nota de otra tarea.")).toBeNull()
+  expect(screen.getByText("Nota de otra tarea.")).toBeTruthy()
 })
 
-it("también en la agenda", async () => {
+it("lo ya registrado dice cómo fue; en una reunión, «No asistió»", () => {
+  const hecha = { ...manual, tipo: "llamada", reportada_en: "2026-01-01T14:00:00Z", resultado: "no_contesto" } as Actividad
+  const { rerender } = render(lista([hecha]))
+  expect(screen.getByText(/No contestó/)).toBeTruthy()
+  rerender(lista([{ ...hecha, tipo: "visita" }]))
+  expect(screen.getByText(/No asistió/)).toBeTruthy()
+})
+
+it("también en lo hecho de la agenda", async () => {
   useAuthStore.setState({ perfil: VENDEDOR })
-  servidor({ "GET /actividades": () => ({ json: [manual, automatica] }) })
+  servidor({ "GET /actividades": () => ({ json: [manual, automatica].map((a) => ({ ...a, reportada_en: new Date().toISOString() })) }) })
   render(
     <MemoryRouter initialEntries={["/agenda/actividades?tab=todas"]}>
       <ActividadesPage />

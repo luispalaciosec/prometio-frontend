@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useToqueDoble } from "@/hooks/use-toque-doble"
 import { motivoPasajero } from "@/lib/conexion-ia-textos"
 
 const CLASE_OCUPADO = "h-11 sm:h-9 aria-disabled:cursor-progress aria-disabled:opacity-50"
@@ -40,6 +41,8 @@ export function ConfirmarDialog({
   onFoco: () => void
 }) {
   const [ocupado, setOcupado] = useState(false)
+  // Se abre bajo el dedo: el segundo toque de un toque doble confirmaría.
+  const sinToqueDoble = useToqueDoble(String(open))
   // Con una petición en curso no se cierra: si falla, el diálogo tiene que poder decirlo.
   const cerrar = () => !ocupado && props.onCerrar()
 
@@ -48,6 +51,7 @@ export function ConfirmarDialog({
       <DialogContent
         showCloseButton={false}
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+        {...sinToqueDoble}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           onFoco()

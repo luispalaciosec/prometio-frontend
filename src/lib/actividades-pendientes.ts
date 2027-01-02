@@ -1,5 +1,7 @@
-import { diaEmpresa } from "@/lib/regional"
-import type { Actividad } from "@/types/actividad"
+import { conPersona, diaCompleto, estadoDe, sinPersona } from "@/lib/mi-dia"
+import { diaEmpresa, horaEmpresa, hoyEmpresa, localeEmpresa, sumarDias } from "@/lib/regional"
+import { type Actividad, type TipoActividad } from "@/types/actividad"
+import type { TareaDia } from "@/types/mi-dia"
 
 export const GRUPOS = [
   { clave: "atrasadas", nombre: "Atrasadas" },
@@ -9,18 +11,34 @@ export const GRUPOS = [
 
 export type Grupo = (typeof GRUPOS)[number]["clave"]
 
-/**
- * Atrasada es que ya pasó su hora. Inicio usa la misma regla, pero deja fuera los clientes nuevos: su total
- * puede ser menor. «Hoy» es el día de la empresa.
- */
-export function grupoDe({ programada_para }: Actividad, ahora: number): Grupo {
+/** Por día de la empresa, como Mi día y Equipo hoy: lo de hoy sigue en «Hoy» aunque ya pasara su hora. */
+export function grupoDe({ programada_para }: Pick<Actividad, "programada_para">, ahora: number): Grupo {
   if (!programada_para) {
     return "proximas"
   }
-  if (Date.parse(programada_para) < ahora) {
-    return "atrasadas"
+  const [dia, hoy] = [diaEmpresa(programada_para), diaEmpresa(new Date(ahora).toISOString())]
+  return dia < hoy ? "atrasadas" : dia === hoy ? "hoy" : "proximas"
+}
+
+/** Cuánto lleva esperando algo sin hacer, con las palabras de Mi día. `null` = todavía no le toca. */
+export function demoraDe(tipo: string, cuando: string): { texto: string; alerta: boolean } | null {
+  if (Date.parse(cuando) >= Date.now()) {
+    return null
   }
-  return diaEmpresa(programada_para) === diaEmpresa(new Date(ahora).toISOString()) ? "hoy" : "proximas"
+  const hoy = hoyEmpresa()
+  const decir = (estado: TareaDia["estado"]) => estadoDe({ estado, cuando } as TareaDia, hoy)
+  if (tipo === "atender_lead") {
+    return { texto: decir("espera"), alerta: true }
+  }
+  return diaEmpresa(cuando) === hoy
+    ? { texto: "Ya pasó la hora", alerta: false }
+    : { texto: decir("atrasada"), alerta: true }
+}
+
+/** «jue 31, 10:00»: lo que va después de «Atrasada 2 días». */
+export function diaCorto(instante: string): string {
+  const dia = new Intl.DateTimeFormat(localeEmpresa(), { weekday: "short", day: "numeric", timeZone: "UTC" })
+  return `${dia.format(new Date(`${diaEmpresa(instante)}T00:00:00Z`)).replace(/[.,]/g, "")}, ${horaEmpresa(instante)}`
 }
 
 /** La atrasada más reciente primero; las demás por hora, y sin fecha al final. */
@@ -32,9 +50,32 @@ export function ordenarGrupo(grupo: Grupo, filas: Actividad[]): Actividad[] {
   })
 }
 
+/** «Llama a Pablo Cruz» o, si no es con nadie, lo que dice la tarea: nunca solo «Llamada». */
+export const queHacer = (tipo: TipoActividad, persona: string | null | undefined, comentario?: string | null) =>
+  persona ? conPersona(tipo, persona) : sinPersona(tipo, comentario)
+
+/** «el jueves 7 de enero», para leer dentro de una frase; con el año si no es este. */
+export function diaDicho(dia: string): string {
+  const texto = diaCompleto(dia)
+  const anio = dia.slice(0, 4)
+  return `el ${texto.charAt(0).toLocaleLowerCase()}${texto.slice(1)}${anio === hoyEmpresa().slice(0, 4) ? "" : ` de ${anio}`}`
+}
+
+/** «hoy, 10:00», «ayer, 10:00» o «el jueves 7 de enero, 10:00», con el día y la hora de la empresa. */
+export function cuandoDicho(instante: string): string {
+  const dia = diaEmpresa(instante)
+  const hoy = hoyEmpresa()
+  const cerca = { [sumarDias(hoy, -1)]: "ayer", [hoy]: "hoy", [sumarDias(hoy, 1)]: "mañana" }[dia]
+  return `${cerca ?? diaDicho(dia)}, ${horaEmpresa(instante)}`
+}
+
 /** La ficha donde se trabaja: la venta o, sin ella, el contacto. */
-export function destinoActividad({ oportunidad_id, contacto_id }: Actividad): string | null {
+export function destinoActividad({ oportunidad_id, contacto_id }: { oportunidad_id: string | null; contacto_id?: string | null }): string | null {
   return oportunidad_id ? `/pipeline/${oportunidad_id}` : contacto_id ? `/contactos/${contacto_id}` : null
 }
 
+export const idBotonFecha = (id: string) => `cambiar-fecha-${id}`
 export const idBotonHecho = (id: string) => `ya-lo-hice-${id}`
+
+/** Se agrega al «Listo» si Google Calendar no aceptó el cambio. */
+export const avisoGoogle = (fila: Actividad, siFalla: string) => (fila.google_calendar_sync_error ? ` ${siFalla}` : "")

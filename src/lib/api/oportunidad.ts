@@ -204,7 +204,8 @@ export async function listOportunidades(query: ListOportunidadesQuery): Promise<
 
 /** Las ventas abiertas de una persona que puede ver quien pregunta (un vendedor, solo las suyas). */
 export async function listVentasAbiertas(contactoId: string): Promise<VentaAbierta[]> {
-  const ventas = (await apiFetch<Oportunidad[]>("/oportunidades")).filter(
+  const ventas = (await apiFetch<Oportunidad[]>(`/oportunidades?${new URLSearchParams({ contacto_id: contactoId })}`)).filter(
+    // Un servidor anterior no conoce el filtro y las devuelve todas.
     (op) => op.contacto_id === contactoId && op.activo !== false && !esCierre(op.etapa),
   )
   // Sin nombre, o con uno repetido, se distinguen por el día en que se crearon.

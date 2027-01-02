@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
-import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { CalendarCheck, CalendarClock } from "lucide-react"
 
+import { CambiarFechaDialog } from "@/components/actividades/CambiarFechaDialog"
 import { PendienteFila } from "@/components/actividades/PendienteFila"
 import { EmptyState } from "@/components/empty-state"
-import type { ActividadReportarValores } from "@/components/pipeline/ActividadReportar"
+import { RegistroRapido } from "@/components/registro/RegistroRapido"
 import { Skeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
-import { useGuardar } from "@/hooks/use-guardar"
-import { GRUPOS, grupoDe, idBotonHecho, ordenarGrupo, type Grupo } from "@/lib/actividades-pendientes"
-import { listActividades, reportarActividad } from "@/lib/api/actividad"
-import { QUEDO_REGISTRADO } from "@/lib/registrar-actividad"
+import { useActividadCambiada } from "@/hooks/use-actividad-cambiada"
+import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
+import { GRUPOS, grupoDe, idBotonFecha, idBotonHecho, ordenarGrupo, queHacer, type Grupo } from "@/lib/actividades-pendientes"
+import { listActividades } from "@/lib/api/actividad"
 import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
+import { terminaDe, type CanalTelefono } from "@/lib/mi-dia"
+import { ventasPara } from "@/lib/venta-actividad"
 import type { Actividad, TipoActividad } from "@/types/actividad"
 import type { Perfil } from "@/types/perfil"
 
@@ -21,9 +23,6 @@ const BOTON = "h-11 sm:h-8"
 /** Lo leído para un responsable. `filas: null` = no se pudo leer. */
 type Carga = { de: string | null; filas: Actividad[] | null; ahora: number }
 
-/** El grupo se queda con el que tenía al abrirlo: pasar a otro desmontaría el formulario. */
-type Abierta = { actividad: Actividad; grupo: Grupo }
-
 export function ActividadesPendientes({
   perfil,
   responsableId,
@@ -31,6 +30,8 @@ export function ActividadesPendientes({
   contactoId,
   nombres,
   refTitulo,
+  lectura,
+  onAgendar,
   onLimpiar,
 }: {
   perfil: Perfil
@@ -40,16 +41,26 @@ export function ActividadesPendientes({
   contactoId: string | null
   nombres: Map<string, string>
   refTitulo: RefObject<HTMLHeadingElement>
+  /** Cambia cuando hay que volver a leer. */
+  lectura: number
+  onAgendar: () => void
   onLimpiar: () => void
 }) {
   const [carga, setCarga] = useState<Carga | null>(null)
   const [pedido, setPedido] = useState({})
   // Lo que se dice si falla la próxima lectura.
   const aviso = useRef<string | null>(null)
-  // Uno a la vez, salvo los que se están guardando: esos no se quitan hasta saber si se guardó.
-  const [abiertas, setAbiertas] = useState<Abierta[]>([])
+  /** `hecha`: ya se guardó, aunque el diálogo siga abierto. */
+  const [registrando, setRegistrando] = useState<{
+    actividad: Actividad
+    grupo: Grupo
+    canal?: CanalTelefono
+    hecha?: boolean
+  } | null>(null)
+  const [cambiando, setCambiando] = useState<{ actividad: Actividad; grupo: Grupo } | null>(null)
   const enfocar = useRef<Grupo | null>(null)
-  const { guardar, estadoDe, olvidar } = useGuardar()
+  const sinVenta = registrando && !registrando.actividad.oportunidad_id ? registrando.actividad.contacto_id : null
+  const ventas = useVentasAbiertas(sinVenta)
 
   useEffect(() => {
     let vigente = true
@@ -76,9 +87,9 @@ export function ActividadesPendientes({
     return () => {
       vigente = false
     }
-  }, [perfil, responsableId, pedido])
+  }, [perfil, responsableId, pedido, lectura])
 
-  // La pestaña pudo quedar abierta horas: lo que ya pasó de hora sube a «Atrasadas» sin esperar la lectura.
+  // La pestaña pudo quedar abierta horas: lo que quedó de otro día sube a «Atrasadas» sin esperar la lectura.
   useEffect(() => {
     function alVolver() {
       if (document.visibilityState === "visible") {
@@ -90,81 +101,54 @@ export function ActividadesPendientes({
     return () => document.removeEventListener("visibilitychange", alVolver)
   }, [])
 
-  // Al quitarse una fila o su formulario se va también el botón que tenía el foco.
+  /** El grupo de la fila si ya no está su botón; el título de la página si tampoco está el grupo. */
+  const enfocarGrupo = (grupo: Grupo) =>
+    (document.getElementById(`pendientes-${grupo}`) ?? refTitulo.current)?.focus({ preventScroll: true })
+
+  // La lista se vuelve a leer después de cerrar: si entonces se va la fila, se va también el botón que tenía el foco.
   useEffect(() => {
     const grupo = enfocar.current
     enfocar.current = null
     if (grupo && document.activeElement === document.body) {
       ;(document.getElementById(`pendientes-${grupo}`) ?? refTitulo.current)?.focus({ preventScroll: true })
     }
-  }, [abiertas, refTitulo])
+  }, [carga, refTitulo])
 
   const recargar = (siFalla?: string) => {
     aviso.current = siFalla ?? aviso.current
     setPedido({})
   }
-  const quitar = (id: string) => setAbiertas((prev) => prev.filter(({ actividad }) => actividad.id !== id))
 
-  function abrir(actividad: Actividad, grupo: Grupo) {
-    if (abiertas.some((abierta) => abierta.actividad.id === actividad.id)) {
-      return
-    }
-    // Si un envío falló sin respuesta, quizá sí se guardó: que se vea en la lista.
-    if (abiertas.some((abierta) => estadoDe(abierta.actividad.id).error)) {
-      recargar()
-    }
-    olvidar(actividad.id)
-    setAbiertas((prev) => [
-      ...prev.filter((abierta) => estadoDe(abierta.actividad.id).guardando),
-      { actividad, grupo },
-    ])
-  }
+  useActividadCambiada(() => recargar())
 
-  function cancelar(id: string, grupo: Grupo) {
-    document.getElementById(idBotonHecho(id))?.focus({ preventScroll: true })
-    enfocar.current = grupo
-    quitar(id)
-    if (estadoDe(id).error) {
-      recargar()
-    }
-  }
+  const quitar = (id: string) =>
+    setCarga((prev) => prev && { ...prev, filas: prev.filas?.filter((fila) => fila.id !== id) ?? null })
 
-  async function registrar(id: string, grupo: Grupo, input: ActividadReportarValores) {
-    const ok = await guardar(id, async () => {
-      await reportarActividad({ ...input, perfil, id })
-      return QUEDO_REGISTRADO
-    })
-    if (ok) {
-      enfocar.current = grupo
-      quitar(id)
-      setCarga((prev) => prev && { ...prev, filas: prev.filas?.filter((fila) => fila.id !== id) ?? null })
-      // Registrar una puede crear otra.
-      recargar(SIN_PANTALLA)
-    }
-  }
+  const mover = (id: string, programada_para: string) =>
+    setCarga(
+      (prev) =>
+        prev && { ...prev, filas: prev.filas?.map((fila) => (fila.id === id ? { ...fila, programada_para } : fila)) ?? null },
+    )
 
   const alDia = carga?.de === responsableId ? carga : null
   const filas = alDia?.filas ?? []
-  const filtradas = filas.filter(
+  const visibles = filas.filter(
     (fila) => (!tipo || fila.tipo === tipo) && (!contactoId || fila.contacto_id === contactoId),
   )
-  // Lo que se está escribiendo sigue a la vista aunque no pase los filtros o ya no venga en la lista.
-  const visibles = [
-    ...filtradas.filter((fila) => !abiertas.some(({ actividad }) => actividad.id === fila.id)),
-    ...abiertas.map(({ actividad }) => filas.find((fila) => fila.id === actividad.id) ?? actividad),
-  ]
   const porGrupo = Object.fromEntries(GRUPOS.map(({ clave }) => [clave, [] as Actividad[]])) as Record<Grupo, Actividad[]>
   for (const fila of visibles) {
-    const abierta = abiertas.find(({ actividad }) => actividad.id === fila.id)
-    porGrupo[abierta?.grupo ?? grupoDe(fila, alDia?.ahora ?? 0)].push(fila)
+    porGrupo[grupoDe(fila, alDia?.ahora ?? 0)].push(fila)
   }
+
+  /** De quién es, si no es de quien mira. */
+  const deOtra = (id: string) => (id === perfil.id ? undefined : (nombres.get(id) ?? "De otra persona"))
 
   return (
     <div className="space-y-6">
       {alDia && !alDia.filas ? (
         <EmptyState
           icon={CalendarClock}
-          title="No se pudieron cargar los pendientes"
+          title="No se pudo cargar lo que tienes por hacer"
           body="Revisa tu conexión e intenta de nuevo."
           action={
             <Button
@@ -191,7 +175,7 @@ export function ActividadesPendientes({
               className="mb-2 flex items-baseline gap-2 text-section outline-none"
             >
               {nombre}
-              {alDia?.filas ? <span className="text-kicker tabular-nums">{porGrupo[clave].length}</span> : null}
+              <span className="text-kicker tabular-nums">{porGrupo[clave].length}</span>
             </h2>
             <ul role="list" className="space-y-2">
               {ordenarGrupo(clave, porGrupo[clave]).map((actividad) => {
@@ -200,14 +184,9 @@ export function ActividadesPendientes({
                   <PendienteFila
                     key={id}
                     actividad={actividad}
-                    atrasada={clave === "atrasadas"}
-                    responsable={responsable_id === perfil.id ? undefined : (nombres.get(responsable_id) ?? "De otra persona")}
-                    perfilId={perfil.id}
-                    abierta={abiertas.some((abierta) => abierta.actividad.id === id)}
-                    estado={estadoDe(id)}
-                    onAbrir={() => abrir(actividad, clave)}
-                    onRegistrar={(input) => registrar(id, clave, input)}
-                    onCancelar={() => cancelar(id, clave)}
+                    responsable={deOtra(responsable_id)}
+                    onRegistrar={(canal) => setRegistrando({ actividad, grupo: clave, canal })}
+                    onFecha={() => setCambiando({ actividad, grupo: clave })}
                   />
                 )
               })}
@@ -222,7 +201,68 @@ export function ActividadesPendientes({
           <Skeleton className="h-16 w-full rounded-xl" />
         </div>
       ) : alDia.filas && visibles.length === 0 ? (
-        <SinPendientes filtrado={filas.length > 0} propio={responsableId === perfil.id} onLimpiar={onLimpiar} />
+        <SinPendientes filtrado={filas.length > 0} propio={responsableId === perfil.id} onAgendar={onAgendar} onLimpiar={onLimpiar} />
+      ) : null}
+      {registrando ? (
+        <RegistroRapido
+          objetivo={{
+            nombre: registrando.actividad.contacto_nombre ?? "",
+            actividadId: registrando.actividad.id,
+            contactoId: registrando.actividad.contacto_id ?? undefined,
+            oportunidadId: registrando.actividad.oportunidad_id ?? undefined,
+            tipo: registrando.canal ?? registrando.actividad.tipo,
+            termina: terminaDe(registrando.actividad, registrando.actividad.comentario),
+          }}
+          ventas={ventasPara(registrando.actividad, ventas, perfil.id)}
+          onRegistrado={() => {
+            quitar(registrando.actividad.id)
+            setRegistrando({ ...registrando, hecha: true })
+          }}
+          onCerrar={() => {
+            setRegistrando(null)
+            // Registrar una puede crear otra.
+            recargar(registrando.hecha ? SIN_PANTALLA : undefined)
+          }}
+          onFoco={() => {
+            const boton = document.getElementById(idBotonHecho(registrando.actividad.id))
+            enfocar.current = registrando.grupo
+            if (boton) {
+              boton.focus({ preventScroll: true })
+            } else {
+              enfocarGrupo(registrando.grupo)
+            }
+          }}
+        />
+      ) : null}
+      {cambiando ? (
+        <CambiarFechaDialog
+          perfil={perfil}
+          actividad={{
+            id: cambiando.actividad.id,
+            titulo: queHacer(cambiando.actividad.tipo, cambiando.actividad.contacto_nombre, cambiando.actividad.comentario),
+            programada_para: cambiando.actividad.programada_para,
+            responsable: deOtra(cambiando.actividad.responsable_id),
+          }}
+          onCambiada={(programada_para) => {
+            mover(cambiando.actividad.id, programada_para)
+            recargar(SIN_PANTALLA)
+          }}
+          onCerrar={(fallo) => {
+            setCambiando(null)
+            if (fallo) {
+              recargar()
+            }
+          }}
+          onFoco={() => {
+            // Si cambió de grupo, el foco se queda donde se estaba trabajando.
+            const boton = document.getElementById(idBotonFecha(cambiando.actividad.id))
+            if (boton?.closest("section")?.getAttribute("aria-labelledby") === `pendientes-${cambiando.grupo}`) {
+              boton.focus({ preventScroll: true })
+            } else {
+              enfocarGrupo(cambiando.grupo)
+            }
+          }}
+        />
       ) : null}
     </div>
   )
@@ -231,10 +271,12 @@ export function ActividadesPendientes({
 function SinPendientes({
   filtrado,
   propio,
+  onAgendar,
   onLimpiar,
 }: {
   filtrado: boolean
   propio: boolean
+  onAgendar: () => void
   onLimpiar: () => void
 }) {
   if (filtrado) {
@@ -242,7 +284,7 @@ function SinPendientes({
       <EmptyState
         icon={CalendarClock}
         title="Nada coincide"
-        body="Ningún pendiente pasa esos filtros. Prueba otro tipo o contacto."
+        body="Nada por hacer pasa esos filtros. Prueba otro tipo o contacto."
         action={
           <Button type="button" variant="ghost" size="sm" className={BOTON} onClick={onLimpiar}>
             Limpiar filtros
@@ -253,17 +295,17 @@ function SinPendientes({
   }
   if (!propio) {
     return (
-      <EmptyState icon={CalendarCheck} title="Nada pendiente" body="Aquí no hay actividades por hacer." />
+      <EmptyState icon={CalendarCheck} title="Nada por hacer" body="Aquí no hay nada agendado." />
     )
   }
   return (
     <EmptyState
       icon={CalendarCheck}
-      title="No tienes nada pendiente."
-      body="Agenda el siguiente paso desde un contacto o una venta."
+      title="No tienes nada por hacer."
+      body="Aquí sale a quién contactar y cuándo. Agenda tu próxima llamada o visita."
       action={
-        <Button asChild size="sm" className={BOTON}>
-          <Link to="/contactos">Ir a Contactos</Link>
+        <Button type="button" variant="outline" size="sm" className={BOTON} onClick={onAgendar}>
+          Agendar algo
         </Button>
       }
     />

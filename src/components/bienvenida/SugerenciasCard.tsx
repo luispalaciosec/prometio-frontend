@@ -1,24 +1,29 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
-import { CheckCircle2, ChevronDown, Copy, RefreshCw, Sparkles } from "lucide-react"
+import { ChevronDown, Copy, RefreshCw, Sparkles } from "lucide-react"
 
-import { EmptyState } from "@/components/empty-state"
 import { KindMark } from "@/components/kind-mark"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useModulo } from "@/hooks/use-modulos"
 import { getSugerenciasInicio } from "@/lib/api/inicio"
 import { rutaEnlaceSugerenciaAsync } from "@/lib/inicio-sugerencias-rutas"
-import {
-  PRIORIDAD_BADGE,
-  PRIORIDAD_ORDEN,
-  SUGERENCIA_TIPO_VISUAL,
-} from "@/lib/inicio-sugerencias-visual"
+import { PRIORIDAD_ORDEN, SUGERENCIA_TIPO_VISUAL } from "@/lib/inicio-sugerencias-visual"
 import { cn } from "@/lib/utils"
 import type { SugerenciaInicio, SugerenciasInicioResponse } from "@/types/inicio-sugerencias"
+import type { TareaDia } from "@/types/mi-dia"
 
-type Estado = "idle" | "cargando" | "ok" | "error"
+/** Lo que identifica una tarea que ya se ve, o de quién se acaba de anotar algo. */
+type Visto = Pick<TareaDia, "actividad_id" | "oportunidad_id" | "contacto_id">
+
+/** Por la persona solo si alguna de las dos no tiene venta: otra venta suya es otra cosa. */
+function esDe({ actividad_id, oportunidad_id, contacto_id }: SugerenciaInicio, visto: Visto): boolean {
+  const igual = (uno: string | null | undefined, otro: string | null) => Boolean(uno) && uno === otro
+  return (
+    igual(actividad_id, visto.actividad_id) ||
+    (oportunidad_id && visto.oportunidad_id ? oportunidad_id === visto.oportunidad_id : igual(contacto_id, visto.contacto_id))
+  )
+}
 
 function usePrefersReducedMotion(): boolean {
   const [reduce, setReduce] = useState(false)
@@ -32,15 +37,8 @@ function usePrefersReducedMotion(): boolean {
   return reduce
 }
 
-function visualTipo(tipo: string) {
-  return (
-    SUGERENCIA_TIPO_VISUAL[tipo as keyof typeof SUGERENCIA_TIPO_VISUAL] ?? {
-      icon: Sparkles,
-      tone: "bg-highlight/15 text-highlight",
-      label: "Sugerencia",
-    }
-  )
-}
+const visualTipo = (tipo: string) =>
+  SUGERENCIA_TIPO_VISUAL[tipo as keyof typeof SUGERENCIA_TIPO_VISUAL] ?? { icon: Sparkles, tone: "bg-highlight/15 text-highlight" }
 
 function ordenar(sugerencias: SugerenciaInicio[]): SugerenciaInicio[] {
   return [...sugerencias].sort(
@@ -48,48 +46,67 @@ function ordenar(sugerencias: SugerenciaInicio[]): SugerenciaInicio[] {
   )
 }
 
-export function SugerenciasCard() {
+/** Otras cosas por hacer, sin repetir lo que ya está en el día. Sin ninguna, no ocupa lugar. */
+export function SugerenciasCard({
+  tareas,
+  lectura,
+}: {
+  tareas: Visto[]
+  /** Cambia cuando el día se volvió a leer. */
+  lectura: number
+}) {
   const navigate = useNavigate()
   const reduceMotion = usePrefersReducedMotion()
   const conLinkedin = useModulo("linkedin")
-  const [estado, setEstado] = useState<Estado>("idle")
   const [data, setData] = useState<SugerenciasInicioResponse | null>(null)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [cargando, setCargando] = useState(false)
+  const [fallo, setFallo] = useState(false)
   const [navegandoId, setNavegandoId] = useState<string | null>(null)
+  const pedido = useRef(0)
+  /** Lo que se vio desde que el servidor las calculó: las repite un rato, también las de lo que ya se hizo. */
+  const [vistas, setVistas] = useState<{ calculadas?: string; tareas: Visto[] }>({ tareas })
+  if (!tareas.every((t) => vistas.tareas.includes(t))) {
+    setVistas({ ...vistas, tareas: [...new Set([...vistas.tareas, ...tareas])] })
+  }
+  const actuales = useRef(tareas)
+  useEffect(() => {
+    actuales.current = tareas
+  })
 
   const cargar = useCallback(async (refrescar: boolean) => {
-    setEstado("cargando")
-    setErrorMsg(null)
-    try {
-      const resp = await getSugerenciasInicio(refrescar)
-      setData(resp)
-      setEstado("ok")
-    } catch (err) {
-      setData(null)
-      setEstado("error")
-      setErrorMsg(err instanceof Error ? err.message : "No se pudieron cargar las sugerencias.")
+    const este = ++pedido.current
+    setCargando(true)
+    const nuevas = await getSugerenciasInicio(refrescar).catch(() => null)
+    if (este !== pedido.current) {
+      return
+    }
+    setCargando(false)
+    setFallo(!nuevas)
+    if (nuevas) {
+      setData(nuevas)
+      setVistas((previas) =>
+        previas.calculadas === nuevas.generado_en ? previas : { calculadas: nuevas.generado_en, tareas: actuales.current },
+      )
+    } else if (refrescar) {
+      toast.error("No pudimos actualizar. Intenta de nuevo.")
     }
   }, [])
 
-  useEffect(() => {
-    void cargar(false)
-  }, [cargar])
+  useEffect(() => void cargar(false), [cargar, lectura])
 
   const listaSugerencias = data?.sugerencias
   const sugerencias = useMemo(
     () =>
-      listaSugerencias
-        ? ordenar(
+      ordenar(
+        (listaSugerencias ?? []).filter(
+          (s) =>
             // Un lead de LinkedIn no lleva a ninguna parte si ese módulo está apagado.
-            listaSugerencias.filter(
-              (s) => conLinkedin || (s.tipo !== "lead_linkedin_prioritario" && s.enlace.tipo !== "lead_linkedin"),
-            ),
-          )
-        : [],
-    [listaSugerencias, conLinkedin],
+            (conLinkedin || (s.tipo !== "lead_linkedin_prioritario" && s.enlace.tipo !== "lead_linkedin")) &&
+            !vistas.tareas.some((t) => esDe(s, t)),
+        ),
+      ),
+    [listaSugerencias, conLinkedin, vistas],
   )
-
-  const pulse = !reduceMotion && estado === "cargando"
 
   async function irA(enlace: SugerenciaInicio["enlace"], id: string) {
     setNavegandoId(id)
@@ -103,96 +120,45 @@ export function SugerenciasCard() {
     }
   }
 
+  if (fallo && !data) {
+    return (
+      <p className="flex flex-wrap items-center gap-x-1 text-kicker">
+        No pudimos ver qué más podrías hacer.
+        <Button type="button" variant="link" className="px-1" disabled={cargando} onClick={() => void cargar(false)}>
+          Intentar de nuevo
+        </Button>
+      </p>
+    )
+  }
+  if (sugerencias.length === 0) {
+    return null
+  }
   return (
-    <section
-      className="surface-card p-5 sm:col-span-2"
-      aria-labelledby="sugerencias-inicio-titulo"
-      aria-busy={estado === "cargando"}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <KindMark icon={Sparkles} tone="bg-highlight/15 text-highlight" size="lg" />
-          <div>
-            <h2 id="sugerencias-inicio-titulo" className="text-ui-medium">
-              Sugerencias
-            </h2>
-            <p className="text-kicker text-muted-foreground">
-              En qué enfocarte hoy, según tu cartera.
-            </p>
-          </div>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={estado === "cargando"}
-          className="text-kicker"
-          onClick={() => void cargar(true)}
-        >
+    <section aria-labelledby="sugerencias-inicio-titulo" aria-busy={cargando}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id="sugerencias-inicio-titulo" className="text-section">
+          Además, podrías…
+        </h2>
+        <Button type="button" variant="ghost" size="sm" disabled={cargando} className="text-kicker" onClick={() => void cargar(true)}>
           <RefreshCw
-            className={cn("size-3.5", pulse && "animate-spin")}
+            className={cn("size-3.5", cargando && !reduceMotion && "animate-spin")}
             strokeWidth={1.75}
             aria-hidden
           />
           Actualizar
         </Button>
       </div>
-
-      <div className="mt-4" aria-live="polite" aria-atomic="true">
-        {estado === "cargando" ? (
-          <div className="space-y-3">
-            <p className="text-kicker text-muted-foreground">
-              Tu asistente está mirando tu cartera…
-            </p>
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className={cn(
-                  "h-20 rounded-xl bg-muted/60",
-                  pulse && "animate-pulse",
-                )}
-              />
-            ))}
-          </div>
-        ) : null}
-
-        {estado === "error" ? (
-          <div className="space-y-3 py-2 text-center">
-            <p className="text-kicker text-destructive">{errorMsg}</p>
-            <Button type="button" size="sm" onClick={() => void cargar(false)}>
-              Reintentar
-            </Button>
-          </div>
-        ) : null}
-
-        {estado === "ok" && data?.generado_con_ia === false ? (
-          <p className="mb-3 text-micro text-muted-foreground">
-            Sugerencias básicas: el asistente no estuvo disponible.
-          </p>
-        ) : null}
-
-        {estado === "ok" && sugerencias.length === 0 ? (
-          <EmptyState
-            icon={CheckCircle2}
-            title="Nada urgente hoy"
-            body="Tu cartera está al día. Vuelve más tarde o pide una actualización."
+      <ul role="list" className="mt-2 space-y-3">
+        {sugerencias.map((row) => (
+          <SugerenciaFila
+            key={row.id}
+            row={row}
+            conIa={data?.generado_con_ia ?? false}
+            navegando={navegandoId === row.id}
+            onVer={() => void irA(row.enlace, row.id)}
           />
-        ) : null}
-
-        {estado === "ok" && sugerencias.length > 0 ? (
-          <ul className="space-y-3">
-            {sugerencias.map((row) => (
-              <SugerenciaFila
-                key={row.id}
-                row={row}
-                conIa={data?.generado_con_ia ?? false}
-                navegando={navegandoId === row.id}
-                onVer={() => void irA(row.enlace, row.id)}
-              />
-            ))}
-          </ul>
-        ) : null}
-      </div>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -231,12 +197,6 @@ function SugerenciaFila({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <KindMark icon={visual.icon} tone={visual.tone} size="md" />
         <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={PRIORIDAD_BADGE[row.prioridad]} className="capitalize">
-              {row.prioridad}
-            </Badge>
-            <span className="sr-only">{visual.label}</span>
-          </div>
           <p className="text-ui-medium">{row.titulo}</p>
           <p className="text-kicker text-muted-foreground line-clamp-2">{row.motivo}</p>
           <p className="text-kicker">
@@ -244,7 +204,7 @@ function SugerenciaFila({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-stretch">
-          <Button type="button" size="sm" disabled={navegando} onClick={onVer}>
+          <Button type="button" variant="outline" size="sm" disabled={navegando} onClick={onVer}>
             Ver
           </Button>
           {mostrarMensaje ? (

@@ -373,6 +373,7 @@ export function OportunidadPage() {
           onCambio={() => recargarTrasAccion(state.oportunidad.id)}
           oportunidadId={state.oportunidad.id}
           contactoId={state.oportunidad.contacto.id}
+          contactoNombre={state.oportunidad.contacto.nombre_completo}
         />
       </div>
       <div className="mt-8">

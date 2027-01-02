@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { AlarmClock, Siren, TimerOff } from "lucide-react"
 
-import { ComoTeFueDialog } from "@/components/contactos/ComoTeFueDialog"
 import { EmptyState } from "@/components/empty-state"
 import { KpiCard } from "@/components/kpi-card"
 import { LeadSlaBadge } from "@/components/leads/LeadSlaBadge"
 import { ReasignarLeadDialog } from "@/components/leads/ReasignarLeadDialog"
 import { BotonesTelefono } from "@/components/lista/BotonesTelefono"
+import { RegistroRapido } from "@/components/registro/RegistroRapido"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
@@ -244,18 +244,15 @@ export function LeadsPorAtenderPage() {
         </div>
       )}
       {contactando ? (
-        <ComoTeFueDialog
-          contactoId={contactando.lead.contacto_id}
-          nombre={contactando.lead.contacto_nombre || "esta persona"}
-          tipo={contactando.tipo}
-          oportunidadId={contactando.lead.oportunidad_id}
-          onGuardada={() => {
-            setContactando(null)
-            recargar()
+        <RegistroRapido
+          objetivo={{
+            nombre: contactando.lead.contacto_nombre || "",
+            contactoId: contactando.lead.contacto_id,
+            oportunidadId: contactando.lead.oportunidad_id ?? undefined,
+            tipo: contactando.tipo,
           }}
           onCerrar={() => {
             setContactando(null)
-            // Si un envío falló sin respuesta, quizá sí se guardó.
             recargar()
           }}
           onFoco={() =>

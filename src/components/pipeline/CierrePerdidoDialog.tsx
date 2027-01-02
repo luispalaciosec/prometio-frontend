@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { CONTROLES_CELULAR, OPCIONES_CELULAR } from "@/lib/controles-celular"
 import type { CausaPerdida } from "@/types/causa-perdida"
 import type { Faltante, Requisitos } from "@/types/requisitos"
 
@@ -33,12 +34,15 @@ export type CierrePerdidoInput = {
 
 export function CierrePerdidoDialog({
   causas,
+  enTablero,
   puedeExceptuar,
   consultar,
   onConfirm,
   onCancel,
 }: {
   causas: CausaPerdida[]
+  /** Se ve la tarjeta que se quiso mover. */
+  enTablero: boolean
   /** Si el servidor frena al confirmar, quién puede seguir con un motivo. */
   puedeExceptuar: boolean
   /** Los intentos que faltan dependen de la causa: se pregunta al elegirla. */
@@ -115,13 +119,13 @@ export function CierrePerdidoDialog({
       }}
     >
       <DialogContent
-        className="max-h-[90svh] overflow-y-auto rounded-2xl shadow-modal"
+        className={`max-h-[90svh] overflow-y-auto rounded-2xl shadow-modal ${CONTROLES_CELULAR}`}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <DialogHeader>
           <DialogTitle>Marcar como perdida</DialogTitle>
           <DialogDescription>
-            La tarjeta no se mueve hasta que confirmes la causa principal.
+            {enTablero ? "La tarjeta no se mueve hasta que confirmes." : "La venta sigue abierta hasta que confirmes."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
@@ -131,7 +135,7 @@ export function CierrePerdidoDialog({
               <SelectTrigger id="causa-principal">
                 <SelectValue placeholder="Elige una causa" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className={OPCIONES_CELULAR}>
                 {causas.map((causa) => (
                   <SelectItem key={causa.id} value={causa.id}>
                     {causa.nombre}
@@ -146,7 +150,7 @@ export function CierrePerdidoDialog({
               <SelectTrigger id="causa-secundaria">
                 <SelectValue placeholder="Ninguna" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className={OPCIONES_CELULAR}>
                 <SelectItem value={SIN_SECUNDARIA}>Ninguna</SelectItem>
                 {causas
                   .filter((causa) => causa.id !== principal)
@@ -185,7 +189,7 @@ export function CierrePerdidoDialog({
               </ul>
               {bloquea ? (
                 <p className="text-kicker text-muted-foreground">
-                  Reporta lo que falta en sus actividades y vuelve a intentarlo.
+                  Registra lo que falta en sus actividades y vuelve a intentarlo.
                 </p>
               ) : null}
             </div>

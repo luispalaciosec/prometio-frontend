@@ -28,8 +28,8 @@ async function montar(config: Record<string, unknown>, equipo: Perfil["equipo"] 
   await montarCon(equipo)
 }
 
-async function montarCon(equipo: Perfil["equipo"]) {
-  useAuthStore.setState({ perfil: perfil(equipo) })
+async function montarCon(equipo: Perfil["equipo"], rol_ventas: Perfil["rol_ventas"] = null) {
+  useAuthStore.setState({ perfil: { ...perfil(equipo), rol_ventas } })
   render(
     <ThemeProvider defaultTheme="light" storageKey="test-theme">
       <MemoryRouter>
@@ -144,5 +144,56 @@ describe("AppNav: algo no me funciona", () => {
     await montar({}, equipo)
     fireEvent.click(screen.getByRole("button", { name: "Algo no me funciona" }))
     expect(useReporteProblema.getState().abierto).toBe(true)
+  })
+})
+
+const hrefs = () => Array.from(document.querySelectorAll("nav a")).map((a) => a.getAttribute("href"))
+
+describe("AppNav: lo de todos los días va arriba", () => {
+  beforeEach(() => {
+    apiFetch.mockReset()
+    reiniciarModulos()
+  })
+
+  it.each(["ventas", "administrativo"] as const)("%s lo ve arriba, sin grupo", async (equipo) => {
+    await montar({}, equipo)
+    const arriba = Array.from(document.querySelectorAll("nav > a")).slice(0, 4)
+    expect(arriba.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Mi día", "/"],
+      ["Ventas", "/pipeline"],
+      ["Cotizaciones", "/cotizaciones"],
+      ["Calendario", "/agenda/calendario"],
+    ])
+  })
+
+  it.each([
+    ["administrativo", null, true],
+    ["ventas", "supervisor", true],
+    ["ventas", "vendedor", false],
+  ] as const)("«Equipo hoy» para %s %s: %s", async (equipo, rol_ventas, sale) => {
+    apiFetch.mockImplementation((path: string) => Promise.resolve(path === "/config/general" ? {} : []))
+    await montarCon(equipo, rol_ventas)
+    const arriba = Array.from(document.querySelectorAll("nav > a")).slice(0, 5)
+    expect(arriba[4]?.getAttribute("href") === "/equipo-hoy").toBe(sale)
+    expect(enlace("/equipo-hoy") !== null).toBe(sale)
+  })
+
+  it("no desaparece ningún destino ni se repite", async () => {
+    await montar({})
+    const destinos = [
+      "/", "/pipeline", "/cotizaciones", "/agenda/calendario", "/equipo-hoy", "/resumen", "/leads", "/prospeccion-linkedin",
+      "/contactos", "/empresas", "/bandeja", "/cumpleanos", "/contratos", "/facturas", "/alertas",
+      "/dashboard", "/embudo", "/proveedores", "/agenda/actividades", "/agenda/timeline",
+      "/atribucion", "/seo", "/tv", "/salud", "/auditoria",
+    ]
+    for (const href of destinos) {
+      expect(hrefs().filter((h) => h === href), href).toHaveLength(1)
+    }
+  })
+
+  it.each(["marketing", "proveedores"] as const)("%s no gana accesos de ventas", async (equipo) => {
+    await montar({}, equipo)
+    expect(enlace("/pipeline")).toBeNull()
+    expect(screen.queryByText("Mi día")).toBeNull()
   })
 })

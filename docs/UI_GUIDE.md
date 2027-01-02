@@ -12,10 +12,16 @@ Previews de cotización/documento en UI: envolver con `BrandSurface` (`className
 
 ## Pipeline de Ventas (Fase 1)
 - Vista Kanban arrastrable, una columna por etapa de la empresa (de 2 a 12 abiertas y las dos de cierre)
-- Cada tarjeta de oportunidad muestra: contacto, empresa, ejecutivo, valor (etiquetado estimado/cotizado), días en la etapa actual
+- Cada tarjeta de oportunidad muestra: contacto, empresa, ejecutivo, valor (etiquetado estimado/cotizado), días en la etapa actual y, si su etapa pide datos que no tiene, «Falta: …»
 - Filtro por servicio sobre el mismo tablero (no una pantalla separada)
 - Indicador visual cuando una oportunidad supera el umbral de alerta de su etapa (color/badge), con acciones sugeridas al hacer clic (evaluar descuento, agendar visita, ofrecer otro servicio)
 - Vista alternativa: lista/tabla (`Table` del sistema) para el supervisor, con scope "todo el equipo" vs. "lo mío" según rol
+
+## Mi día y Equipo hoy
+- Inicio de quien vende: una sola tarjeta «Ahora» (qué hacer, con quién, por qué y qué falta) y debajo lo demás del día
+- Registrar cómo fue toma dos toques: «Ya lo hice» y la respuesta. La tarea siguiente queda lista y se puede cambiar
+- Administración y supervisión tienen Equipo hoy: cómo va cada persona, qué espera su decisión y dónde se caen las ventas
+- En pantallas de menos de 1024 px, barra abajo: Mi día, Ventas, Cotizar, Calendario y Más
 
 ## Wizard de creación de Servicio (Fase 1, solo admins)
 8 pasos, guardable como borrador en cualquier punto:
@@ -46,7 +52,7 @@ Previews de cotización/documento en UI: envolver con `BrandSurface` (`className
 - Botón explícito "Convertir a contacto" — nunca automático — que abre un formulario pre-llenado con lo extraído del hilo para que el vendedor confirme/complete
 
 ## Panel de Configuración (Fase 1 en adelante, solo admin)
-Secciones: probabilidades por etapa, umbrales de alerta + escalamiento, causas de pérdida, tarifas internas, márgenes/comisión default, tasa de impuestos, tipos de documento, catálogo de servicios, reglas de transición automática de etapa, theming de organización (logo, colores).
+Secciones: probabilidades por etapa, umbrales de alerta + escalamiento, causas de pérdida, tarifas internas, márgenes/comisión default, tasa de impuestos, tipos de documento, catálogo de servicios, campos propios con su pregunta para el vendedor, automatismos de etapa (sugerir pasar o mover sola), theming de organización (logo, colores).
 
 ## Dashboard ejecutivo (Fase 1, admin/supervisor)
 KPIs: actividades por vendedor, tasa de conversión por etapa, tiempo promedio por etapa, valor de pipeline (bruto y ponderado), win rate, tamaño promedio de deal, ciclo de venta promedio, leads por fuente, forecast del mes vs. meta.

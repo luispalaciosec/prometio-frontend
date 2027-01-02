@@ -270,7 +270,7 @@ PageSpeed falla con un error controlado.
 | Generar y auditar el documento de alcance | [Documento de alcance](./04-documento-alcance.md) |
 | Borrador de líneas de cotización | [Cotizaciones](./03-cotizaciones.md) |
 | Resumen y mensaje sugerido de un lead | [Prospección LinkedIn](./08-prospeccion-linkedin.md#investigar-con-ia) |
-| Sugerencias del día | [Bienvenida](./10-agenda.md#sugerencias) |
+| Sugerencias del día | [Mi día](./10-agenda.md#sugerencias) |
 
 **Cómo.** Una sola capa de abstracción (`app/core/ai_provider.py`) con un único proveedor hoy:
 Anthropic Claude, por la Messages API, con la credencial del backend. El modelo devuelve JSON que el backend

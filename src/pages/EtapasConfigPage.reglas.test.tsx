@@ -398,6 +398,101 @@ describe("campos propios", () => {
     expect(valor("Nombre del campo")).toBe("Prisa")
   })
 
+  const dialogo = () => within(screen.getByRole("dialog"))
+  const guardar = () => act(async () => fireEvent.click(dialogo().getByRole("button", { name: /^(Guardar|Agregar)$/ })))
+  /** Lo que se ve en la vista previa: está fuera del árbol accesible a propósito. */
+  const vista = () => screen.getByRole("dialog").querySelector<HTMLElement>("[inert]")!
+  const abrirCampo = async (guardado: CampoOportunidad) => {
+    vi.mocked(listCamposOportunidad).mockResolvedValue([guardado])
+    vi.mocked(actualizarCampoOportunidad).mockResolvedValue(guardado)
+    await montar()
+    fireEvent.click(seccion("Campos propios"))
+    await pulsar(`Editar ${guardado.etiqueta}`)
+  }
+
+  it("guarda la pregunta y las respuestas, y muestra cómo las verá el vendedor", async () => {
+    await abrirCampo(campo("decide", "Quién decide", { pregunta: null, sugerencias: [] }))
+    expect(vista().textContent).toContain("¿Quién decide?")
+    escribir("Pregunta para el vendedor", " ¿Quién toma la decisión? ")
+    escribir("Respuestas para tocar", "La persona\n\n Su jefe ")
+    expect(within(vista()).getByText("¿Quién toma la decisión?")).toBeTruthy()
+    expect(within(vista()).getByText("Su jefe")).toBeTruthy()
+    expect(within(vista()).getByText("No sé aún")).toBeTruthy()
+    await guardar()
+    expect(actualizarCampoOportunidad).toHaveBeenCalledWith("id-decide", {
+      pregunta: "¿Quién toma la decisión?",
+      sugerencias: ["La persona", "Su jefe"],
+    })
+  })
+
+  it("sin tocarlas no viajan; vacías, se borran", async () => {
+    await abrirCampo(campo("decide", "Quién decide", { pregunta: "¿Quién firma?", sugerencias: ["Ella"] }))
+    escribir("Nombre del campo", "Quién firma")
+    await guardar()
+    expect(actualizarCampoOportunidad).toHaveBeenLastCalledWith("id-decide", { etiqueta: "Quién firma" })
+    await pulsar("Editar Quién decide")
+    escribir("Pregunta para el vendedor", " ")
+    escribir("Respuestas para tocar", "")
+    await guardar()
+    expect(actualizarCampoOportunidad).toHaveBeenLastCalledWith("id-decide", { pregunta: null, sugerencias: [] })
+  })
+
+  it.each([
+    ["Respuestas para tocar", "1\n2\n3\n4\n5\n6\n7", /hasta 6 respuestas distintas/],
+    ["Respuestas para tocar", "Sí\nsí", /hasta 6 respuestas distintas/],
+    ["Respuestas para tocar", "x".repeat(101), /100 caracteres como máximo/],
+    ["Pregunta para el vendedor", "x".repeat(121), /120 caracteres como máximo/],
+  ])("%s: no guarda lo que no cabe y lo dice junto al campo", async (etiqueta, texto, error) => {
+    await abrirCampo(campo("decide", "Quién decide", { pregunta: null, sugerencias: [] }))
+    escribir(etiqueta, texto)
+    await guardar()
+    expect(actualizarCampoOportunidad).not.toHaveBeenCalled()
+    expect(descripcion(screen.getByLabelText(etiqueta))).toMatch(error)
+    expect(document.activeElement).toBe(screen.getByLabelText(etiqueta))
+  })
+
+  it("la muestra pone una sola vez lo repetido", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {})
+    await abrirCampo(campo("decide", "Quién decide", { pregunta: null, sugerencias: [] }))
+    escribir("Respuestas para tocar", "Ella\nella\nElla\nSu jefe")
+    expect(within(vista()).getAllByText(/^ella$/i)).toHaveLength(1)
+    expect(within(vista()).getByText("Su jefe")).toBeTruthy()
+    expect(consola).not.toHaveBeenCalled()
+    consola.mockRestore()
+  })
+
+  it("las respuestas para tocar son solo de los campos de texto", async () => {
+    await abrirCampo(campo("monto", "Presupuesto", { tipo: "numero", pregunta: null, sugerencias: [] }))
+    expect(screen.queryByLabelText("Respuestas para tocar")).toBeNull()
+    expect(screen.getByLabelText("Pregunta para el vendedor")).toBeTruthy()
+  })
+
+  it("un campo nuevo lleva su pregunta y sus respuestas, no las escritas antes de cambiar el tipo", async () => {
+    vi.mocked(crearCampoOportunidad).mockResolvedValue(URGENCIA)
+    await montar()
+    fireEvent.click(seccion("Campos propios"))
+    await pulsar("Agregar campo")
+    escribir("Nombre del campo", "Para cuándo")
+    escribir("Pregunta para el vendedor", "¿Para cuándo lo necesita?")
+    escribir("Respuestas para tocar", "Ya\nEste mes")
+    await guardar()
+    expect(crearCampoOportunidad).toHaveBeenLastCalledWith({
+      etiqueta: "Para cuándo",
+      tipo: "texto",
+      pregunta: "¿Para cuándo lo necesita?",
+      sugerencias: ["Ya", "Este mes"],
+    })
+    await pulsar("Agregar campo")
+    escribir("Nombre del campo", "Fecha límite")
+    escribir("Respuestas para tocar", "Ya")
+    expect(within(vista()).getByText("Ya")).toBeTruthy()
+    await elegir("Tipo de respuesta", "Fecha")
+    // La muestra tampoco: prometería botones que no se guardan.
+    expect(within(vista()).queryByText("Ya")).toBeNull()
+    await guardar()
+    expect(crearCampoOportunidad).toHaveBeenLastCalledWith({ etiqueta: "Fecha límite", tipo: "fecha" })
+  })
+
   it("con 20 activos no deja agregar ni activar, y dice por qué", async () => {
     vi.mocked(listCamposOportunidad).mockResolvedValue([
       ...Array.from({ length: 20 }, (_, i) => campo(`c${i}`, `Campo ${i}`)), VIEJO,
@@ -535,6 +630,26 @@ describe("reglas de toda la empresa", () => {
     expect(seccion("Cómo se cuentan las horas").textContent).toContain("Horas hábiles")
   })
 
+  it("sugerir pasar de etapa: dice que nunca la mueve sola, y se guarda", async () => {
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue({ ...GENERAL, sugerir_avance: false })
+    await montar()
+    expect(seccion("Sugerir pasar de etapa").textContent).toContain("Apagado")
+    fireEvent.click(seccion("Sugerir pasar de etapa"))
+    const casilla = screen.getByRole("checkbox")
+    expect(descripcion(casilla)).toContain(
+      "Después de una buena conversación, prometIO pregunta si la venta ya puede avanzar. Nunca la mueve sola.",
+    )
+    fireEvent.click(casilla)
+    await pulsar("Guardar")
+    expect(updateParametrosGenerales).toHaveBeenCalledWith({ sugerir_avance: true })
+    expect(seccion("Sugerir pasar de etapa").textContent).toContain("Encendido")
+  })
+
+  it("con un servidor que no la conoce, la sugerencia no se ofrece", async () => {
+    await montar()
+    expect(screen.queryByRole("button", { name: /^Sugerir pasar de etapa/ })).toBeNull()
+  })
+
   it("si falta la migración muestra el texto del servidor y conserva lo escrito", async () => {
     vi.mocked(updateParametrosGenerales).mockRejectedValue(new ApiError(409, "Falta aplicar la migración 0114."))
     await montar()
@@ -578,17 +693,19 @@ describe("reglas de toda la empresa", () => {
     expect(seccion("Mover de etapa sola").textContent).toContain("Sin guardar")
   })
 
-  it("aplicar el método vuelve a leer campos, reglas y horas", async () => {
+  it("aplicar el método vuelve a leer campos, reglas, horas y la sugerencia", async () => {
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue({ ...GENERAL, sugerir_avance: false })
     vi.mocked(usoEtapaPipeline).mockResolvedValue({ oportunidades: 0, usada: false })
     vi.mocked(aplicarMetodo).mockResolvedValue([B, C, ...CIERRES])
     await montar()
-    vi.mocked(getConfiguracionGeneral).mockResolvedValue({ ...GENERAL, horas_habiles: true })
+    vi.mocked(getConfiguracionGeneral).mockResolvedValue({ ...GENERAL, horas_habiles: true, sugerir_avance: true })
     vi.mocked(listCamposOportunidad).mockResolvedValue([URGENCIA, campo("dolor", "Qué le duele")])
     await pulsar("Usar el método recomendado")
-    expect(screen.getByRole("dialog").textContent).toMatch(/campos propios.*horas hábiles/)
+    expect(screen.getByRole("dialog").textContent).toMatch(/campos propios.*horas hábiles.*«Sugerir pasar de etapa»/)
     await pulsar("Reemplazar mis etapas")
     expect(seccion("Campos propios").textContent).toContain("2 campos")
     expect(seccion("Cómo se cuentan las horas").textContent).toContain("Horas hábiles")
+    expect(seccion("Sugerir pasar de etapa").textContent).toContain("Encendido")
     expect(listReglasEtapa).toHaveBeenCalledTimes(2)
   })
 })

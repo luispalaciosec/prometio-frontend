@@ -55,8 +55,8 @@ export const CONFIG_NAV_GROUPS: ConfigNavGroup[] = [
       {
         to: "/configuracion/servicios",
         label: "Servicios",
-        body: "Catálogo, categorías, pilares y wizard (borrador → activo).",
-        bodySinPilares: "Catálogo, categorías y wizard (borrador → activo).",
+        body: "Catálogo, categorías, pilares y los pasos del servicio.",
+        bodySinPilares: "Catálogo, categorías y los pasos del servicio.",
         icon: Package,
       },
       {

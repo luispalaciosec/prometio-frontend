@@ -17,6 +17,7 @@ import type { ClavePaso, EstadoPaso, EstadoPuestaEnMarcha, RespuestasUso } from 
 import type { Perfil } from "@/types/perfil"
 
 const apiFetch = vi.hoisted(() => vi.fn())
+vi.mock("@/pages/HomePage", () => ({ HomePage: () => <p>pagina inicio</p> }))
 vi.mock("@/lib/api-client", async (original) => ({
   ...(await original<typeof import("@/lib/api-client")>()),
   apiFetch,

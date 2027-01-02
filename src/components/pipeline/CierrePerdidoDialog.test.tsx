@@ -38,6 +38,17 @@ async function abrir(motivo: string) {
 }
 
 describe("perder una oportunidad", () => {
+  it.each([
+    ["en el tablero", true, "La tarjeta no se mueve hasta que confirmes."],
+    ["en otro lado", false, "La venta sigue abierta hasta que confirmes."],
+  ])("%s dice qué pasa mientras no se confirma", async (_, enTablero, texto) => {
+    servidor({ [REQ]: segunMotivo("bloquea"), [PATCH]: movida })
+    montarMover({ enTablero })
+    await abrir("Sin respuesta")
+    expect(screen.getByText(texto)).toBeTruthy()
+    expect(await screen.findByText("Registra lo que falta en sus actividades y vuelve a intentarlo.")).toBeTruthy()
+  })
+
   it("consulta al elegir el motivo y vuelve a consultar si cambia", async () => {
     const s = servidor({ [REQ]: segunMotivo("avisa"), [PATCH]: movida })
     montarMover()

@@ -188,6 +188,22 @@ export function AutomatismosEmpresa({
 
       {mover}
 
+      {general.sugerir_avance === undefined ? null : (
+        <SeccionPlegable
+          {...seccion("avance", ["sugerir_avance"])}
+          titulo="Sugerir pasar de etapa"
+          resumen={guardado.sugerir_avance ? "Encendido" : "Apagado"}
+        >
+          <CasillaConAyuda
+            id={idEmpresa("sugerir_avance")}
+            etiqueta="Sugerir la etapa siguiente"
+            ayuda="Después de una buena conversación, prometIO pregunta si la venta ya puede avanzar. Nunca la mueve sola."
+            marcada={valores.sugerir_avance}
+            onCambiar={(sugerir_avance) => onCambiar({ sugerir_avance })}
+          />
+        </SeccionPlegable>
+      )}
+
       <SeccionPlegable
         {...seccion("ganar", ["contrato_al_ganar", "seguimiento_dias"])}
         titulo="Al ganar una venta"

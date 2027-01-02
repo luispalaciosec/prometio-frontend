@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { TarjetaAvance } from "@/components/puesta-en-marcha/TarjetaAvance"
 import { reiniciarPuestaEnMarcha, setPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
-import { BienvenidaPage } from "@/pages/BienvenidaPage"
 import { useAuthStore } from "@/store/auth-store"
 import { esperarConfiguracion } from "@/test/modulos"
 import { estadoPuesta, puestaInactiva, todoListo } from "@/test/puesta-en-marcha"
@@ -15,7 +15,6 @@ vi.mock("@/lib/api-client", async (original) => ({
   ...(await original<typeof import("@/lib/api-client")>()),
   apiFetch,
 }))
-vi.mock("@/components/bienvenida/SugerenciasCard", () => ({ SugerenciasCard: () => null }))
 
 beforeAll(() => {
   window.matchMedia ??= (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as never
@@ -25,12 +24,12 @@ const lecturas = () => apiFetch.mock.calls.filter(([path]) => path === "/puesta-
 
 async function montar(datos: EstadoPuestaEnMarcha, equipo: Perfil["equipo"] = "administrativo") {
   apiFetch.mockImplementation((path: string) =>
-    path === "/puesta-en-marcha" ? Promise.resolve(datos) : path === "/inicio" ? new Promise(() => {}) : Promise.resolve([]),
+    Promise.resolve(path === "/puesta-en-marcha" ? datos : []),
   )
   useAuthStore.setState({ perfil: { id: "p1", equipo } as Perfil })
   render(
     <MemoryRouter>
-      <BienvenidaPage />
+      <TarjetaAvance />
     </MemoryRouter>,
   )
   await esperarConfiguracion()

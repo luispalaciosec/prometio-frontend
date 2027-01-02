@@ -266,7 +266,7 @@ export function MedicionTab() {
         <div className="grid gap-4 md:grid-cols-3">
           <EstadoCard
             titulo="hCaptcha"
-            descripcion="Verificación server-side del POST /formulario."
+            descripcion="Comprueba en el servidor que quien envía el formulario es una persona."
             activo={metaError ? false : meta?.hcaptcha_secret_configurado ?? null}
             activoLabel="Activa"
             inactivoLabel="No configurada — POST rechaza 422"

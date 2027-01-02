@@ -152,7 +152,7 @@ src/lib/actividad-visual.ts        TIPO_ACTIVIDAD_VISUAL   { icon, tone } por ti
   el badge de estado.
 - Tamaños de `KindMark`: `sm` (28 px), `md` (32 px), `lg` (44 px). En tablas el default es **`md`**; `lg` es para KPIs.
 
-Catálogos actuales: actividad, calendario, timeline, tarifa interna, salud, sugerencias de inicio y conectores (lista
+Catálogos actuales: actividad, calendario, timeline, tarifa interna, salud, sugerencias de Mi día y conectores (lista
 completa en [Arquitectura del frontend](./15-arquitectura-frontend.md#_7-catalogos-visuales)). Para un enum nuevo se
 crea su `*-visual.ts`; si necesita un color que no existe, se agrega el token en `index.css` (claro y oscuro).
 
@@ -162,7 +162,8 @@ crea su `*-visual.ts`; si necesita un color que no existe, se agrega el token en
 
 | Regla | Cómo |
 |---|---|
-| Sin sidebar bajo `md` | `AppShell` muestra una barra superior con hamburguesa y el nav en un cajón; el sidebar de escritorio (`15.5rem`) solo existe desde `md` |
+| Menú | El sidebar (`15.5rem`) existe desde `md`. Hasta 1024 px hay además una barra abajo (`BarraCelular`) con Mi día, Ventas, Cotizar, Calendario y Más, que abre el menú completo en un cajón. Solo la ve quien tiene acceso a ventas; se esconde con el teclado abierto |
+| Zonas que se tocan | 44 px de alto como mínimo en teléfono (`h-11 sm:h-9`) |
 | Padding de página | `px-4` en móvil; `md:px-6` o `md:px-8` en escritorio según el ancho de la página |
 | Filtros | Contenedor `filter-bar` y cada campo `filter-field`: ancho completo en teléfono, en fila desde `sm` |
 | Tablas | Scroll horizontal dentro de la card |
@@ -186,7 +187,8 @@ crea su `*-visual.ts`; si necesita un color que no existe, se agrega el token en
 
 ## Navegación
 
-- Las entradas del nav llevan su ícono de wayfinding.
+- Las entradas del nav llevan su ícono de wayfinding. Arriba y sin grupo va lo de todos los días: Mi día, Ventas,
+  Cotizaciones, Calendario y, para administración y supervisión, Equipo hoy.
 - Lo que todavía no existe se marca "Próximamente" con texto `text-micro` en los tokens del sidebar, no con un chip
   `Badge`.
 - `prefers-reduced-motion` desactiva las transiciones de superficie y la animación de volteo de las tarjetas del

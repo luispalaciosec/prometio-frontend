@@ -1,9 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AuthProvider } from "@/components/auth-provider"
 import { usePilares } from "@/hooks/use-pilares"
+import { guardarBorrador, leerBorrador } from "@/lib/borrador-nota"
 import { listPilares } from "@/lib/api/pilar"
 import { leerDestinoDeSesion } from "@/lib/destino"
 import { leerSnapshotPilares, reiniciarPilares } from "@/lib/pilares-store"
@@ -210,6 +211,9 @@ describe("AuthProvider: respuestas que llegan tarde", () => {
     let aviso: ReturnType<typeof vi.spyOn>
     const esperar = () => act(async () => void (await vi.advanceTimersByTimeAsync(1_000)))
 
+    // Las pruebas de arriba cierran sesión con el reloj real: sus avisos, a los 300 ms, caerían dentro de estas.
+    beforeAll(() => new Promise((resolve) => setTimeout(resolve, 350)))
+
     beforeEach(async () => {
       aviso = vi.spyOn(toast, "error")
       window.sessionStorage.clear()
@@ -249,6 +253,18 @@ describe("AuthProvider: respuestas que llegan tarde", () => {
       window.localStorage.setItem("prometio-salida", "s1")
       await esperar()
       callado()
+    })
+
+    it("las notas a medio escribir se borran si salió en otra pestaña, y siguen si la sesión terminó sola", async () => {
+      guardarBorrador("u", "c1", "Pidió precios.")
+      await salir()
+      await esperar()
+      expect(leerBorrador("u", "c1")).toBe("Pidió precios.")
+      await entrar()
+      window.localStorage.setItem("prometio-salida", "s1")
+      await salir()
+      await esperar()
+      expect(leerBorrador("u", "c1")).toBeNull()
     })
 
     it("la marca de una sesión anterior no calla el aviso de la siguiente", async () => {

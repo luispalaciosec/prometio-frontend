@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label"
 import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { escapeCierraLista } from "@/lib/lista-abierta"
 import { leerMonto, mensajeMonto } from "@/lib/monto-escrito"
+import { CONTROLES_CELULAR } from "@/lib/controles-celular"
 import type { CategoriaServicio } from "@/types/categoria-servicio"
 import type { Contacto } from "@/types/contacto"
 import type { Empresa } from "@/types/empresa"
@@ -42,6 +43,7 @@ export function OportunidadAltaDialog({
   open,
   enviando,
   sinContactos,
+  contactoInicial = null,
   empresas,
   categorias,
   onConfirm,
@@ -51,6 +53,8 @@ export function OportunidadAltaDialog({
   enviando: boolean
   /** Todavía no hay ninguno registrado. */
   sinContactos: boolean
+  /** La persona ya puesta, con su empresa. */
+  contactoInicial?: Contacto | null
   empresas: Empresa[]
   categorias: CategoriaServicio[]
   onConfirm: (input: OportunidadCreate) => void
@@ -62,10 +66,10 @@ export function OportunidadAltaDialog({
 
   useEffect(() => {
     if (open) {
-      setDraft(VACIO)
+      setDraft({ ...VACIO, contacto: contactoInicial, empresa_id: contactoInicial?.empresa_id ?? "" })
       setErrorValor(null)
     }
-  }, [open])
+  }, [open, contactoInicial])
 
   function elegirContacto(contacto: Contacto | null) {
     setDraft((prev) => {
@@ -79,8 +83,11 @@ export function OportunidadAltaDialog({
     })
   }
 
-  const puedeCrear =
-    draft.contacto !== null && (sinEmpresa || draft.empresa_id !== "") && !enviando
+  const falta = [
+    draft.contacto ? null : "el contacto",
+    sinEmpresa || draft.empresa_id ? null : "la empresa",
+  ].filter(Boolean)
+  const puedeCrear = falta.length === 0 && !enviando
 
   function confirmar() {
     if (!puedeCrear || !draft.contacto) {
@@ -120,7 +127,7 @@ export function OportunidadAltaDialog({
         }
       }}
     >
-      <DialogContent className="rounded-2xl shadow-modal sm:max-w-lg" onEscapeKeyDown={escapeCierraLista}>
+      <DialogContent className={`rounded-2xl shadow-modal ${CONTROLES_CELULAR} sm:max-w-lg`} onEscapeKeyDown={escapeCierraLista}>
         <DialogHeader>
           <DialogTitle>Nueva oportunidad</DialogTitle>
         </DialogHeader>
@@ -192,6 +199,11 @@ export function OportunidadAltaDialog({
             </p>
           </div>
         </div>
+        {falta.length > 0 ? (
+          <p id="opp-falta" className="text-ui">
+            Para crearla, elige {falta.join(" y ")}.
+          </p>
+        ) : null}
         <DialogFooter className="rounded-b-2xl">
           <Button
             type="button"
@@ -204,7 +216,12 @@ export function OportunidadAltaDialog({
           >
             Cancelar
           </Button>
-          <Button type="button" disabled={!puedeCrear} onClick={confirmar}>
+          <Button
+            type="button"
+            disabled={!puedeCrear}
+            aria-describedby={falta.length > 0 ? "opp-falta" : undefined}
+            onClick={confirmar}
+          >
             {enviando ? "Creando…" : "Crear"}
           </Button>
         </DialogFooter>

@@ -1,0 +1,11 @@
+/* La barra del celular cede ante la barra fija que traiga la pantalla. */
+[data-contenido]:has([data-barra-inferior]) > [data-barra-celular] {
+  display: none;
+}
+
+/* Lo que la barra ocupa, para lo que se mide contra la ventana (avisos, índices fijos). */
+@media (width < 64rem) {
+  :root:has([data-barra-celular]) {
+    --alto-barra: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { listOportunidades, reasignarOportunidad } from "@/lib/api/oportunidad"
 import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
+import { listCamposOportunidad } from "@/lib/api/requisitos"
 import { getConfiguracionGeneral, listEtapasPipeline } from "@/lib/config-api"
 import { PipelinePage } from "@/pages/PipelinePage"
 import { useAuthStore } from "@/store/auth-store"
@@ -43,6 +44,10 @@ vi.mock("@/components/exportar/ExportarBoton", () => ({
     exportar.props = props
     return null
   },
+}))
+vi.mock("@/lib/api/requisitos", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/requisitos")>()),
+  listCamposOportunidad: vi.fn(),
 }))
 vi.mock("@/lib/api/alerta", () => ({ listAlertas: vi.fn().mockResolvedValue([]) }))
 vi.mock("@/lib/api/perfiles", () => ({ listPerfilesElegiblesEjecutivo: vi.fn().mockResolvedValue([]) }))
@@ -210,5 +215,32 @@ describe("PipelinePage: buscar con ventas a personas", () => {
     buscar("ruiz")
     expect(screen.getByText("Ana Ruiz")).toBeTruthy()
     expect(screen.queryByText("Beto Paz")).toBeNull()
+  })
+})
+
+describe("lo que le falta a cada venta", () => {
+  const conDatos = (nivel_datos: string) =>
+    vi.mocked(listEtapasPipeline).mockResolvedValueOnce([
+      { codigo: "clasificacion", nombre: "Clasificación", orden: 1, nivel_datos, datos_obligatorios: ["campo:decide"] },
+    ] as never)
+  const abrir = () => {
+    comoAdmin()
+    localStorage.setItem("prometio-pipeline-vista", "tablero")
+    vi.mocked(listCamposOportunidad).mockReset().mockResolvedValue([{ id: "1", clave: "decide", etiqueta: "quién decide", tipo: "texto", opciones: [], orden: 1, activo: true }])
+    montar("/pipeline")
+  }
+
+  it("lo dice en cada tarjeta con una sola lectura de los nombres", async () => {
+    conDatos("avisa")
+    abrir()
+    expect(await screen.findAllByText("Falta: quién decide")).toHaveLength(2)
+    expect(listCamposOportunidad).toHaveBeenCalledTimes(1)
+  })
+
+  it("si ninguna etapa pide datos no consulta nada", async () => {
+    conDatos("no")
+    abrir()
+    await screen.findByText("Contacto de Ana")
+    expect(listCamposOportunidad).not.toHaveBeenCalled()
   })
 })

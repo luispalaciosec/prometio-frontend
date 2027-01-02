@@ -317,7 +317,7 @@ export function EtapasConfigPage() {
     return abiertas.some((e) => e.datos_obligatorios?.includes(clave)) && !abiertas.some(enPantalla)
   }
 
-  /** Un método trae sus campos y su forma de contar las horas, y puede dejar reglas sin etapa. */
+  /** Un método trae sus campos, su forma de contar las horas y la sugerencia de avanzar, y puede dejar reglas sin etapa. */
   async function releerEmpresa() {
     try {
       const [config, camposLeidos, reglasLeidas] = await Promise.all([
@@ -327,7 +327,7 @@ export function EtapasConfigPage() {
       ])
       setCampos(camposLeidos)
       setReglas(reglasLeidas)
-      setGeneral((prev) => (prev && config ? { ...prev, horas_habiles: config.horas_habiles } : config))
+      setGeneral((prev) => (prev && config ? { ...prev, horas_habiles: config.horas_habiles, sugerir_avance: config.sugerir_avance } : config))
       if (config) {
         setEmpresa((prev) => soloCambiosEmpresa(config, prev))
       }
@@ -967,7 +967,7 @@ export function EtapasConfigPage() {
                 <DialogDescription>
                   Tus {abiertas.length} etapas se borran y entran las del método, con sus textos, avisos y probabilidades.
                   Los nombres de cómo termina una venta no cambian.
-                  {automatismos ? " También agrega sus campos propios y pasa a contar horas hábiles. «Mover de etapa sola» se apaga donde la etapa elegida no esté en el método." : ""} No se puede
+                  {automatismos ? " También agrega sus campos propios, pasa a contar horas hábiles y enciende «Sugerir pasar de etapa». «Mover de etapa sola» se apaga donde la etapa elegida no esté en el método." : ""} No se puede
                   deshacer.
                 </DialogDescription>
               </DialogHeader>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { Button } from "@/components/ui/button"
 import { SearchCombobox } from "@/components/ui/search-combobox"
 import { listContactos } from "@/lib/api/contacto"
 import { ApiError } from "@/lib/api-client"
@@ -25,6 +26,7 @@ export function ContactoBuscador({
   disabled,
   opcionTodos,
   incluirInactivos = false,
+  onNuevo,
 }: {
   id: string
   elegido: ContactoElegido | null
@@ -34,6 +36,8 @@ export function ContactoBuscador({
   /** Para un filtro: la opción de no filtrar, primera en la lista. */
   opcionTodos?: string
   incluirInactivos?: boolean
+  /** Ofrece «Es alguien nuevo», con lo que se haya escrito como nombre. */
+  onNuevo?: (nombre: string) => void
 }) {
   /** `null` = lista cerrada. */
   const [texto, setTexto] = useState<string | null>(null)
@@ -78,7 +82,9 @@ export function ContactoBuscador({
   )
   const vacio = opcionTodos ? TODOS : ""
 
-  return (
+  const nuevo = (nombre: string) => (nombre ? `Es alguien nuevo: «${nombre}»` : "Es alguien nuevo")
+  const nadie = Boolean(q) && actual !== null && !actual.error && filas.length === 0
+  const buscador = (
     <SearchCombobox
       id={id}
       fieldLabel="Contacto"
@@ -97,6 +103,9 @@ export function ContactoBuscador({
         buscado ? `Ningún contacto coincide con «${buscado}»` : "Todavía no hay contactos"
       }
       keepFocusAfterChoose
+      enLinea={Boolean(onNuevo)}
+      onCreateNew={nadie ? onNuevo : undefined}
+      createNewLabel={nuevo}
       disabled={disabled}
       remota={{
         onTexto: setTexto,
@@ -107,5 +116,23 @@ export function ContactoBuscador({
         pie: filas.length >= LIMITE_BUSQUEDA_CONTACTOS ? "Escribe más para afinar" : null,
       }}
     />
+  )
+  return onNuevo ? (
+    <div className="grid gap-2 max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
+      {buscador}
+      {elegido || nadie ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto min-h-10 py-2 whitespace-normal wrap-anywhere aria-disabled:cursor-progress aria-disabled:opacity-50"
+          aria-disabled={disabled || undefined}
+          onClick={() => !disabled && onNuevo(q ?? "")}
+        >
+          {nuevo(q ?? "")}
+        </Button>
+      )}
+    </div>
+  ) : (
+    buscador
   )
 }

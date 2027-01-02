@@ -7,6 +7,7 @@ import { esCierre } from "@/lib/etapa-tono"
 import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { EstadoAlerta } from "@/types/alerta"
 import type { OportunidadKanban } from "@/types/oportunidad"
+import type { CampoOportunidad } from "@/types/requisitos"
 
 /** Cerrada dentro de la ventana reciente. Sin fecha de cierre (datos viejos) cuenta como antigua. */
 function cierreReciente(row: OportunidadKanban, desde: number): boolean {
@@ -17,6 +18,7 @@ function cierreReciente(row: OportunidadKanban, desde: number): boolean {
 export function PipelineBoard({
   etapas,
   items,
+  campos,
   sinCorte = false,
   alertasPorId,
   enCurso,
@@ -28,6 +30,7 @@ export function PipelineBoard({
 }: {
   etapas: EtapaPipeline[]
   items: OportunidadKanban[]
+  campos?: CampoOportunidad[]
   /** Muestra las cerradas de cualquier fecha, no solo las recientes. */
   sinCorte?: boolean
   alertasPorId?: Map<string, EstadoAlerta>
@@ -123,6 +126,7 @@ export function PipelineBoard({
               etapa={etapa}
               items={visibles}
               etapas={etapas}
+              campos={campos}
               enCurso={enCurso}
               onMover={onMover}
               recortada={recortada}

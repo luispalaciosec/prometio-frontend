@@ -35,6 +35,9 @@ export function Toaster({ ...props }: ToasterProps) {
   return (
     <Sonner
       theme={theme === "system" ? "system" : theme}
+      // Los avisos salen por encima de la barra del celular (`--alto-barra`, 0 si no está).
+      offset={{ bottom: "calc(var(--alto-barra, 0px) + 24px)" }}
+      mobileOffset={{ bottom: "calc(var(--alto-barra, 0px) + 16px)" }}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

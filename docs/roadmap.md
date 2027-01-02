@@ -43,7 +43,7 @@ pantalla de Resumen, la auditoría, la salud del sistema, los cumpleaños y el r
 
 | Área | Qué hay | Página |
 |---|---|---|
-| Inicio | Bienvenida con sugerencias de IA, Resumen con series diarias, Cumpleaños | [Dashboard](./06-dashboard.md) |
+| Inicio | Mi día con sugerencias de IA, Equipo hoy, Resumen con series diarias, Cumpleaños | [Dashboard](./06-dashboard.md) |
 | CRM | Contactos, empresas con enriquecimiento automático | [Pipeline](./02-pipeline.md) |
 | Pipeline | Kanban con las etapas de la empresa, lead score, alertas, reasignación | [Pipeline](./02-pipeline.md) |
 | Cotizaciones | Motor de márgenes, versiones, aprobación, PDF interno y de cliente, estados por facturar y facturado | [Cotizaciones](./03-cotizaciones.md) |

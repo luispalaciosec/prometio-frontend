@@ -73,6 +73,16 @@ const caerLista = () => vi.mocked(listDocumentosAlcance).mockRejectedValue(new E
 
 beforeEach(() => vi.resetAllMocks())
 
+it("la vuelta va después de decidir, también si ya no queda nada que decidir", async () => {
+  await montar([doc({ estado: "pendiente_aprobacion" })], { volver: <a href="/equipo-hoy">Volver a Equipo hoy</a> })
+  const vuelta = () => screen.getByRole("link", { name: "Volver a Equipo hoy" })
+  expect(screen.getByRole("button", { name: "Aprobar" }).compareDocumentPosition(vuelta())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  vi.mocked(aprobarDocumentoAlcance).mockResolvedValue(doc())
+  await pulsar("Aprobar")
+  expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull()
+  expect(vuelta()).toBeTruthy()
+})
+
 describe("crear el documento", () => {
   it("si se creó y solo falla la lista, no dice que falló", async () => {
     await montar([])

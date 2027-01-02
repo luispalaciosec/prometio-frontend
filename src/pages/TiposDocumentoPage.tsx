@@ -145,7 +145,7 @@ export function TiposDocumentoPage() {
     <>
       <PageHeader
         title="Tipos de documento"
-        description="Catálogo abierto. El wizard de servicio puede crear uno nuevo sin salir."
+        description="Catálogo abierto. También puedes crear uno al editar un servicio."
         action={<Button onClick={abrirNuevo}>Nuevo tipo</Button>}
       />
       <input
@@ -180,7 +180,7 @@ export function TiposDocumentoPage() {
         <EmptyState
           icon={FileText}
           title="Sin tipos"
-          body="El wizard de servicio puede crear uno nuevo sin salir. También se cargan aquí."
+          body="Créalos aquí o al editar un servicio."
           action={
             <Button type="button" variant="ghost" size="sm" onClick={abrirNuevo}>
               Nuevo tipo

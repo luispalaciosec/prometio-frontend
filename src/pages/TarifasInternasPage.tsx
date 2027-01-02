@@ -53,15 +53,15 @@ type Draft = {
 const emptyDraft: Draft = { nombre_rol: "", modelo: "por_hora", costo: "" }
 
 const MODELO_AYUDA: Record<ModeloTarifa, string> = {
-  por_hora: "La cantidad en el wizard son horas.",
-  por_sueldo: "La cantidad en el wizard es % del mes (0–100).",
-  por_evento: "La cantidad en el wizard es cuántas veces se ejecuta.",
+  por_hora: "En los pasos del servicio, la cantidad son horas.",
+  por_sueldo: "En los pasos del servicio, la cantidad es % del mes (0–100).",
+  por_evento: "En los pasos del servicio, la cantidad es cuántas veces se hace.",
 }
 
 function costoAyuda(moneda: string): Record<ModeloTarifa, string> {
   return {
     por_hora: `Costo interno por hora en ${moneda}. No es el precio al cliente.`,
-    por_sueldo: `Sueldo interno mensual del rol en ${moneda}. El wizard lo prorratea con las horas laborales del mes.`,
+    por_sueldo: `Sueldo interno mensual del rol en ${moneda}. Al costear un servicio se reparte con las horas laborales del mes.`,
     por_evento: "Costo interno cada vez que el rol entra en el servicio. No es el precio al cliente.",
   }
 }

@@ -9,6 +9,7 @@ import {
   CalendarClock,
   ChartColumn,
   CircleUser,
+  ClipboardCheck,
   Columns3,
   Funnel,
   History,
@@ -41,7 +42,7 @@ import { RUTA_PUESTA_EN_MARCHA } from "@/hooks/use-paso-actual"
 import { faltaPuestaEnMarcha, usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import type { ClaveModulo } from "@/lib/modulos"
 import { abrirReporte } from "@/lib/reporte-problema-store"
-import { puedeVerModuloMarketing, puedeVerModuloVentas } from "@/lib/pipeline-acceso"
+import { puedeVerEquipo, puedeVerModuloMarketing, puedeVerModuloVentas } from "@/lib/pipeline-acceso"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -51,6 +52,8 @@ type NavItem = {
   icon: LucideIcon
   end?: boolean
   adminOnly?: boolean
+  /** Solo para administración y supervisión. */
+  equipo?: boolean
   /** Solo se ofrece si este módulo está encendido. */
   modulo?: ClaveModulo
 }
@@ -65,9 +68,16 @@ const crmNav: NavItem[] = [
   { to: "/cumpleanos", label: "Cumpleaños", icon: Cake },
 ]
 
-const negociosNav: NavItem[] = [
-  { to: "/pipeline", label: "Pipeline", icon: Columns3 },
+/** Lo de todos los días: arriba y sin grupo. */
+const diarioNav: NavItem[] = [
+  { to: "/", label: "Mi día", icon: House, end: true },
+  { to: "/pipeline", label: "Ventas", icon: Columns3 },
   { to: "/cotizaciones", label: "Cotizaciones", icon: FileText },
+  { to: "/agenda/calendario", label: "Calendario", icon: Calendar },
+  { to: "/equipo-hoy", label: "Equipo hoy", icon: ClipboardCheck, equipo: true },
+]
+
+const negociosNav: NavItem[] = [
   { to: "/contratos", label: "Contratos", icon: Repeat },
   { to: "/facturas", label: "Facturas", icon: Receipt, modulo: "contifico" },
   { to: "/alertas", label: "Alertas", icon: Bell },
@@ -112,7 +122,9 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
     return true
   })
   const negociosActivo = negociosNav.some((item) => itemActive(location.pathname, item))
-  const agendaActivo = location.pathname.startsWith("/agenda")
+  const agendaActivo = ["/agenda/actividades", "/agenda/timeline"].some((to) =>
+    location.pathname.startsWith(to),
+  )
   const saludActivo =
     location.pathname.startsWith("/salud") || location.pathname.startsWith("/auditoria")
   // SEO es de marketing; el Modo TV muestra datos de ventas (su API exige acceso a ventas).
@@ -129,15 +141,18 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {isVentas ? (
           <>
-            <NavLink
-              to="/"
-              end
-              onClick={onNavigate}
-              className={({ isActive }) => sidebarNavClass(isActive)}
-            >
-              <House className="size-[18px] shrink-0 opacity-80" aria-hidden />
-              Bienvenida
-            </NavLink>
+            {diarioNav.filter((item) => !item.equipo || (perfil && puedeVerEquipo(perfil))).map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={onNavigate}
+                className={({ isActive }) => sidebarNavClass(isActive)}
+              >
+                <item.icon className="size-[18px] shrink-0 opacity-80" aria-hidden />
+                {item.label}
+              </NavLink>
+            ))}
             {faltaPuestaEnMarcha(puestaEnMarcha) ? (
               <NavLink
                 to={RUTA_PUESTA_EN_MARCHA}
@@ -183,14 +198,6 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
               >
                 <CalendarClock className="size-[18px] shrink-0 opacity-80" aria-hidden />
                 Actividades
-              </NavLink>
-              <NavLink
-                to="/agenda/calendario"
-                onClick={onNavigate}
-                className={({ isActive }) => sidebarNavClass(isActive)}
-              >
-                <Calendar className="size-[18px] shrink-0 opacity-80" aria-hidden />
-                Calendario
               </NavLink>
               <NavLink
                 to="/agenda/timeline"

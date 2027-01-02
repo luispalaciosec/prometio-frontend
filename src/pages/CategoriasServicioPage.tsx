@@ -129,7 +129,7 @@ export function CategoriasServicioPage() {
         <EmptyState
           icon={FolderTree}
           title="Sin categorías"
-          body="Crea categorías aquí y asígnalas desde el wizard de cada servicio."
+          body="Crea categorías aquí y asígnalas al editar cada servicio."
           action={
             <Button
               type="button"

@@ -6,6 +6,7 @@ import {
   etiquetaContacto,
   etiquetaEmpresa,
   getOportunidad,
+  listVentasAbiertas,
   marcarSinContrato,
   moverOportunidad,
   reactivarOportunidad,
@@ -33,6 +34,19 @@ it("una venta a una persona no inventa una empresa", async () => {
   expect(fila.empresa).toBeNull()
   expect(fila.contacto.nombre_completo).toBe("Ana")
   expect(etiquetaEmpresa(null)).toBe("—")
+})
+
+it("las ventas abiertas de una persona se piden solo de ella", async () => {
+  const pedidos: (string | null)[] = []
+  servidor({
+    "GET /oportunidades": (_, busqueda) => {
+      pedidos.push(busqueda.get("contacto_id"))
+      // Un servidor anterior no conoce el filtro y las devuelve todas.
+      return { json: [OPORTUNIDAD, { ...OPORTUNIDAD, id: "o2", contacto_id: "c2" }] }
+    },
+  })
+  expect((await listVentasAbiertas("c1")).map((venta) => venta.id)).toEqual(["o1"])
+  expect(pedidos).toEqual(["c1"])
 })
 
 it("crear y editar mandan la empresa vacía como null", async () => {

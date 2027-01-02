@@ -99,6 +99,7 @@ export function useMoverOportunidad({
   servicios,
   onMovida,
   onRecargar,
+  enTablero = false,
 }: {
   perfil: Perfil | null
   etapas: EtapaPipeline[]
@@ -109,6 +110,8 @@ export function useMoverOportunidad({
   onMovida: (oportunidad: OportunidadKanban) => Promise<void>
   /** Lo que se ve puede estar viejo: otra persona la movió, quitaron la etapa o se guardó solo una parte. */
   onRecargar: () => Promise<void>
+  /** La venta se ve como una tarjeta en su columna. */
+  enTablero?: boolean
 }) {
   /** Etapa a la que va cada oportunidad mientras responde el servidor; si falla se quita y vuelve a donde estaba. */
   const [enCurso, setEnCurso] = useState<Record<string, EtapaPipelineCodigo>>({})
@@ -459,6 +462,7 @@ export function useMoverOportunidad({
       <CierrePerdidoDialog
         key={abierto.oportunidad.id}
         causas={causas}
+        enTablero={enTablero}
         puedeExceptuar={puedeVerEquipo(perfil)}
         consultar={(causaId) => getRequisitos(abierto.oportunidad.id, "cierre_perdido", causaId)}
         onConfirm={(input) => confirmarPerdida(abierto, input)}

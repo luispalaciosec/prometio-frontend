@@ -100,6 +100,7 @@ export function SearchCombobox({
   invalid,
   required,
   keepFocusAfterChoose = false,
+  enLinea = false,
   remota,
 }: {
   id: string
@@ -126,6 +127,8 @@ export function SearchCombobox({
   required?: boolean
   /** Tras elegir, el foco vuelve al botón del valor elegido en vez de perderse. */
   keepFocusAfterChoose?: boolean
+  /** La lista empuja lo de abajo en vez de flotar encima: para un diálogo con botones justo debajo. */
+  enLinea?: boolean
   remota?: BusquedaRemota
 }) {
   const listId = useId()
@@ -213,15 +216,18 @@ export function SearchCombobox({
     if (!open) {
       return
     }
-    function onPointerDown(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
+    function alTocarFuera(event: MouseEvent) {
+      // Por el recorrido: lo que se tocó dentro puede haberse quitado ya.
+      if (rootRef.current && !event.composedPath().includes(rootRef.current)) {
         setOpen(false)
         setQuery("")
       }
     }
-    document.addEventListener("mousedown", onPointerDown)
-    return () => document.removeEventListener("mousedown", onPointerDown)
-  }, [open])
+    // En línea, cerrarla sube lo de abajo: al apretar, el botón se iría de debajo del dedo.
+    const evento = enLinea ? "click" : "mousedown"
+    document.addEventListener(evento, alTocarFuera)
+    return () => document.removeEventListener(evento, alTocarFuera)
+  }, [open, enLinea])
 
   useEffect(() => {
     if (refocusChip.current && !open) {
@@ -261,7 +267,7 @@ export function SearchCombobox({
     }
     if (event.key === "Tab") {
       // El foco pasa a otro campo: abierta, la lista lo taparía. Con «Crear…» a la vista, Tab va a ese botón.
-      if (!conBoton) {
+      if (!conBoton && !enLinea) {
         const cerrar = () => {
           setOpen(false)
           setQuery("")
@@ -315,7 +321,7 @@ export function SearchCombobox({
       data-lista-abierta={open || undefined}
       className="relative flex flex-col gap-2"
       onBlur={(event) => {
-        if (conBoton && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+        if (conBoton && !enLinea && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
           // Después de que el foco llegue: quitar antes el botón que lo tenía lo haría caer al diálogo.
           setTimeout(() => {
             setOpen(false)
@@ -419,7 +425,10 @@ export function SearchCombobox({
         <ul
           id={listId}
           role="listbox"
-          className="absolute top-full z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-popover py-1 shadow-raised"
+          className={cn(
+            "mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-border bg-popover py-1 shadow-raised",
+            !enLinea && "absolute top-full z-50",
+          )}
         >
           {flatList.map((row, index) => {
             const pinned = index < filteredPinned.length
@@ -501,7 +510,8 @@ export function SearchCombobox({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-9 w-full justify-start text-kicker"
+                // Sin `cn`: toma `text-kicker` por un color.
+                className={`h-auto min-h-9 w-full justify-start text-left whitespace-normal wrap-anywhere ${enLinea ? "text-ui-medium" : "text-kicker"}`}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   onCreateNew(query.trim())

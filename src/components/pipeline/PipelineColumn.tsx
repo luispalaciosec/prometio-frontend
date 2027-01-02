@@ -1,6 +1,7 @@
 import { useDroppable } from "@dnd-kit/core"
 
 import { OportunidadCard } from "@/components/pipeline/OportunidadCard"
+import { textoDeLoQueFalta } from "@/lib/campos-propios"
 import { formatMoney } from "@/lib/regional"
 import { claseCuerpoEtapa, claseTituloEtapa } from "@/lib/etapa-tono"
 import { valorEfectivoOportunidad } from "@/lib/oportunidad-presentacion"
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils"
 import type { EstadoAlerta } from "@/types/alerta"
 import type { EtapaPipeline, EtapaPipelineCodigo } from "@/types/etapa-pipeline"
 import type { OportunidadKanban } from "@/types/oportunidad"
+import type { CampoOportunidad } from "@/types/requisitos"
 
 /** Ganado y Perdido muestran solo lo cerrado en esta ventana; el resto queda en la vista Lista. */
 export const DIAS_CIERRES_RECIENTES = 30
@@ -19,6 +21,7 @@ export function PipelineColumn({
   etapa,
   items,
   etapas,
+  campos = [],
   enCurso,
   onMover,
   recortada = false,
@@ -33,6 +36,8 @@ export function PipelineColumn({
   items: OportunidadKanban[]
   /** Destinos de «Mover a…». */
   etapas: EtapaPipeline[]
+  /** Los campos propios, para nombrar lo que le falta a cada venta. */
+  campos?: CampoOportunidad[]
   /** Las que se están moviendo, por id. */
   enCurso?: Record<string, EtapaPipelineCodigo>
   onMover: (id: string, etapa: EtapaPipelineCodigo, desdeMenu?: boolean) => void
@@ -52,6 +57,7 @@ export function PipelineColumn({
   })
   // Sigue siendo «droppable» para que soltar encima no caiga en la columna vecina; el tablero lo ignora.
   const sinEtapa = etapa.codigo === ID_SIN_ETAPA
+  const reglas = etapas.find((e) => e.codigo === etapa.codigo)
   const total = items.reduce((suma, row) => suma + valorEfectivoOportunidad(row), 0)
 
   return (
@@ -84,6 +90,7 @@ export function PipelineColumn({
             ocupada={enCurso !== undefined && item.id in enCurso}
             onMover={onMover}
             estadoAlerta={alertasPorId?.get(item.id)}
+            falta={textoDeLoQueFalta(reglas, campos, item.propiedades_custom)}
             mostrarEjecutivo={mostrarEjecutivo}
             onReasignar={onReasignar}
             onAbrir={onAbrir}

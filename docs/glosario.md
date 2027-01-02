@@ -7,7 +7,7 @@ cuando difiere del que ves en la pantalla.
 
 **Actividad** (`actividad`). Una interacción con un cliente o una tarea propia: llamada, WhatsApp, visita,
 videollamada, email o tarea interna. Puede estar programada (`programada_para`) y luego reportada
-(`reportada_en`, con feedback). Si el vendedor conectó su Google Calendar, la actividad se sincroniza como evento y la
+(`reportada_en`, con una respuesta o una nota). Si el vendedor conectó su Google Calendar, la actividad se sincroniza como evento y la
 videollamada recibe un enlace de Meet. Ver [Agenda](./10-agenda.md).
 
 **Alerta de estancamiento.** Aviso que aparece cuando una oportunidad lleva en su etapa más tiempo que el umbral de esa
@@ -17,6 +17,10 @@ la alerta escala al supervisor. Se calcula en vivo, no se guarda en una tabla.
 **Bandeja** (`conversacion` + `mensaje`). La lista de conversaciones que entran por un canal (WhatsApp, Instagram,
 Messenger o chat web). Una conversación se puede reclamar, reasignar, cerrar y reabrir. Ver
 [Bandeja y formulario](./07-bandeja-formulario.md).
+
+**Campo propio** (`campo_oportunidad`). Un dato de la venta que define cada empresa, por ejemplo quién decide. Una etapa lo
+puede pedir, y puede llevar una pregunta y respuestas para tocar. Ver
+[Configuración](./09-servicios-configuracion.md#campos-propios-y-preguntas-guiadas).
 
 **Categoría de servicio** (`categoria_servicio`). La clasificación comercial de lo que se vende. Es el mismo
 vocabulario para tres cosas: el servicio del catálogo, la categoría de interés de una oportunidad y la línea de
@@ -88,6 +92,9 @@ públicos (sector, tamaño, LinkedIn) en segundo plano.
 `marketing` o `proveedores`. Dentro de ventas, el rol es vendedor o supervisor. Ver
 [Roles y permisos](./01-roles-permisos.md).
 
+**Equipo hoy.** La pantalla donde administración y supervisión ven cómo va el día de cada persona, qué espera su decisión y
+dónde se caen las ventas. Ver [Dashboard](./06-dashboard.md#equipo-hoy).
+
 **Estimado.** La etiqueta que acompaña al valor referencial de una oportunidad mientras no haya una cotización en
 firme.
 
@@ -138,6 +145,11 @@ proveedor para llegar al precio de venta base (30 % por defecto, con override po
 **Meta comercial** (`meta_comercial`). El objetivo de venta de un periodo, total de la agencia o por vendedor. El
 avance de la meta de agencia usa la facturación real; el de cada vendedor, las oportunidades ganadas.
 
+**Meta por semana** (`meta_semanal_persona`). Cuántas ventas debería llevar una persona a una etapa en la semana. Hasta tres
+por persona.
+
+**Mi día.** La pantalla de inicio de quien vende: qué toca ahora, con quién y por qué. Ver [Mi día](./10-agenda.md#mi-dia).
+
 **Modelo de cobro** (`servicio.modelo_cobro`). Cómo se cobra un servicio: `por_hora`, `fee_fijo` o `fee_recurrente`.
 
 **Motor de márgenes.** El cálculo de cada línea: costo del proveedor, más margen de agencia, más comisión de agencia,
@@ -185,6 +197,8 @@ documentos de alcance.
 
 **Tarifa interna** (`tarifa_interna`). El costo por hora de un rol del equipo (por ejemplo, «Diseñador Jr»). Siempre por
 rol, nunca por persona.
+
+**Tarea siguiente** (`automatica = 'siguiente'`). La que prometIO deja lista al registrar cómo fue una conversación.
 
 **Timeline.** El registro de eventos destacados del equipo: actividad reportada, lead convertido, cierre ganado o
 perdido, cotización aprobada y asignación automática.

@@ -195,7 +195,7 @@ un `COUNT(*)`.
 | `docx_alcance.py`, `texto_enriquecido.py` | Exportar el Documento de Alcance a `.docx`, leerlo de vuelta y convertir su texto enriquecido a HTML |
 | `ai_provider.py` | Capa de abstracción de IA. Un proveedor real hoy (Claude, vía API de Anthropic); el resto del código no sabe cuál es |
 | `documento_alcance_ia.py`, `documento_alcance_auditoria.py` | Borrador asistido, resumen de cambios, auditoría contra la cotización, regenerar una sección. Nunca reciben precios |
-| `sugerencias_inicio.py` | Sugerencias de IA de la pantalla de Bienvenida, cacheadas por vendedor en `sugerencia_inicio` |
+| `sugerencias_inicio.py` | Sugerencias de IA de Mi día, cacheadas por vendedor en `sugerencia_inicio` |
 | `lead_score.py` | Score de lead determinístico, sin IA (ADR-020): cada punto tiene una razón documentada |
 | `reparto_leads.py` | Asignación automática de leads: round robin, geografía o carga de trabajo |
 | `webhook_saliente.py` | Webhooks salientes firmados (sección 8) |
@@ -273,7 +273,7 @@ Lo dispara un workflow de GitHub Actions el día 1 de cada mes a las 06:00 de Ec
 | Servicio | Módulo | Para qué | Variables |
 |---|---|---|---|
 | Supabase | `supabase_client.py`, `supabase_auth_admin.py` | Base, Storage, Auth admin | `SUPABASE_URL`, su credencial en el backend |
-| Anthropic | `ai_provider.py` | Documento de Alcance, sugerencias de Bienvenida, sugerir líneas de cotización, prospección en LinkedIn | Credencial en el backend |
+| Anthropic | `ai_provider.py` | Documento de Alcance, sugerencias de Mi día, sugerir líneas de cotización, prospección en LinkedIn | Credencial en el backend |
 | Google Calendar | `google_calendar.py` | Eventos de actividades, por vendedor | `GOOGLE_CLIENT_ID`, su credencial en el backend |
 | Basecamp | `basecamp.py` | Conectar la cuenta del vendedor (OAuth por usuario) | `BASECAMP_CLIENT_ID`, su credencial en el backend, `BASECAMP_ACCOUNT_ID` (opcionales) |
 | Contífico | `contifico.py` | Facturas e historial de precios, solo lectura (API v2) | Credencial en el backend |

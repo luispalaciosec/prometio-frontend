@@ -2,17 +2,39 @@
 
 > Revisado contra el código el 13/10/2026.
 
-prometIO tiene cuatro tableros, cada uno para una pregunta distinta:
+prometIO tiene cinco tableros, cada uno para una pregunta distinta:
 
 | Tablero | Ruta | Pregunta que responde | Quién |
 |---|---|---|---|
 | Dashboard | `/dashboard` | ¿Cómo va la venta y cuánto vamos a facturar contra la meta? | `administrativo` y `ventas` |
 | Embudo | `/embudo` | ¿Cómo va la semana y en qué etapa se quedan las ventas? | `administrativo` y `ventas` |
 | Resumen | `/resumen` | ¿Cuánto volumen tiene el CRM (contactos, empresas, conversaciones)? | `administrativo` y `ventas` |
+| Equipo hoy | `/equipo-hoy` | ¿Cómo va el día de cada persona y qué espera una decisión? | `administrativo` y supervisores |
 | Panel TV | `/tv` | ¿Qué está pasando ahora? Pensado para una pantalla en la oficina | `administrativo` y `ventas` |
 
 Todos los montos son **sin IVA**. "Valor efectivo" de una oportunidad es siempre el mismo criterio:
 `valor_cotizado` si existe, si no `valor_referencial` (ver [Pipeline](./02-pipeline.md)).
+
+Lo que le toca hoy a cada persona no es un tablero: está en [Mi día](./10-agenda.md#mi-dia).
+
+## Equipo hoy
+
+`GET /equipo-hoy`, para `administrativo` y supervisores:
+
+- **Cómo se llega:** por el menú o con «Ver cómo va tu equipo», en el Mi día de quien dirige.
+- **Cómo va cada persona:** «Hizo 3 de las 5 que le tocaban», con lo atrasado, los clientes nuevos que esperan y «N de
+  antes» (lo atrasado más de 14 días). Mientras quede algo de antes no dice «Al día». «Ver su
+  día» abre su Mi día (`/equipo-hoy/<perfil>`), solo para mirar.
+- **Necesita tu decisión:** las cotizaciones y los documentos de alcance que esperan aprobación, con quién la pidió. «Ver y
+  decidir» abre la cotización, que ofrece «Volver a Equipo hoy». En una venta perdida o desactivada ya no salen.
+- **Dónde se caen las ventas:** la conversión por etapa de los últimos 90 días, la misma del Embudo. Con pocas ventas dice
+  «Aún hay pocas ventas para saberlo».
+
+Cada bloque se carga aparte: si uno falla, los demás se ven igual.
+
+**Metas por semana de cada persona.** En Configuración → Meta comercial, solo `administrativo`: cuántas ventas debería llevar
+cada persona a cada etapa en la semana, hasta tres metas por persona. Cada casilla se guarda al salir de ella. Su avance sale en
+«Tu semana», en Mi día. No son las metas del Embudo, que son de toda la empresa.
 
 ## Embudo
 

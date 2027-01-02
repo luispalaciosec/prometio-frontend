@@ -56,6 +56,8 @@ export type ConfiguracionGeneral = {
   /** Montos «mediano» y «grande» del puntaje de leads; los dos `null` = los de fábrica. */
   score_monto_medio?: number | null
   score_monto_alto?: number | null
+  /** Después de una buena conversación, ofrecer pasar de etapa. Ausente en un servidor anterior: no se ofrece. */
+  sugerir_avance?: boolean
   /** Migración 0114. Ausentes (backend sin ella) = la pantalla no los ofrece. */
   horas_habiles?: boolean
   resumen_diario?: boolean
@@ -115,6 +117,7 @@ export type ParametrosGeneralesUpdate = Partial<
     | "score_monto_medio"
     | "score_monto_alto"
     | "horas_habiles"
+    | "sugerir_avance"
     | "resumen_diario"
     | "contrato_al_ganar"
     | "seguimiento_dias"
