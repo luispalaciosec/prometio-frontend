@@ -64,7 +64,7 @@
   <li>Lee la tarjeta <b>Ahora</b>. Si dice «Falta: …», son datos que tu empresa pide y que puedes averiguar en esa conversación.</li>
   <li>Toca <b>Llamar</b> o <b>WhatsApp</b>. Si esa persona no tiene teléfono, toca <b>Agregar teléfono</b>.</li>
   <li>Al terminar, toca <b>Ya lo hice</b>.</li>
-  <li>Toca cómo te fue. Con eso queda guardado.</li>
+  <li>Toca cómo te fue. Con eso queda guardado. Si es una tarea tuya, como enviar un documento, toca <b>Ya quedó</b>.</li>
 </ol>
 <p>Si hoy no alcanzas, toca <b>Mañana</b> (un viernes, <b>Pasar al lunes</b>). Cuando ya la pasaste dos veces, prometIO te pregunta si todavía vale la pena: ahí puedes tocar <b>Ya no hace falta</b>. Un cliente nuevo no se puede pasar: hay que responderle hoy.</p>
 
@@ -83,15 +83,15 @@
   <li>Tocar <b>Fue otro día</b> si no fue hoy.</li>
   <li>Tocar <b>Cambiar respuesta</b> si te equivocaste.</li>
 </ul>
-<p>Cuando le interesa, prometIO puede hacerte <b>una</b> pregunta sobre un dato que falta. Toca una respuesta, escríbela, o elige «No sé aún» o «Ahora no». Si tu empresa lo encendió, también te pregunta si la venta pasa a la etapa siguiente: toca «Sí, pasar» o «Todavía no». La venta no se mueve si no lo aceptas.</p>
+<p>Cuando le interesa o pidió tiempo, prometIO puede hacerte <b>una</b> pregunta sobre un dato que falta. Toca una respuesta, escríbela, o elige «No sé aún» o «Ahora no». Si tu empresa lo encendió, también te pregunta si la venta pasa a la etapa siguiente: toca «Sí, pasar» o «Todavía no». La venta no se mueve si no lo aceptas.</p>
 
 <h3>5.3 Lo demás de la pantalla</h3>
 <ul>
-  <li><b>Después</b> y <b>Mañana</b>: lo que sigue hoy y el próximo día hábil.</li>
+  <li><b>Después</b> y <b>Mañana</b>: lo que sigue hoy y el próximo día hábil. Los viernes, el segundo se llama <b>Lunes</b>.</li>
   <li><b>Anotar algo que hice</b>: para algo que no estaba agendado, también con alguien nuevo.</li>
   <li><b>Tienes … de antes</b>: lo que lleva más de 14 días atrasado. Toca <b>Repásalas</b> y decide una por una.</li>
   <li><b>Tu meta</b> y <b>Tu semana</b>: cuánto llevas, si tu empresa te puso metas.</li>
-  <li>Abajo: cotizaciones por vencer y sugerencias.</li>
+  <li>Abajo: cotizaciones por vencer y <b>Además, podrías…</b>, con ideas de cosas que no están en tu lista.</li>
 </ul>
 
 <h3>5.4 Equipo hoy (administración y supervisión)</h3>
@@ -217,8 +217,8 @@
 <h3>10.1 Catálogo y precios</h3>
 <table>
   <tr><th>Pantalla</th><th>Función</th></tr>
-  <tr><td>Servicios</td><td>Catálogo, categorías, pilares. Wizard 8 pasos: borrador → activo (solo administrativo puede activar).</td></tr>
-  <tr><td>Tarifas internas</td><td>Costo/hora por rol (no por persona). Base del costeo en wizard y cotizador.</td></tr>
+  <tr><td>Servicios</td><td>Catálogo, categorías, pilares. Un servicio nuevo se completa en 8 pasos y queda en borrador hasta que alguien de administración lo activa.</td></tr>
+  <tr><td>Tarifas internas</td><td>Costo/hora por rol (no por persona). Con él se calcula el costo en los pasos del servicio y en la cotización.</td></tr>
   <tr><td>Tipos de documento</td><td>Plantillas asociables a servicios (alcance, contratos, etc.).</td></tr>
 </table>
 
@@ -235,10 +235,10 @@
 <ol>
   <li>Entra a <b>Configuración → Tu proceso de venta</b>.</li>
   <li>En «Reglas y automatismos», abre <b>Campos propios</b>.</li>
-  <li>Toca <b>Agregar campo</b>, o el lápiz de uno que ya tengas.</li>
+  <li>Toca <b>Agregar campo</b>, o <b>Editar</b> en uno que ya tengas.</li>
   <li>Escribe la <b>Pregunta para el vendedor</b>. Por ejemplo: «¿Quién toma la decisión?».</li>
   <li>Si es un campo de texto, escribe hasta seis <b>Respuestas para tocar</b>, una por línea.</li>
-  <li>Mira al lado cómo la verá el vendedor.</li>
+  <li>Mira la muestra: así la verá el vendedor.</li>
   <li>Guarda.</li>
   <li>Abre la etapa que necesita ese dato y busca <b>Datos antes de avanzar</b>.</li>
   <li>Elige <b>Avisa</b> o <b>Bloquea</b> y marca el dato.</li>
@@ -258,7 +258,7 @@
 <table>
   <tr><th>Pantalla</th><th>Función</th></tr>
   <tr><td>Marca</td><td>Logo claro/oscuro, 4 colores, contacto. Alimenta tema de la app y widget del formulario.</td></tr>
-  <tr><td>Conectores</td><td>Claude vía MCP stdio (solo lectura). ChatGPT/Gemini: próximamente.</td></tr>
+  <tr><td>Conectores</td><td>Permite que tu equipo conecte Claude o ChatGPT para consultar prometIO, y muestra quién lo conectó. Cada persona conecta el suyo desde Mi cuenta. Solo consultan: no cambian nada.</td></tr>
   <tr><td>Formulario web</td><td>Ver sección 11.</td></tr>
 </table>
 
@@ -340,7 +340,7 @@
 <ul>
   <li>Usa el pipeline como fuente de verdad del estado comercial; no dupliques etapas fuera del sistema.</li>
   <li>Toca «Ya lo hice» apenas termines: de ahí salen las alertas, el Timeline y el Dashboard.</li>
-  <li>Antes de activar un servicio nuevo, completa las 8 etapas del wizard y revisa tarifas internas.</li>
+  <li>Antes de activar un servicio nuevo, completa los 8 pasos del servicio y revisa las tarifas internas.</li>
   <li>Para cotizaciones con descuento agresivo, espera aprobación antes de enviar PDF al cliente.</li>
   <li>Prueba el formulario web en <code>/formulario-demo</code> con UTMs antes de publicar en producción.</li>
   <li>Revisa Medición → Actividad reciente si Meta o GA4 fallan tras un envío real.</li>

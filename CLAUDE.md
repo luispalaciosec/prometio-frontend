@@ -1,8 +1,8 @@
 # CLAUDE.md — prometio-frontend
 
-Frontend de **prometIO**, el CRM interno de Geeks Ecuador. El backend (FastAPI + Supabase) vive en el repo hermano `../prometio-backend`. El contrato con ese repo es `../prometio-backend/docs/DATA_MODEL.md` + el OpenAPI que FastAPI expone en `/docs`. Ante una regla de negocio dudosa, leé también `../prometio-backend/CLAUDE.md`.
+Frontend de **prometIO**, el CRM interno de Geeks Ecuador. El backend (FastAPI + Supabase) vive en el repo hermano `../prometio-backend`. El contrato con ese repo es `../prometio-backend/docs/DATA_MODEL.md` + el OpenAPI que FastAPI expone en `/docs`. Ante una regla de negocio dudosa, lee también `../prometio-backend/CLAUDE.md`.
 
-Antes de cuestionar una decisión de stack, revisá `../docs/DECISIONS.md`. Fases: `../docs/ROADMAP.md`. Detalle por pantalla: `docs/UI_GUIDE.md`. Setup y variables de entorno: `README.md`.
+Antes de cuestionar una decisión de stack, revisa `../docs/DECISIONS.md`. Fases: `../docs/ROADMAP.md`. Detalle por pantalla: `docs/UI_GUIDE.md`. Setup y variables de entorno: `README.md`.
 
 ## Stack
 

@@ -126,7 +126,7 @@ el tema oscuro.
 Hay una página pública de prueba, `/formulario-demo`, con el mismo embed y un panel para ver qué UTM lee el widget,
 sin sesión. **Desde ahí el envío no funciona:** el backend solo acepta captchas resueltos en los dominios de
 `HCAPTCHA_HOSTNAMES` (hoy, `geeks.com.ec`) y `vercel.app` queda afuera a propósito, porque habilitarlo abriría a
-cualquier sitio alojado en Vercel. El envío devuelve 422 «Captcha inválido». Para una prueba de punta a punta, usá el
+cualquier sitio alojado en Vercel. El envío devuelve 422 «Captcha inválido». Para una prueba de punta a punta, usa el
 formulario publicado en `geeks.com.ec` con los UTM en la URL. La página lo avisa arriba.
 
 **Endpoints públicos.** Son los únicos del backend sin autenticación, y los únicos que aceptan
@@ -253,7 +253,7 @@ Respuestas que ve el visitante:
 | Código | Causa | Qué muestra el widget |
 |---|---|---|
 | 422 | Captcha inválido, campo requerido vacío, email o teléfono con formato inválido | El `detail` del backend, y reinicia el captcha |
-| 429 | Demasiados envíos seguidos | "Recibimos muchos envíos seguidos. Esperá un minuto y volvé a intentar." |
+| 429 | Demasiados envíos seguidos | "Recibimos muchos envíos seguidos. Espera un minuto y vuelve a intentar." |
 | 503 | hCaptcha no respondió, o el servidor no tiene la clave de hCaptcha («captcha no configurado en el servidor») | "No pudimos verificar el captcha en este momento…" |
 
 En 429 y 503 el token de captcha ya se gastó, así que el widget lo reinicia para poder reintentar.

@@ -102,7 +102,7 @@ El frontend muestra el `detail` del backend en un aviso. Esta tabla dice qué su
 | **403** | `Requiere equipo administrativo`, `Requiere acceso al módulo de Ventas`, `Esta oportunidad no te pertenece` | El equipo o rol del usuario no permite esa acción | Equipo y rol de la persona en Usuarios. Ver [Roles y permisos](./01-roles-permisos.md) |
 | **409** | El `detail` del backend y la pantalla se recarga | Otra petición ya cambió el estado (por ejemplo, alguien envió la cotización un segundo antes) | Nada que arreglar: revisar el estado nuevo y repetir si hace falta |
 | **422** | Mensaje de validación del backend | Datos inválidos: una URL que no es https, una línea a medida sin categoría, un SVG de logo con scripts, un captcha inválido | Corregir el dato. Si el mensaje no se entiende, buscar el texto en el backend |
-| **429** | «Hiciste muchas solicitudes seguidas. Probá de nuevo en N s.» | Límite de tasa del backend (ver [API REST](./18-api.md)) | Esperar los segundos que indica |
+| **429** | «Hiciste muchas solicitudes seguidas. Prueba de nuevo en N s.» | Límite de tasa del backend (ver [API REST](./18-api.md)) | Esperar los segundos que indica |
 | **502** | `Contífico rechazó la consulta`, `No se pudo enriquecer…`, `Falló el asistente de IA…` | Falló un servicio externo | Ver la integración correspondiente abajo |
 | **503** | En el formulario web: «No pudimos verificar el captcha ahora» | hCaptcha no respondió | Esperar y reenviar; el widget reinicia el captcha solo |
 

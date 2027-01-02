@@ -186,7 +186,7 @@ errores de validación de Pydantic (une los `msg`). La convención en pantalla e
 
 | Código | Qué hace el cliente |
 |---|---|
-| `429` | `ApiError` con `retryAfter` leído de `Retry-After` y un `message` amable ("Probá de nuevo en N s."). `detail` conserva el texto del backend, porque hay pantallas que lo parsean (el enfriamiento de LinkedIn) |
+| `429` | `ApiError` con `retryAfter` leído de `Retry-After` y un `message` amable («Hiciste muchas solicitudes seguidas. Prueba de nuevo en N s.»). `detail` conserva el texto del backend, porque hay pantallas que lo parsean (el enfriamiento de LinkedIn) |
 | `409` | Sin tratamiento global. `esConflicto(error)` lo detecta: es una transición que otra petición ya aplicó; la pantalla debe recargar el registro |
 | `403` "cuenta está desactivada" | Cierra la sesión una sola vez (toast de 15 s con id fijo, aunque fallen varias peticiones en paralelo) |
 | Resto | `ApiError(status, detail)` |

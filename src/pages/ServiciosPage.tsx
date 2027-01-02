@@ -48,7 +48,7 @@ export function ServiciosPage() {
         <EmptyState
           icon={Package}
           title="Sin servicios"
-          body="Todavía no hay servicios. El wizard guarda el primero como borrador."
+          body="Todavía no hay servicios. El primero se guarda como borrador."
           action={
             <Button variant="ghost" size="sm" asChild>
               <Link to="/configuracion/servicios/nuevo">Nuevo servicio</Link>

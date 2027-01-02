@@ -31,7 +31,7 @@ se hizo (**reportada**).
 | WhatsApp | No |
 | Visita | Sí |
 | Videollamada | Sí, con link de Meet |
-| Email | No |
+| Correo | No |
 | Tarea interna | No |
 | Atender lead | No |
 
@@ -220,17 +220,21 @@ tarea siguiente:
 | No contestó («No asistió» en una visita o videollamada) | Intentar otra vez el próximo día hábil a las 11:00. Desde la tercera vez seguida cambia de llamada a WhatsApp, o al revés |
 | No le interesa | Nada; ofrece cerrar la venta como perdida |
 
+Una tarea interna, o una sin persona ni venta, no pregunta cómo te fue: muestra lo que dice la tarea y basta «Ya quedó» (se envía sin
+`resultado`).
+
 Las horas se ajustan al horario de atención. Si ya hay algo agendado con esa venta no se crea otra, y una respuesta nueva retira
 la tarea anterior que nadie tocó.
 
-Después se puede cambiar la fecha, agregar una nota, decir «Fue otro día» o «Cambiar respuesta». Con «Le interesa», si falta
+Después se puede cambiar la fecha, agregar una nota, decir «Fue otro día» o «Cambiar respuesta». Con «Le interesa» o «Pidió tiempo», si falta
 un dato de la etapa, hace **una** pregunta (la del [campo propio](./09-servicios-configuracion.md#campos-propios-y-preguntas-guiadas),
 con «No sé aún» y «Ahora no») y, si la empresa lo encendió, ofrece pasar de etapa. Si la persona no tiene venta, ofrece «Crear
 su venta».
 
 ### Sugerencias
 
-Una tarjeta con hasta **5 sugerencias** de en qué enfocarse hoy. Siguen la regla de toda la app: **las
+El bloque «Además, podrías…», con hasta **5 sugerencias**. La pantalla deja fuera las de una venta, persona o actividad que ya está
+en el día, y sin ninguna no aparece. Siguen la regla de toda la app: **las
 reglas deciden los candidatos, la IA solo elige y redacta**.
 
 Candidatos y su puntaje de urgencia:
