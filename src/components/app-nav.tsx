@@ -9,6 +9,7 @@ import {
   CalendarClock,
   ChartColumn,
   CircleUser,
+  ClipboardCheck,
   Columns3,
   Funnel,
   History,
@@ -41,7 +42,7 @@ import { RUTA_PUESTA_EN_MARCHA } from "@/hooks/use-paso-actual"
 import { faltaPuestaEnMarcha, usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import type { ClaveModulo } from "@/lib/modulos"
 import { abrirReporte } from "@/lib/reporte-problema-store"
-import { puedeVerModuloMarketing, puedeVerModuloVentas } from "@/lib/pipeline-acceso"
+import { puedeVerEquipo, puedeVerModuloMarketing, puedeVerModuloVentas } from "@/lib/pipeline-acceso"
 import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -51,6 +52,8 @@ type NavItem = {
   icon: LucideIcon
   end?: boolean
   adminOnly?: boolean
+  /** Solo para administración y supervisión. */
+  equipo?: boolean
   /** Solo se ofrece si este módulo está encendido. */
   modulo?: ClaveModulo
 }
@@ -71,6 +74,7 @@ const diarioNav: NavItem[] = [
   { to: "/pipeline", label: "Ventas", icon: Columns3 },
   { to: "/cotizaciones", label: "Cotizaciones", icon: FileText },
   { to: "/agenda/calendario", label: "Calendario", icon: Calendar },
+  { to: "/equipo-hoy", label: "Equipo hoy", icon: ClipboardCheck, equipo: true },
 ]
 
 const negociosNav: NavItem[] = [
@@ -137,7 +141,7 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {isVentas ? (
           <>
-            {diarioNav.map((item) => (
+            {diarioNav.filter((item) => !item.equipo || (perfil && puedeVerEquipo(perfil))).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

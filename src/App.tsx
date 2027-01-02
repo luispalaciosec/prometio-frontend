@@ -52,6 +52,7 @@ import { DashboardPage } from "@/pages/DashboardPage"
 import { EmbudoPage } from "@/pages/EmbudoPage"
 import { EmpresaPage } from "@/pages/EmpresaPage"
 import { EmpresasPage } from "@/pages/EmpresasPage"
+import { DiaDePersonaPage, EquipoHoyPage } from "@/pages/EquipoHoyPage"
 import { EtapasConfigPage } from "@/pages/EtapasConfigPage"
 import { FacturasPage } from "@/pages/FacturasPage"
 import { HomePage } from "@/pages/HomePage"
@@ -293,6 +294,22 @@ export function AppRoutes() {
             <VentasRoute>
               <EmbudoPage />
             </VentasRoute>
+          }
+        />
+        <Route
+          path="/equipo-hoy"
+          element={
+            <SupervisorRoute>
+              <EquipoHoyPage />
+            </SupervisorRoute>
+          }
+        />
+        <Route
+          path="/equipo-hoy/:perfilId"
+          element={
+            <SupervisorRoute>
+              <DiaDePersonaPage />
+            </SupervisorRoute>
           }
         />
         <Route

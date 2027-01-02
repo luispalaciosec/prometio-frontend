@@ -3,6 +3,7 @@ import { toast } from "sonner"
 import { Target } from "lucide-react"
 
 import { EmptyState } from "@/components/empty-state"
+import { MetasSemanales } from "@/components/metas/MetasSemanales"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
 import { Badge } from "@/components/ui/badge"
@@ -41,6 +42,7 @@ import { listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
 import { formatMoney, hoyEmpresa } from "@/lib/regional"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { esMetaVigente, etiquetaPeriodo, periodoVigenteHoy, rangoMensual, rangoTrimestral } from "@/lib/meta-comercial"
+import { useAuthStore } from "@/store/auth-store"
 import type { MetaComercial, PeriodoTipo } from "@/types/meta-comercial"
 import type { Perfil } from "@/types/perfil"
 
@@ -69,6 +71,7 @@ const emptyAlta = (): DraftAlta => {
 
 export function MetaComercialPage() {
   const hoy = hoyEmpresa()
+  const esAdmin = useAuthStore((state) => state.perfil?.equipo === "administrativo")
   const [rows, setRows] = useState<MetaComercial[] | null>(null)
   const [vendedores, setVendedores] = useState<Perfil[]>([])
   const [alta, setAlta] = useState<DraftAlta | null>(null)
@@ -255,6 +258,8 @@ export function MetaComercialPage() {
           </TableBody>
         </Table>
       )}
+
+      {esAdmin ? <MetasSemanales /> : null}
 
       <Dialog open={alta != null} onOpenChange={(open) => !open && setAlta(null)}>
         <DialogContent>
