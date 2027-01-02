@@ -3,7 +3,7 @@ import { flushSync } from "react-dom"
 import { create } from "zustand"
 
 import { borrarDestino, borrarDestinoDeSesion } from "@/lib/destino"
-import { marcarSalida } from "@/lib/salida"
+import { marcarSalida, mismaSesion } from "@/lib/salida"
 import { sentryUsuario } from "@/lib/sentry"
 import { supabase } from "@/lib/supabase"
 import { clearOrganizationTheme } from "@/lib/theme"
@@ -52,6 +52,14 @@ export function limpiarSesion() {
   reiniciarReporte()
 }
 
+async function cerrarEnSupabase(scope: "global" | "local"): Promise<{ error: unknown }> {
+  try {
+    return await supabase.auth.signOut({ scope })
+  } catch (error) {
+    return { error }
+  }
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   user: null,
@@ -74,10 +82,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     saliendo = true
     marcarSalida(cerrada)
     borrarDestinoDeSesion()
-    await supabase.auth.signOut({ scope })
+    const sigue = () => mismaSesion(get().session, cerrada)
+    if (scope === "global") {
+      const { error } = await cerrarEnSupabase("global")
+      if (!error) {
+        limpiarSesion()
+        return
+      }
+      // Sin red, Supabase conserva la sesión guardada y al recargar entraría la misma persona: se cierra aquí.
+      if (!sigue()) return
+    }
     // El cierre local quita la sesión antes de avisar al servidor. Si ese aviso tarda, puede haber entrado otra
     // persona: lo suyo no se toca.
-    if (scope === "local" && get().session !== cerrada) return
-    limpiarSesion()
+    await cerrarEnSupabase("local")
+    if (sigue()) limpiarSesion()
   },
 }))

@@ -9,6 +9,7 @@ import { leerDestinoDeSesion } from "@/lib/destino"
 import { leerSnapshotPilares, reiniciarPilares } from "@/lib/pilares-store"
 import { getOrganizacion } from "@/lib/api/organizacion"
 import { fetchPerfil } from "@/lib/perfil-api"
+import { abrirReporte, anotarError, ultimoError, useReporteProblema } from "@/lib/reporte-problema-store"
 import { AVISO_SESION, SESION_TERMINADA } from "@/lib/sesion-api"
 import { supabase } from "@/lib/supabase"
 import { useAuthStore } from "@/store/auth-store"
@@ -149,6 +150,29 @@ describe("AuthProvider: respuestas que llegan tarde", () => {
     expect(useAuthStore.getState().loading).toBe(true)
     await act(async () => llegar({ id: "p" }))
     expect(useAuthStore.getState()).toMatchObject({ loading: false, perfil: { id: "p" } })
+  })
+
+  it("si en otra pestaña entró otra persona, la pantalla anterior se va antes de usar el acceso nuevo", async () => {
+    await entrar()
+    await screen.findByText("pilares: 1")
+    anotarError("Error de la persona anterior")
+    abrirReporte()
+    const { sesion } = useReporteProblema.getState()
+    vi.mocked(fetchPerfil).mockReturnValue(new Promise(() => {}))
+    const pasos: unknown[] = []
+    const dejar = useAuthStore.subscribe(({ session, loading }) =>
+      pasos.push([session?.user.id ?? null, loading, screen.queryByText(/pilares/) !== null]),
+    )
+    await act(async () => oyente("SIGNED_IN", { user: { id: "otra" } }))
+    dejar()
+
+    const conAcceso = pasos.findIndex((paso) => (paso as unknown[])[0] === "otra")
+    expect(pasos.slice(0, conAcceso).some((paso) => (paso as unknown[])[0] === null)).toBe(true)
+    // Al llegar el acceso nuevo ya se espera y la pantalla de antes no está.
+    expect(pasos[conAcceso]).toEqual(["otra", true, false])
+    expect(useAuthStore.getState()).toMatchObject({ perfil: null, loading: true, user: { id: "otra" } })
+    expect(ultimoError()).toBeNull()
+    expect(useReporteProblema.getState()).toEqual({ abierto: false, sesion: sesion + 1 })
   })
 
   describe("al volver a la pestaña, si no se pudo releer", () => {

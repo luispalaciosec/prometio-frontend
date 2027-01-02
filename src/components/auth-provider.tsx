@@ -81,6 +81,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === "SIGNED_OUT" && anterior) {
         alCerrarseSola(anterior)
       }
+      const deOtra = Boolean(session && anterior && session.user.id !== anterior.user.id)
+      if (deOtra) {
+        // Otra persona entró en otra pestaña: la pantalla de antes, con lo escrito, se va primero. Si no, se
+        // guardaría a nombre de quien entra.
+        limpiarSesion()
+        setLoading(true)
+      }
       setSession(session)
       // Solo cambió el acceso: volver a leer el perfil, si falla, sacaría a la persona de la pantalla.
       if (event === "TOKEN_REFRESHED" && perfil && session && session.user.id === anterior?.user.id) {

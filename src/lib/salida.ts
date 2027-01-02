@@ -16,6 +16,12 @@ function idDe(sesion: Session | null): string | null {
   }
 }
 
+/** Renovar el acceso cambia el objeto, no la sesión. */
+export function mismaSesion(una: Session | null, otra: Session | null): boolean {
+  const id = idDe(una)
+  return una === otra || (id !== null && id === idDe(otra))
+}
+
 export function marcarSalida(sesion: Session | null) {
   const id = idDe(sesion)
   try {
