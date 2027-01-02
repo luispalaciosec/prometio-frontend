@@ -21,7 +21,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { esConflicto } from "@/lib/api-client"
+import { esConflicto, sinConfirmar } from "@/lib/api-client"
+import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
+import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import {
   aprobarDocumentoAlcance,
   crearDocumentoAlcance,
@@ -115,7 +117,8 @@ export function DocumentoAlcanceSection({
   useEffect(() => {
     void reloadLista(documentoIdInicial).catch((error: unknown) => {
       toast.error(error instanceof Error ? error.message : "No se pudieron cargar los documentos de alcance.")
-      publicarLista([])
+      // No se sabe qué hay: la cotización conserva lo que ya había leído.
+      setDocs([])
     })
     // Solo al montar / cambiar de cotización.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -222,13 +225,23 @@ export function DocumentoAlcanceSection({
               : await crearNuevaVersionDocumento(abierto.id)
       setAbierto(row)
       setDraft(draftDesdeDocumento(row))
-      await reloadLista(row.id)
+      const aviso = row.aviso_enviado ? " Le avisamos por correo a quien lleva la venta." : ""
       if (accion === "aprobar") {
-        toast.success("Documento aprobado. El PDF ya está listo.")
+        toast.success(`Documento aprobado. El PDF ya está listo.${aviso}`)
+      } else if (accion === "rechazar") {
+        toast.success(`El documento no quedó aprobado.${aviso}`)
       } else if (accion === "nueva_version") {
         toast.success("Nueva versión creada a partir de esta.")
       }
+      await reloadLista(row.id).catch(() => toast.error(SIN_PANTALLA))
     } catch (error) {
+      if (sinConfirmar(error)) {
+        await recargarTrasConflicto(
+          abierto.id,
+          "No pudimos confirmar si el cambio quedó. Revisa el estado del documento antes de repetirlo.",
+        )
+        return
+      }
       if (esConflicto(error)) {
         await recargarTrasConflicto(abierto.id, error.message)
         return
@@ -374,6 +387,7 @@ export function DocumentoAlcanceSection({
                 documento={abierto}
                 draft={draft}
                 editable={editable}
+                puedeAprobar={puedeVerEquipo(perfil)}
                 clienteNombre={clienteNombre ?? "tu cliente"}
                 lineas={lineasResumen ?? []}
                 config={config}

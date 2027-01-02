@@ -45,6 +45,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Sin respuesta, o con un 5xx, el cambio pudo quedar guardado: no se afirma que no se hizo. */
+export function sinConfirmar(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status >= 500
+}
+
 /** 409 de una transición: otra petición ya cambió el registro, hay que recargarlo. */
 export function esConflicto(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status === 409

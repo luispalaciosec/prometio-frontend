@@ -69,7 +69,7 @@ Dónde no: timestamps, labels de form, cada celda de una tabla, badges de estado
 
 Aplica a `LineaCotizacionForm.tsx`, `CotizacionConstructor.tsx`, `src/lib/api/cotizacion.ts`, `CategoriasServicioPage.tsx`, `src/types/categoria-servicio.ts`, `src/lib/config-api.ts`.
 
-- **Línea a medida (`servicio_id: null`):** POST exige `categoria_servicio_id` (UUID), sin él → 422. UI: selector obligatorio en el paso 2 del alta, lista desde `GET /config/categorias-servicio`, precarga `oportunidad.categoria_interes_id` (editable). En `createLinea`, incluir `categoria_servicio_id` **solo** cuando `servicio_id == null`.
+- **Línea a medida (`servicio_id: null`):** la categoría es opcional. UI: «Categoría (opcional)», se quita tocando la elegida, y sin categorías creadas no se muestra error; lista desde `GET /config/categorias-servicio`, precarga `oportunidad.categoria_interes_id` (editable). En `createLinea`, incluir `categoria_servicio_id` **solo** cuando `servicio_id == null`.
 - **Línea con catálogo:** no enviar `categoria_servicio_id` en POST (el backend hereda de `servicio.categoria_id`). PATCH con categoría en línea con servicio → 422.
 - **Lectura:** `categoria_servicio_nombre` puede ser null → mostrar **Sin categoría**. El pilar no viene en la línea.
 - **Config (admin):** `GET /config/categorias-servicio` → `{ id, organizacion_id, nombre, pilar }`, `pilar` nullable en legacy (mostrar **Sin pilar**, permitir asignarlo al editar). `POST { nombre, pilar }` con pilar obligatorio: `marca` | `crecimiento` | `transformacion` | `transversal`. `PATCH` acepta `nombre` y/o `pilar`. `DELETE` → 409 si la usan servicios, líneas u oportunidades (mostrar `error.message`).

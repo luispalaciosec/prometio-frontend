@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { SearchCombobox } from "@/components/ui/search-combobox"
 import { Textarea } from "@/components/ui/textarea"
 import { useRegional } from "@/hooks/use-regional"
-import { parseOptionalNumber, precioDirectoServicio } from "@/lib/calculo-cotizacion"
+import { parseOptionalNumber, pideMotivoDePrecio, precioDirectoServicio } from "@/lib/calculo-cotizacion"
 import { palabraUnidad } from "@/lib/cantidad-unidad"
 import { AYUDA_DESCRIPCION_MEDIDA } from "@/lib/linea-cotizacion-ayuda"
 import type { LineaFormPrefillAlta } from "@/lib/linea-cotizacion-prefill"
@@ -24,7 +24,7 @@ import type { LineaCotizacionCalculada } from "@/types/linea-cotizacion"
 import type { Servicio } from "@/types/servicio"
 
 /** En el orden de la pantalla: al enviar, el foco va al primero con error. */
-const CAMPOS = ["servicio", "nombre", "categoria", "cantidad", "precio", "motivo"] as const
+const CAMPOS = ["servicio", "nombre", "cantidad", "precio", "motivo"] as const
 type Campo = (typeof CAMPOS)[number]
 type Errores = Partial<Record<Campo, string>>
 
@@ -105,7 +105,10 @@ export function LineaDirectaForm({
       : leerMonto(texto).valor
   const esPrecioCatalogo = !conservaGuardado && precioCatalogo != null && precio === precioCatalogo
   const sinServicio = !aMedida && servicioId === ""
-  const pideMotivo = !sinServicio && !esPrecioCatalogo
+  const pideMotivo = !esPrecioCatalogo && pideMotivoDePrecio(precio, precioCatalogo)
+  // Al editar, el servidor solo lo exige si cambia el precio o el motivo.
+  const motivoGuardado = (linea?.justificacion_precio ?? "").trim()
+  const exigeMotivo = pideMotivo && !(conservaGuardado && motivo.trim() === motivoGuardado)
 
   const cantidadLeida = parseOptionalNumber(cantidadRaw)
   const cantidad = cantidadLeida === "invalid" ? null : cantidadLeida
@@ -173,9 +176,6 @@ export function LineaDirectaForm({
     if (aMedida && !descripcion.trim()) {
       encontrados.nombre = "Escribe el nombre del ítem."
     }
-    if (aMedida && !categoriaId) {
-      encontrados.categoria = "Elige una categoría."
-    }
     if (cantidad == null || cantidad < 0) {
       encontrados.cantidad = "Escribe una cantidad de 0 o más."
     }
@@ -185,7 +185,7 @@ export function LineaDirectaForm({
       } else if (precio < 0) {
         encontrados.precio = "El precio no puede ser negativo."
       }
-      if (pideMotivo && !motivo.trim()) {
+      if (exigeMotivo && !motivo.trim()) {
         encontrados.motivo = "Escribe el motivo del precio."
       }
     }
@@ -209,7 +209,7 @@ export function LineaDirectaForm({
       cantidad: cantidad ?? 1,
       descripcion: descripcion.trim() || null,
       precio_venta_base_manual: esPrecioCatalogo ? null : precio,
-      justificacion_precio: esPrecioCatalogo ? null : motivo.trim(),
+      justificacion_precio: pideMotivo || conservaGuardado ? motivo.trim() || null : null,
       categoria_servicio_id: aMedida ? categoriaId : null,
     })
   }
@@ -285,16 +285,7 @@ export function LineaDirectaForm({
               {AYUDA_DESCRIPCION_MEDIDA}
             </p>
           </div>
-          <CategoriaServicioPicker
-            id={id("categoria")}
-            categorias={categorias}
-            value={categoriaId}
-            onChange={(categoria) => {
-              setCategoriaId(categoria)
-              limpiar("categoria")
-            }}
-            mensaje={errores.categoria}
-          />
+          <CategoriaServicioPicker categorias={categorias} value={categoriaId} onChange={setCategoriaId} />
         </>
       ) : (
         <div className="flex flex-col gap-2">
@@ -394,7 +385,7 @@ export function LineaDirectaForm({
               limpiar("motivo")
             }}
             placeholder="Ej. urgencia, volumen, alcance acotado…"
-            aria-required
+            aria-required={exigeMotivo}
             aria-invalid={errores.motivo ? true : undefined}
             aria-describedby={errores.motivo ? idError("motivo") : undefined}
           />
@@ -424,9 +415,9 @@ export function LineaDirectaForm({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit">{esEdicion ? "Guardar" : "Agregar línea"}</Button>
+        <Button type="submit" className="h-11 sm:h-9">{esEdicion ? "Guardar" : "Agregar línea"}</Button>
         {onCancel ? (
-          <Button type="button" variant={esEdicion ? "outline" : "ghost"} onClick={onCancel}>
+          <Button type="button" className="h-11 sm:h-9" variant={esEdicion ? "outline" : "ghost"} onClick={onCancel}>
             Cancelar
           </Button>
         ) : null}

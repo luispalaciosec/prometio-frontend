@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Download,
   Loader2,
-  PartyPopper,
   Upload,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -17,9 +16,11 @@ import {
   type DocumentoAlcanceDraft,
 } from "@/components/pipeline/DocumentoAlcanceEditor"
 import { DocumentoAlcanceRichText } from "@/components/pipeline/DocumentoAlcanceRichText"
+import { MensajeError } from "@/components/marca/MensajeError"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ApiError, esConflicto } from "@/lib/api-client"
+import { ApiError, esConflicto, sinConfirmar } from "@/lib/api-client"
+import { quedoEsperando, quienAprueba } from "@/lib/aviso-aprobacion"
 import {
   auditarDocumentoAlcance,
   descargarDocxDocumentoAlcance,
@@ -66,6 +67,7 @@ export function DocumentoAlcanceWizard({
   lineas,
   config,
   editable,
+  puedeAprobar = false,
   onGuardado,
   onNuevaVersionTrasWord,
   onSolicitarGeneracion,
@@ -78,6 +80,8 @@ export function DocumentoAlcanceWizard({
   lineas: LineaCotizacionResumen[]
   config: ConfiguracionGeneral | null
   editable: boolean
+  /** Quien mira también puede aprobarlo. */
+  puedeAprobar?: boolean
   onGuardado?: (doc: DocumentoAlcance) => void
   onNuevaVersionTrasWord?: (doc: DocumentoAlcance) => void
   onSolicitarGeneracion?: () => Promise<void>
@@ -102,7 +106,9 @@ export function DocumentoAlcanceWizard({
 
   const [subiendoWord, setSubiendoWord] = useState(false)
   const [enviando, setEnviando] = useState(false)
-  const [enviadoOk, setEnviadoOk] = useState(false)
+  const [avisoEnviado, setAvisoEnviado] = useState<boolean | null>(null)
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
+  const enviandoRef = useRef(false)
   const inputDocxRef = useRef<HTMLInputElement>(null)
 
   // Último borrador para el guardado y las propuestas, que corren fuera del render. Se sincroniza después de cada
@@ -194,11 +200,11 @@ export function DocumentoAlcanceWizard({
     if (auditoria) {
       set.add("auditoria")
     }
-    if (documento.estado === "pendiente_aprobacion" || enviadoOk) {
+    if (documento.estado === "pendiente_aprobacion") {
       set.add("word")
     }
     return set
-  }, [draft, auditoria, documento.estado, enviadoOk])
+  }, [draft, auditoria, documento.estado])
 
   const guardadoTexto = errorGuardado
     ? errorGuardado
@@ -206,9 +212,10 @@ export function DocumentoAlcanceWizard({
       ? "Guardando…"
       : guardadoHaceTexto(guardadoEn)
 
-  async function guardarSilencioso() {
+  /** Responde qué falló, o `null` si quedó guardado. */
+  async function guardarSilencioso(): Promise<string | null> {
     if (!editable) {
-      return
+      return null
     }
     setGuardando(true)
     setErrorGuardado(null)
@@ -220,8 +227,11 @@ export function DocumentoAlcanceWizard({
       if (row.auditoria_ia == null && auditoria) {
         setAuditoria(null)
       }
+      return null
     } catch (error) {
-      setErrorGuardado(error instanceof Error ? error.message : "No se pudo guardar.")
+      const mensaje = error instanceof Error ? error.message : "No se pudo guardar."
+      setErrorGuardado(mensaje)
+      return mensaje
     } finally {
       setGuardando(false)
     }
@@ -288,26 +298,53 @@ export function DocumentoAlcanceWizard({
     }
   }
 
+  function quedoPendiente(row: DocumentoAlcance) {
+    onDocumentoChange(row)
+    setAvisoEnviado(row.aviso_enviado ?? null)
+    toast.success(quedoEsperando(row.aviso_enviado, puedeAprobar, "lo"))
+  }
+
+  function fallaEnvio(mensaje: string) {
+    setErrorEnvio(mensaje)
+    toast.error(mensaje)
+  }
+
   async function enviarAprobacion() {
+    if (enviandoRef.current) {
+      return
+    }
+    enviandoRef.current = true
     setEnviando(true)
+    setErrorEnvio(null)
     try {
-      await guardarSilencioso()
-      const row = await enviarAprobacionDocumento(documento.id)
-      onDocumentoChange(row)
-      setEnviadoOk(true)
-      toast.success("Enviado a aprobación. Tu supervisor lo revisa.")
+      // Sin lo último guardado se aprobaría un texto viejo.
+      const falloGuardar = await guardarSilencioso()
+      if (falloGuardar) {
+        fallaEnvio(falloGuardar)
+        return
+      }
+      quedoPendiente(await enviarAprobacionDocumento(documento.id))
     } catch (error) {
-      if (esConflicto(error)) {
-        toast.error(error.message)
-        try {
-          onDocumentoChange(await getDocumentoAlcance(documento.id))
-        } catch {
-          /* el aviso ya pide actualizar la pantalla */
+      const mensaje = error instanceof Error ? error.message : "No se pudo enviar."
+      if (!esConflicto(error) && !sinConfirmar(error)) {
+        fallaEnvio(mensaje)
+        return
+      }
+      const actual = await getDocumentoAlcance(documento.id).catch(() => null)
+      if (sinConfirmar(error)) {
+        if (actual?.estado === "pendiente_aprobacion") {
+          quedoPendiente(actual)
+        } else {
+          fallaEnvio("No pudimos confirmar si se envió. Actualiza la página y revisa el estado antes de repetirlo.")
         }
         return
       }
-      toast.error(error instanceof Error ? error.message : "No se pudo enviar.")
+      fallaEnvio(mensaje)
+      if (actual) {
+        onDocumentoChange(actual)
+      }
     } finally {
+      enviandoRef.current = false
       setEnviando(false)
     }
   }
@@ -552,7 +589,9 @@ export function DocumentoAlcanceWizard({
                 editable={editable}
                 subiendo={subiendoWord}
                 enviando={enviando}
-                enviadoOk={enviadoOk || documento.estado === "pendiente_aprobacion"}
+                enviadoOk={documento.estado === "pendiente_aprobacion"}
+                error={errorEnvio}
+                sigue={quienAprueba(avisoEnviado, puedeAprobar, "lo")}
                 inputRef={inputDocxRef}
                 onSubir={onSubirWord}
                 onEnviar={() => void enviarAprobacion()}
@@ -921,6 +960,8 @@ function PasoWord({
   subiendo,
   enviando,
   enviadoOk,
+  error,
+  sigue,
   inputRef,
   onSubir,
   onEnviar,
@@ -930,6 +971,9 @@ function PasoWord({
   subiendo: boolean
   enviando: boolean
   enviadoOk: boolean
+  error: string | null
+  /** A quién le toca ahora; `null` si no se sabe si hubo aviso. */
+  sigue: string | null
   inputRef: RefObject<HTMLInputElement | null>
   onSubir: (file: File) => void
   onEnviar: () => void
@@ -1015,18 +1059,28 @@ function PasoWord({
       ) : null}
 
       {editable && !enviadoOk ? (
-        <Button type="button" disabled={enviando || subiendo} onClick={onEnviar}>
-          {enviando ? <Loader2 className="size-4 animate-spin" /> : null}
-          Enviar a aprobación
-        </Button>
+        <div className="space-y-2">
+          <Button
+            type="button"
+            className="h-11 aria-disabled:cursor-progress aria-disabled:opacity-50 sm:h-9"
+            aria-disabled={enviando || subiendo || undefined}
+            onClick={() => !enviando && !subiendo && onEnviar()}
+          >
+            {enviando ? <Loader2 className="size-4 animate-spin" /> : null}
+            Enviar a aprobación
+          </Button>
+          {error ? <MensajeError>{error}</MensajeError> : null}
+        </div>
       ) : null}
 
       {enviadoOk ? (
         <div className="surface-card flex items-start gap-3 border-success/20 bg-success/5 p-6">
-          <PartyPopper className="size-6 text-success" strokeWidth={1.75} />
+          <CheckCircle2 className="size-6 shrink-0 text-success" strokeWidth={1.75} />
           <div>
-            <p className="text-section">Listo, quedó en la bandeja de aprobación</p>
-            <p className="mt-1 text-kicker">Tu supervisor recibe el aviso. Mientras tanto puedes seguir la cotización.</p>
+            <p className="text-section">Quedó esperando aprobación</p>
+            <p className="mt-1 text-kicker">
+              {sigue ? `${sigue} ` : null}Mientras tanto puedes seguir la cotización.
+            </p>
           </div>
         </div>
       ) : null}

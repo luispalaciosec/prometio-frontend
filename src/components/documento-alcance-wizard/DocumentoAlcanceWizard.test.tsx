@@ -1,9 +1,17 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react"
+import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DocumentoAlcanceDraft } from "@/components/pipeline/DocumentoAlcanceEditor"
-import { regenerarSeccionDocumento, updateDocumentoAlcance } from "@/lib/api/documento-alcance"
+import { ApiError, ErrorSinConexion } from "@/lib/api-client"
+import {
+  auditarDocumentoAlcance,
+  enviarAprobacionDocumento,
+  getDocumentoAlcance,
+  regenerarSeccionDocumento,
+  updateDocumentoAlcance,
+} from "@/lib/api/documento-alcance"
 import { draftDesdeDocumento } from "@/lib/documento-alcance-draft"
 import type { DocumentoAlcance } from "@/types/documento-alcance"
 import { DocumentoAlcanceWizard } from "./DocumentoAlcanceWizard"
@@ -27,7 +35,9 @@ vi.mock("@/lib/api/documento-alcance", async (importOriginal) => ({
   getDocumentoAlcance: vi.fn(),
   auditarDocumentoAlcance: vi.fn(),
   regenerarSeccionDocumento: vi.fn(),
+  enviarAprobacionDocumento: vi.fn(),
 }))
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }))
 
 const DOC = {
   id: "doc-1",
@@ -165,5 +175,99 @@ describe("DocumentoAlcanceWizard — autoguardado", () => {
     const enviado = vi.mocked(updateDocumentoAlcance).mock.calls.at(-1)![1] as Record<string, unknown>
     expect(enviado.por_que_nosotros_texto).toBe("Propuesta de la IA")
     expect("por_que_geeks_texto" in enviado).toBe(false)
+  })
+})
+
+describe("DocumentoAlcanceWizard — pedir aprobación", () => {
+  const PENDIENTE = { ...DOC, estado: "pendiente_aprobacion" } as DocumentoAlcance
+
+  function montar(inicial = DOC, puedeAprobar = false) {
+    function Padre() {
+      const [doc, setDoc] = useState(inicial)
+      const [draft, setDraft] = useState(draftDesdeDocumento(inicial))
+      return (
+        <DocumentoAlcanceWizard
+          documento={doc}
+          draft={draft}
+          onDraftChange={setDraft}
+          onDocumentoChange={setDoc}
+          clienteNombre="Empresa Prueba"
+          lineas={[]}
+          config={null}
+          editable={doc.estado === "borrador"}
+          puedeAprobar={puedeAprobar}
+        />
+      )
+    }
+    render(<Padre />)
+    while (!screen.queryByRole("button", { name: "Descargar Word" })) {
+      fireEvent.click(screen.getByRole("button", { name: "Siguiente" }))
+    }
+  }
+  const enviar = () =>
+    act(async () => void fireEvent.click(screen.getByRole("button", { name: "Enviar a aprobación" })))
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.mocked(updateDocumentoAlcance).mockResolvedValue(DOC)
+    vi.mocked(auditarDocumentoAlcance).mockResolvedValue({ resumen: "", advertencias: [], auditado_en: "2027-01-01" })
+  })
+
+  it.each([
+    [true, false, "Le avisamos por correo a quien aprueba."],
+    [false, false, "Pídele a tu supervisor que lo revise."],
+    [false, true, "Tú puedes aprobarlo aquí mismo."],
+  ])("dice si hubo aviso (%s, aprueba: %s)", async (aviso_enviado, puedeAprobar, frase) => {
+    vi.mocked(enviarAprobacionDocumento).mockResolvedValue({ ...PENDIENTE, aviso_enviado })
+    montar(DOC, puedeAprobar)
+    await enviar()
+    expect(toast.success).toHaveBeenCalledWith(`Quedó esperando aprobación. ${frase}`)
+    expect(document.body.textContent).toContain(frase)
+    expect(document.body.textContent).not.toContain("recibe el aviso")
+  })
+
+  it("al abrir uno que ya espera no afirma que hubo aviso", () => {
+    montar(PENDIENTE)
+    expect(document.body.textContent).toContain("Quedó esperando aprobación")
+    expect(document.body.textContent).not.toMatch(/avisamos|recibe el aviso/)
+  })
+
+  it("vacío: muestra lo que pide el servidor", async () => {
+    vi.mocked(enviarAprobacionDocumento).mockRejectedValue(
+      new ApiError(422, "Escribe al menos el objetivo y el alcance."),
+    )
+    montar()
+    await enviar()
+    expect(toast.error).toHaveBeenCalledWith("Escribe al menos el objetivo y el alcance.")
+    expect(screen.getByRole("alert").textContent).toBe("Escribe al menos el objetivo y el alcance.")
+  })
+
+  it("si no se guardó lo último, no lo manda a aprobar", async () => {
+    vi.mocked(updateDocumentoAlcance).mockRejectedValue(new ErrorSinConexion())
+    montar()
+    await enviar()
+    expect(enviarAprobacionDocumento).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledTimes(1)
+  })
+
+  it("dos toques lo mandan una vez", async () => {
+    vi.mocked(enviarAprobacionDocumento).mockReturnValue(new Promise<never>(() => {}))
+    montar()
+    const boton = screen.getByRole("button", { name: "Enviar a aprobación" })
+    await act(async () => {
+      boton.click()
+      boton.click()
+    })
+    expect(enviarAprobacionDocumento).toHaveBeenCalledTimes(1)
+  })
+
+  it("sin respuesta pero quedó: lo dice sin inventar el aviso", async () => {
+    vi.mocked(enviarAprobacionDocumento).mockRejectedValue(new ErrorSinConexion())
+    vi.mocked(getDocumentoAlcance).mockResolvedValue(PENDIENTE)
+    montar()
+    await enviar()
+    expect(toast.success).toHaveBeenCalledWith("Quedó esperando aprobación.")
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })

@@ -59,6 +59,19 @@ export function descuentoQuePideAprobacion(
   return descuento > config.umbral_descuento_aprobacion_pct ? descuento : null
 }
 
+/**
+ * Un precio distinto al del catálogo pide motivo. Espejo de `_exigir_motivo_de_precio` del backend: se comparan al
+ * centavo si los dos son de 1 o más; si no, con tolerancia relativa.
+ */
+export function pideMotivoDePrecio(precio: number | null, precioCatalogo: number | null): boolean {
+  if (precio == null || precioCatalogo == null || precioCatalogo <= 0) {
+    return false
+  }
+  return Math.min(precio, precioCatalogo) >= 1
+    ? precio.toFixed(2) !== precioCatalogo.toFixed(2)
+    : Math.abs(precio - precioCatalogo) > 1e-6 * Math.max(Math.abs(precio), precioCatalogo)
+}
+
 /** Vacío → null (cambia de camino si es costo_proveedor). "0" → 0. */
 export function parseOptionalNumber(raw: string): number | null | "invalid" {
   const trimmed = raw.trim()

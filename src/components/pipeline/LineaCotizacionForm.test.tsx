@@ -197,7 +197,7 @@ describe("LineaCotizacionForm con Proveedores encendido (el flujo de siempre)", 
     })
   })
 
-  it("a medida a precio directo: nombre, categoría, precio y motivo", () => {
+  it("a medida a precio directo: nombre, categoría y precio, sin motivo", () => {
     const onSubmit = montar()
     pulsar("No está en el catálogo")
     escribir("Nombre del ítem", "Taller interno")
@@ -207,7 +207,7 @@ describe("LineaCotizacionForm con Proveedores encendido (el flujo de siempre)", 
     pulsar(/^Precio directo/)
     pulsar("Continuar")
     escribir("Precio base al cliente", "500")
-    escribir("Motivo del precio", "Alcance acotado")
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
     pulsar("Continuar")
     pulsar("Agregar línea")
     expect(onSubmit.mock.calls[0][0]).toEqual({
@@ -219,7 +219,7 @@ describe("LineaCotizacionForm con Proveedores encendido (el flujo de siempre)", 
       cantidad: 1,
       descripcion: "Taller interno",
       precio_venta_base_manual: 500,
-      justificacion_precio: "Alcance acotado",
+      justificacion_precio: null,
       categoria_servicio_id: "cat1",
     })
   })
@@ -372,5 +372,92 @@ describe("LineaCotizacionForm: cantidad con decimales", () => {
     const onSubmit = montar({ modo: "edicion", linea: { ...LINEA, cantidad: 1.5 }, cotizacionId: "cot1" })
     pulsar("Guardar")
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ servicio_id: "s1", cantidad: 1.5 })
+  })
+})
+
+describe("LineaCotizacionForm: menos frenos", () => {
+  const SIN_PRECIO = [{ ...SERVICIOS[0], precio_base_cliente: null }] as unknown as Props["servicios"]
+  function hastaMontos() {
+    elegir("Servicio", /Diagnóstico/)
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+  }
+
+  it("un clic en «Continuar» del paso 4 muestra el paso 5 y no agrega; son dos botones distintos", () => {
+    const onSubmit = montar()
+    hastaMontos()
+    const continuar = screen.getByRole("button", { name: "Continuar" })
+    fireEvent.click(continuar)
+    expect(screen.getByText("Paso 5 de 5")).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
+    const agregar = screen.getByRole("button", { name: "Agregar línea" })
+    expect(agregar).not.toBe(continuar)
+    // Segundo clic de un doble clic: uno cae en el botón que ya no está, el otro en el que apareció debajo.
+    fireEvent.click(continuar)
+    fireEvent.click(agregar, { detail: 2 })
+    expect(onSubmit).not.toHaveBeenCalled()
+    fireEvent.click(agregar, { detail: 1 })
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it("al cambiar de paso el foco va al título del paso, no al abrir", () => {
+    montar()
+    expect(document.activeElement).toBe(document.body)
+    elegir("Servicio", /Diagnóstico/)
+    pulsar("Continuar")
+    expect(document.activeElement?.textContent).toBe("Clasificación comercial")
+  })
+
+  it("a medida sin categoría se agrega, y el resumen lo dice", () => {
+    const onSubmit = montar({ categorias: [] })
+    pulsar("No está en el catálogo")
+    escribir("Nombre del ítem", "Taller")
+    pulsar("Continuar")
+    expect(document.querySelector(".text-destructive")).toBeNull()
+    pulsar("Continuar")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+    escribir("Precio base al cliente", "500")
+    pulsar("Continuar")
+    expect(screen.getByText("Categoría:").parentElement?.textContent).toBe("Categoría: Sin categoría")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoria_servicio_id: null, justificacion_precio: null })
+  })
+
+  it("un servicio sin precio en el catálogo solo pide el precio", () => {
+    const onSubmit = montar({ servicios: SIN_PRECIO })
+    hastaMontos()
+    expect(screen.queryByLabelText(/Ajustar precio/)).toBeNull()
+    expect(screen.getByText("Escribe el precio para continuar.")).toBeTruthy()
+    escribir("Precio base al cliente", "70")
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
+    pulsar("Continuar")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ precio_venta_base_manual: 70, justificacion_precio: null })
+  })
+
+  it("el motivo solo aparece si el precio es distinto al del catálogo, al centavo", () => {
+    montar()
+    hastaMontos()
+    fireEvent.click(screen.getByLabelText(/Ajustar precio/))
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
+    escribir("Precio base al cliente", "100.001")
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
+    escribir("Precio base al cliente", "99.99")
+    expect(screen.getByLabelText("Motivo del precio")).toBeTruthy()
+    expect(screen.getByText("Escribe el motivo del precio para continuar.")).toBeTruthy()
+  })
+
+  it("editar la cantidad de una línea vieja sin motivo no se frena", () => {
+    const onSubmit = montar({
+      modo: "edicion",
+      linea: { ...LINEA, precio_venta_base_manual: 90 },
+      cotizacionId: "cot1",
+    })
+    escribir("Cantidad", "4")
+    pulsar("Guardar")
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 })

@@ -39,6 +39,12 @@ export type Cotizacion = {
   estado: CotizacionEstado
   requiere_aprobacion: boolean
   aprobado_por: string | null
+  /** Solo al abrir una cotización; el listado no lo resuelve. */
+  aprobado_por_nombre?: string | null
+  /** Cuándo se marcó como enviada. Falta sin la migración 0120 y es nula en las anteriores. */
+  enviada_en?: string | null
+  /** Solo en la respuesta al pedir o decidir la aprobación: si salió el correo. */
+  aviso_enviado?: boolean | null
   tasa_impuesto_pct_aplicada: number | null
   requiere_documento_alcance?: boolean
   /** Solo con estado `facturado`. */

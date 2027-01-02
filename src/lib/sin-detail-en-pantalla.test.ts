@@ -21,6 +21,8 @@ const PERMITIDOS = [
   /error\.status === 429 \? error\.detail/g,
   // Solo si el servidor lo explicó; si no, un texto propio.
   /error\.explicado \? error\.detail/g,
+  // No es un error: es el número de clics seguidos de un evento del navegador.
+  /event\.detail > 1/g,
 ]
 
 /** Sin red, `ErrorSinConexion` no es un `ApiError`: estos avisos la tapaban con un texto genérico. */

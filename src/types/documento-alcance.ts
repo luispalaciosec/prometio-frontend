@@ -59,6 +59,8 @@ export type DocumentoAlcance = {
   auditoria_ia_en: string | null
   creado_por: string | null
   creado_por_nombre: string | null
+  /** Solo en la respuesta al pedir o decidir la aprobación: si salió el correo. */
+  aviso_enviado?: boolean | null
   created_at: string
 }
 

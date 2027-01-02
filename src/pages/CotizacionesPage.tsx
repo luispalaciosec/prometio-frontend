@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 import { FileText } from "lucide-react"
@@ -8,7 +8,7 @@ import { ExportarBoton } from "@/components/exportar/ExportarBoton"
 import { PageHeader } from "@/components/page-header"
 import { CotizacionEstadoBadge } from "@/components/pipeline/CotizacionEstadoBadge"
 import { DocumentoAlcanceIndicador } from "@/components/pipeline/DocumentoAlcanceEstadoBadge"
-import { DocumentoAlcancePendientes } from "@/components/pipeline/DocumentoAlcancePendientes"
+import { EsperanTuAprobacion } from "@/components/pipeline/EsperanTuAprobacion"
 import { TableSkeleton } from "@/components/skeleton"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -146,24 +146,6 @@ export function CotizacionesPage() {
     }
   }, [rows])
 
-  const pendientes = useMemo(() => {
-    if (!rows || !perfil || !puedeVerEquipo(perfil)) {
-      return []
-    }
-    return rows.flatMap((row) =>
-      (docsPorCotizacion[row.id] ?? [])
-        .filter((doc) => doc.estado === "pendiente_aprobacion")
-        .map((documento) => ({
-          documento,
-          cotizacionId: row.id,
-          cotizacionNumero: row.numero,
-          oportunidadId: row.oportunidad_id,
-          contactoNombre: row.contactoNombre,
-          empresaNombre: row.empresaNombre,
-        })),
-    )
-  }, [rows, docsPorCotizacion, perfil])
-
   const hayFiltro = Boolean(qDebounced.trim() || estado)
 
   async function confirmarDuplicar(oportunidadIdDestino: string) {
@@ -190,7 +172,7 @@ export function CotizacionesPage() {
         description="Todas las cotizaciones, sin entrar oportunidad por oportunidad."
         action={<ExportarBoton recurso="cotizaciones" filtrosIniciales={{ q: qDebounced.trim(), estado: estado ?? "" }} />}
       />
-      {perfil && puedeVerEquipo(perfil) ? <DocumentoAlcancePendientes filas={pendientes} /> : null}
+      {perfil && puedeVerEquipo(perfil) ? <EsperanTuAprobacion /> : null}
       <div className="filter-bar">
         <div className="filter-field sm:min-w-56 sm:flex-1">
           <Label htmlFor="cotizacion-global-busqueda">Buscar</Label>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type Ref } from "react"
 
 import { useModulo } from "@/hooks/use-modulos"
 import { useRegional } from "@/hooks/use-regional"
@@ -21,6 +21,7 @@ import {
   calcularLineaConProveedor,
   calcularLineaSinProveedor,
   parseOptionalNumber,
+  pideMotivoDePrecio,
   precioDirectoServicio,
 } from "@/lib/calculo-cotizacion"
 import { cantidadConUnidad, palabraUnidad } from "@/lib/cantidad-unidad"
@@ -36,6 +37,9 @@ const SIN_PROVEEDOR = "none"
 
 type ModoCobro = "directo" | "proveedor"
 
+/** 44 px en el teléfono. */
+const ALTO_BOTON = "h-11 sm:h-9"
+
 export type LineaCotizacionFormInput = {
   servicio_id: string | null
   /** Omitir en PATCH cuando la línea ya tiene desglose en .../costos o Proveedores está apagado. */
@@ -50,11 +54,21 @@ export type LineaCotizacionFormInput = {
   categoria_servicio_id: string | null
 }
 
-function PasoEncabezado({ paso, titulo }: { paso: number; titulo: string }) {
+function PasoEncabezado({
+  paso,
+  titulo,
+  refTitulo,
+}: {
+  paso: number
+  titulo: string
+  refTitulo: Ref<HTMLHeadingElement>
+}) {
   return (
     <div className="space-y-1">
       <p className="text-micro text-muted-foreground">Paso {paso} de 5</p>
-      <p className="text-section">{titulo}</p>
+      <h4 ref={refTitulo} tabIndex={-1} className="text-section outline-none">
+        {titulo}
+      </h4>
     </div>
   )
 }
@@ -206,6 +220,15 @@ function LineaConCostosForm({
 
   const [categoriaId, setCategoriaId] = useState<string | null>(categoriaDefault)
   const [paso, setPaso] = useState(1)
+  const tituloPaso = useRef<HTMLHeadingElement>(null)
+  const cambioDePaso = useRef(false)
+  useEffect(() => {
+    // El botón pulsado desaparece con el paso. Al abrir el formulario no se toca el foco.
+    if (cambioDePaso.current) {
+      cambioDePaso.current = false
+      tituloPaso.current?.focus()
+    }
+  }, [paso])
   const [modoCobro, setModoCobro] = useState<ModoCobro | null>(
     prefillAlta?.caminoProveedor ? "proveedor" : null,
   )
@@ -272,8 +295,18 @@ function LineaConCostosForm({
     setComisionRaw((prev) => (prev.trim() === "" ? defaults.comision : prev))
   }, [modo, conProveedor, sinCatalogo, servicio, config])
 
+  /** El precio se escribe a mano: a medida, ajustado, o un servicio sin precio en el catálogo. */
+  const usaManual = !conProveedor && (sinCatalogo || ajustarPrecio || precioDirecto == null)
+  const precioManual = usaManual ? numeroOpcional(precioManualRaw) : null
+  const motivo = justificacion.trim() || null
+  const precioSinCambio = modo === "edicion" && precioManual === (linea?.precio_venta_base_manual ?? null)
+  const pideMotivo = pideMotivoDePrecio(precioManual, precioDirecto)
+  // Al editar, el servidor solo lo exige si cambia el precio o el motivo.
+  const exigeMotivo =
+    pideMotivo && !(precioSinCambio && motivo === (linea?.justificacion_precio?.trim() || null))
+
   const precioSinProveedor = useMemo(() => {
-    if (ajustarPrecio || sinCatalogo) {
+    if (usaManual) {
       const manual = parseOptionalNumber(precioManualRaw)
       if (manual != null && manual !== "invalid") {
         return manual
@@ -281,7 +314,7 @@ function LineaConCostosForm({
       return null
     }
     return precioDirecto
-  }, [ajustarPrecio, sinCatalogo, precioManualRaw, precioDirecto])
+  }, [usaManual, precioManualRaw, precioDirecto])
 
   const calculo = useMemo(() => {
     if (!config) {
@@ -326,14 +359,6 @@ function LineaConCostosForm({
       return
     }
     const descripcionLinea = descripcion.trim() ? descripcion.trim() : null
-    const usaManual = (sinCatalogo && !conProveedor) || ajustarPrecio
-    const precioManual = usaManual ? numeroOpcional(precioManualRaw) : null
-    const justificacionLinea = usaManual && justificacion.trim() ? justificacion.trim() : null
-
-    if (sinCatalogo && !categoriaId) {
-      return
-    }
-
     const categoriaPayload = sinCatalogo ? categoriaId : null
 
     if (conProveedor) {
@@ -370,42 +395,48 @@ function LineaConCostosForm({
       comision_agencia_pct: null,
       cantidad,
       descripcion: descripcionLinea,
-      precio_venta_base_manual: usaManual ? precioManual : null,
-      justificacion_precio: usaManual ? justificacionLinea : null,
+      precio_venta_base_manual: precioManual,
+      justificacion_precio: usaManual && (pideMotivo || precioSinCambio) ? motivo : null,
       categoria_servicio_id: categoriaPayload,
     })
   }
 
-  const descripcionOk = sinCatalogo ? descripcion.trim() !== "" : true
-  const servicioOk = sinCatalogo || servicioId !== ""
-  const categoriaOk = !sinCatalogo || categoriaId != null
-  const manualOk =
-    !((sinCatalogo && !conProveedor) || ajustarPrecio) ||
-    (numeroOpcional(precioManualRaw) != null && justificacion.trim() !== "")
-  const catalogoPrecioOk =
-    sinCatalogo || conProveedor || ajustarPrecio || precioDirecto != null
-
-  const puedeEnviar =
-    servicioOk &&
-    categoriaOk &&
-    descripcionOk &&
-    manualOk &&
-    catalogoPrecioOk &&
-    parseOptionalNumber(cantidadRaw) !== "invalid" &&
-    parseOptionalNumber(cantidadRaw) != null &&
-    (conProveedor
-      ? costoFijo
-        ? linea?.costo_proveedor != null
-        : parseOptionalNumber(costoRaw) != null && parseOptionalNumber(costoRaw) !== "invalid"
-      : precioSinProveedor != null) &&
-    config != null
-
-  const paso1Ok = sinCatalogo ? descripcion.trim() !== "" : servicioId !== ""
-  const paso2Ok = servicioOk && categoriaOk
-  const paso3Ok = modoCobro != null
-  const paso4Ok = puedeEnviar
+  const costo = costoFijo ? linea?.costo_proveedor ?? null : numeroOpcional(costoRaw)
+  /** Lo primero que falta en la línea. */
+  const faltaQue =
+    sinCatalogo && !descripcion.trim()
+      ? "Escribe el nombre del ítem"
+      : !sinCatalogo && !servicioId
+        ? "Elige un servicio"
+        : null
+  const faltaMonto = conProveedor
+    ? costo == null
+      ? "Escribe el costo"
+      : null
+    : precioSinProveedor == null
+      ? "Escribe el precio"
+      : exigeMotivo && !motivo
+        ? "Escribe el motivo del precio"
+        : null
+  const falta =
+    paso === 3 && modo === "alta"
+      ? modoCobro == null
+        ? "Elige cómo se cobra"
+        : null
+      : faltaQue ??
+        (modo === "alta" && paso < 3
+          ? null
+          : faltaMonto ?? (numeroOpcional(cantidadRaw) == null ? "Escribe la cantidad" : null))
+  const textoFalta = falta ? (
+    <p id="linea-falta" className="text-kicker text-muted-foreground">
+      {falta} para {modo === "edicion" ? "guardar" : "continuar"}.
+    </p>
+  ) : null
+  // Sin la tasa de impuesto no se calcula; el aviso sale junto a los montos.
+  const puedeSeguir = falta == null && (config != null || (modo === "alta" && paso < 4))
 
   function irPaso(siguiente: number) {
+    cambioDePaso.current = true
     setPaso(siguiente)
   }
 
@@ -491,10 +522,10 @@ function LineaConCostosForm({
         <div className="space-y-3">
           {!sinCatalogo && precioDirecto != null ? (
             <p className="text-ui text-muted-foreground">
-              Precio de catálogo: {precioDirecto}. Puedes ajustarlo con motivo registrado.
+              Precio de catálogo: {precioDirecto}. Si lo cambias, escribe el motivo.
             </p>
           ) : null}
-          {!sinCatalogo ? (
+          {!sinCatalogo && precioDirecto != null ? (
             <label className="flex cursor-pointer items-center gap-2 text-kicker">
               <input
                 type="checkbox"
@@ -504,7 +535,7 @@ function LineaConCostosForm({
               Ajustar precio (fuera del catálogo)
             </label>
           ) : null}
-          {(sinCatalogo || ajustarPrecio || precioDirecto == null) && !conProveedor ? (
+          {usaManual ? (
             <>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="linea-precio-manual">Precio base al cliente</Label>
@@ -522,16 +553,18 @@ function LineaConCostosForm({
                   config={config}
                 />
               </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="linea-justificacion">Motivo del precio</Label>
-                <Textarea
-                  id="linea-justificacion"
-                  required
-                  value={justificacion}
-                  onChange={(event) => setJustificacion(event.target.value)}
-                  placeholder="Ej. urgencia, volumen, alcance acotado…"
-                />
-              </div>
+              {pideMotivo ? (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="linea-justificacion">Motivo del precio</Label>
+                  <Textarea
+                    id="linea-justificacion"
+                    required={exigeMotivo}
+                    value={justificacion}
+                    onChange={(event) => setJustificacion(event.target.value)}
+                    placeholder="Ej. urgencia, volumen, alcance acotado…"
+                  />
+                </div>
+              ) : null}
             </>
           ) : null}
           {servicioId && !conProveedor ? (
@@ -586,7 +619,7 @@ function LineaConCostosForm({
 
         {paso === 1 ? (
           <>
-            <PasoEncabezado paso={1} titulo="Qué estás cotizando" />
+            <PasoEncabezado refTitulo={tituloPaso} paso={1} titulo="Qué estás cotizando" />
             <p className="text-kicker">
               Elige si el ítem existe en catálogo o es trabajo a medida para este cliente.
             </p>
@@ -649,13 +682,17 @@ function LineaConCostosForm({
 
         {paso === 2 ? (
           <>
-            <PasoEncabezado paso={2} titulo="Clasificación comercial" />
+            <PasoEncabezado refTitulo={tituloPaso} paso={2} titulo="Clasificación comercial" />
             {sinCatalogo ? (
-              <CategoriaServicioPicker
-                categorias={categorias}
-                value={categoriaId}
-                onChange={setCategoriaId}
-              />
+              categorias.length > 0 ? (
+                <CategoriaServicioPicker
+                  categorias={categorias}
+                  value={categoriaId}
+                  onChange={setCategoriaId}
+                />
+              ) : (
+                <p className="text-kicker">Todavía no hay categorías creadas. Puedes continuar sin una.</p>
+              )
             ) : (
               <p className="text-kicker">
                 Categoría del servicio:{" "}
@@ -669,7 +706,7 @@ function LineaConCostosForm({
 
         {paso === 3 ? (
           <>
-            <PasoEncabezado paso={3} titulo="Modelo de cobro" />
+            <PasoEncabezado refTitulo={tituloPaso} paso={3} titulo="Modelo de cobro" />
             <p className="text-kicker">
               ¿Lo ejecuta tu empresa con precio directo o pasa por costo de proveedor + margen?
             </p>
@@ -704,7 +741,7 @@ function LineaConCostosForm({
 
         {paso === 4 ? (
           <>
-            <PasoEncabezado paso={4} titulo="Montos y detalle" />
+            <PasoEncabezado refTitulo={tituloPaso} paso={4} titulo="Montos y detalle" />
             <div className="flex flex-col gap-2">
               <Label htmlFor="linea-descripcion">
                 Descripción{sinCatalogo ? "" : " (opcional en PDF)"}
@@ -730,7 +767,7 @@ function LineaConCostosForm({
 
         {paso === 5 ? (
           <>
-            <PasoEncabezado paso={5} titulo="Revisar y agregar" />
+            <PasoEncabezado refTitulo={tituloPaso} paso={5} titulo="Revisar y agregar" />
             <div className="space-y-2 rounded-lg border border-border bg-background p-3 text-kicker">
               <p>
                 <span className="text-muted-foreground">Origen:</span>{" "}
@@ -738,9 +775,9 @@ function LineaConCostosForm({
               </p>
               <p>
                 <span className="text-muted-foreground">Categoría:</span>{" "}
-                {sinCatalogo
+                {(sinCatalogo
                   ? categorias.find((row) => row.id === categoriaId)?.nombre
-                  : categoriaCatalogo ?? "—"}
+                  : categoriaCatalogo) ?? "Sin categoría"}
               </p>
               <p>
                 <span className="text-muted-foreground">Cobro:</span>{" "}
@@ -762,32 +799,39 @@ function LineaConCostosForm({
           </>
         ) : null}
 
+        {textoFalta}
         <div className="flex flex-wrap gap-2">
           {paso > 1 ? (
-            <Button type="button" variant="outline" onClick={() => irPaso(paso - 1)}>
+            <Button type="button" variant="outline" className={ALTO_BOTON} onClick={() => irPaso(paso - 1)}>
               Atrás
             </Button>
           ) : null}
           {paso < 5 ? (
+            // Con `key` distintas son dos botones: si fuera el mismo, el clic que llega al paso 5 también enviaría.
             <Button
+              key="continuar"
               type="button"
-              disabled={
-                (paso === 1 && !paso1Ok) ||
-                (paso === 2 && !paso2Ok) ||
-                (paso === 3 && !paso3Ok) ||
-                (paso === 4 && !paso4Ok)
-              }
+              className={ALTO_BOTON}
+              disabled={!puedeSeguir}
+              aria-describedby={falta ? "linea-falta" : undefined}
               onClick={() => irPaso(paso + 1)}
             >
               Continuar
             </Button>
           ) : (
-            <Button type="submit" disabled={!puedeEnviar}>
+            <Button
+              key="agregar"
+              type="submit"
+              className={ALTO_BOTON}
+              disabled={!puedeSeguir}
+              // El segundo clic de un doble clic en «Continuar» cae aquí: no cuenta.
+              onClick={(event) => event.detail > 1 && event.preventDefault()}
+            >
               Agregar línea
             </Button>
           )}
           {onCancel ? (
-            <Button type="button" variant="ghost" onClick={onCancel}>
+            <Button type="button" variant="ghost" className={ALTO_BOTON} onClick={onCancel}>
               Cancelar
             </Button>
           ) : null}
@@ -884,12 +928,18 @@ function LineaConCostosForm({
       </div>
 
       {camposMontos}
+      {textoFalta}
       <div className="flex gap-2">
-        <Button type="submit" disabled={!puedeEnviar}>
+        <Button
+          type="submit"
+          className={ALTO_BOTON}
+          disabled={!puedeSeguir}
+          aria-describedby={falta ? "linea-falta" : undefined}
+        >
           Guardar
         </Button>
         {onCancel ? (
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button type="button" variant="outline" className={ALTO_BOTON} onClick={onCancel}>
             Cancelar
           </Button>
         ) : null}
