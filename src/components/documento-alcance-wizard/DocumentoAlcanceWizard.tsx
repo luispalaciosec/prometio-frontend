@@ -429,7 +429,7 @@ export function DocumentoAlcanceWizard({
             ) : null}
             {paso === "word" ? (
               <PasoEncabezado
-                titulo="Word y envío a aprobación"
+                titulo="Word y aprobación"
                 ayuda="Descarga, edita en Word sin borrar títulos de sección, y sube de nuevo si hace falta."
               />
             ) : null}
@@ -1067,7 +1067,7 @@ function PasoWord({
             onClick={() => !enviando && !subiendo && onEnviar()}
           >
             {enviando ? <Loader2 className="size-4 animate-spin" /> : null}
-            Enviar a aprobación
+            Pedir aprobación
           </Button>
           {error ? <MensajeError>{error}</MensajeError> : null}
         </div>

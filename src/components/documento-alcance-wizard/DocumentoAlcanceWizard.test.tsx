@@ -205,7 +205,7 @@ describe("DocumentoAlcanceWizard — pedir aprobación", () => {
     }
   }
   const enviar = () =>
-    act(async () => void fireEvent.click(screen.getByRole("button", { name: "Enviar a aprobación" })))
+    act(async () => void fireEvent.click(screen.getByRole("button", { name: "Pedir aprobación" })))
 
   beforeEach(() => {
     vi.resetAllMocks()
@@ -254,7 +254,7 @@ describe("DocumentoAlcanceWizard — pedir aprobación", () => {
   it("dos toques lo mandan una vez", async () => {
     vi.mocked(enviarAprobacionDocumento).mockReturnValue(new Promise<never>(() => {}))
     montar()
-    const boton = screen.getByRole("button", { name: "Enviar a aprobación" })
+    const boton = screen.getByRole("button", { name: "Pedir aprobación" })
     await act(async () => {
       boton.click()
       boton.click()

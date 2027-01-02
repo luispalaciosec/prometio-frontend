@@ -17,7 +17,8 @@ import {
   updateActividad,
 } from "@/lib/api/actividad"
 import { formatDateTime } from "@/lib/datetime-local"
-import { QUEDO_REGISTRADO, registrarActividad, SIN_ACTUALIZAR } from "@/lib/registrar-actividad"
+import { QUEDO_REGISTRADO, registrarActividad } from "@/lib/registrar-actividad"
+import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
 import { ventasPara } from "@/lib/venta-actividad"
 import { useAuthStore } from "@/store/auth-store"
 import { TIPO_ACTIVIDAD_LABELS, type Actividad, type TipoActividad } from "@/types/actividad"
@@ -96,7 +97,7 @@ export function ActividadesSection({
     if (onCambio) {
       onCambio()
     } else {
-      await recargar(SIN_ACTUALIZAR)
+      await recargar(SIN_PANTALLA)
     }
   }
 
@@ -201,7 +202,7 @@ export function ActividadesSection({
     setActividades((prev) => prev?.filter((actividad) => actividad.id !== id) ?? null)
     cerrar(id)
     setPreguntando(false)
-    void recargar(SIN_ACTUALIZAR)
+    void recargar(SIN_PANTALLA)
   }
 
   return (

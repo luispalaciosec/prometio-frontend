@@ -815,6 +815,7 @@ export function CotizacionConstructor({
       <DocumentoAlcanceSection
         cotizacionId={cotizacion.id}
         perfil={perfil}
+        ejecutivoId={ejecutivoId}
         config={config}
         requiereDocumento={requiereDocumento}
         documentoIdInicial={documentoIdInicial}

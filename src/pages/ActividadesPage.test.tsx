@@ -236,7 +236,7 @@ describe("«Ya lo hice»", () => {
     await sinBuscar()
     await pulsar("Guardar")
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la lista no se pudo actualizar. Recarga la página."),
+      expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la pantalla no se actualizó. Recarga la página."),
     )
     expect(screen.queryByText("Persona a")).toBeNull()
     expect(screen.getByText("Persona b")).toBeTruthy()

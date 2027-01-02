@@ -95,7 +95,7 @@ describe("guardar se nota", () => {
     caida = true
     await pulsar("Guardar")
     expect(toast.success).toHaveBeenCalledWith("Listo, quedó registrado.")
-    expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la lista no se pudo actualizar. Recarga la página.")
+    expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la pantalla no se actualizó. Recarga la página.")
   })
 
   it("nadie lee «reportar»", async () => {

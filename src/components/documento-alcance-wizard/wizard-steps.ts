@@ -20,7 +20,7 @@ export const WIZARD_PASOS_STEPPER: WizardPasoStepper[] = [
   { id: "entregables", label: "Entregables" },
   { id: "condiciones", label: "Condiciones", opcional: true },
   { id: "auditoria", label: "Revisión IA" },
-  { id: "word", label: "Word y envío" },
+  { id: "word", label: "Word y aprobación" },
 ]
 
 export function indiceStepper(paso: WizardPasoId): number {

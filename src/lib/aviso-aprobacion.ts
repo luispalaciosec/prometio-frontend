@@ -6,7 +6,7 @@ import type { Perfil } from "@/types/perfil"
 /** El cambio se guardó y solo falló volver a leer. */
 export const SIN_PANTALLA = "Ya quedó, pero la pantalla no se actualizó. Recarga la página."
 
-const frases = (...partes: (string | null)[]) => partes.filter(Boolean).join(" ")
+export const frases = (...partes: (string | null)[]) => partes.filter(Boolean).join(" ")
 
 /**
  * Qué sigue después de pedir una aprobación. `aviso` es si salió el correo: sin él no se afirma nada. También viene en
@@ -31,6 +31,14 @@ export function quienAprueba(
 export const quedoEsperando = (aviso: boolean | null | undefined, puedeAprobar: boolean, pronombre: "la" | "lo") =>
   frases("Quedó esperando aprobación.", quienAprueba(aviso, puedeAprobar, pronombre))
 
+/** Después de decidir: si salió el correo a quien lleva la venta o hay que avisarle. */
+export function avisoAlEjecutivo(aviso: boolean | null | undefined, esSuya: boolean): string | null {
+  if (aviso == null || esSuya) {
+    return null
+  }
+  return aviso ? "Le avisamos por correo a quien lleva la venta." : "Avísale a quien lleva la venta."
+}
+
 /** Lo que pasó de verdad: lo decide el estado que devolvió el servidor, no el botón. */
 export function mensajeTransicion(
   accion: AccionCotizacion,
@@ -39,23 +47,17 @@ export function mensajeTransicion(
   ejecutivoId: string,
 ): string {
   const esSuya = perfil.id === ejecutivoId
-  const aviso = fila.aviso_enviado
-  const avisoAlEjecutivo =
-    aviso == null || esSuya
-      ? null
-      : aviso
-        ? "Le avisamos por correo a quien lleva la venta."
-        : "Avísale a quien lleva la venta."
+  const aviso = avisoAlEjecutivo(fila.aviso_enviado, esSuya)
   switch (fila.estado) {
     case "preparacion":
-      return quedoEsperando(aviso, puedeVerEquipo(perfil), "la")
+      return quedoEsperando(fila.aviso_enviado, puedeVerEquipo(perfil), "la")
     case "enviada":
       return accion === "aprobar_preparacion"
-        ? frases("Aprobada.", esSuya ? "Ya se la puedes mandar a tu cliente." : avisoAlEjecutivo)
+        ? frases("Aprobada.", esSuya ? "Ya se la puedes mandar a tu cliente." : aviso)
         : "Quedó marcada como enviada."
     case "rechazada":
       return accion === "rechazar_preparacion"
-        ? frases("No quedó aprobada.", avisoAlEjecutivo)
+        ? frases("No quedó aprobada.", aviso)
         : "Anotado: tu cliente no la aceptó."
     case "aprobada":
       return "Anotado: tu cliente la aceptó."

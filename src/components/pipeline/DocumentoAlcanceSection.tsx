@@ -22,7 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { esConflicto, sinConfirmar } from "@/lib/api-client"
-import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
+import { avisoAlEjecutivo, frases, SIN_PANTALLA } from "@/lib/aviso-aprobacion"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import {
   aprobarDocumentoAlcance,
@@ -53,7 +53,7 @@ import type { DocumentoAlcance } from "@/types/documento-alcance"
 import type { Perfil } from "@/types/perfil"
 
 const ACCION_LABEL: Record<AccionDocumentoAlcance, string> = {
-  enviar: "Enviar a aprobación",
+  enviar: "Pedir aprobación",
   aprobar: "Aprobar",
   rechazar: "Rechazar",
   reabrir: "Reabrir",
@@ -61,9 +61,13 @@ const ACCION_LABEL: Record<AccionDocumentoAlcance, string> = {
   descargar_pdf: "Descargar PDF",
 }
 
+const SIN_CONFIRMAR =
+  "No pudimos confirmar si el cambio quedó. Revisa el estado del documento antes de repetirlo."
+
 export function DocumentoAlcanceSection({
   cotizacionId,
   perfil,
+  ejecutivoId,
   config,
   requiereDocumento,
   documentoIdInicial,
@@ -73,6 +77,8 @@ export function DocumentoAlcanceSection({
 }: {
   cotizacionId: string
   perfil: Perfil
+  /** Quien lleva la venta. */
+  ejecutivoId: string
   config: ConfiguracionGeneral | null
   requiereDocumento: boolean
   documentoIdInicial?: string | null
@@ -168,13 +174,18 @@ export function DocumentoAlcanceSection({
     setCreando(true)
     try {
       const creado = await crearDocumentoAlcance(cotizacionId, opts)
-      await reloadLista(creado.id)
+      await reloadLista(creado.id).catch(() => toast.error(SIN_PANTALLA))
       if (opts?.generarIa === false) {
         toast.success("Documento en blanco listo. Escribe tú o usa el copiloto en cada paso.")
       } else {
         toast.success("Generando el borrador. Suele tardar entre 10 y 20 segundos.")
       }
     } catch (error) {
+      if (sinConfirmar(error)) {
+        toast.error("No pudimos confirmar si el documento se creó. Revisa si ya aparece antes de repetirlo.")
+        await reloadLista().catch(() => {})
+        return
+      }
       toast.error(error instanceof Error ? error.message : "No se pudo generar el documento.")
     } finally {
       setCreando(false)
@@ -225,21 +236,18 @@ export function DocumentoAlcanceSection({
               : await crearNuevaVersionDocumento(abierto.id)
       setAbierto(row)
       setDraft(draftDesdeDocumento(row))
-      const aviso = row.aviso_enviado ? " Le avisamos por correo a quien lleva la venta." : ""
+      const aviso = avisoAlEjecutivo(row.aviso_enviado, perfil.id === ejecutivoId)
       if (accion === "aprobar") {
-        toast.success(`Documento aprobado. El PDF ya está listo.${aviso}`)
+        toast.success(frases("Documento aprobado. El PDF ya está listo.", aviso))
       } else if (accion === "rechazar") {
-        toast.success(`El documento no quedó aprobado.${aviso}`)
+        toast.success(frases("El documento no quedó aprobado.", aviso))
       } else if (accion === "nueva_version") {
         toast.success("Nueva versión creada a partir de esta.")
       }
       await reloadLista(row.id).catch(() => toast.error(SIN_PANTALLA))
     } catch (error) {
       if (sinConfirmar(error)) {
-        await recargarTrasConflicto(
-          abierto.id,
-          "No pudimos confirmar si el cambio quedó. Revisa el estado del documento antes de repetirlo.",
-        )
+        await recargarTrasConflicto(abierto.id, SIN_CONFIRMAR)
         return
       }
       if (esConflicto(error)) {
@@ -261,10 +269,15 @@ export function DocumentoAlcanceSection({
       const row = await reabrirDocumentoAlcance(abierto.id)
       setAbierto(row)
       setDraft(draftDesdeDocumento(row))
-      await reloadLista(row.id)
       setReabrirOpen(false)
       toast.success("Documento reabierto. Volvió a borrador.")
+      await reloadLista(row.id).catch(() => toast.error(SIN_PANTALLA))
     } catch (error) {
+      if (sinConfirmar(error)) {
+        setReabrirOpen(false)
+        await recargarTrasConflicto(abierto.id, SIN_CONFIRMAR)
+        return
+      }
       if (esConflicto(error)) {
         setReabrirOpen(false)
         await recargarTrasConflicto(abierto.id, error.message)
@@ -404,11 +417,11 @@ export function DocumentoAlcanceSection({
                   })
                 }}
                 onGuardado={(row) => {
-                  void reloadLista(row.id)
+                  void reloadLista(row.id).catch(() => toast.error(SIN_PANTALLA))
                 }}
                 onNuevaVersionTrasWord={(nueva) => {
                   setAbiertoId(nueva.id)
-                  void reloadLista(nueva.id)
+                  void reloadLista(nueva.id).catch(() => toast.error(SIN_PANTALLA))
                 }}
                 onSolicitarGeneracion={async () => {
                   if (generacionEnCurso(abierto)) {

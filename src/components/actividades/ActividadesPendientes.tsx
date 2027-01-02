@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button"
 import { useGuardar } from "@/hooks/use-guardar"
 import { GRUPOS, grupoDe, idBotonHecho, ordenarGrupo, type Grupo } from "@/lib/actividades-pendientes"
 import { listActividades, reportarActividad } from "@/lib/api/actividad"
-import { QUEDO_REGISTRADO, SIN_ACTUALIZAR } from "@/lib/registrar-actividad"
+import { QUEDO_REGISTRADO } from "@/lib/registrar-actividad"
+import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
 import type { Actividad, TipoActividad } from "@/types/actividad"
 import type { Perfil } from "@/types/perfil"
 
@@ -138,7 +139,7 @@ export function ActividadesPendientes({
       quitar(id)
       setCarga((prev) => prev && { ...prev, filas: prev.filas?.filter((fila) => fila.id !== id) ?? null })
       // Registrar una puede crear otra.
-      recargar(SIN_ACTUALIZAR)
+      recargar(SIN_PANTALLA)
     }
   }
 
