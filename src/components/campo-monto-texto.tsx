@@ -30,6 +30,7 @@ export function CampoMontoTexto({
     <>
       <Input
         id={id}
+        className="max-sm:h-11"
         inputMode="decimal"
         autoComplete="off"
         value={value}

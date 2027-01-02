@@ -36,7 +36,7 @@ export function ConfigSidebar({ onNavigate }: { onNavigate?: () => void }) {
           type="button"
           aria-expanded={open}
           aria-label={open ? "Ocultar secciones" : "Mostrar secciones"}
-          className="rounded-md p-1.5 text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          className="inline-flex items-center justify-center rounded-md p-1.5 text-sidebar-foreground/60 max-md:size-11 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           onClick={() => setOpen((prev) => !prev)}
         >
           <ChevronRight className={cn("size-4 transition-transform duration-150", open && "rotate-90")} />

@@ -268,7 +268,7 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
         <button
           type="button"
           data-abre-reporte=""
-          className={cn(sidebarNavClass(false), "min-h-11 w-full text-left md:min-h-0")}
+          className={cn(sidebarNavClass(false), "w-full text-left")}
           onClick={() => {
             onNavigate?.()
             abrirReporte()
@@ -284,14 +284,14 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
           <Button
             variant="ghost"
             size="sm"
-            className="text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="max-md:h-11 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             onClick={() => void signOut()}
           >
             Cerrar sesión
           </Button>
           <ModeToggle
             menuSide="top"
-            className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="max-md:size-11 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           />
         </div>
       </div>

@@ -312,13 +312,14 @@ export function DocumentoAlcanceSection({
         </div>
         {puedeGenerar ? (
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" disabled={creando} onClick={() => void generar()}>
+            <Button type="button" size="sm" className="max-sm:h-11" disabled={creando} onClick={() => void generar()}>
               {creando ? <Loader2 className="size-4 animate-spin" /> : null}
               Generar con IA
             </Button>
             <Button
               type="button"
               size="sm"
+              className="max-sm:h-11"
               variant="outline"
               disabled={creando}
               onClick={() => void generar({ generarIa: false })}
@@ -338,13 +339,14 @@ export function DocumentoAlcanceSection({
           body="Se arma con las líneas de esta cotización. La IA escribe un borrador; después lo editas."
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Button type="button" variant="ghost" size="sm" disabled={creando} onClick={() => void generar()}>
+              <Button type="button" variant="ghost" size="sm" className="max-sm:h-11" disabled={creando} onClick={() => void generar()}>
                 Generar con IA
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="max-sm:h-11"
                 disabled={creando}
                 onClick={() => void generar({ generarIa: false })}
               >
@@ -381,6 +383,7 @@ export function DocumentoAlcanceSection({
                     key={accion}
                     type="button"
                     size="sm"
+                    className="max-sm:h-11"
                     variant={accion === "rechazar" || accion === "reabrir" ? "outline" : "default"}
                     disabled={accionPendiente != null}
                     onClick={() => void ejecutar(accion)}
@@ -450,11 +453,12 @@ export function DocumentoAlcanceSection({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setReabrirOpen(false)}>
+            <Button type="button" className="max-sm:h-11" variant="outline" onClick={() => setReabrirOpen(false)}>
               Cancelar
             </Button>
             <Button
               type="button"
+              className="max-sm:h-11"
               disabled={accionPendiente === "reabrir"}
               onClick={() => void confirmarReabrir()}
             >

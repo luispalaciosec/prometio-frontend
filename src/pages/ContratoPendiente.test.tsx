@@ -122,6 +122,9 @@ describe("aprobar una cotización", () => {
     )
     await screen.findByRole("button", { name: "Marcar aprobada" })
     await pulsar("Marcar aprobada")
+    // Cerrarla pide confirmar.
+    await screen.findByRole("dialog")
+    await pulsar("Marcar aprobada")
     await waitFor(() => expect(screen.queryByRole("button", { name: "Marcar aprobada" })).toBeNull())
     await act(async () => {})
   }

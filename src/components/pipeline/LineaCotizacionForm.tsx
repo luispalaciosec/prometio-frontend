@@ -454,6 +454,7 @@ function LineaConCostosForm({
           <Label htmlFor="linea-costo">Costo del proveedor</Label>
           <Input
             id="linea-costo"
+            className="max-sm:h-11"
             type="number"
             step="0.01"
             required={caminoFijoConProveedor === true || (modo === "alta" && conProveedor)}
@@ -508,6 +509,7 @@ function LineaConCostosForm({
             <Label htmlFor="linea-margen">Margen (%)</Label>
             <Input
               id="linea-margen"
+              className="max-sm:h-11"
               type="number"
               step="0.1"
               value={margenRaw}
@@ -518,6 +520,7 @@ function LineaConCostosForm({
             <Label htmlFor="linea-comision">Comisión (%)</Label>
             <Input
               id="linea-comision"
+              className="max-sm:h-11"
               type="number"
               step="0.1"
               value={comisionRaw}
@@ -548,6 +551,7 @@ function LineaConCostosForm({
                 <Label htmlFor="linea-precio-manual">Precio base al cliente</Label>
                 <Input
                   id="linea-precio-manual"
+                  className="max-sm:h-11"
                   type="number"
                   step="0.01"
                   required
@@ -584,6 +588,7 @@ function LineaConCostosForm({
         <Label htmlFor="linea-cantidad">Cantidad</Label>
         <Input
           id="linea-cantidad"
+          className="max-sm:h-11"
           type="number"
           step="any"
           min="0"
@@ -634,6 +639,7 @@ function LineaConCostosForm({
               <Button
                 type="button"
                 size="sm"
+                className="max-sm:h-11"
                 variant={sinCatalogo ? "outline" : "default"}
                 onClick={() => {
                   setSinCatalogo(false)
@@ -646,6 +652,7 @@ function LineaConCostosForm({
               <Button
                 type="button"
                 size="sm"
+                className="max-sm:h-11"
                 variant={sinCatalogo ? "default" : "outline"}
                 onClick={() => {
                   setSinCatalogo(true)
@@ -721,6 +728,7 @@ function LineaConCostosForm({
               <Button
                 type="button"
                 size="sm"
+                className="max-sm:h-11"
                 variant={modoCobro === "directo" ? "default" : "outline"}
                 onClick={() => {
                   setModoCobro("directo")
@@ -733,6 +741,7 @@ function LineaConCostosForm({
               <Button
                 type="button"
                 size="sm"
+                className="max-sm:h-11"
                 variant={modoCobro === "proveedor" ? "default" : "outline"}
                 onClick={() => {
                   setModoCobro("proveedor")

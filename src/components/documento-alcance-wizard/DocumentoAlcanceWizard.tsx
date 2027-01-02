@@ -712,10 +712,10 @@ function PasoArranque({
         </p>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Button type="button" onClick={onGenerar}>
+        <Button type="button" className="max-sm:h-11" onClick={onGenerar}>
           Generar borrador con IA
         </Button>
-        <Button type="button" variant="outline" onClick={onBlanco}>
+        <Button type="button" variant="outline" className="max-sm:h-11" onClick={onBlanco}>
           Prefiero empezar en blanco
         </Button>
       </div>
@@ -793,18 +793,18 @@ function WizardNav({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-      <Button type="button" variant="outline" size="sm" disabled={!hayAtras} onClick={onAtras}>
+      <Button type="button" variant="outline" size="sm" className="max-sm:h-11" disabled={!hayAtras} onClick={onAtras}>
         <ChevronLeft className="size-4" strokeWidth={1.75} />
         Atrás
       </Button>
       <div className="flex flex-wrap gap-2">
         {paso === "condiciones" && editable ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onSaltarCondiciones}>
+          <Button type="button" variant="ghost" size="sm" className="max-sm:h-11" onClick={onSaltarCondiciones}>
             Saltar este paso
           </Button>
         ) : null}
         {haySiguiente ? (
-          <Button type="button" size="sm" onClick={onSiguiente}>
+          <Button type="button" size="sm" className="max-sm:h-11" onClick={onSiguiente}>
             Siguiente
             <ChevronRight className="size-4" strokeWidth={1.75} />
           </Button>
@@ -856,7 +856,7 @@ function PasoAuditoria({
       <div className="surface-card space-y-3 p-6">
         <p className="text-ui-medium">No pudimos auditar</p>
         <p className="text-kicker text-destructive">{error}</p>
-        <Button type="button" size="sm" onClick={onReintentar}>
+        <Button type="button" size="sm" className="max-sm:h-11" onClick={onReintentar}>
           Reintentar
         </Button>
       </div>
@@ -906,10 +906,10 @@ function PasoAuditoria({
                 </blockquote>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" size="xs" variant="outline" onClick={() => onIr(adv.seccion)}>
+                <Button type="button" size="xs" className="max-sm:h-11" variant="outline" onClick={() => onIr(adv.seccion)}>
                   Ir a la sección
                 </Button>
-                <Button type="button" size="xs" variant="ghost" onClick={() => onIgnorar(advKey(adv, i))}>
+                <Button type="button" size="xs" className="max-sm:h-11" variant="ghost" onClick={() => onIgnorar(advKey(adv, i))}>
                   Es correcto, ignorar
                 </Button>
               </div>
@@ -1006,12 +1006,12 @@ function PasoWord({
       />
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => void descargarDocxDocumentoAlcance(documento.id)}>
+        <Button type="button" variant="outline" size="sm" className="max-sm:h-11" onClick={() => void descargarDocxDocumentoAlcance(documento.id)}>
           <Download className="size-4" strokeWidth={1.75} />
           Descargar Word
         </Button>
         {editable ? (
-          <Button type="button" variant="outline" size="sm" disabled={subiendo} onClick={() => inputRef.current?.click()}>
+          <Button type="button" variant="outline" size="sm" className="max-sm:h-11" disabled={subiendo} onClick={() => inputRef.current?.click()}>
             {subiendo ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" strokeWidth={1.75} />}
             {subiendo ? "Leyendo tu Word…" : "Subir Word editado"}
           </Button>

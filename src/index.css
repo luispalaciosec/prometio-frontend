@@ -36,6 +36,9 @@
     --color-warning-foreground: var(--warning-foreground);
     --color-success: var(--success);
     --color-success-foreground: var(--success-foreground);
+    --color-destructive-texto: var(--destructive-texto);
+    --color-warning-texto: var(--warning-texto);
+    --color-success-texto: var(--success-texto);
     --color-highlight: var(--highlight);
     --color-kind-llamada: var(--kind-llamada);
     --color-kind-whatsapp: var(--kind-whatsapp);
@@ -96,6 +99,10 @@
     --success-foreground: #ffffff;
     --warning: #c9842a;
     --warning-foreground: #ffffff;
+    /* El mismo tono, legible sobre su propio fondo suave (etiquetas): 4.5:1 o más. */
+    --destructive-texto: #b9000f;
+    --warning-texto: #855010;
+    --success-texto: #036868;
     --kind-llamada: var(--primary);
     --kind-whatsapp: var(--success);
     --kind-visita: var(--warning);
@@ -162,6 +169,10 @@
     --success-foreground: #ffffff;
     --warning: #c9842a;
     --warning-foreground: #ffffff;
+    /* El mismo tono, legible sobre su propio fondo suave (etiquetas): 4.5:1 o más. */
+    --destructive-texto: #ff9895;
+    --warning-texto: #e0a04a;
+    --success-texto: #45bdb9;
     --kind-llamada: var(--primary);
     --kind-whatsapp: var(--success);
     --kind-visita: var(--warning);

@@ -254,6 +254,7 @@ export function LineaDirectaForm({
           <Button
             type="button"
             size="sm"
+            className="max-sm:h-11"
             variant={aMedida ? "outline" : "default"}
             aria-pressed={!aMedida}
             onClick={() => cambiarOrigen(false)}
@@ -263,6 +264,7 @@ export function LineaDirectaForm({
           <Button
             type="button"
             size="sm"
+            className="max-sm:h-11"
             variant={aMedida ? "default" : "outline"}
             aria-pressed={aMedida}
             onClick={() => cambiarOrigen(true)}
@@ -332,7 +334,7 @@ export function LineaDirectaForm({
         <div className="flex items-center gap-2">
           <Input
             id={id("cantidad")}
-            className="w-32 shrink-0"
+            className="w-32 shrink-0 max-sm:h-11"
             type="number"
             inputMode="decimal"
             step="any"

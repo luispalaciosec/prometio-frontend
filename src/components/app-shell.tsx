@@ -44,6 +44,7 @@ export function AppShell() {
           variant="ghost"
           size="icon-sm"
           aria-label="Abrir menú"
+          className="size-11"
           onClick={() => setMenuAbierto(true)}
         >
           <Menu />
@@ -78,7 +79,7 @@ export function AppShell() {
             variant="ghost"
             size="icon-sm"
             aria-label="Cerrar menú"
-            className="absolute top-3 right-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="absolute top-3 right-2 size-11 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             onClick={() => setMenuAbierto(false)}
           >
             <X />

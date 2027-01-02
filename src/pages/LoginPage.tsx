@@ -218,7 +218,7 @@ export function LoginPage() {
                 <p className="text-sm" role="status">
                   Si ese correo tiene cuenta, te llegará un enlace para crear una contraseña nueva.
                 </p>
-                <Button type="button" variant="outline" className="h-9 w-full" onClick={volverAEntrar}>
+                <Button type="button" variant="outline" className="h-11 w-full sm:h-9" onClick={volverAEntrar}>
                   Volver a iniciar sesión
                 </Button>
               </div>
@@ -234,7 +234,7 @@ export function LoginPage() {
                     required
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className="h-9"
+                    className="h-11 sm:h-9"
                     placeholder="peter.m@example.com"
                   />
                 </div>
@@ -243,10 +243,10 @@ export function LoginPage() {
                     {error}
                   </p>
                 ) : null}
-                <Button type="submit" className="h-9 w-full" disabled={submitting !== null}>
+                <Button type="submit" className="h-11 w-full sm:h-9" disabled={submitting !== null}>
                   {submitting === "reset" ? <Loader2 className="animate-spin" /> : "Enviar enlace"}
                 </Button>
-                <Button type="button" variant="ghost" className="h-9 w-full" onClick={volverAEntrar}>
+                <Button type="button" variant="ghost" className="h-11 w-full sm:h-9" onClick={volverAEntrar}>
                   Volver a iniciar sesión
                 </Button>
               </form>
@@ -263,7 +263,7 @@ export function LoginPage() {
                 required
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="h-9"
+                className="h-11 sm:h-9"
                 placeholder="peter.m@example.com"
               />
             </div>
@@ -276,7 +276,7 @@ export function LoginPage() {
                 required
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="h-9"
+                className="h-11 sm:h-9"
               />
             </div>
             {error ? (
@@ -295,7 +295,7 @@ export function LoginPage() {
             >
               ¿Olvidaste tu contraseña?
             </button>
-            <Button type="submit" className="h-9 w-full" disabled={submitting !== null}>
+            <Button type="submit" className="h-11 w-full sm:h-9" disabled={submitting !== null}>
               {submitting === "password" ? (
                 <Loader2 className="animate-spin" />
               ) : (
@@ -313,7 +313,7 @@ export function LoginPage() {
           <Button
             type="button"
             variant="outline"
-            className="h-9 w-full"
+            className="h-11 w-full sm:h-9"
             onClick={handleGoogleSignIn}
             disabled={submitting !== null}
           >

@@ -36,6 +36,7 @@ export function CotizacionPdfAcciones({
             type="button"
             variant="outline"
             size="sm"
+            className="max-sm:h-11"
             disabled={bloqueado}
             onClick={() => void abrir("cliente")}
           >
@@ -48,6 +49,7 @@ export function CotizacionPdfAcciones({
               type="button"
               variant="ghost"
               size="sm"
+              className="max-sm:h-11"
               disabled={bloqueado}
               onClick={() => void abrir("interno")}
             >
