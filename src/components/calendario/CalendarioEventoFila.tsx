@@ -44,7 +44,7 @@ export function CalendarioEventoFila({
         <CalendarioEventoMark evento={evento} size="md" />
         {evento.tipo === "actividad" ? (
           <Badge variant={evento.reportada ? "success" : "warning"}>
-            {evento.reportada ? "Reportada" : "Programada"}
+            {evento.reportada ? "Hecha" : "Programada"}
           </Badge>
         ) : extra ? (
           <p className="min-w-0 truncate text-ui">{extra}</p>

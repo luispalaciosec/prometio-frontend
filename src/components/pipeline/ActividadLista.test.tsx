@@ -49,7 +49,7 @@ it("también en la agenda", async () => {
   useAuthStore.setState({ perfil: VENDEDOR })
   servidor({ "GET /actividades": () => ({ json: [manual, automatica] }) })
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={["/agenda/actividades?tab=todas"]}>
       <ActividadesPage />
     </MemoryRouter>,
   )

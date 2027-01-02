@@ -10,18 +10,19 @@ import {
 } from "lucide-react"
 
 import { SugerenciasCard } from "@/components/bienvenida/SugerenciasCard"
+import { TeQuedoPendiente } from "@/components/bienvenida/TeQuedoPendiente"
 import { EmptyState } from "@/components/empty-state"
 import { KindMark } from "@/components/kind-mark"
 import { PageHeader } from "@/components/page-header"
 import { TarjetaAvance } from "@/components/puesta-en-marcha/TarjetaAvance"
-import { TilesSkeleton } from "@/components/skeleton"
+import { Skeleton, TilesSkeleton } from "@/components/skeleton"
 import { useLeadsPendientes } from "@/hooks/use-leads-pendientes"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
 import { getInicio } from "@/lib/api/inicio"
 import { formatMoney, formatPorcentaje } from "@/lib/regional"
 import { cn } from "@/lib/utils"
 import type { LeadPendiente } from "@/types/atencion-lead"
-import type { Inicio } from "@/types/inicio"
+import type { ActividadesVencidas, Inicio } from "@/types/inicio"
 
 type Bloque = {
   label: string
@@ -122,6 +123,7 @@ function BloqueCard({ bloque, className }: { bloque: Bloque; className?: string 
 
 export function BienvenidaPage() {
   const [bloques, setBloques] = useState<Bloque[] | null>(null)
+  const [vencidas, setVencidas] = useState<ActividadesVencidas>()
   const [error, setError] = useState(false)
   const { leads } = useLeadsPendientes()
 
@@ -131,6 +133,7 @@ export function BienvenidaPage() {
       .then((data) => {
         if (!cancelled) {
           setBloques(bloquesDe(data))
+          setVencidas(data.actividades_vencidas)
         }
       })
       .catch((reason: unknown) => {
@@ -149,6 +152,13 @@ export function BienvenidaPage() {
   return (
     <>
       <PageHeader title="Bienvenida" description="Tu día en el CRM." />
+      {bloques == null ? (
+        <div aria-hidden>
+          <Skeleton className="mb-4 h-28 w-full rounded-xl" />
+        </div>
+      ) : vencidas ? (
+        <TeQuedoPendiente vencidas={vencidas} />
+      ) : null}
       <TarjetaAvance />
       <div className="grid gap-4 sm:grid-cols-2">
         {leads ? <BloqueCard bloque={bloqueLeads(leads)} className="sm:col-span-2" /> : null}

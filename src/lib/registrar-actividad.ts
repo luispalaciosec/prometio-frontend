@@ -2,6 +2,7 @@ import { crearActividadUnaVez } from "@/lib/api/actividad"
 import { formatDateTime } from "@/lib/datetime-local"
 
 export const QUEDO_REGISTRADO = "Listo, quedó registrado."
+export const SIN_ACTUALIZAR = "Ya quedó, pero la lista no se pudo actualizar. Recarga la página."
 
 /** Crea la actividad y devuelve lo que se le dice a la persona. */
 export async function registrarActividad(input: Parameters<typeof crearActividadUnaVez>[0]): Promise<string> {

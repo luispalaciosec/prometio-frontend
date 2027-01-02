@@ -137,7 +137,7 @@ describe("los nombres llegan con cada fila, sin pedir los contactos", () => {
   })
 
   it("Actividades, y el filtro busca en el servidor", async () => {
-    montar(<ActividadesPage />)
+    montar(<ActividadesPage />, "/", "/?tab=todas")
     expect(await screen.findByText("Persona 1100")).toBeTruthy()
     expect(screen.getByText("Persona 0005")).toBeTruthy()
     expect(pideContactos()).toBe(0)

@@ -14,6 +14,8 @@ export type ListActividadesQuery = {
   /** `AAAA-MM`, mes completo en hora de la empresa. No se combina con desde/hasta (422). */
   mes?: string
   responsable_id?: string
+  /** Solo lo que falta hacer. */
+  pendientes?: boolean
 }
 
 export type CrearActividadInput = {
@@ -44,6 +46,9 @@ export type ActualizarActividadInput = {
 
 export function listActividades(query: ListActividadesQuery): Promise<Actividad[]> {
   const params = new URLSearchParams()
+  if (query.pendientes) {
+    params.set("pendientes", "true")
+  }
   if (query.contacto_id) {
     params.set("contacto_id", query.contacto_id)
   }

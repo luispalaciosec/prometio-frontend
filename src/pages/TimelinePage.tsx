@@ -90,7 +90,7 @@ export function TimelinePage() {
     <>
       <PageHeader
         title="Timeline"
-        description="Feed del equipo: actividades reportadas, cierres, cotizaciones aprobadas y leads convertidos. Los últimos 100."
+        description="Feed del equipo: actividades registradas, cierres, cotizaciones aprobadas y leads convertidos. Los últimos 100."
       />
       <form
         className="filter-bar"
@@ -152,7 +152,7 @@ export function TimelinePage() {
           body={
             hayFiltro
               ? "Ningún evento pasa esos filtros. Prueba otro tipo o persona."
-              : "Cuando el equipo reporte una actividad, cierre una oportunidad, apruebe una cotización o convierta un lead, aparece aquí."
+              : "Cuando el equipo registre una actividad, cierre una oportunidad, apruebe una cotización o convierta un lead, aparece aquí."
           }
           action={
             hayFiltro ? (

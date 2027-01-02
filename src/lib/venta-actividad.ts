@@ -1,10 +1,21 @@
-import type { VentaAbierta } from "@/types/actividad"
+import type { Actividad, VentaAbierta } from "@/types/actividad"
 
 /** «Ninguna en especial». */
 export const NINGUNA = "ninguna"
 
 /** Las ventas entre las que elegir. `null` = se están buscando; `undefined` = no se pregunta y decide el servidor. */
 export type VentasParaElegir = Pick<VentaAbierta, "id" | "nombre">[] | null | undefined
+
+/** La actividad de otra persona solo puede ir a una venta suya: no debe enterarse de las de sus compañeros. */
+export function ventasPara(
+  actividad: Actividad,
+  ventas: VentaAbierta[] | null | undefined,
+  perfilId: string | undefined,
+): VentasParaElegir {
+  return actividad.responsable_id === perfilId
+    ? ventas
+    : ventas && ventas.filter((venta) => venta.ejecutivo_id === actividad.responsable_id)
+}
 
 export type VentaElegida = { oportunidad_id?: string; sin_oportunidad?: true }
 

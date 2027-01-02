@@ -154,7 +154,7 @@ export function DashboardPage() {
         </Button>
         <p className="text-kicker max-w-xl">
           El rango aplica solo a <span className="text-ui-medium">Actividades por vendedor</span>{" "}
-          (programada o reportada en esas fechas, hora de la empresa). KPIs, pipeline, cotizaciones y
+          (programadas o registradas en esas fechas, hora de la empresa). KPIs, pipeline, cotizaciones y
           metas siguen siendo el estado actual del CRM. Facturación tiene su propio selector de mes.
         </p>
       </form>
@@ -386,7 +386,7 @@ export function DashboardPage() {
                 </p>
               ) : (
                 <p className="mt-1 text-kicker text-muted-foreground">
-                  Sin filtro de fechas — todas las actividades con fecha programada o reportada.
+                  Sin filtro de fechas — todas las actividades programadas o registradas.
                 </p>
               )}
             </div>

@@ -180,7 +180,7 @@ export function AutomatismosEmpresa({
               {INTENTOS.map((campo) => numero(campo, ETIQUETA_INTENTOS[campo]))}
             </div>
             <p className="text-kicker">
-              Cuentan las actividades reportadas. 0 = no se pide. En Causas de pérdida eliges qué motivos los piden.
+              Cuentan las actividades registradas. 0 = no se pide. En Causas de pérdida eliges qué motivos los piden.
             </p>
           </>
         ) : null}

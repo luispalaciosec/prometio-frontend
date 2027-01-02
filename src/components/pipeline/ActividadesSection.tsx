@@ -17,7 +17,8 @@ import {
   updateActividad,
 } from "@/lib/api/actividad"
 import { formatDateTime } from "@/lib/datetime-local"
-import { QUEDO_REGISTRADO, registrarActividad } from "@/lib/registrar-actividad"
+import { QUEDO_REGISTRADO, registrarActividad, SIN_ACTUALIZAR } from "@/lib/registrar-actividad"
+import { ventasPara } from "@/lib/venta-actividad"
 import { useAuthStore } from "@/store/auth-store"
 import { TIPO_ACTIVIDAD_LABELS, type Actividad, type TipoActividad } from "@/types/actividad"
 
@@ -33,7 +34,6 @@ const nuevaAlta = (modo: ModoAlta): Abierto => ({ id: crypto.randomUUID(), modo 
 const esAlta = (abierto: Abierto): abierto is Abierto & { modo: ModoAlta } =>
   abierto.modo === "programar" || abierto.modo === "reportar"
 
-const SIN_ACTUALIZAR = "Ya quedó, pero la lista no se pudo actualizar. Recarga la página."
 const BOTON = "h-11 px-4 sm:h-8 sm:px-3"
 
 export function ActividadesSection({
@@ -204,16 +204,6 @@ export function ActividadesSection({
     void recargar(SIN_ACTUALIZAR)
   }
 
-  function ventasDe(actividad: Actividad) {
-    if (actividad.oportunidad_id) {
-      return undefined
-    }
-    // La de otra persona solo puede ir a una venta suya: no debe enterarse de las de sus compañeros.
-    return actividad.responsable_id === perfil?.id
-      ? ventas
-      : ventas && ventas.filter((venta) => venta.ejecutivo_id === actividad.responsable_id)
-  }
-
   return (
     <section className="surface-card p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -263,7 +253,7 @@ export function ActividadesSection({
           return modo === "editar" || modo === "completar" ? modo : undefined
         }}
         estadoDe={estadoDe}
-        ventasDe={ventasDe}
+        ventasDe={(actividad) => (actividad.oportunidad_id ? undefined : ventasPara(actividad, ventas, perfil?.id))}
         onEditar={(id) => abrir({ id, modo: "editar" })}
         onReportar={(id) => abrir({ id, modo: "completar" })}
         onBorrar={(id) => {
