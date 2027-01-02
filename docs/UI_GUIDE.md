@@ -36,7 +36,7 @@ Previews de cotización/documento en UI: envolver con `BrandSurface` (`className
 ## Cotizador (Fase 1)
 - Constructor de líneas: seleccionar servicio, proveedor (opcional), costo del proveedor
 - Calculadora de margen visible en vivo: costo proveedor → precio con margen → precio con comisión → total con impuestos (fórmula completa en `prometio-backend/CLAUDE.md`)
-- Selector de comisión con rango sugerido (13-20%); si baja del rango en un servicio recurrente, o si el descuento total supera 10%, el botón de envío se reemplaza por "Enviar a aprobación"
+- Selector de comisión con rango sugerido (13-20%); si baja del rango en un servicio recurrente, o si el descuento total supera 10%, el botón de envío se reemplaza por "Pedir aprobación"
 - Dos previews de PDF: interno (con desglose, según permisos) y de cliente (solo total)
 - Generación de documentos adicionales según lo que declare el servicio (alcance, fee creativo, contrato)
 

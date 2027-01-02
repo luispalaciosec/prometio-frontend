@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { ComponentProps } from "react"
 import { toast } from "sonner"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { CotizacionConstructor } from "@/components/pipeline/CotizacionConstructor"
 import { ApiError, ErrorSinConexion, FALLO_NUESTRO } from "@/lib/api-client"
@@ -369,6 +369,45 @@ describe("la comprobación de aprobación es de las líneas de ahora", () => {
     vi.mocked(getPreviewAprobacion).mockRejectedValue(new Error("caído"))
     await act(async () => guardada())
     expect(apagado(boton("Marcar como enviada"))).toBe(false)
+  })
+})
+
+describe("la comprobación de aprobación no contesta", () => {
+  type Fila = { requiere_aprobacion: boolean }
+  const colgada = () => {
+    let responder!: (fila: Fila) => void
+    vi.mocked(getPreviewAprobacion).mockReturnValueOnce(new Promise((resolve) => (responder = resolve)))
+    return (fila: Fila) => act(async () => responder(fila))
+  }
+  const esperar = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  it("a los 12 s se libera como si hubiera fallado, y una respuesta tardía no cambia nada", async () => {
+    const responder = colgada()
+    montar()
+    await esperar(11_999)
+    expect(apagado(boton("Marcar como enviada"))).toBe(true)
+    await esperar(1)
+    expect(apagado(boton("Marcar como enviada"))).toBe(false)
+    expect(screen.getByText("Cuando la marques como enviada te diremos si necesita aprobación.")).toBeTruthy()
+    await responder({ requiere_aprobacion: true })
+    expect(boton("Marcar como enviada")).toBeTruthy()
+  })
+
+  it("lo que tarda la de las líneas de antes no cuenta para las de ahora", async () => {
+    const deAntes = colgada()
+    const { cambiar } = montar()
+    await esperar(8000)
+    const deAhora = colgada()
+    cambiar({ lineas: [{ ...LINEA }] })
+    await esperar(8000)
+    await deAntes({ requiere_aprobacion: false })
+    expect(apagado(boton("Marcar como enviada"))).toBe(true)
+    await deAhora({ requiere_aprobacion: true })
+    expect(apagado(boton("Pedir aprobación"))).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

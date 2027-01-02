@@ -74,6 +74,8 @@ function tituloLinea(linea: LineaCotizacion, servicios: Servicio[]): string {
 const CLASE_ACCION_LINEA = "h-11 px-3 aria-disabled:cursor-progress aria-disabled:opacity-50 sm:h-6 sm:px-2"
 const idBorrar = (id: string) => `borrar-linea-${id}`
 const idLinea = (id: string) => `linea-${id}`
+/** Sin respuesta en este tiempo, la comprobación de aprobación cuenta como fallida y se puede enviar. */
+const LIMITE_COMPROBACION_MS = 12_000
 const ID_FALTA = "cotizacion-falta-para-enviar"
 
 /** Las que cierran la cotización: no se pueden deshacer, así que preguntan antes. */
@@ -291,7 +293,11 @@ export function CotizacionConstructor({
       return
     }
     let cancelled = false
-    void getPreviewAprobacion(cotizacion.id)
+    let limite: number | undefined
+    const sinRespuesta = new Promise<never>((_, reject) => {
+      limite = window.setTimeout(() => reject(new Error("sin respuesta")), LIMITE_COMPROBACION_MS)
+    })
+    void Promise.race([getPreviewAprobacion(cotizacion.id), sinRespuesta])
       .then((row) => {
         if (!cancelled) {
           setPreviewAprobacion(row.requiere_aprobacion)
@@ -305,12 +311,14 @@ export function CotizacionConstructor({
         }
       })
       .finally(() => {
+        window.clearTimeout(limite)
         if (!cancelled) {
           setRevisado({ lineas: cotizacion.lineas, sinLeer })
         }
       })
     return () => {
       cancelled = true
+      window.clearTimeout(limite)
     }
     // `lineas` es otra lista tras cada recarga: editar un precio también cambia la respuesta.
   }, [cotizacion.id, esBorrador, enPreparacion, cotizacion.lineas, sinLeer])
