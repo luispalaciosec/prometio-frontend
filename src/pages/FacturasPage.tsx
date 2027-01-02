@@ -143,11 +143,9 @@ export function FacturasPage() {
       })
       .catch((err: unknown) => {
         const mensaje =
-          err instanceof ApiError
-            ? err.detail
-            : err instanceof Error
-              ? err.message
-              : "No se pudo cargar el resumen."
+          err instanceof Error
+            ? err.message
+            : "No se pudo cargar el resumen."
         setResumenError(mensaje)
       })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -201,11 +199,9 @@ export function FacturasPage() {
       })
       .catch((err: unknown) => {
         const mensaje =
-          err instanceof ApiError
-            ? err.detail
-            : err instanceof Error
-              ? err.message
-              : "No se pudieron cargar las facturas."
+          err instanceof Error
+            ? err.message
+            : "No se pudieron cargar las facturas."
         setError(mensaje)
       })
   }, [periodoRangoIncompleto, bounds.desde, bounds.hasta, clienteDebounced, ordenPor, ordenDireccion, offset])
@@ -239,7 +235,7 @@ export function FacturasPage() {
       setMediosRucs((prev) => new Set(prev).add(row.cliente_ruc!.trim()))
       void getFacturasResumen(bounds).then(setResumen)
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "No se pudo marcar como medios.")
+      toast.error(err instanceof ApiError ? err.message : "No se pudo marcar como medios.")
     } finally {
       setMarcandoRuc(null)
     }

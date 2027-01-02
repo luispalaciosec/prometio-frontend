@@ -298,7 +298,7 @@ export function DocumentoAlcanceWizard({
       toast.success("Enviado a aprobación. Tu supervisor lo revisa.")
     } catch (error) {
       if (esConflicto(error)) {
-        toast.error(error.detail)
+        toast.error(error.message)
         try {
           onDocumentoChange(await getDocumentoAlcance(documento.id))
         } catch {

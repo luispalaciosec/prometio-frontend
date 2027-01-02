@@ -19,7 +19,6 @@ import {
 } from "@/components/ui/table"
 import { formatMoney } from "@/lib/regional"
 import { listHistorialPrecios, type HistorialPreciosResponse } from "@/lib/config-api"
-import { ApiError } from "@/lib/api-client"
 
 export function HistorialPreciosDialog({
   servicioId,
@@ -50,11 +49,9 @@ export function HistorialPreciosDialog({
       setData(await listHistorialPrecios(servicioId))
     } catch (err) {
       const mensaje =
-        err instanceof ApiError
-          ? err.detail
-          : err instanceof Error
-            ? err.message
-            : "No se pudo cargar el histórico."
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar el histórico."
       setError(mensaje)
     } finally {
       setCargando(false)

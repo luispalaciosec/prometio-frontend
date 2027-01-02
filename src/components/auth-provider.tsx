@@ -39,7 +39,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!vigente()) {
         return
       }
-      setPerfil(perfil)
+      // Al volver a la pestaña se relee a quien ya estaba. Si falla se conserva lo suyo: sin perfil, la pantalla se
+      // cerraría con lo que tenga escrito.
+      const yaEstaba = useAuthStore.getState().perfil?.id === userId
+      if (perfil || !yaEstaba) {
+        setPerfil(perfil)
+      }
       try {
         const org = await getOrganizacion()
         if (!vigente()) {
@@ -56,8 +61,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!vigente()) {
           return
         }
-        useOrgStore.getState().setOrganizacion(null)
-        clearOrganizationTheme()
+        if (!yaEstaba) {
+          useOrgStore.getState().setOrganizacion(null)
+          clearOrganizationTheme()
+        }
       }
       setLoading(false)
     }

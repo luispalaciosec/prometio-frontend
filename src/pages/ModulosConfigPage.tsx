@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { useModulos, useModulosCarga } from "@/hooks/use-modulos"
 import { useRegional } from "@/hooks/use-regional"
-import { ApiError } from "@/lib/api-client"
 import { updateParametrosGenerales } from "@/lib/config-api"
 import { campoModulo, MODULOS, type ClaveModulo } from "@/lib/modulos"
 import { reintentarModulos, setModulos } from "@/lib/modulos-store"
@@ -20,9 +19,6 @@ type FilaEstado = { guardando: number; error: string | null }
 const SIN_ESTADO: FilaEstado = { guardando: 0, error: null }
 
 function textoDeError(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.detail || error.message
-  }
   return error instanceof Error ? error.message : "No se pudo guardar el cambio."
 }
 

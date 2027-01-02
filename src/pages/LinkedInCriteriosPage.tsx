@@ -68,7 +68,7 @@ export function LinkedInCriteriosPage({ sinEncabezado = false }: { sinEncabezado
       toast.success("Criterio agregado.")
       await reload()
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo agregar.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo agregar.")
     } finally {
       setAgregando(false)
     }
@@ -84,7 +84,7 @@ export function LinkedInCriteriosPage({ sinEncabezado = false }: { sinEncabezado
       await updateLinkedinCriterioBusqueda(row.id, { texto: next })
       await reload()
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo guardar.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo guardar.")
     } finally {
       setGuardandoId(null)
     }
@@ -99,7 +99,7 @@ export function LinkedInCriteriosPage({ sinEncabezado = false }: { sinEncabezado
       await updateLinkedinCriterioBusqueda(row.id, { categoria_servicio_id: categoriaId })
       await reload()
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo actualizar la categoría.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo actualizar la categoría.")
     } finally {
       setGuardandoId(null)
     }
@@ -113,7 +113,7 @@ export function LinkedInCriteriosPage({ sinEncabezado = false }: { sinEncabezado
         prev?.map((item) => (item.id === row.id ? { ...item, activo } : item)) ?? prev,
       )
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo actualizar.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo actualizar.")
     } finally {
       setGuardandoId(null)
     }
@@ -129,7 +129,7 @@ export function LinkedInCriteriosPage({ sinEncabezado = false }: { sinEncabezado
       toast.success("Criterio eliminado.")
       await reload()
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo eliminar.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo eliminar.")
     } finally {
       setGuardandoId(null)
     }

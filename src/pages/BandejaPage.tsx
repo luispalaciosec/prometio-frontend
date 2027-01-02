@@ -163,7 +163,7 @@ export function BandejaPage() {
         const existente = extraerUuid(error.detail)
         if (existente && /tel[eé]fono/i.test(error.detail)) {
           setDuplicadoId(existente)
-          setConvertirError(error.detail)
+          setConvertirError(error.message)
           return
         }
       }

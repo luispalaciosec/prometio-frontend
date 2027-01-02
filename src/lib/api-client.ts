@@ -2,7 +2,7 @@ import { toast } from "sonner"
 
 import { anotarError } from "@/lib/reporte-problema-store"
 import { sinSolicitud } from "@/lib/sentry"
-import { accesoNuevo, ErrorSinConexion, SESION_TERMINADA, terminarSesion } from "@/lib/sesion-api"
+import { accesoNuevo, ErrorSinConexion, SESION_TERMINADA, SIN_CONEXION, terminarSesion } from "@/lib/sesion-api"
 import { useAuthStore } from "@/store/auth-store"
 import type { Faltante } from "@/types/requisitos"
 
@@ -209,6 +209,9 @@ async function enviar<T>(
   }
 }
 
+/** Lo único que se anota del mensaje: un texto del servidor puede nombrar a un cliente. */
+const TEXTOS_NUESTROS = [SIN_CONEXION, SESION_TERMINADA, FALLO_NUESTRO]
+
 /** Para «Algo no me funciona». Lo que falla al enviar ese aviso no cuenta: taparía el error que se quiere contar. */
 function anotar(error: unknown, path: string, metodo = "GET") {
   const ruta = sinSolicitud(path.split(/[?#]/)[0])
@@ -217,7 +220,8 @@ function anotar(error: unknown, path: string, metodo = "GET") {
   }
   if (error instanceof ApiError || error instanceof ErrorSinConexion) {
     const estado = error instanceof ApiError ? error.status : "sin conexión"
-    anotarError(`${metodo} ${ruta} · ${estado} · ${error.message}`)
+    const texto = TEXTOS_NUESTROS.includes(error.message) ? ` · ${error.message}` : ""
+    anotarError(`${metodo} ${ruta} · ${estado}${texto}`)
   }
 }
 

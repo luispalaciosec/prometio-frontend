@@ -4,7 +4,6 @@ import { Skeleton } from "@/components/skeleton"
 import { DocumentoAlcanceEstadoBadge } from "@/components/pipeline/DocumentoAlcanceEstadoBadge"
 import { Button } from "@/components/ui/button"
 import { listVersionesDocumentoAlcance } from "@/lib/api/documento-alcance"
-import { ApiError } from "@/lib/api-client"
 import { formatDateTime } from "@/lib/datetime-local"
 import { documentoVigente } from "@/lib/documento-alcance"
 import { cn } from "@/lib/utils"
@@ -45,11 +44,9 @@ export function DocumentoAlcanceVersiones({
           setEstado({
             status: "error",
             message:
-              error instanceof ApiError
-                ? error.detail
-                : error instanceof Error
-                  ? error.message
-                  : "No se pudieron cargar las versiones.",
+              error instanceof Error
+                ? error.message
+                : "No se pudieron cargar las versiones.",
           })
         }
       })

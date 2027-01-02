@@ -215,7 +215,7 @@ export function OportunidadPage() {
       setState({ ...state, oportunidad: actualizada })
       toast.success("Probabilidad ajustada.")
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo ajustar la probabilidad.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo ajustar la probabilidad.")
       throw error
     }
   }
@@ -232,7 +232,7 @@ export function OportunidadPage() {
       setState({ ...state, oportunidad: actualizada })
       toast.success(actualizada.activo ? "Oportunidad reactivada." : "Oportunidad desactivada.")
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo cambiar el estado.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo cambiar el estado.")
     } finally {
       setCambiandoEstado(false)
     }

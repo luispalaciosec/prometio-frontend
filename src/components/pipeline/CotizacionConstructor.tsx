@@ -15,7 +15,7 @@ import { prefillDesdeSugerencia, type LineaFormPrefillAlta } from "@/lib/linea-c
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useModulo } from "@/hooks/use-modulos"
-import { ApiError, esConflicto } from "@/lib/api-client"
+import { esConflicto } from "@/lib/api-client"
 import { montoLineaCotizacionSinIva } from "@/lib/cotizacion-montos-ui"
 import { cantidadConUnidad } from "@/lib/cantidad-unidad"
 import { formatMoney } from "@/lib/regional"
@@ -64,9 +64,6 @@ function tituloLinea(linea: LineaCotizacion, servicios: Servicio[]): string {
 }
 
 function mensajeError(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 422) {
-    return error.detail
-  }
   return error instanceof Error ? error.message : fallback
 }
 
@@ -322,7 +319,7 @@ export function CotizacionConstructor({
       await onChange()
     } catch (error) {
       if (esConflicto(error)) {
-        toast.error(error.detail)
+        toast.error(error.message)
         await onChange()
         return
       }
@@ -340,7 +337,7 @@ export function CotizacionConstructor({
       await onChange()
     } catch (error) {
       if (esConflicto(error)) {
-        toast.error(error.detail)
+        toast.error(error.message)
         setFacturarAbierto(false)
         await onChange()
         return

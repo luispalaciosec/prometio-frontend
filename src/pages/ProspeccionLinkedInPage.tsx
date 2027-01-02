@@ -372,19 +372,20 @@ export function ProspeccionLinkedInPage() {
         return
       }
       if (error.status === 404) {
-        toast.error(error.detail)
+        toast.error(error.message)
         return
       }
       if (error.status === 422) {
         setFaltaCriterios(true)
-        toast.error(error.detail)
+        toast.error(error.message)
         return
       }
       if (error.status === 502) {
-        toast.error(error.detail)
+        toast.error(error.message)
         return
       }
-      toast.error(error.detail)
+      // En un 429 manda la explicación del servidor, como en la espera de arriba.
+      toast.error(error.status === 429 ? error.detail : error.message)
       return
     }
     toast.error("No se pudo buscar. Revisa tu conexión e inténtalo de nuevo.")
@@ -455,7 +456,7 @@ export function ProspeccionLinkedInPage() {
       }
       toast.success("Investigación completada.")
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo investigar.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo investigar.")
     } finally {
       setInvestigandoId(null)
     }
@@ -468,7 +469,7 @@ export function ProspeccionLinkedInPage() {
       toast.success(next === "revisado" ? "Marcado como revisado." : "Lead descartado.")
       await recargar.current()
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo actualizar.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo actualizar.")
     } finally {
       setAccionLeadId(null)
     }
@@ -505,7 +506,7 @@ export function ProspeccionLinkedInPage() {
           return
         }
       }
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo convertir.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo convertir.")
     } finally {
       setConvirtiendo(false)
     }

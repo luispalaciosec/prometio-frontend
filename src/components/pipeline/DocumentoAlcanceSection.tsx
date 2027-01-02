@@ -230,7 +230,7 @@ export function DocumentoAlcanceSection({
       }
     } catch (error) {
       if (esConflicto(error)) {
-        await recargarTrasConflicto(abierto.id, error.detail)
+        await recargarTrasConflicto(abierto.id, error.message)
         return
       }
       toast.error(error instanceof Error ? error.message : "No se pudo completar la acción.")
@@ -254,7 +254,7 @@ export function DocumentoAlcanceSection({
     } catch (error) {
       if (esConflicto(error)) {
         setReabrirOpen(false)
-        await recargarTrasConflicto(abierto.id, error.detail)
+        await recargarTrasConflicto(abierto.id, error.message)
         return
       }
       toast.error(error instanceof Error ? error.message : "No se pudo reabrir el documento.")

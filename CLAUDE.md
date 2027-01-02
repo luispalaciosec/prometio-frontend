@@ -25,7 +25,7 @@ npm run lint     # oxlint
 
 - Auth: Supabase (`src/lib/supabase.ts`, `src/store/auth-store.ts`). Nada del dominio va directo a Supabase.
 - Todo el dominio: HTTP vía `apiFetch` / `apiFetchBlob` en `src/lib/api-client.ts`, con el JWT de la sesión. Un archivo por dominio en `src/lib/api/*.ts`; config admin en `src/lib/config-api.ts`. Tipos en `src/types/*.ts`.
-- Errores: `ApiError` trae `status` y `detail` — mostrar `detail` en `toast.error`.
+- Errores: mostrar `error.message`, nunca `error.detail` (texto crudo del servidor: solo para interpretarlo). Lo vigila `src/lib/sin-detail-en-pantalla.test.ts`.
 - `src/lib/mock-*.ts` son leftover de cuando el dominio vivía en `localStorage`. No los uses para pantallas nuevas.
 - Moneda, formato de números, hora y nombres (impuesto, identificación fiscal) son de la empresa, no de Ecuador: `src/lib/regional.ts` (`formatMoney`, `hoyEmpresa`, `mesActualEmpresa`, `rangoDatetimeEmpresa`…) lee los datos de `regional-store.ts`, que `RegionalGate` carga al entrar. Nunca escribas `$`, `USD`, `es-EC` ni `America/Guayaquil` a mano, ni calcules «hoy» o el mes al importar un módulo. Días y meses de informes y filtros usan la zona de la empresa; la hora de una reunión o evento sigue en la del navegador.
 
@@ -72,7 +72,7 @@ Aplica a `LineaCotizacionForm.tsx`, `CotizacionConstructor.tsx`, `src/lib/api/co
 - **Línea a medida (`servicio_id: null`):** POST exige `categoria_servicio_id` (UUID), sin él → 422. UI: selector obligatorio en el paso 2 del alta, lista desde `GET /config/categorias-servicio`, precarga `oportunidad.categoria_interes_id` (editable). En `createLinea`, incluir `categoria_servicio_id` **solo** cuando `servicio_id == null`.
 - **Línea con catálogo:** no enviar `categoria_servicio_id` en POST (el backend hereda de `servicio.categoria_id`). PATCH con categoría en línea con servicio → 422.
 - **Lectura:** `categoria_servicio_nombre` puede ser null → mostrar **Sin categoría**. El pilar no viene en la línea.
-- **Config (admin):** `GET /config/categorias-servicio` → `{ id, organizacion_id, nombre, pilar }`, `pilar` nullable en legacy (mostrar **Sin pilar**, permitir asignarlo al editar). `POST { nombre, pilar }` con pilar obligatorio: `marca` | `crecimiento` | `transformacion` | `transversal`. `PATCH` acepta `nombre` y/o `pilar`. `DELETE` → 409 si la usan servicios, líneas u oportunidades (mostrar `ApiError.detail`).
+- **Config (admin):** `GET /config/categorias-servicio` → `{ id, organizacion_id, nombre, pilar }`, `pilar` nullable en legacy (mostrar **Sin pilar**, permitir asignarlo al editar). `POST { nombre, pilar }` con pilar obligatorio: `marca` | `crecimiento` | `transformacion` | `transversal`. `PATCH` acepta `nombre` y/o `pilar`. `DELETE` → 409 si la usan servicios, líneas u oportunidades (mostrar `error.message`).
 
 ## Convenciones
 

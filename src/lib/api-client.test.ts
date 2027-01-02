@@ -252,7 +252,7 @@ describe("fallos del servidor", () => {
 describe("último error", () => {
   beforeEach(() => useAuthStore.getState().setSession(sesion("a")))
 
-  it("guarda método, ruta sin parámetros, estado y mensaje, solo en memoria", async () => {
+  it("guarda método, ruta sin parámetros, estado y nuestro texto, solo en memoria", async () => {
     const guardar = vi.spyOn(Storage.prototype, "setItem")
     responde(500, "{}")
     await falla(apiFetch("/contactos?q=Ana+Ruiz", { method: "POST" }))
@@ -277,7 +277,16 @@ describe("último error", () => {
     await falla(apiFetch("/cotizaciones"))
     responde(503, JSON.stringify({ detail: "No se pudo enviar tu aviso." }))
     await falla(apiFetch("/reportes-problema", { method: "POST" }))
-    expect(ultimoError()).toContain("Falta el valor.")
+    expect(ultimoError()).toBe("GET /cotizaciones · 422")
+  })
+
+  it.each([
+    [409, "Ana Ruiz ya existe con el correo ana@ejemplo.com."],
+    [503, "No se pudo escribir a ana@ejemplo.com."],
+  ])("nunca lleva lo que escribió el servidor: puede nombrar a un cliente (%i)", async (estado, detail) => {
+    responde(estado, JSON.stringify({ detail }))
+    await falla(apiFetch("/contactos", { method: "POST" }))
+    expect(ultimoError()).toBe(`POST /contactos · ${estado}`)
   })
 
   it("se olvida al cerrar la sesión", async () => {

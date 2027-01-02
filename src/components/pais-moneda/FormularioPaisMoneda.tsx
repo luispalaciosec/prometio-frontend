@@ -19,7 +19,6 @@ import { SearchCombobox, type SearchComboboxOption } from "@/components/ui/searc
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useModulos } from "@/hooks/use-modulos"
 import { rutaPaso } from "@/hooks/use-paso-actual"
-import { ApiError } from "@/lib/api-client"
 import {
   getCatalogoPaises,
   guardarPaisMoneda,
@@ -86,9 +85,6 @@ function propuestaOtro(actual: Regional, monedaBloqueada: boolean): Borrador {
 }
 
 function textoDeError(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.detail || error.message
-  }
   return error instanceof Error ? error.message : "No se pudo guardar. Intenta de nuevo."
 }
 

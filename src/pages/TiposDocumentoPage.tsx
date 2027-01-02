@@ -24,7 +24,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { ApiError } from "@/lib/api-client"
 import {
   MOCK_ORGANIZACION_ID,
   deleteTipoDocumento,
@@ -43,11 +42,7 @@ type ListaEstado =
   | { status: "error"; message: string }
   | { status: "ok"; rows: TipoDocumento[] }
 
-/** El texto del servidor tal cual (403, 422 de la plantilla, etc.). */
 function mensajeDeError(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    return error.detail
-  }
   return error instanceof Error ? error.message : fallback
 }
 

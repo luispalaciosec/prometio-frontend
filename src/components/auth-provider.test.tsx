@@ -147,4 +147,34 @@ describe("AuthProvider: respuestas que llegan tarde", () => {
     await act(async () => llegar({ id: "p" }))
     expect(useAuthStore.getState()).toMatchObject({ loading: false, perfil: { id: "p" } })
   })
+
+  describe("al volver a la pestaña, si no se pudo releer", () => {
+    const volver = (id = "u") => act(async () => oyente("SIGNED_IN", { user: { id } }))
+
+    beforeEach(async () => {
+      vi.mocked(fetchPerfil).mockResolvedValue({ id: "u" } as never)
+      vi.mocked(getOrganizacion).mockResolvedValue({ id: "o" } as never)
+      await entrar()
+      vi.mocked(fetchPerfil).mockResolvedValue(null)
+      vi.mocked(getOrganizacion).mockRejectedValue(new Error("sin red"))
+    })
+
+    it("la misma persona conserva su perfil y su empresa: sin perfil, la pantalla la manda a Inicio", async () => {
+      const perfiles: unknown[] = []
+      const dejar = useAuthStore.subscribe((estado) => perfiles.push(estado.perfil))
+      await volver()
+      dejar()
+      expect(fetchPerfil).toHaveBeenCalledTimes(2)
+      expect(perfiles).not.toContain(null)
+      expect(useAuthStore.getState()).toMatchObject({ perfil: { id: "u" }, loading: false })
+      expect(useOrgStore.getState().organizacion).toMatchObject({ id: "o" })
+    })
+
+    it("otra persona nunca se queda con el perfil ni la empresa de la anterior", async () => {
+      await volver("otra")
+      await volver("otra")
+      expect(useAuthStore.getState().perfil).toBeNull()
+      expect(useOrgStore.getState().organizacion).toBeNull()
+    })
+  })
 })

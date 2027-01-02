@@ -7,7 +7,6 @@ import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
 import { useModulo } from "@/hooks/use-modulos"
-import { ApiError } from "@/lib/api-client"
 import {
   desactivarPerfil,
   getPerfilAdmin,
@@ -160,11 +159,7 @@ export function UsuariosPage() {
       setInvitar(emptyInvitar())
       await reload()
     } catch (error) {
-      if (error instanceof ApiError) {
-        toast.error(error.detail)
-      } else {
-        toast.error(error instanceof Error ? error.message : "No se pudo invitar.")
-      }
+      toast.error(error instanceof Error ? error.message : "No se pudo invitar.")
     } finally {
       setGuardando(false)
     }
@@ -190,11 +185,7 @@ export function UsuariosPage() {
       setEditar(null)
       await reload()
     } catch (error) {
-      if (error instanceof ApiError) {
-        toast.error(error.detail)
-      } else {
-        toast.error(error instanceof Error ? error.message : "No se pudo guardar.")
-      }
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar.")
     } finally {
       setGuardando(false)
     }
@@ -226,11 +217,7 @@ export function UsuariosPage() {
         setEditar(editarDe(detalle))
       }
     } catch (error) {
-      if (error instanceof ApiError) {
-        toast.error(error.detail)
-      } else {
-        toast.error(error instanceof Error ? error.message : "No se pudo cambiar el estado.")
-      }
+      toast.error(error instanceof Error ? error.message : "No se pudo cambiar el estado.")
     }
   }
 

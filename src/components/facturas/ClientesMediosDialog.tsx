@@ -58,7 +58,7 @@ export function ClientesMediosDialog({
       onChange?.()
       toast.success("Cliente de medios agregado.")
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo agregar.")
+      toast.error(error instanceof ApiError ? error.message : "No se pudo agregar.")
     } finally {
       setGuardando(false)
     }

@@ -14,7 +14,6 @@ import {
   deleteLineaCosto,
   updateLineaCosto,
 } from "@/lib/api/cotizacion"
-import { ApiError } from "@/lib/api-client"
 import { formatMoney } from "@/lib/regional"
 import { parseOptionalNumber } from "@/lib/calculo-cotizacion"
 import {
@@ -58,9 +57,6 @@ function borradorDe(costo: LineaCotizacionCosto): BorradorCosto {
 }
 
 function mensajeError(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    return error.detail
-  }
   return error instanceof Error ? error.message : fallback
 }
 

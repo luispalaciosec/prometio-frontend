@@ -114,8 +114,8 @@ export function CotizacionPage() {
       toast.success(`Nueva versión creada: ${nueva.numero}. Ya puedes editarla.`)
       navigate(rutaConstructorCotizacion(nueva.id))
     } catch (error) {
-      // 403 (sin permiso sobre la oportunidad) y 409 (otra persona la dejó en borrador) traen el motivo en detail.
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo crear la nueva versión.")
+      // 403 (sin permiso sobre la oportunidad) y 409 (otra persona la dejó en borrador) traen el motivo.
+      toast.error(error instanceof ApiError ? error.message : "No se pudo crear la nueva versión.")
     } finally {
       setCreandoVersion(false)
     }

@@ -23,7 +23,7 @@ export function formatRetorno(valor: number | null): string {
 
 export function mensajeDeError(error: unknown, porDefecto: string): string {
   if (error instanceof ApiError) {
-    return error.status === 404 ? "El servidor todavía no tiene esta función (falta desplegarla)." : error.detail
+    return error.status === 404 ? "El servidor todavía no tiene esta función (falta desplegarla)." : error.message
   }
   return porDefecto
 }
