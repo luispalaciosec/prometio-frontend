@@ -12,6 +12,9 @@ export type AccionCotizacion =
   | "marcar_por_facturar"
   | "marcar_facturada"
 
+/** El botón de cada acción, para devolverle el foco. */
+export const idAccion = (accion: AccionCotizacion) => `cotizacion-${accion}`
+
 /** Matriz estado × rol. UI oculta; mock vuelve a chequear. */
 export function puedeEjecutarTransicion(
   accion: AccionCotizacion,

@@ -12,7 +12,7 @@ export const LEAD_SCORE_COMPONENTE_LABELS: Record<keyof LeadScoreDesglose, strin
   frescura: "Frescura del contacto",
   seguimiento: "Seguimiento (actividades)",
   primera_respuesta: "Primera respuesta (Bandeja)",
-  tamano_deal: "Tamaño del deal",
+  tamano_deal: "Tamaño de la venta",
   fit_empresa: "Fit de empresa",
 }
 

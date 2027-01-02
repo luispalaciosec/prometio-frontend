@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 
 import { ConfirmarDialog } from "@/components/conectores/ConfirmarDialog"
@@ -18,8 +18,9 @@ import { Button } from "@/components/ui/button"
 import { useModulo } from "@/hooks/use-modulos"
 import { ApiError, esConflicto, sinConfirmar } from "@/lib/api-client"
 import { mensajeTransicion, SIN_PANTALLA } from "@/lib/aviso-aprobacion"
-import { puedeEjecutarTransicion } from "@/lib/cotizacion-transiciones"
+import { idAccion, puedeEjecutarTransicion } from "@/lib/cotizacion-transiciones"
 import { formatDateOnly } from "@/lib/datetime-local"
+import { desplazamiento } from "@/lib/movimiento"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { montoLineaCotizacionSinIva } from "@/lib/cotizacion-montos-ui"
 import { cantidadConUnidad } from "@/lib/cantidad-unidad"
@@ -70,8 +71,31 @@ function tituloLinea(linea: LineaCotizacion, servicios: Servicio[]): string {
   return "Ítem a medida"
 }
 
-const CLASE_ACCION_LINEA = "h-11 px-3 sm:h-6 sm:px-2"
+const CLASE_ACCION_LINEA = "h-11 px-3 aria-disabled:cursor-progress aria-disabled:opacity-50 sm:h-6 sm:px-2"
 const idBorrar = (id: string) => `borrar-linea-${id}`
+const idLinea = (id: string) => `linea-${id}`
+const ID_FALTA = "cotizacion-falta-para-enviar"
+
+/** Las que cierran la cotización: no se pueden deshacer, así que preguntan antes. */
+const CIERRES = {
+  marcar_aprobada: {
+    titulo: "¿Tu cliente aceptó la cotización?",
+    descripcion: "La venta queda ganada y esto no se puede deshacer.",
+    boton: "Marcar aprobada",
+  },
+  marcar_rechazada: {
+    titulo: "¿Tu cliente no aceptó la cotización?",
+    descripcion: "La cotización se cierra como rechazada y no se puede deshacer.",
+    boton: "Marcar rechazada",
+  },
+  marcar_vencida: {
+    titulo: "¿La cotización venció?",
+    descripcion: "La cotización se cierra como vencida y no se puede deshacer.",
+    boton: "Marcar vencida",
+  },
+}
+type Cierre = keyof typeof CIERRES
+const esCierre = (accion: AccionCotizacion): accion is Cierre => accion in CIERRES
 
 const SIN_CONFIRMAR =
   "No pudimos confirmar si el cambio quedó. Actualiza la página y revisa el estado antes de repetirlo."
@@ -81,11 +105,23 @@ function explicarEstado(
   cotizacion: Cotizacion,
   perfil: Perfil,
   ejecutivoId: string,
-  pideAprobacion: boolean,
-): string | null {
+  /** `null`: todavía no se sabe. */
+  pideAprobacion: boolean | null,
+  falta: string | null,
+): ReactNode {
   const esSuya = perfil.id === ejecutivoId
   switch (cotizacion.estado) {
     case "borrador":
+      if (falta) {
+        return (
+          <>
+            Todavía no la puedes enviar. <span id={ID_FALTA}>{falta}</span>
+          </>
+        )
+      }
+      if (pideAprobacion == null) {
+        return "Cuando la marques como enviada te diremos si necesita aprobación."
+      }
       return pideAprobacion
         ? "Antes de mandársela a tu cliente, alguien tiene que aprobarla."
         : "Descarga el PDF y mándaselo a tu cliente. Aquí queda anotado que ya lo enviaste."
@@ -165,10 +201,20 @@ export function CotizacionConstructor({
   const [prefillNuevaLinea, setPrefillNuevaLinea] = useState<LineaFormPrefillAlta | null>(null)
   const [notaPrefill, setNotaPrefill] = useState<string | null>(null)
   const [prefillKey, setPrefillKey] = useState(0)
-  /** Cuenta las altas correctas: tras cada una se recupera el foco si se perdió. */
-  const [altas, setAltas] = useState(0)
+  /** La última línea agregada: se muestra y se recupera el foco si se perdió. */
+  const [alta, setAlta] = useState<{ id: string } | null>(null)
   const tituloNuevaLinea = useRef<HTMLHeadingElement>(null)
   const agregando = useRef(false)
+  const guardando = useRef(false)
+  /** La línea que se está guardando, para decirlo en su formulario. */
+  const [enCurso, setEnCurso] = useState<"alta" | "edicion" | null>(null)
+  const [recargas, setRecargas] = useState(0)
+  /** Sube si las líneas cambiaron y no se pudieron volver a leer: hay que comprobar otra vez. */
+  const [sinLeer, setSinLeer] = useState(0)
+  /** Las líneas para las que ya respondió (o falló) la comprobación de aprobación. */
+  const [revisado, setRevisado] = useState<{ lineas: LineaCotizacionCalculada[]; sinLeer: number } | null>(null)
+  const [cierre, setCierre] = useState<Cierre>("marcar_aprobada")
+  const [preguntandoCierre, setPreguntandoCierre] = useState(false)
   const enTransicion = useRef(false)
   const textoEstado = useRef<HTMLParagraphElement>(null)
   const listaLineas = useRef<HTMLUListElement>(null)
@@ -178,7 +224,11 @@ export function CotizacionConstructor({
   const enPreparacion = cotizacion.estado === "preparacion"
 
   const esperaAprobacion = enPreparacion && cotizacion.requiere_aprobacion
-  const pediraAprobacion = esBorrador && previewAprobacion === true
+  // Una respuesta sobre las líneas de antes no dice nada de las de ahora.
+  const alDia = revisado?.lineas === cotizacion.lineas && revisado.sinLeer === sinLeer
+  const revisando = esBorrador && (enCurso != null || recargas > 0 || !alDia)
+  const preview = alDia ? previewAprobacion : null
+  const pediraAprobacion = esBorrador && preview === true
   const explicacionAprobacion = explicarMotivosAprobacion(motivosAprobacion)
   // Con la regla apagada en la empresa, o sin saber qué documentos hay, no se frena: el servidor lo comprueba.
   const requiereDocumento =
@@ -192,9 +242,11 @@ export function CotizacionConstructor({
     cotizacion.lineas.length === 0
       ? "Agrega al menos un producto o servicio."
       : faltaDocumento
-        ? "Falta el documento de alcance aprobado."
+        ? documentos.some((doc) => doc.estado === "pendiente_aprobacion")
+          ? "El documento de alcance espera aprobación."
+          : "Falta el documento de alcance aprobado."
         : null
-  const estadoExplicado = explicarEstado(cotizacion, perfil, ejecutivoId, pediraAprobacion)
+  const estadoExplicado = explicarEstado(cotizacion, perfil, ejecutivoId, preview, faltaParaEnviar)
   const firmaLineas = cotizacion.lineas.map((linea) => linea.id).join("|")
 
   function precargarDesdeSugerencia(row: SugerenciaLineaAsistente) {
@@ -221,11 +273,16 @@ export function CotizacionConstructor({
     // el buscador abriría su lista encima del formulario. Si la persona ya está en otra cosa, no se toca.
     const titulo = tituloNuevaLinea.current
     const perdido = !document.activeElement || document.activeElement === document.body
-    if (altas > 0 && titulo && perdido) {
+    if (alta && titulo && perdido) {
       const { top, bottom } = titulo.getBoundingClientRect()
       titulo.focus({ preventScroll: top >= 0 && bottom <= window.innerHeight })
+      // Lo justo para que se vea la línea nueva: el formulario sigue debajo.
+      document.getElementById(idLinea(alta.id))?.scrollIntoView({
+        behavior: desplazamiento(),
+        block: "nearest",
+      })
     }
-  }, [altas])
+  }, [alta])
 
   useEffect(() => {
     if (!esBorrador && !enPreparacion) {
@@ -247,20 +304,29 @@ export function CotizacionConstructor({
           setMotivosAprobacion([])
         }
       })
+      .finally(() => {
+        if (!cancelled) {
+          setRevisado({ lineas: cotizacion.lineas, sinLeer })
+        }
+      })
     return () => {
       cancelled = true
     }
     // `lineas` es otra lista tras cada recarga: editar un precio también cambia la respuesta.
-  }, [cotizacion.id, esBorrador, enPreparacion, cotizacion.lineas])
+  }, [cotizacion.id, esBorrador, enPreparacion, cotizacion.lineas, sinLeer])
 
   /** Vuelve a leer la pantalla. Si falla no se confunde con un fallo del cambio, que ya quedó. */
   async function recargar(aviso: string | null = SIN_PANTALLA) {
+    setRecargas((value) => value + 1)
     try {
       await onChange()
     } catch {
+      setSinLeer((value) => value + 1)
       if (aviso) {
         toast.error(aviso)
       }
+    } finally {
+      setRecargas((value) => value - 1)
     }
   }
 
@@ -270,15 +336,18 @@ export function CotizacionConstructor({
       return
     }
     agregando.current = true
+    setEnCurso("alta")
     try {
-      await createLinea({
+      const nueva = await createLinea({
         perfil,
         cotizacion_id: cotizacion.id,
         ...input,
       })
-      limpiarPrefill()
       await recargar()
-      setAltas((value) => value + 1)
+      limpiarPrefill()
+      const nombre = servicios.find((row) => row.id === nueva.servicio_id)?.nombre ?? tituloLinea(nueva, servicios)
+      toast.success(`Agregaste ${nombre}: ${formatMoney(montoLineaCotizacionSinIva(nueva))}.`)
+      setAlta({ id: nueva.id })
     } catch (error) {
       if (sinConfirmar(error)) {
         await recargar(null)
@@ -288,14 +357,16 @@ export function CotizacionConstructor({
       toast.error(mensajeError(error, "No se pudo agregar la línea."))
     } finally {
       agregando.current = false
+      setEnCurso(null)
     }
   }
 
-  async function refrescarTrasCostos(_linea: LineaCotizacionCalculada) {
-    await onChange()
-  }
-
   async function guardar(linea: LineaCotizacion, input: LineaCotizacionFormInput) {
+    if (guardando.current) {
+      return
+    }
+    guardando.current = true
+    setEnCurso("edicion")
     try {
       if (linea.costo_proveedor != null) {
         if (lineaTieneDesgloseCostos(linea) || !conProveedores) {
@@ -354,7 +425,15 @@ export function CotizacionConstructor({
       setEditandoId(null)
       await recargar()
     } catch (error) {
+      if (sinConfirmar(error)) {
+        await recargar(null)
+        toast.error("No pudimos confirmar si la línea se guardó. Revisa cómo quedó antes de repetirlo.")
+        return
+      }
       toast.error(mensajeError(error, "No se pudo guardar la línea."))
+    } finally {
+      guardando.current = false
+      setEnCurso(null)
     }
   }
 
@@ -453,6 +532,15 @@ export function CotizacionConstructor({
       setFacturarAbierto(true)
       return
     }
+    if (esCierre(accion)) {
+      setCierre(accion)
+      setPreguntandoCierre(true)
+      return
+    }
+    await ejecutar(accion)
+  }
+
+  async function ejecutar(accion: Exclude<AccionCotizacion, "marcar_facturada">) {
     await cambiarEstado(accion, async () => {
       if (accion === "enviar") {
         await avisoPrecioBajoAlEnviar()
@@ -480,7 +568,7 @@ export function CotizacionConstructor({
           <Badge variant="warning">Espera aprobación</Badge>
         ) : pediraAprobacion ? (
           <Badge variant="warning">Pedirá aprobación al enviar</Badge>
-        ) : esBorrador && previewAprobacion === false ? (
+        ) : esBorrador && preview === false ? (
           <Badge variant="outline">Sin aprobación por descuento</Badge>
         ) : null}
         <DocumentoAlcanceIndicador docs={documentos} />
@@ -506,8 +594,9 @@ export function CotizacionConstructor({
           estado={cotizacion.estado}
           ejecutivoId={ejecutivoId}
           ocupado={transicionPendiente}
+          revisando={revisando}
           pideAprobacion={pediraAprobacion}
-          faltaParaEnviar={faltaParaEnviar}
+          idFalta={faltaParaEnviar ? ID_FALTA : undefined}
           ayudaFalta={
             faltaDocumento && cotizacion.lineas.length > 0 ? (
               <a
@@ -521,6 +610,20 @@ export function CotizacionConstructor({
           onAccion={(accion) => void transicionar(accion)}
         />
       </div>
+      <ConfirmarDialog
+        open={preguntandoCierre}
+        titulo={CIERRES[cierre].titulo}
+        descripcion={CIERRES[cierre].descripcion}
+        boton={CIERRES[cierre].boton}
+        botonOcupado="Guardando…"
+        // Si no se pudo, el aviso ya lo dijo.
+        onConfirmar={async () => {
+          await ejecutar(cierre)
+          setPreguntandoCierre(false)
+        }}
+        onCerrar={() => setPreguntandoCierre(false)}
+        onFoco={() => (document.getElementById(idAccion(cierre)) ?? textoEstado.current)?.focus()}
+      />
       <MarcarFacturadaDialog
         open={facturarAbierto}
         cotizacionNumero={cotizacion.numero}
@@ -566,10 +669,11 @@ export function CotizacionConstructor({
                   categorias={categorias}
                   categoriaInteresId={categoriaInteresId}
                   config={config}
+                  ocupado={enCurso === "edicion"}
                   onSubmit={(input) => void guardar(linea, input)}
                   onCancel={() => setEditandoId(null)}
                   onProveedorCreated={onProveedorCreated}
-                  onLineaCostosActualizada={(next) => void refrescarTrasCostos(next)}
+                  onLineaCostosActualizada={() => void recargar()}
                 />
               </li>
             )
@@ -577,7 +681,8 @@ export function CotizacionConstructor({
           return (
             <li
               key={linea.id}
-              className="surface-muted flex flex-wrap items-start justify-between gap-2 p-3"
+              id={idLinea(linea.id)}
+              className="surface-muted flex scroll-mt-20 flex-wrap items-start justify-between gap-2 p-3"
             >
               <div>
                 <p className="text-ui-medium">{tituloLinea(linea, servicios)}</p>
@@ -612,7 +717,7 @@ export function CotizacionConstructor({
                     cotizacionId={cotizacion.id}
                     linea={linea}
                     proveedores={proveedores}
-                    onLineaActualizada={(next) => void refrescarTrasCostos(next)}
+                    onLineaActualizada={() => void recargar()}
                     onProveedorCreated={onProveedorCreated}
                   />
                 ) : null}
@@ -624,7 +729,9 @@ export function CotizacionConstructor({
                     variant="ghost"
                     size="xs"
                     className={CLASE_ACCION_LINEA}
-                    onClick={() => setEditandoId(linea.id)}
+                    // Abrir otra cerraría el formulario que se está guardando.
+                    aria-disabled={enCurso != null || undefined}
+                    onClick={() => enCurso == null && setEditandoId(linea.id)}
                   >
                     Editar
                   </Button>
@@ -635,7 +742,11 @@ export function CotizacionConstructor({
                     size="xs"
                     className={CLASE_ACCION_LINEA}
                     aria-label={`Borrar ${tituloLinea(linea, servicios)}`}
+                    aria-disabled={enCurso != null || undefined}
                     onClick={() => {
+                      if (enCurso != null) {
+                        return
+                      }
                       setBorrando(linea)
                       setPreguntando(true)
                     }}
@@ -671,7 +782,8 @@ export function CotizacionConstructor({
             cotizacionId={cotizacion.id}
             perfil={perfil}
             servicios={servicios}
-            onLineaAgregada={onChange}
+            ocupado={enCurso != null}
+            onLineaAgregada={() => recargar()}
             onPrecargarLinea={precargarDesdeSugerencia}
           />
           <div id="nueva-linea-cotizacion">
@@ -692,6 +804,7 @@ export function CotizacionConstructor({
               categorias={categorias}
               categoriaInteresId={categoriaInteresId}
               config={config}
+              ocupado={enCurso === "alta"}
               onSubmit={(input) => void agregar(input)}
               onCancel={prefillNuevaLinea ? limpiarPrefill : undefined}
               onProveedorCreated={onProveedorCreated}

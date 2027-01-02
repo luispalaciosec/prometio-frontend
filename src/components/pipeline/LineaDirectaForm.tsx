@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useRegional } from "@/hooks/use-regional"
 import { parseOptionalNumber, pideMotivoDePrecio, precioDirectoServicio } from "@/lib/calculo-cotizacion"
 import { palabraUnidad } from "@/lib/cantidad-unidad"
-import { AYUDA_DESCRIPCION_MEDIDA } from "@/lib/linea-cotizacion-ayuda"
+import { AYUDA_DESCRIPCION_MEDIDA, textoGuardarLinea } from "@/lib/linea-cotizacion-ayuda"
 import type { LineaFormPrefillAlta } from "@/lib/linea-cotizacion-prefill"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import { formatMoney } from "@/lib/regional"
@@ -27,6 +27,9 @@ import type { Servicio } from "@/types/servicio"
 const CAMPOS = ["servicio", "nombre", "cantidad", "precio", "motivo"] as const
 type Campo = (typeof CAMPOS)[number]
 type Errores = Partial<Record<Campo, string>>
+
+/** 44 px en el teléfono. */
+const CLASE_BOTON = "h-11 aria-disabled:cursor-progress aria-disabled:opacity-50 sm:h-9"
 
 const textoPrecio = (precio: number | null | undefined) =>
   precio == null ? "" : textoEditableMonto(precio)
@@ -44,6 +47,7 @@ export function LineaDirectaForm({
   categorias,
   categoriaInteresId,
   config,
+  ocupado = false,
   onSubmit,
   onCancel,
 }: {
@@ -55,6 +59,8 @@ export function LineaDirectaForm({
   categorias: CategoriaServicio[]
   categoriaInteresId?: string | null
   config: ConfiguracionGeneral | null
+  /** Se está guardando: un segundo envío no hace nada y el formulario no se cierra. */
+  ocupado?: boolean
   onSubmit: (input: LineaCotizacionFormInput) => void
   onCancel?: () => void
 }) {
@@ -70,7 +76,10 @@ export function LineaDirectaForm({
   /** Lo que la persona escribió se conserva al cambiar de servicio u origen; lo precargado, no. */
   const [descripcionEscrita, setDescripcionEscrita] = useState(false)
   const [categoriaId, setCategoriaId] = useState<string | null>(
-    linea?.categoria_servicio_id ?? prefillAlta?.categoria_servicio_id ?? categoriaInteresId ?? null,
+    // Al editar vale solo la de la línea: sin categoría también es una elección.
+    esEdicion
+      ? (linea?.categoria_servicio_id ?? null)
+      : (prefillAlta?.categoria_servicio_id ?? categoriaInteresId ?? null),
   )
   const [cantidadRaw, setCantidadRaw] = useState(String(linea?.cantidad ?? prefillAlta?.cantidad ?? 1))
   const [precioTexto, setPrecioTexto] = useState(() =>
@@ -228,7 +237,9 @@ export function LineaDirectaForm({
       className="surface-muted grid gap-4 p-4"
       onSubmit={(event) => {
         event.preventDefault()
-        enviar()
+        if (!ocupado) {
+          enviar()
+        }
       }}
     >
       {notaContexto ? (
@@ -415,9 +426,17 @@ export function LineaDirectaForm({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="h-11 sm:h-9">{esEdicion ? "Guardar" : "Agregar línea"}</Button>
+        <Button type="submit" className={CLASE_BOTON} aria-disabled={ocupado || undefined}>
+          {textoGuardarLinea(modo, ocupado)}
+        </Button>
         {onCancel ? (
-          <Button type="button" className="h-11 sm:h-9" variant={esEdicion ? "outline" : "ghost"} onClick={onCancel}>
+          <Button
+            type="button"
+            className={CLASE_BOTON}
+            variant={esEdicion ? "outline" : "ghost"}
+            aria-disabled={ocupado || undefined}
+            onClick={() => !ocupado && onCancel()}
+          >
             Cancelar
           </Button>
         ) : null}

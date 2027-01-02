@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import {
   accionesVisibles,
+  idAccion,
   mensajeSinTransicion,
   type AccionCotizacion,
 } from "@/lib/cotizacion-transiciones"
@@ -20,15 +21,16 @@ const LABELS: Record<AccionCotizacion, string> = {
   marcar_facturada: "Marcar facturada",
 }
 
-const ID_FALTA = "cotizacion-falta-para-enviar"
+const SECUNDARIAS: AccionCotizacion[] = ["rechazar_preparacion", "marcar_rechazada", "marcar_vencida"]
 
 export function CotizacionTransiciones({
   perfil,
   estado,
   ejecutivoId,
   ocupado,
+  revisando,
   pideAprobacion,
-  faltaParaEnviar,
+  idFalta,
   ayudaFalta,
   onAccion,
 }: {
@@ -38,8 +40,10 @@ export function CotizacionTransiciones({
   ocupado?: boolean
   /** Enviarla la deja esperando aprobación. */
   pideAprobacion?: boolean
-  /** Por qué todavía no se puede enviar. */
-  faltaParaEnviar?: string | null
+  /** Todavía no se sabe si enviarla pedirá aprobación. */
+  revisando?: boolean
+  /** Dónde está escrito por qué todavía no se puede enviar. */
+  idFalta?: string
   /** Cómo resolverlo, al lado del motivo. */
   ayudaFalta?: ReactNode
   onAccion: (accion: AccionCotizacion) => void
@@ -52,31 +56,27 @@ export function CotizacionTransiciones({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {acciones.map((accion) => {
-        const falta = accion === "enviar" && Boolean(faltaParaEnviar)
+        const falta = accion === "enviar" && Boolean(idFalta)
+        const espera = ocupado || (accion === "enviar" && revisando)
         return (
           // `aria-disabled` y no `disabled`: conserva el foco y se puede llegar a él para oír el motivo.
           <Button
             key={accion}
+            id={idAccion(accion)}
             type="button"
             size="sm"
             className="h-11 px-4 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 sm:h-8 sm:px-3"
-            variant={accion === "rechazar_preparacion" || accion === "marcar_rechazada" ? "outline" : "default"}
-            aria-disabled={ocupado || falta || undefined}
-            aria-describedby={falta ? ID_FALTA : undefined}
-            onClick={() => !ocupado && !falta && onAccion(accion)}
+            variant={SECUNDARIAS.includes(accion) ? "outline" : "default"}
+            aria-busy={espera || undefined}
+            aria-disabled={espera || falta || undefined}
+            aria-describedby={falta ? idFalta : undefined}
+            onClick={() => !espera && !falta && onAccion(accion)}
           >
             {accion === "enviar" && pideAprobacion ? "Pedir aprobación" : LABELS[accion]}
           </Button>
         )
       })}
-      {faltaParaEnviar && acciones.includes("enviar") ? (
-        <>
-          <p id={ID_FALTA} className="text-ui">
-            {faltaParaEnviar}
-          </p>
-          {ayudaFalta}
-        </>
-      ) : null}
+      {idFalta && acciones.includes("enviar") ? ayudaFalta : null}
     </div>
   )
 }

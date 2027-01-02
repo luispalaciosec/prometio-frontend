@@ -135,7 +135,7 @@ export function OportunidadAltaDialog({
               disabled={enviando}
             />
             <p className="text-xs text-muted-foreground">
-              Ayuda a distinguir varios deals del mismo contacto o empresa.
+              Ayuda a distinguir varias ventas del mismo contacto o empresa.
             </p>
           </div>
           <div className="flex flex-col gap-2">

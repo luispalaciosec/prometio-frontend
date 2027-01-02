@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { descuentoQuePideAprobacion } from "@/lib/calculo-cotizacion"
+import { descuentoQuePideAprobacion, pideMotivoDePrecio, precioDirectoServicio } from "@/lib/calculo-cotizacion"
 import type { ConfiguracionGeneral } from "@/types/configuracion-general"
 
 const config = { aprobar_descuento_directo: true, umbral_descuento_aprobacion_pct: 10 } as ConfiguracionGeneral
@@ -18,5 +18,25 @@ describe("descuentoQuePideAprobacion", () => {
   it("con catálogo en 0 nunca pide aprobación", () => {
     expect(descuentoQuePideAprobacion(0, 0, config)).toBeNull()
     expect(descuentoQuePideAprobacion(-1, 0, config)).toBeNull()
+  })
+})
+
+describe("precio de catálogo que llega como texto", () => {
+  it.each([
+    [50, "50.00", false],
+    [49, "50.00", true],
+    [49, "a convenir", false],
+    [49, "", false],
+    [49, null, false],
+  ])("con %s y catálogo %j pide motivo: %s", (precio, catalogo, pide) => {
+    expect(pideMotivoDePrecio(precio, catalogo)).toBe(pide)
+  })
+
+  it.each([
+    ["49.90", 49.9],
+    ["a convenir", null],
+  ])("un monto recurrente %j es %s", (monto, precio) => {
+    const servicio = { precio_base_cliente: null, modelo_cobro: "fee_recurrente", config_fee: { monto } }
+    expect(precioDirectoServicio(servicio as never)).toBe(precio)
   })
 })

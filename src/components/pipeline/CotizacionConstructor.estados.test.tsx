@@ -89,7 +89,19 @@ function montar(cotizacion: object = {}, extra: object = {}) {
   return { onChange, cambiar: (c: object) => rerender(<CotizacionConstructor {...props(c)} />) }
 }
 const boton = (name: string | RegExp) => screen.getByRole("button", { name })
-const pulsar = (name: string | RegExp) => act(async () => void fireEvent.click(boton(name)))
+/** Deja responder la comprobación de aprobación: hasta entonces no se puede enviar. */
+const alDia = () => act(async () => {})
+const pulsar = async (name: string | RegExp) => {
+  await alDia()
+  await act(async () => void fireEvent.click(boton(name)))
+}
+const enDialogo = (name: string) =>
+  act(async () => void fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name })))
+/** Las que cierran la cotización preguntan antes. */
+const confirmar = async (name: string) => {
+  await pulsar(name)
+  await enDialogo(name)
+}
 const apagado = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true" || el.hasAttribute("disabled")
 const descrito = (el: HTMLElement) =>
   (el.getAttribute("aria-describedby") ?? "")
@@ -129,6 +141,10 @@ describe("el botón de enviar dice lo que hace", () => {
     vi.mocked(getPreviewAprobacion).mockRejectedValue(new Error("caído"))
     responde({ estado: "preparacion", aviso_enviado: true })
     montar()
+    await alDia()
+    expect(
+      screen.getByText("Cuando la marques como enviada te diremos si necesita aprobación."),
+    ).toBeTruthy()
     await pulsar("Marcar como enviada")
     expect(toast.success).toHaveBeenCalledWith(
       "Quedó esperando aprobación. Le avisamos por correo a quien aprueba.",
@@ -144,11 +160,17 @@ describe("el botón de enviar dice lo que hace", () => {
     expect(ejecutarTransicion).not.toHaveBeenCalled()
   })
 
-  it("sin el documento exigido está apagado, con enlace a esa sección", async () => {
-    montar({ requiere_documento_alcance: true }, { documentos: [{ id: "d1", estado: "pendiente_aprobacion", version: 1 }] })
+  it.each([
+    ["borrador", "Falta el documento de alcance aprobado."],
+    ["pendiente_aprobacion", "El documento de alcance espera aprobación."],
+  ])("con el documento exigido en %s está apagado, con enlace a esa sección", async (estado, motivo) => {
+    montar({ requiere_documento_alcance: true }, { documentos: [{ id: "d1", estado, version: 1 }] })
     const enviar = boton("Marcar como enviada")
     expect(apagado(enviar)).toBe(true)
-    expect(descrito(enviar)).toBe("Falta el documento de alcance aprobado.")
+    expect(descrito(enviar)).toBe(motivo)
+    await alDia()
+    expect(screen.getAllByText(motivo)).toHaveLength(1)
+    expect(screen.queryByText(/Descarga el PDF/)).toBeNull()
     expect(screen.getByRole("link", { name: "Ir al documento" }).getAttribute("href")).toBe("#documento-alcance")
   })
 
@@ -156,8 +178,9 @@ describe("el botón de enviar dice lo que hace", () => {
     ["ya está aprobado", { documentos: [{ id: "d1", estado: "aprobado", version: 1 }] }],
     ["la empresa no lo exige", { config: { ...CONFIG, requiere_documento_alcance: false } }],
     ["no se han leído los documentos", { documentos: undefined }],
-  ])("no se apaga si %s", (_caso, extra) => {
+  ])("no se apaga si %s", async (_caso, extra) => {
     montar({ requiere_documento_alcance: true }, extra)
+    await alDia()
     expect(apagado(boton("Marcar como enviada"))).toBe(false)
   })
 })
@@ -210,7 +233,7 @@ describe("qué pasó al cambiar de estado", () => {
   ])("%s → %s confirma", async (estado, accion, fila, mensaje) => {
     responde(fila)
     montar({ estado })
-    await pulsar(accion)
+    await (estado === "enviada" ? confirmar : pulsar)(accion)
     expect(toast.success).toHaveBeenCalledWith(mensaje)
   })
 
@@ -228,10 +251,11 @@ describe("qué pasó al cambiar de estado", () => {
   it("dos toques mandan una sola petición", async () => {
     vi.mocked(ejecutarTransicion).mockReturnValue(new Promise<never>(() => {}))
     montar({ estado: "enviada" })
-    const marcar = boton("Marcar aprobada")
+    await pulsar("Marcar aprobada")
+    const marcar = within(screen.getByRole("dialog")).getByRole("button", { name: "Marcar aprobada" })
     fireEvent.click(marcar)
     fireEvent.click(marcar)
-    await act(async () => {})
+    await alDia()
     expect(ejecutarTransicion).toHaveBeenCalledTimes(1)
   })
 
@@ -273,15 +297,83 @@ describe("qué pasó al cambiar de estado", () => {
     responde({ estado: "aprobada" })
     const { onChange } = montar({ estado: "enviada" })
     onChange.mockRejectedValue(new Error("caído"))
-    await pulsar("Marcar aprobada")
+    await confirmar("Marcar aprobada")
     expect(toast.success).toHaveBeenCalledWith("Anotado: tu cliente la aceptó.")
     expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la pantalla no se actualizó. Recarga la página.")
   })
 })
 
+describe("las que cierran la cotización preguntan antes", () => {
+  it.each([
+    ["Marcar aprobada", /la venta queda ganada/i, "default"],
+    ["Marcar rechazada", /se cierra como rechazada/, "outline"],
+    ["Marcar vencida", /se cierra como vencida/, "outline"],
+  ])("%s: dice qué va a pasar, y cancelar no hace nada", async (accion, queHace, variante) => {
+    montar({ estado: "enviada" })
+    expect(boton(accion).dataset.variant).toBe(variante)
+    await pulsar(accion)
+    expect(within(screen.getByRole("dialog")).getByText(queHace)).toBeTruthy()
+    await enDialogo("Cancelar")
+    expect(ejecutarTransicion).not.toHaveBeenCalled()
+    await waitFor(() => expect(document.activeElement).toBe(boton(accion)))
+  })
+
+  it("al confirmar, el foco va a la explicación del estado nuevo", async () => {
+    responde({ estado: "rechazada" })
+    const { onChange, cambiar } = montar({ estado: "enviada" })
+    onChange.mockImplementation(async () => cambiar({ estado: "rechazada" }))
+    await confirmar("Marcar rechazada")
+    expect(screen.queryByRole("dialog")).toBeNull()
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe("Esta cotización ya no cambia de estado."),
+    )
+  })
+})
+
+describe("la comprobación de aprobación es de las líneas de ahora", () => {
+  it("al cambiar un precio, enviar espera a que responda la nueva", async () => {
+    const { cambiar } = montar()
+    await alDia()
+    expect(apagado(boton("Marcar como enviada"))).toBe(false)
+
+    let responder!: (fila: { requiere_aprobacion: boolean }) => void
+    vi.mocked(getPreviewAprobacion).mockReturnValue(new Promise((resolve) => (responder = resolve)))
+    cambiar({ lineas: [{ ...LINEA, precio_venta_base_manual: 10 }] })
+    expect(apagado(boton("Marcar como enviada"))).toBe(true)
+    expect(screen.queryByText(/Descarga el PDF/)).toBeNull()
+    await pulsar("Marcar como enviada")
+    expect(ejecutarTransicion).not.toHaveBeenCalled()
+
+    await act(async () => responder({ requiere_aprobacion: true }))
+    expect(apagado(boton("Pedir aprobación"))).toBe(false)
+  })
+
+  it("si la línea se guardó y no se pudo recargar, vuelve a comprobar", async () => {
+    vi.mocked(updateLinea).mockResolvedValue({} as never)
+    const { onChange } = montar()
+    onChange.mockRejectedValue(new Error("caído"))
+    await pulsar("Editar")
+    vi.mocked(getPreviewAprobacion).mockResolvedValue({ requiere_aprobacion: true } as never)
+    await pulsar("Guardar")
+    expect(apagado(boton("Pedir aprobación"))).toBe(false)
+  })
+
+  it("espera desde que se guarda la línea, y si la comprobación falla se libera", async () => {
+    let guardada!: () => void
+    vi.mocked(updateLinea).mockReturnValue(new Promise((resolve) => (guardada = () => resolve({} as never))))
+    const { onChange, cambiar } = montar()
+    onChange.mockImplementation(async () => cambiar({ lineas: [{ ...LINEA }] }))
+    await pulsar("Editar")
+    await pulsar("Guardar")
+    expect(apagado(boton("Marcar como enviada"))).toBe(true)
+    vi.mocked(getPreviewAprobacion).mockRejectedValue(new Error("caído"))
+    await act(async () => guardada())
+    expect(apagado(boton("Marcar como enviada"))).toBe(false)
+  })
+})
+
 describe("borrar una línea", () => {
   const dialogo = () => within(screen.getByRole("dialog"))
-  const enDialogo = (name: string) => act(async () => void fireEvent.click(dialogo().getByRole("button", { name })))
 
   it("pide confirmación, y cancelar no borra y devuelve el foco", async () => {
     montar()
@@ -331,6 +423,40 @@ describe("líneas", () => {
     expect(enviado).toMatchObject({ cantidad: 4, categoria_servicio_id: null })
     expect(enviado).not.toHaveProperty("precio_venta_base_manual")
     expect(enviado).not.toHaveProperty("justificacion_precio")
+  })
+
+  it("guardar dos veces manda una sola petición y no deja cerrar el formulario", async () => {
+    let fallar!: () => void
+    vi.mocked(updateLinea).mockReturnValue(
+      new Promise<never>((_resolve, reject) => (fallar = () => reject(new ApiError(422, "No se pudo.")))),
+    )
+    montar({ lineas: [LINEA, { ...LINEA, id: "l2", descripcion: "Charla" }] })
+    await alDia()
+    fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0])
+    const form = boton("Guardar").closest("form")!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(updateLinea).toHaveBeenCalledTimes(1)
+    await pulsar("Cancelar")
+    await pulsar("Editar")
+    expect(boton("Guardando…").closest("form")).toBe(form)
+    await act(async () => fallar())
+    expect(boton("Guardar").closest("form")).toBe(form)
+  })
+
+  it("si no se sabe si se guardó, no dice que no: recarga y conserva lo escrito", async () => {
+    vi.mocked(updateLinea).mockRejectedValue(new ErrorSinConexion())
+    const conCosto = { ...LINEA, proveedor_id: "x", costo_proveedor: 100 }
+    const { onChange, cambiar } = montar({ lineas: [conCosto] })
+    onChange.mockImplementation(async () => cambiar({ lineas: [{ ...conCosto, costos: [] }] }))
+    await pulsar("Editar")
+    fireEvent.change(screen.getByLabelText("Costo del proveedor"), { target: { value: "120" } })
+    await pulsar("Guardar")
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      "No pudimos confirmar si la línea se guardó. Revisa cómo quedó antes de repetirlo.",
+    )
+    expect((screen.getByLabelText("Costo del proveedor") as HTMLInputElement).value).toBe("120")
   })
 
   it("si no se sabe si se agregó, no dice que no: recarga y pide revisar", async () => {

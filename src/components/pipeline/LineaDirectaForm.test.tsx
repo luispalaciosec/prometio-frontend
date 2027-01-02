@@ -442,3 +442,13 @@ describe("LineaDirectaForm: cantidad y catálogo cambiado", () => {
     expect(document.activeElement).toBe(campo("Motivo del precio"))
   })
 })
+
+it("al editar una línea sin categoría no le pone la de la venta", () => {
+  const onSubmit = montar({
+    modo: "edicion",
+    linea: { ...LINEA, servicio_id: null, categoria_servicio_id: null },
+    categoriaInteresId: "cat1",
+  })
+  pulsar("Guardar")
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoria_servicio_id: null })
+})

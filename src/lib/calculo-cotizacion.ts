@@ -24,6 +24,12 @@ export function calcularLineaSinProveedor(
   return { precio_venta_base, subtotal_con_comision, total_linea }
 }
 
+/** El precio del catálogo puede llegar como texto. Si no es un número, no hay precio. */
+function precioDeCatalogo(valor: number | string | null | undefined): number | null {
+  const precio = valor == null || valor === "" ? Number.NaN : Number(valor)
+  return Number.isFinite(precio) ? precio : null
+}
+
 /** Espejo de `_resolver_precio_sin_proveedor` en prometio-backend/app/routers/cotizacion.py */
 export function precioDirectoServicio(servicio: {
   precio_base_cliente: number | null
@@ -34,10 +40,10 @@ export function precioDirectoServicio(servicio: {
     return null
   }
   if (servicio.precio_base_cliente != null) {
-    return servicio.precio_base_cliente
+    return precioDeCatalogo(servicio.precio_base_cliente)
   }
   if (servicio.modelo_cobro === "fee_fijo" || servicio.modelo_cobro === "fee_recurrente") {
-    return servicio.config_fee?.monto ?? null
+    return precioDeCatalogo(servicio.config_fee?.monto)
   }
   return null
 }
@@ -63,7 +69,8 @@ export function descuentoQuePideAprobacion(
  * Un precio distinto al del catálogo pide motivo. Espejo de `_exigir_motivo_de_precio` del backend: se comparan al
  * centavo si los dos son de 1 o más; si no, con tolerancia relativa.
  */
-export function pideMotivoDePrecio(precio: number | null, precioCatalogo: number | null): boolean {
+export function pideMotivoDePrecio(precio: number | null, catalogo: number | string | null): boolean {
+  const precioCatalogo = precioDeCatalogo(catalogo)
   if (precio == null || precioCatalogo == null || precioCatalogo <= 0) {
     return false
   }

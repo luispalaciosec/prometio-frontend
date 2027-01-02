@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type Ref } from "react"
 
 import { useModulo } from "@/hooks/use-modulos"
 import { useRegional } from "@/hooks/use-regional"
-import { AYUDA_DESCRIPCION_MEDIDA } from "@/lib/linea-cotizacion-ayuda"
+import { AYUDA_DESCRIPCION_MEDIDA, textoGuardarLinea } from "@/lib/linea-cotizacion-ayuda"
 import type { LineaFormPrefillAlta } from "@/lib/linea-cotizacion-prefill"
 import { AvisoDescuentoCatalogo } from "@/components/pipeline/AvisoDescuentoCatalogo"
 import { CategoriaServicioPicker } from "@/components/pipeline/CategoriaServicioPicker"
@@ -38,7 +38,7 @@ const SIN_PROVEEDOR = "none"
 type ModoCobro = "directo" | "proveedor"
 
 /** 44 px en el teléfono. */
-const ALTO_BOTON = "h-11 sm:h-9"
+const ALTO_BOTON = "h-11 aria-disabled:cursor-progress aria-disabled:opacity-50 sm:h-9"
 
 export type LineaCotizacionFormInput = {
   servicio_id: string | null
@@ -108,6 +108,8 @@ type LineaCotizacionFormProps = {
   /** Default al alta a medida: interés comercial de la oportunidad (`categoria_interes_id`). */
   categoriaInteresId?: string | null
   config: ConfiguracionGeneral | null
+  /** Se está guardando: un segundo envío no hace nada y el formulario no se cierra. */
+  ocupado?: boolean
   onSubmit: (input: LineaCotizacionFormInput) => void
   onCancel?: () => void
   onProveedorCreated?: (proveedor: Proveedor) => void
@@ -131,6 +133,7 @@ export function LineaCotizacionForm(props: LineaCotizacionFormProps) {
         categorias={categorias}
         categoriaInteresId={props.categoriaInteresId}
         config={props.config}
+        ocupado={props.ocupado}
         onSubmit={props.onSubmit}
         onCancel={props.onCancel}
       />
@@ -149,6 +152,7 @@ function LineaConCostosForm({
   categorias,
   categoriaInteresId,
   config,
+  ocupado = false,
   onSubmit,
   onCancel,
   onProveedorCreated,
@@ -189,7 +193,7 @@ function LineaConCostosForm({
     if (modo === "edicion" && costoProveedorLinea != null) {
       setCostoRaw(String(costoProveedorLinea))
     }
-  }, [modo, linea?.id, costoProveedorLinea, linea?.costos])
+  }, [modo, linea?.id, costoProveedorLinea])
   const [margenRaw, setMargenRaw] = useState(
     linea?.margen_pct != null ? String(linea.margen_pct) : "",
   )
@@ -212,11 +216,11 @@ function LineaConCostosForm({
   const [justificacion, setJustificacion] = useState(
     linea?.justificacion_precio ?? prefillAlta?.justificacion_precio ?? "",
   )
+  // Al editar vale solo la de la línea: sin categoría también es una elección.
   const categoriaDefault =
-    linea?.categoria_servicio_id ??
-    prefillAlta?.categoria_servicio_id ??
-    categoriaInteresId ??
-    null
+    modo === "edicion"
+      ? (linea?.categoria_servicio_id ?? null)
+      : (prefillAlta?.categoria_servicio_id ?? categoriaInteresId ?? null)
 
   const [categoriaId, setCategoriaId] = useState<string | null>(categoriaDefault)
   const [paso, setPaso] = useState(1)
@@ -354,6 +358,9 @@ function LineaConCostosForm({
   ])
 
   function submit() {
+    if (ocupado) {
+      return
+    }
     const cantidad = parseOptionalNumber(cantidadRaw)
     if (cantidad === "invalid" || cantidad == null) {
       return
@@ -442,7 +449,7 @@ function LineaConCostosForm({
 
   const camposMontos = (
     <>
-      {caminoFijoConProveedor === false || costoFijo ? null : (
+      {!conProveedor || costoFijo ? null : (
         <div className="flex flex-col gap-2">
           <Label htmlFor="linea-costo">Costo del proveedor</Label>
           <Input
@@ -824,14 +831,15 @@ function LineaConCostosForm({
               type="submit"
               className={ALTO_BOTON}
               disabled={!puedeSeguir}
+              aria-disabled={ocupado || undefined}
               // El segundo clic de un doble clic en «Continuar» cae aquí: no cuenta.
               onClick={(event) => event.detail > 1 && event.preventDefault()}
             >
-              Agregar línea
+              {textoGuardarLinea(modo, ocupado)}
             </Button>
           )}
           {onCancel ? (
-            <Button type="button" variant="ghost" className={ALTO_BOTON} onClick={onCancel}>
+            <Button type="button" variant="ghost" className={ALTO_BOTON} aria-disabled={ocupado || undefined} onClick={() => !ocupado && onCancel()}>
               Cancelar
             </Button>
           ) : null}
@@ -934,12 +942,13 @@ function LineaConCostosForm({
           type="submit"
           className={ALTO_BOTON}
           disabled={!puedeSeguir}
+          aria-disabled={ocupado || undefined}
           aria-describedby={falta ? "linea-falta" : undefined}
         >
-          Guardar
+          {textoGuardarLinea(modo, ocupado)}
         </Button>
         {onCancel ? (
-          <Button type="button" variant="outline" className={ALTO_BOTON} onClick={onCancel}>
+          <Button type="button" variant="outline" className={ALTO_BOTON} aria-disabled={ocupado || undefined} onClick={() => !ocupado && onCancel()}>
             Cancelar
           </Button>
         ) : null}

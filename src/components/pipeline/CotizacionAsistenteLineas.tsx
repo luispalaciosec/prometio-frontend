@@ -17,12 +17,15 @@ export function CotizacionAsistenteLineas({
   cotizacionId,
   perfil,
   servicios,
+  ocupado,
   onLineaAgregada,
   onPrecargarLinea,
 }: {
   cotizacionId: string
   perfil: Perfil
   servicios: Servicio[]
+  /** Se está guardando una línea: agregar otra cerraría su formulario. */
+  ocupado: boolean
   onLineaAgregada: () => Promise<void>
   onPrecargarLinea: (sugerencia: SugerenciaLineaAsistente) => void
 }) {
@@ -139,7 +142,7 @@ export function CotizacionAsistenteLineas({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={confirmando != null}
+                  disabled={confirmando != null || ocupado}
                   onClick={() => void confirmar(row, key)}
                 >
                   {confirmando === key

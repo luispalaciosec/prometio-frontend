@@ -461,3 +461,51 @@ describe("LineaCotizacionForm: menos frenos", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 })
+
+it("al editar una línea sin categoría no le pone la de la venta", () => {
+  const onSubmit = montar({
+    modo: "edicion",
+    linea: { ...LINEA, servicio_id: null, descripcion: "Taller", categoria_servicio_id: null, precio_venta_base_manual: 50 },
+    categoriaInteresId: "cat1",
+  })
+  pulsar("Guardar")
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoria_servicio_id: null })
+})
+
+describe("LineaCotizacionForm: el paso 4 solo pide lo del cobro elegido", () => {
+  const COSTOS = ["Costo del proveedor", "Margen (%)", "Comisión (%)"]
+
+  it("con precio directo no muestra ni usa el costo; al volver a costo, sí", () => {
+    const onSubmit = montar()
+    elegir("Servicio", /Diagnóstico/)
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar("Con proveedor externo")
+    pulsar("Continuar")
+    escribir("Costo del proveedor", "80")
+    escribir("Margen (%)", "40")
+    pulsar("Atrás")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+    for (const campo of COSTOS) expect(screen.queryByLabelText(campo)).toBeNull()
+    expect(document.body.textContent).not.toMatch(/defaults globales/)
+
+    pulsar("Atrás")
+    pulsar("Con proveedor externo")
+    pulsar("Continuar")
+    for (const campo of COSTOS) expect(screen.getByLabelText(campo)).toBeTruthy()
+
+    pulsar("Atrás")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      proveedor_id: null,
+      costo_proveedor: null,
+      margen_pct: null,
+      comision_agencia_pct: null,
+      precio_venta_base_manual: null,
+    })
+  })
+})
