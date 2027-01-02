@@ -13,6 +13,14 @@ export function AppShell() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const cerrarRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLElement>(null)
+  // Quien abrió el menú (☰ o «Más») recupera el foco al cerrarlo. Safari no enfoca un botón al tocarlo.
+  const abridorRef = useRef<HTMLElement | null>(null)
+  const abrirMenu = (boton: HTMLElement) => {
+    abridorRef.current = boton
+    setMenuAbierto(true)
+  }
+  // Con el menú abierto, lo de detrás no se puede tocar ni enfocar (React 18 no declara `inert`).
+  const detras = { inert: menuAbierto ? "" : undefined }
   const isPipeline = location.pathname === "/pipeline"
   const isBandeja = location.pathname.startsWith("/bandeja")
   const isCotizacionBuilder = /^\/cotizaciones\/[^/]+$/.test(location.pathname)
@@ -25,8 +33,6 @@ export function AppShell() {
     if (!menuAbierto) {
       return
     }
-    // Quien abrió el menú (☰ o «Más») recupera el foco al cerrarlo.
-    const abridor = document.activeElement as HTMLElement | null
     const menu = menuRef.current
     cerrarRef.current?.focus()
     const anterior = document.body.style.overflow
@@ -35,35 +41,54 @@ export function AppShell() {
       if (event.key === "Escape") {
         setMenuAbierto(false)
       }
+      if (event.key === "Tab" && menu) {
+        // Del último se vuelve al primero, y al revés.
+        const dentro = menu.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)")
+        const [desde, hacia] = event.shiftKey
+          ? [dentro[0], dentro[dentro.length - 1]]
+          : [dentro[dentro.length - 1], dentro[0]]
+        if (document.activeElement === desde) {
+          event.preventDefault()
+          hacia.focus()
+        }
+      }
+    }
+    // Desde 1024 px no hay cajón: abierto, dejaría la pantalla sin poder tocarse.
+    function onResize() {
+      if (window.innerWidth >= 1024) {
+        setMenuAbierto(false)
+      }
     }
     window.addEventListener("keydown", onKey)
+    window.addEventListener("resize", onResize)
     return () => {
       document.body.style.overflow = anterior
       window.removeEventListener("keydown", onKey)
+      window.removeEventListener("resize", onResize)
       // Si al cambiar de pantalla el foco ya se fue a otra parte, se respeta.
       if (document.activeElement === document.body || menu?.contains(document.activeElement)) {
-        abridor?.focus()
+        abridorRef.current?.focus()
       }
     }
   }, [menuAbierto])
 
   return (
     <div className="flex h-svh flex-col overflow-hidden bg-background md:flex-row">
-      <header className="z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-3 pt-[env(safe-area-inset-top)] md:hidden">
+      <header {...detras} className="z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-3 pt-[env(safe-area-inset-top)] md:hidden">
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
           aria-label="Abrir menú"
           className="size-11"
-          onClick={() => setMenuAbierto(true)}
+          onClick={(event) => abrirMenu(event.currentTarget)}
         >
           <Menu />
         </Button>
         <PrometioLogo unaLinea className="h-6 min-w-0" />
       </header>
 
-      <aside className="hidden h-full min-h-0 w-[15.5rem] shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar px-3 py-5 text-sidebar-foreground md:flex">
+      <aside {...detras} className="hidden h-full min-h-0 w-[15.5rem] shrink-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar px-3 py-5 text-sidebar-foreground md:flex">
         <AppNav />
       </aside>
 
@@ -75,8 +100,8 @@ export function AppShell() {
           type="button"
           aria-label="Cerrar menú"
           className={cn(
-            "absolute inset-0 bg-overlay/40 transition-[opacity,visibility] duration-200 motion-reduce:transition-none",
-            menuAbierto ? "opacity-100" : "invisible opacity-0",
+            "absolute inset-0 bg-overlay/40 duration-200 motion-reduce:transition-none",
+            menuAbierto ? "opacity-100 transition-opacity" : "invisible opacity-0 transition-[opacity,visibility]",
           )}
           onClick={() => setMenuAbierto(false)}
         />
@@ -84,9 +109,12 @@ export function AppShell() {
           ref={menuRef}
           id="menu-completo"
           className={cn(
-            "absolute inset-y-0 left-0 flex min-h-0 w-[min(18rem,88vw)] flex-col overflow-hidden bg-sidebar px-3 py-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-sidebar-foreground shadow-modal transition-[translate,visibility] duration-200 motion-reduce:transition-none",
-            // Cerrado, sus enlaces no reciben el foco del teclado.
-            menuAbierto ? "translate-x-0" : "invisible -translate-x-full",
+            "absolute inset-y-0 left-0 flex min-h-0 w-[min(18rem,88vw)] flex-col overflow-hidden bg-sidebar px-3 py-5 pt-[max(1.25rem,env(safe-area-inset-top))] text-sidebar-foreground shadow-modal duration-200 motion-reduce:transition-none",
+            // Cerrado, sus enlaces no reciben el foco del teclado. La visibilidad solo se anima al cerrar: animada al
+            // abrir, Chrome aún lo da por oculto y no deja enfocar nada dentro.
+            menuAbierto
+              ? "translate-x-0 transition-[translate]"
+              : "invisible -translate-x-full transition-[translate,visibility]",
           )}
         >
           <Button
@@ -95,7 +123,8 @@ export function AppShell() {
             variant="ghost"
             size="icon-sm"
             aria-label="Cerrar menú"
-            className="absolute top-3 right-2 size-11 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            // Sin `transition-all`: animaría la visibilidad y al abrir el menú no se podría enfocar.
+            className="absolute top-3 right-2 size-11 transition-colors text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             onClick={() => setMenuAbierto(false)}
           >
             <X />
@@ -105,7 +134,7 @@ export function AppShell() {
       </div>
 
       {/* La barra del celular va en el flujo, debajo del contenido: no tapa nada. */}
-      <div data-contenido className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div {...detras} data-contenido className="flex min-h-0 min-w-0 flex-1 flex-col">
         <main
           className={cn(
             "min-h-0 min-w-0 flex-1 bg-background",
@@ -129,7 +158,7 @@ export function AppShell() {
             <Outlet />
           </div>
         </main>
-        <BarraCelular menuId="menu-completo" menuAbierto={menuAbierto} onMas={() => setMenuAbierto(true)} />
+        <BarraCelular menuId="menu-completo" menuAbierto={menuAbierto} onMas={abrirMenu} />
       </div>
     </div>
   )

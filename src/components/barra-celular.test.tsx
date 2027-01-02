@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -44,7 +44,10 @@ describe("La barra del celular", () => {
     reiniciarModulos()
     document.head.append(estilos)
   })
-  afterEach(() => estilos.remove())
+  afterEach(() => {
+    estilos.remove()
+    vi.unstubAllGlobals()
+  })
 
   it.each(["ventas", "administrativo"] as const)("ofrece a %s los cuatro destinos y «Más»", async (equipo) => {
     await montar(equipo)
@@ -86,6 +89,56 @@ describe("La barra del celular", () => {
     expect(getComputedStyle(nodoBarra()).display).not.toBe("none")
   })
 
+  /** El teclado en pantalla encoge la vista visible, no la página. */
+  function vista(altura: number, escala = 1) {
+    const v = Object.assign(new EventTarget(), { height: altura, scale: escala })
+    vi.stubGlobal("visualViewport", v)
+    return (alto: number, zoom = 1) =>
+      act(() => {
+        Object.assign(v, { height: alto, scale: zoom })
+        v.dispatchEvent(new Event("resize"))
+      })
+  }
+
+  it("cede ante el teclado en pantalla y vuelve al cerrarlo", async () => {
+    const cambiar = vista(window.innerHeight)
+    await montar("ventas", <input aria-label="campo" />)
+    screen.getByLabelText("campo").focus()
+    expect(barra()).not.toBeNull()
+    cambiar(window.innerHeight - 320)
+    expect(barra()).toBeNull()
+    // Android cierra el teclado y el campo sigue enfocado.
+    cambiar(window.innerHeight)
+    expect(barra()).not.toBeNull()
+  })
+
+  it("acercar con los dedos no es un teclado", async () => {
+    const cambiar = vista(window.innerHeight)
+    await montar("ventas")
+    cambiar(window.innerHeight / 2, 2)
+    expect(barra()).not.toBeNull()
+  })
+
+  it("con el menú abierto, el resto queda fuera de alcance y Tab no sale", async () => {
+    await montar("ventas")
+    fireEvent.click(screen.getByRole("button", { name: "Más" }))
+    const menu = document.getElementById("menu-completo")!
+    expect(document.querySelector("[data-contenido]")!.hasAttribute("inert")).toBe(true)
+    expect(document.querySelector("header")!.hasAttribute("inert")).toBe(true)
+    // La visibilidad solo se anima al cerrar: si no, al abrir no se puede enfocar nada dentro.
+    expect(menu.className).not.toContain("visibility]")
+
+    const dentro = Array.from(menu.querySelectorAll<HTMLElement>("a[href], button"))
+    dentro.at(-1)!.focus()
+    fireEvent.keyDown(window, { key: "Tab" })
+    expect(document.activeElement).toBe(dentro[0])
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true })
+    expect(document.activeElement).toBe(dentro.at(-1))
+
+    fireEvent.keyDown(window, { key: "Escape" })
+    expect(document.querySelector("[data-contenido]")!.hasAttribute("inert")).toBe(false)
+  })
+
   it.each([
     ["la equis", () => fireEvent.click(screen.getAllByRole("button", { name: "Cerrar menú" })[1])],
     ["Escape", () => fireEvent.keyDown(window, { key: "Escape" })],
@@ -97,7 +150,7 @@ describe("La barra del celular", () => {
     expect(mas.getAttribute("aria-expanded")).toBe("false")
     expect(menu.className).toContain("invisible")
 
-    mas.focus()
+    // Sin enfocarlo antes: Safari no enfoca un botón al tocarlo.
     fireEvent.click(mas)
     expect(mas.getAttribute("aria-expanded")).toBe("true")
     expect(menu.className).not.toContain("invisible")

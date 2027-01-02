@@ -1,4 +1,5 @@
 import { Calendar, Columns3, FileText, House, Menu, type LucideIcon } from "lucide-react"
+import { useSyncExternalStore } from "react"
 import { NavLink } from "react-router-dom"
 
 import { puedeVerModuloVentas } from "@/lib/pipeline-acceso"
@@ -35,6 +36,20 @@ function Casilla({ icon: Icon, label, activa }: { icon: LucideIcon; label: strin
   )
 }
 
+function suscribirVista(avisar: () => void) {
+  window.visualViewport?.addEventListener("resize", avisar)
+  return () => window.visualViewport?.removeEventListener("resize", avisar)
+}
+
+/**
+ * ¿Hay teclado en pantalla? Encoge la vista visible y no la página (`scale` descuenta el zoom de los dedos).
+ * No se mira el foco: al tocar un botón, el campo lo pierde y la barra volvería a mover la pantalla bajo el dedo.
+ */
+function hayTeclado() {
+  const vista = window.visualViewport
+  return vista != null && window.innerHeight - vista.height * vista.scale > 150
+}
+
 /** Accesos de todos los días, abajo, en pantallas de menos de 1024 px. */
 export function BarraCelular({
   menuId,
@@ -43,10 +58,11 @@ export function BarraCelular({
 }: {
   menuId: string
   menuAbierto: boolean
-  onMas: () => void
+  onMas: (boton: HTMLButtonElement) => void
 }) {
   const perfil = useAuthStore((state) => state.perfil)
-  if (!perfil || !puedeVerModuloVentas(perfil)) {
+  const teclado = useSyncExternalStore(suscribirVista, hayTeclado)
+  if (teclado || !perfil || !puedeVerModuloVentas(perfil)) {
     return null
   }
   return (
@@ -65,7 +81,7 @@ export function BarraCelular({
           {({ isActive }) => <Casilla icon={acceso.icon} label={acceso.label} activa={isActive} />}
         </NavLink>
       ))}
-      <button type="button" className={CASILLA} aria-expanded={menuAbierto} aria-controls={menuId} onClick={onMas}>
+      <button type="button" className={CASILLA} aria-expanded={menuAbierto} aria-controls={menuId} onClick={(event) => onMas(event.currentTarget)}>
         <Casilla icon={Menu} label="Más" />
       </button>
     </nav>

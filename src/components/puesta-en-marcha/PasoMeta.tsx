@@ -150,7 +150,7 @@ function CuantoVender() {
   return (
     <ArmazonPaso
       titulo="Tu meta"
-      ayuda={`Escribe cuánto quieres vender en ${mes}. En Bienvenida verás cuánto llevas.`}
+      ayuda={`Escribe cuánto quieres vender en ${mes}. En Mi día verás cuánto llevas.`}
       sinCambios={guardado.valor ? `tu meta de ${mes} queda como está.` : "no se guarda ninguna meta. Escribe un monto o pulsa «Lo hago después»."}
       alContinuar={guardar}
       parte={1}
