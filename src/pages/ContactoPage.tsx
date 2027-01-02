@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -83,6 +83,8 @@ export function ContactoPage() {
   // Tras borrar los datos, actividades y recorrido se vuelven a pedir.
   const [version, setVersion] = useState(0)
   const [contactando, setContactando] = useState<"llamada" | "whatsapp" | null>(null)
+  const enlaceTocado = useRef<HTMLElement | null>(null)
+  const refTitulo = useRef<HTMLHeadingElement>(null)
   const ventas = useVentasAbiertas(contactando && contacto ? contacto.id : null)
   // Lo registrado desde «Llamar» o «WhatsApp»: la lista de actividades se vuelve a pedir.
   const [registradas, setRegistradas] = useState(0)
@@ -182,8 +184,11 @@ export function ContactoPage() {
       toast.success("Etapa actualizada.")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo cambiar la etapa.")
-      if (id) {
-        await reload(id)
+      // Sin vaciar la ficha: puede haber una actividad guardándose o a medio escribir.
+      try {
+        aplicar(await getContacto(id))
+      } catch {
+        setEtapa(contacto?.etapa_ciclo_vida ?? next)
       }
     }
   }
@@ -251,6 +256,7 @@ export function ContactoPage() {
   return (
     <>
       <PageHeader
+        refTitulo={refTitulo}
         leading={
           <EntityAvatar
             name={contacto.nombre_completo}
@@ -273,7 +279,10 @@ export function ContactoPage() {
               <BotonesTelefono
                 nombre={contacto.nombre_completo}
                 telefono={contacto.telefono_movil}
-                onContactar={setContactando}
+                onContactar={(tipo, enlace) => {
+                  enlaceTocado.current = enlace
+                  setContactando(tipo)
+                }}
               />
             ) : (
               <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={enfocarTelefono}>
@@ -447,6 +456,7 @@ export function ContactoPage() {
             // Si un envío falló sin respuesta, quizá sí se guardó.
             setRegistradas((n) => n + 1)
           }}
+          onFoco={() => (enlaceTocado.current?.isConnected ? enlaceTocado.current : refTitulo.current)?.focus()}
         />
       ) : null}
       {esAdmin ? (

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { AlarmClock, Siren, TimerOff } from "lucide-react"
 
@@ -46,7 +46,24 @@ export function LeadsPorAtenderPage() {
   const { leads, error, recargar } = useLeadsPendientes()
   const [reasignando, setReasignando] = useState<{ lead: LeadPendiente; apertura: number } | null>(null)
   const [contactando, setContactando] = useState<{ lead: LeadPendiente; tipo: "llamada" | "whatsapp" } | null>(null)
+  const enlaceTocado = useRef<HTMLElement | null>(null)
   const refTitulo = useRef<HTMLHeadingElement>(null)
+
+  // La fila atendida sale de la lista, y con ella el enlace que tenía el foco.
+  useEffect(() => {
+    if (enlaceTocado.current && !enlaceTocado.current.isConnected) {
+      enlaceTocado.current = null
+      if (document.activeElement === document.body) {
+        refTitulo.current?.focus()
+      }
+    }
+  }, [leads])
+
+  function contactar(lead: LeadPendiente, tipo: "llamada" | "whatsapp", enlace: HTMLElement) {
+    enlaceTocado.current = enlace
+    setContactando({ lead, tipo })
+  }
+
   const mostrarResponsable = perfil ? puedeVerEquipo(perfil) : false
   const vencidos = leads?.filter((lead) => lead.estado === "vencido").length ?? 0
   const escalados = leads?.filter((lead) => lead.estado === "escalado").length ?? 0
@@ -133,10 +150,10 @@ export function LeadsPorAtenderPage() {
                           {llamar ? (
                             <a
                               href={llamar}
-                              className="underline-offset-4 hover:underline"
+                              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline sm:min-h-0"
                               onClick={(event) => {
                                 event.stopPropagation()
-                                setContactando({ lead, tipo: "llamada" })
+                                contactar(lead, "llamada", event.currentTarget)
                               }}
                             >
                               {lead.contacto_telefono}
@@ -163,7 +180,7 @@ export function LeadsPorAtenderPage() {
                             <BotonesTelefono
                               nombre={lead.contacto_nombre || "esta persona"}
                               telefono={lead.contacto_telefono}
-                              onContactar={(tipo) => setContactando({ lead, tipo })}
+                              onContactar={(tipo, enlace) => contactar(lead, tipo, enlace)}
                             />
                           ) : (
                             <Button asChild variant="outline" className={BOTON}>
@@ -208,9 +225,12 @@ export function LeadsPorAtenderPage() {
             setContactando(null)
             recargar()
           }}
-          onCerrar={() => setContactando(null)}
-          // La fila sale de la lista al guardar.
-          onFoco={() => refTitulo.current?.focus()}
+          onCerrar={() => {
+            setContactando(null)
+            // Si un envío falló sin respuesta, quizá sí se guardó.
+            recargar()
+          }}
+          onFoco={() => (enlaceTocado.current?.isConnected ? enlaceTocado.current : refTitulo.current)?.focus()}
         />
       ) : null}
       {reasignando ? (

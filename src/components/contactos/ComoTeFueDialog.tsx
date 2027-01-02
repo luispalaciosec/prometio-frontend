@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 
 import { ActividadForm, type ActividadFormValores } from "@/components/pipeline/ActividadForm"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -27,20 +27,19 @@ export function ComoTeFueDialog({
   ventas?: VentasParaElegir
   onGuardada: () => void
   onCerrar: () => void
-  /** A dónde va el foco tras guardar, si lo que abrió el diálogo puede desaparecer. */
-  onFoco?: () => void
+  /** Lleva el foco a donde estaba: el enlace que lo abrió o, si ya no existe, el título. */
+  onFoco: () => void
 }) {
   const perfil = useAuthStore((state) => state.perfil)
   const [id] = useState(() => crypto.randomUUID())
-  const { guardar, guardando } = useGuardar()
-  const ocupado = guardando.has(id)
-  const guardada = useRef(false)
+  const { guardar, estadoDe } = useGuardar()
+  const estado = estadoDe(id)
 
   async function enviar({ oportunidad_id, ...input }: ActividadFormValores) {
     if (!perfil) {
       return
     }
-    guardada.current = await guardar(id, () =>
+    const ok = await guardar(id, () =>
       registrarActividad({
         ...input,
         perfil,
@@ -49,23 +48,21 @@ export function ComoTeFueDialog({
         oportunidad_id: oportunidad_id ?? (input.sin_oportunidad ? null : oportunidadId),
       }),
     )
-    if (guardada.current) {
+    if (ok) {
       onGuardada()
     }
   }
 
   return (
-    <Dialog open onOpenChange={(abierto) => !abierto && !ocupado && onCerrar()}>
+    <Dialog open onOpenChange={(abierto) => !abierto && !estado.guardando && onCerrar()}>
       <DialogContent
         showCloseButton={false}
         className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto sm:max-w-md"
         // Un toque fuera, al volver de la llamada, no borra lo escrito.
         onInteractOutside={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => {
-          if (guardada.current && onFoco) {
-            event.preventDefault()
-            onFoco()
-          }
+          event.preventDefault()
+          onFoco()
         }}
       >
         <DialogHeader>
@@ -77,7 +74,7 @@ export function ComoTeFueDialog({
           tipoInicial={tipo}
           ventas={ventas}
           ventaInicial={oportunidadId}
-          guardando={ocupado}
+          {...estado}
           className=""
           onSubmit={enviar}
           onCancel={onCerrar}

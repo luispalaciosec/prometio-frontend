@@ -115,7 +115,7 @@ describe("no se duplica", () => {
       fireEvent.submit(formulario)
       fireEvent.submit(formulario)
     })
-    expect((screen.getByRole("button", { name: "Guardando…" }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole("button", { name: "Guardando…" }).getAttribute("aria-disabled")).toBe("true")
     await guardado.llega({ json: PENDIENTE })
     expect(s.creadas()).toHaveLength(1)
   })
@@ -205,6 +205,86 @@ describe("no se duplica", () => {
     expect(screen.queryByLabelText("Qué pasó")).toBeNull()
     expect(s.de("GET", "/actividades")).toHaveLength(2)
   })
+})
+
+const FALLO_500 = "Algo falló de nuestro lado. Intenta de nuevo; si sigue, avísanos."
+
+describe.each([
+  ["un 500", () => ({ status: 500, json: {} }), FALLO_500],
+  ["sin conexión", sinRed, SIN_RED],
+])("tocar otra cosa mientras se guarda, y luego %s", (_, fallo, mensaje) => {
+  const OTRA_FILA = { ...PENDIENTE, id: "a2", tipo: "whatsapp", programada_para: "2030-01-02T14:00:00Z" }
+
+  /** La primera petición espera a `falla()`; las siguientes se guardan. */
+  function primeraEnEspera() {
+    const espera = enEspera()
+    let intentos = 0
+    return {
+      ruta: async (c: object | null) => {
+        if (++intentos > 1) return eco(c)
+        await espera.respuesta
+        return fallo()
+      },
+      falla: () => espera.llega({ json: null }),
+    }
+  }
+  const fila = (i: number) => within(screen.getAllByRole("button", { name: "Borrar" })[i].closest("li")!)
+  const tocar = (boton: HTMLElement) => act(async () => void fireEvent.click(boton))
+
+  it.each([
+    ["el mismo botón", () => pulsar("Registrar algo hecho"), null],
+    ["«Programar»", () => pulsar("Programar"), "Cuándo será"],
+    ["otra fila", () => tocar(fila(1).getByRole("button", { name: "Editar" })), "Cuándo será"],
+  ])("en un alta, %s: sigue con su texto, su id y el error", async (_, otraCosa, abierto) => {
+    const post = primeraEnEspera()
+    const s = await montar({ actividades: [PENDIENTE, OTRA_FILA], rutas: { "POST /actividades": post.ruta } })
+    await abrir()
+    escribir("Qué pasó", "Pidió precios.")
+    const texto = campo("Qué pasó")
+    await pulsar("Guardar")
+    await otraCosa()
+    await post.falla()
+    expect(texto.isConnected).toBe(true)
+    expect(texto.value).toBe("Pidió precios.")
+    const formulario = within(texto.closest("form")!)
+    expect(formulario.getByText(mensaje)).toBeTruthy()
+    if (abierto) expect(screen.getByLabelText(abierto)).toBeTruthy()
+    await tocar(formulario.getByRole("button", { name: "Guardar" }))
+    const [primera, segunda] = s.creadas()
+    expect(segunda).toMatchObject({ id: primera.id, feedback: "Pidió precios." })
+    expect(texto.isConnected).toBe(false)
+    if (abierto) expect(screen.getByLabelText(abierto)).toBeTruthy()
+  })
+
+  it.each([
+    ["un alta", () => pulsar("Programar")],
+    ["otra fila", () => tocar(fila(1).getByRole("button", { name: "Ya lo hice" }))],
+    ["«Editar» en la misma", () => tocar(fila(0).getByRole("button", { name: "Editar" }))],
+    ["«Borrar» en la misma", () => tocar(fila(0).getByRole("button", { name: "Borrar" }))],
+  ])("al completar una pendiente, %s: sigue con su texto", async (_, otraCosa) => {
+    const patch = primeraEnEspera()
+    await montar({ actividades: [PENDIENTE, OTRA_FILA], rutas: { "PATCH /actividades/a1": patch.ruta } })
+    await tocar(fila(0).getByRole("button", { name: "Ya lo hice" }))
+    escribir("Qué pasó", "Aceptó.")
+    const texto = campo("Qué pasó")
+    await pulsar("Guardar")
+    await otraCosa()
+    await patch.falla()
+    expect(texto.isConnected).toBe(true)
+    expect(texto.value).toBe("Aceptó.")
+    expect(within(texto.closest("form")!).getByText(mensaje)).toBeTruthy()
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+})
+
+it("si falla, el foco sigue en el botón", async () => {
+  await montar({ rutas: { "POST /actividades": sinRed } })
+  await abrir()
+  const boton = screen.getByRole("button", { name: "Guardar" })
+  boton.focus()
+  await pulsar("Guardar")
+  expect(document.activeElement).toBe(boton)
+  expect((boton as HTMLButtonElement).disabled).toBe(false)
 })
 
 describe("sin fecha", () => {

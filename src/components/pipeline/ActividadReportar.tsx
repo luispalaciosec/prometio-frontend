@@ -17,12 +17,15 @@ export function ActividadReportar({
   actividad,
   ventas,
   guardando,
+  error,
   onSubmit,
   onCancel,
 }: {
   actividad: Actividad
   ventas?: VentasParaElegir
   guardando: boolean
+  /** Por qué no se guardó la última vez. */
+  error: string | null
   onSubmit: (input: ActividadReportarValores) => Promise<void>
   onCancel: () => void
 }) {
@@ -90,7 +93,7 @@ export function ActividadReportar({
           setFalta(null)
         }}
       />
-      <BotonesGuardar texto="Guardar" guardando={guardando} esperando={ventas === null} onCancel={onCancel} />
+      <BotonesGuardar texto="Guardar" guardando={guardando} error={error} esperando={ventas === null} onCancel={onCancel} />
     </form>
   )
 }

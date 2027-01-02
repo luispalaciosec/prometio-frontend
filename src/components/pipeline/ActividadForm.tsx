@@ -36,6 +36,7 @@ export function ActividadForm({
   ventas,
   ventaInicial = null,
   guardando,
+  error,
   className = "surface-muted p-3",
   onSubmit,
   onCancel,
@@ -48,6 +49,8 @@ export function ActividadForm({
   ventas?: VentasParaElegir
   ventaInicial?: string | null
   guardando: boolean
+  /** Por qué no se guardó la última vez. */
+  error: string | null
   className?: string
   onSubmit: (input: ActividadFormValores) => Promise<void>
   onCancel?: () => void
@@ -185,6 +188,7 @@ export function ActividadForm({
       <BotonesGuardar
         texto={modo === "programar" ? "Programar" : "Guardar"}
         guardando={guardando}
+        error={error}
         esperando={buscandoVentas}
         onCancel={onCancel}
       />

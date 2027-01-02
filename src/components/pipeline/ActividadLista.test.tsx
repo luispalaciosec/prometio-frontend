@@ -24,8 +24,7 @@ const nada = async () => {}
 const lista = (actividades: Actividad[]) => (
   <ActividadLista
     actividades={actividades}
-    editandoId={null}
-    reportandoId={null}
+    formularioDe={() => undefined}
     onEditar={nada}
     onReportar={nada}
     onBorrar={nada}

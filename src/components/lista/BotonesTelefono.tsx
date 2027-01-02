@@ -17,7 +17,8 @@ export function BotonesTelefono({
 }: {
   nombre: string
   telefono: string | null
-  onContactar?: (tipo: "llamada" | "whatsapp") => void
+  /** `enlace`: el que se tocó, para devolverle el foco. */
+  onContactar?: (tipo: "llamada" | "whatsapp", enlace: HTMLElement) => void
 }) {
   const clase = onContactar ? SUELTOS : EN_LISTA
   const claseTexto = onContactar ? undefined : "hidden lg:inline"
@@ -27,7 +28,7 @@ export function BotonesTelefono({
     <div className={onContactar ? "flex gap-2" : "flex shrink-0 justify-end gap-1.5 lg:w-60"}>
       {llamar ? (
         <Button asChild variant="outline" className={clase}>
-          <a href={llamar} aria-label={`Llamar a ${nombre}`} onClick={() => onContactar?.("llamada")}>
+          <a href={llamar} aria-label={`Llamar a ${nombre}`} onClick={(e) => onContactar?.("llamada", e.currentTarget)}>
             <Phone className="size-4" strokeWidth={1.75} aria-hidden />
             <span className={claseTexto}>Llamar</span>
           </a>
@@ -40,7 +41,7 @@ export function BotonesTelefono({
             target="_blank"
             rel="noreferrer"
             aria-label={`WhatsApp de ${nombre}`}
-            onClick={() => onContactar?.("whatsapp")}
+            onClick={(e) => onContactar?.("whatsapp", e.currentTarget)}
           >
             <MessageCircle className="size-4" strokeWidth={1.75} aria-hidden />
             <span className={claseTexto}>WhatsApp</span>

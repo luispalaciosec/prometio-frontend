@@ -21,10 +21,17 @@ import { QUEDO_REGISTRADO, registrarActividad } from "@/lib/registrar-actividad"
 import { useAuthStore } from "@/store/auth-store"
 import { TIPO_ACTIVIDAD_LABELS, type Actividad, type TipoActividad } from "@/types/actividad"
 
-/** Un alta abierta. El `id` es el de la actividad: se conserva al reintentar y cambia al guardar o cerrar. */
-type Alta = { id: string; modo: "programar" | "reportar" }
+type ModoAlta = "programar" | "reportar"
 
-const nuevaAlta = (modo: Alta["modo"]): Alta => ({ id: crypto.randomUUID(), modo })
+/**
+ * Un formulario abierto. El `id` es el de la actividad; en un alta se conserva al reintentar y cambia al guardar o
+ * cerrar.
+ */
+type Abierto = { id: string; modo: ModoAlta | "editar" | "completar" }
+
+const nuevaAlta = (modo: ModoAlta): Abierto => ({ id: crypto.randomUUID(), modo })
+const esAlta = (abierto: Abierto): abierto is Abierto & { modo: ModoAlta } =>
+  abierto.modo === "programar" || abierto.modo === "reportar"
 
 const SIN_ACTUALIZAR = "Ya quedó, pero la lista no se pudo actualizar. Recarga la página."
 const BOTON = "h-11 px-4 sm:h-8 sm:px-3"
@@ -50,15 +57,15 @@ export function ActividadesSection({
 }) {
   const perfil = useAuthStore((state) => state.perfil)
   const [actividades, setActividades] = useState<Actividad[] | null>(null)
-  const [alta, setAlta] = useState<Alta | null>(() => (reportarInicial ? nuevaAlta("reportar") : null))
-  const [editandoId, setEditandoId] = useState<string | null>(null)
-  const [reportandoId, setReportandoId] = useState<string | null>(null)
+  // Uno a la vez, salvo los que se están guardando: esos no se quitan hasta saber si se guardó.
+  const [abiertos, setAbiertos] = useState<Abierto[]>(() => (reportarInicial ? [nuevaAlta("reportar")] : []))
   // Por cuál se pregunta. Se queda al cerrar: el texto sigue a la vista mientras el diálogo se va.
   const [borrando, setBorrando] = useState<Actividad | null>(null)
   const [preguntando, setPreguntando] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
-  const { guardar, guardando } = useGuardar()
-  const registra = alta?.modo === "reportar" || editandoId != null || reportandoId != null
+  const { guardar, estadoDe, olvidar } = useGuardar()
+  const registra = abiertos.some(({ modo }) => modo !== "programar")
+  const alta = (modo: ModoAlta) => abiertos.find((abierto) => abierto.modo === modo)
   const ventas = useVentasAbiertas(listarPor === "contacto" && registra ? contactoId : null)
 
   const reload = useCallback(async () => {
@@ -93,20 +100,24 @@ export function ActividadesSection({
     }
   }
 
-  function resetAcciones() {
-    setAlta(null)
-    setEditandoId(null)
-    setReportandoId(null)
+  const cerrar = (id: string) => setAbiertos((prev) => prev.filter((abierto) => abierto.id !== id))
+
+  function abrir(nuevo: Abierto) {
+    olvidar(nuevo.id)
+    setAbiertos((prev) => [...prev.filter(({ id }) => id !== nuevo.id && estadoDe(id).guardando), nuevo])
   }
 
-  function abrirAlta(modo: "programar" | "reportar") {
-    setEditandoId(null)
-    setReportandoId(null)
-    setAlta((prev) => (prev?.modo === modo ? null : nuevaAlta(modo)))
+  function alternarAlta(modo: ModoAlta) {
+    const abierta = alta(modo)
+    if (!abierta) {
+      abrir(nuevaAlta(modo))
+    } else if (!estadoDe(abierta.id).guardando) {
+      cerrar(abierta.id)
+    }
   }
 
   // Al terminar se cierra solo lo enviado: mientras respondía el servidor se pudo abrir otra cosa.
-  async function crear({ id }: Alta, { oportunidad_id, ...input }: ActividadFormValores) {
+  async function crear(id: string, { oportunidad_id, ...input }: ActividadFormValores) {
     if (!perfil) {
       return
     }
@@ -120,7 +131,7 @@ export function ActividadesSection({
       }),
     )
     if (ok) {
-      setAlta((prev) => (prev?.id === id ? null : prev))
+      cerrar(id)
       await guardada()
     }
   }
@@ -134,7 +145,7 @@ export function ActividadesSection({
       return "Cambios guardados."
     })
     if (ok) {
-      setEditandoId((prev) => (prev === id ? null : prev))
+      cerrar(id)
       await guardada()
     }
   }
@@ -148,7 +159,7 @@ export function ActividadesSection({
       return QUEDO_REGISTRADO
     })
     if (ok) {
-      setReportandoId((prev) => (prev === id ? null : prev))
+      cerrar(id)
       await guardada()
     }
   }
@@ -179,8 +190,7 @@ export function ActividadesSection({
     }
     toast.success("Actividad borrada.")
     setActividades((prev) => prev?.filter((actividad) => actividad.id !== id) ?? null)
-    setEditandoId((prev) => (prev === id ? null : prev))
-    setReportandoId((prev) => (prev === id ? null : prev))
+    cerrar(id)
     setPreguntando(false)
     void recargar(SIN_ACTUALIZAR)
   }
@@ -204,8 +214,8 @@ export function ActividadesSection({
             type="button"
             size="sm"
             className={BOTON}
-            variant={alta?.modo === "programar" ? "secondary" : "outline"}
-            onClick={() => abrirAlta("programar")}
+            variant={alta("programar") ? "secondary" : "outline"}
+            onClick={() => alternarAlta("programar")}
           >
             Programar
           </Button>
@@ -213,48 +223,41 @@ export function ActividadesSection({
             type="button"
             size="sm"
             className={BOTON}
-            onClick={() => abrirAlta("reportar")}
+            onClick={() => alternarAlta("reportar")}
           >
             Registrar algo hecho
           </Button>
         </div>
       </div>
-      {alta ? (
-        <div className="mb-4">
+      {abiertos.filter(esAlta).map(({ id, modo }) => (
+        <div key={id} className="mb-4">
           <ActividadForm
-            key={alta.id}
-            modo={alta.modo}
-            tipoInicial={alta.modo === "reportar" ? reportarInicial?.tipo : undefined}
+            modo={modo}
+            tipoInicial={modo === "reportar" ? reportarInicial?.tipo : undefined}
             ventas={ventas}
             ventaInicial={oportunidadId}
-            guardando={guardando.has(alta.id)}
-            onSubmit={(input) => crear(alta, input)}
+            {...estadoDe(id)}
+            onSubmit={(input) => crear(id, input)}
             onCancel={() => {
-              setAlta(null)
+              cerrar(id)
               // Si un envío falló sin respuesta, quizá sí se guardó: que se vea en la lista.
               reload().catch(() => {})
             }}
           />
         </div>
-      ) : null}
+      ))}
       <ActividadLista
         actividades={actividades ?? []}
         cargando={actividades == null}
-        onProgramar={() => alta?.modo !== "programar" && abrirAlta("programar")}
-        editandoId={editandoId}
-        reportandoId={reportandoId}
-        guardando={guardando}
+        onProgramar={() => !alta("programar") && alternarAlta("programar")}
+        formularioDe={(id) => {
+          const modo = abiertos.find((abierto) => abierto.id === id)?.modo
+          return modo === "editar" || modo === "completar" ? modo : undefined
+        }}
+        estadoDe={estadoDe}
         ventasDe={ventasDe}
-        onEditar={(id) => {
-          setAlta(null)
-          setReportandoId(null)
-          setEditandoId(id)
-        }}
-        onReportar={(id) => {
-          setAlta(null)
-          setEditandoId(null)
-          setReportandoId(id)
-        }}
+        onEditar={(id) => abrir({ id, modo: "editar" })}
+        onReportar={(id) => abrir({ id, modo: "completar" })}
         onBorrar={(id) => {
           setBorrando(actividades?.find((actividad) => actividad.id === id) ?? null)
           setPreguntando(true)
@@ -262,7 +265,7 @@ export function ActividadesSection({
         onGuardarEdicion={guardarEdicion}
         onConfirmarReporte={confirmarReporte}
         onSincronizar={(id) => void sincronizar(id)}
-        onCancelar={resetAcciones}
+        onCancelar={cerrar}
       />
       <ConfirmarDialog
         open={preguntando}
