@@ -57,7 +57,7 @@ export function useEscrito({
   function escribirNota(texto: string) {
     setNota(texto)
     if (perfil && actividadId) {
-      guardarBorrador(perfil.id, actividadId, texto === notaGuardada ? "" : texto, nombre)
+      guardarBorrador(perfil.id, actividadId, texto === notaGuardada ? "" : texto, nombre, notaGuardada)
     }
   }
 

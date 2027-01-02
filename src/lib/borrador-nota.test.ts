@@ -52,4 +52,20 @@ describe("borrador de la nota", () => {
     expect(notasPendientes("p1")).toEqual([])
     expect(leerBorrador("p1", "detalles:c1")).toBe("Del formulario.")
   })
+
+  it("recuerda el texto del que partió, el primero", () => {
+    const partio = () => notasPendientes("p1")[0].partio
+    guardarBorrador("p1", "a1", "Pidió 5", "Ana", "Pidió 500")
+    guardarBorrador("p1", "a1", "Pidió 5.000", "Ana", "Otro texto")
+    expect(partio()).toBe("Pidió 500")
+    borrarBorrador("p1", "a1")
+    guardarBorrador("p1", "a1", "x", "Ana", "")
+    expect(partio()).toBe("")
+  })
+
+  it("una guardada antes sin ese dato no lo inventa", () => {
+    guardarBorrador("p1", "a1", "Pidió 5", "Ana")
+    guardarBorrador("p1", "a1", "Pidió 5.000", "Ana", "Otro texto")
+    expect(notasPendientes("p1")[0].partio).toBeUndefined()
+  })
 })

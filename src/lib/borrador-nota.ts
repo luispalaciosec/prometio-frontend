@@ -4,9 +4,23 @@
  */
 const CLAVE = "prometio-notas"
 
-/** `nombres`: las que son de algo ya registrado, con el nombre de la persona. Esas se ofrecen al volver. */
-type Guardado = { persona: string; notas: Record<string, string>; nombres?: Record<string, string> }
-export type NotaPendiente = { actividadId: string; nombre: string; texto: string }
+/**
+ * `nombres`: las que son de algo ya registrado, con el nombre de la persona. Esas se ofrecen al volver.
+ * `partieron`: lo que la actividad tenía guardado al empezar a escribir.
+ */
+type Guardado = {
+  persona: string
+  notas: Record<string, string>
+  nombres?: Record<string, string>
+  partieron?: Record<string, string>
+}
+export type NotaPendiente = {
+  actividadId: string
+  nombre: string
+  texto: string
+  /** Falta en las guardadas por una versión anterior. */
+  partio?: string
+}
 
 const oyentes = new Set<() => void>()
 /** Las que tienen su diálogo abierto: todavía se están escribiendo. */
@@ -42,14 +56,23 @@ function escribirTodo(datos: Guardado | null) {
 function deLaPersona(persona: string) {
   const datos = leerTodo()
   return datos?.persona === persona
-    ? { notas: datos.notas, nombres: esObjeto(datos.nombres) ? datos.nombres! : {} }
-    : { notas: {}, nombres: {} }
+    ? {
+        notas: datos.notas,
+        nombres: esObjeto(datos.nombres) ? datos.nombres! : {},
+        partieron: esObjeto(datos.partieron) ? datos.partieron! : {},
+      }
+    : { notas: {}, nombres: {}, partieron: {} }
 }
 
-/** Con el texto vacío, la borra. Con `nombre`, `clave` es la actividad ya registrada a la que pertenece. */
-export function guardarBorrador(persona: string, clave: string, texto: string, nombre?: string) {
-  const { notas, nombres } = deLaPersona(persona)
-  const { [clave]: _nota, ...otras } = notas
+/**
+ * Con el texto vacío, la borra. Con `nombre`, `clave` es la actividad ya registrada a la que pertenece; `partio`, lo que
+ * tenía guardado: vale el de la primera vez.
+ */
+export function guardarBorrador(persona: string, clave: string, texto: string, nombre?: string, partio?: string) {
+  const { notas, nombres, partieron } = deLaPersona(persona)
+  const { [clave]: nota, ...otras } = notas
+  const { [clave]: partioAntes, ...otrosPartieron } = partieron
+  const suPartio = nota === undefined ? partio : partioAntes
   const { [clave]: antes, ...otros } = nombres
   const suNombre = nombre ?? antes
   escribirTodo(
@@ -58,8 +81,9 @@ export function guardarBorrador(persona: string, clave: string, texto: string, n
           persona,
           notas: { ...otras, [clave]: texto },
           nombres: suNombre === undefined ? otros : { ...otros, [clave]: suNombre },
+          partieron: suPartio === undefined ? otrosPartieron : { ...otrosPartieron, [clave]: suPartio },
         }
-      : { persona, notas: otras, nombres: otros },
+      : { persona, notas: otras, nombres: otros, partieron: otrosPartieron },
   )
 }
 
@@ -84,10 +108,10 @@ export function borrarBorradoresDeOtra(persona: string) {
 
 /** Notas de algo ya registrado que se quedaron sin guardar. */
 export function notasPendientes(persona: string): NotaPendiente[] {
-  const { notas, nombres } = deLaPersona(persona)
+  const { notas, nombres, partieron } = deLaPersona(persona)
   return Object.keys(nombres)
     .filter((id) => typeof notas[id] === "string" && !enUso.has(id))
-    .map((id) => ({ actividadId: id, nombre: String(nombres[id]), texto: notas[id] }))
+    .map((id) => ({ actividadId: id, nombre: String(nombres[id]), texto: notas[id], partio: partieron[id] }))
 }
 
 /** Mientras se escribe no se ofrece. Devuelve cómo soltarla. */

@@ -383,6 +383,19 @@ describe("la nota a medio escribir", () => {
     expect(window.sessionStorage.length).toBe(0)
   })
 
+  it("corregir una ya guardada y salir con «atrás» no deja las dos versiones", async () => {
+    const s = montar({
+      respuesta: registro({}, { feedback: "Pidió 500" }),
+      rutas: { "GET /actividades/a9": () => ({ json: { ...ACTIVIDAD, feedback: "Pidió 500" } }) },
+    })
+    await pulsar("Le interesa")
+    escribir(/^Nota/, "Pidió 5.000")
+    s.unmount()
+    aviso()
+    await pulsar("Guardar")
+    expect(s.de("PATCH", "/actividades/a9").map((l) => l.cuerpo)).toEqual([{ feedback: "Pidió 5.000" }])
+  })
+
   it("si no se guarda, sigue ahí; «Descartar» la borra sin enviar nada", async () => {
     const s = await conNota({ rutas: { "PATCH /actividades/a9": sinRed } })
     s.unmount()

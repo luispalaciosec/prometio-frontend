@@ -11,9 +11,9 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 type Rutas = Parameters<typeof servidor>[0]
 const NOTA = "Pidió precios."
 
-function montar(actual: string | null, rutas: Rutas = {}) {
+function montar(actual: string | null, rutas: Rutas = {}, conNota = true) {
   let feedback = actual
-  guardarBorrador("p1", "a1", NOTA, "Ana")
+  if (conNota) guardarBorrador("p1", "a1", NOTA, "Ana")
   const s = servidor({
     "GET /actividades/a1": () => ({ json: { id: "a1", feedback } }),
     "PATCH /actividades/a1": (c) => {
@@ -59,6 +59,17 @@ it.each([
   await pulsar("Guardar")
   expect(s.guardado()).toBe(queda)
   expect(quedan()).toEqual([])
+})
+
+it.each([
+  ["si sigue como estaba, la reemplaza", "Pidió 500", "Pidió 5.000"],
+  ["si la cambiaron en otro lado, quedan las dos", "Llamar en abril.", "Llamar en abril.\nPidió 5.000"],
+  ["si ya se había guardado, no se repite", "Pidió 5.000", "Pidió 5.000"],
+])("una nota corregida: %s", async (_, actual, queda) => {
+  guardarBorrador("p1", "a1", "Pidió 5.000", "Ana", "Pidió 500")
+  const s = montar(actual, {}, false)
+  await pulsar("Guardar")
+  expect(s.guardado()).toBe(queda)
 })
 
 it("si se guardó y se perdió la respuesta, repetir no lo duplica", async () => {

@@ -15,11 +15,12 @@ import { borrarBorrador, type NotaPendiente } from "@/lib/borrador-nota"
 import { useAuthStore } from "@/store/auth-store"
 
 /**
- * La nota junto a lo que la actividad ya tenga, sin reemplazarlo: se pudo escribir en otro lado. No se repite si la
- * nota se escribió a partir de ese texto, o si ya se guardó y se perdió la respuesta.
+ * Si la actividad sigue como cuando se empezó a escribir (`partio`), la nota es su corrección y la reemplaza. Si no, van
+ * juntas: se pudo escribir en otro lado. No se repite si la nota ya trae ese texto, o si ya se guardó y se perdió la
+ * respuesta.
  */
-function unir(actual: string, nota: string): string {
-  if (!actual.trim() || (nota.startsWith(actual) && !/^[\p{L}\p{N}]/u.test(nota.slice(actual.length)))) {
+function unir(actual: string, nota: string, partio?: string): string {
+  if (actual === partio || !actual.trim() || (nota.startsWith(actual) && !/^[\p{L}\p{N}]/u.test(nota.slice(actual.length)))) {
     return nota
   }
   return actual === nota || actual.endsWith(`\n${nota}`) ? actual : `${actual}\n${nota}`
@@ -34,7 +35,7 @@ export function NotaSinGuardar() {
   return nota ? <Aviso key={nota.actividadId} {...nota} /> : null
 }
 
-function Aviso({ actividadId, nombre, texto }: NotaPendiente) {
+function Aviso({ actividadId, nombre, texto, partio }: NotaPendiente) {
   const perfil = useAuthStore((state) => state.perfil)
   const { hacer, haciendo, error } = useUnaVez()
   const [yaNoExiste, setYaNoExiste] = useState(false)
@@ -48,7 +49,7 @@ function Aviso({ actividadId, nombre, texto }: NotaPendiente) {
     hacer("guardar", async () => {
       try {
         const { feedback } = await getActividad(actividadId, perfil)
-        const guardada = await updateActividad({ perfil, id: actividadId, feedback: unir(feedback ?? "", texto) })
+        const guardada = await updateActividad({ perfil, id: actividadId, feedback: unir(feedback ?? "", texto, partio) })
         avisarActividadCambiada(guardada)
       } catch (fallo) {
         if (fallo instanceof ApiError && fallo.status === 404) {
