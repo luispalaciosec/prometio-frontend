@@ -67,8 +67,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // mandaba a /login, borrando el code de Supabase.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const { session: anterior, perfil } = useAuthStore.getState()
       setSession(session)
+      // Solo cambió el acceso: volver a leer el perfil, si falla, sacaría a la persona de la pantalla.
+      if (event === "TOKEN_REFRESHED" && perfil && session && session.user.id === anterior?.user.id) {
+        return
+      }
+      // Al entrar se espera el perfil: sin él, las rutas por equipo mandan a Inicio y no se vuelve a donde estaba.
+      if (session && !anterior) {
+        setLoading(true)
+      }
       void hydrate(session?.user.id)
     })
 

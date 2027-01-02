@@ -125,4 +125,26 @@ describe("AuthProvider: respuestas que llegan tarde", () => {
     expect(listPilares).not.toHaveBeenCalled()
     expect(screen.getByText("pilares: 1")).toBeTruthy()
   })
+
+  it("al renovar el acceso no vuelve a leer el perfil ni la empresa: sin red, la pantalla se perdería", async () => {
+    await entrar()
+    vi.mocked(fetchPerfil).mockClear().mockResolvedValue(null)
+    vi.mocked(getOrganizacion).mockClear()
+    await act(async () => oyente("TOKEN_REFRESHED", { access_token: "nuevo", user: { id: "u" } }))
+    expect(useAuthStore.getState().session?.access_token).toBe("nuevo")
+    expect(useAuthStore.getState().perfil).toMatchObject({ id: "p" })
+    expect(fetchPerfil).not.toHaveBeenCalled()
+    expect(getOrganizacion).not.toHaveBeenCalled()
+  })
+
+  it("al entrar espera el perfil: las rutas por equipo mandarían a Inicio sin él", async () => {
+    await salir()
+    expect(useAuthStore.getState().loading).toBe(false)
+    let llegar!: (perfil: unknown) => void
+    vi.mocked(fetchPerfil).mockReturnValue(new Promise((resolve) => (llegar = resolve as never)))
+    await entrar()
+    expect(useAuthStore.getState().loading).toBe(true)
+    await act(async () => llegar({ id: "p" }))
+    expect(useAuthStore.getState()).toMatchObject({ loading: false, perfil: { id: "p" } })
+  })
 })

@@ -1,7 +1,23 @@
 import { toast } from "sonner"
 
+import { anotarError } from "@/lib/reporte-problema-store"
+import { sinSolicitud } from "@/lib/sentry"
+import { accesoNuevo, ErrorSinConexion, SESION_TERMINADA, terminarSesion } from "@/lib/sesion-api"
 import { useAuthStore } from "@/store/auth-store"
 import type { Faltante } from "@/types/requisitos"
+
+export { ErrorSinConexion, SIN_CONEXION } from "@/lib/sesion-api"
+
+export const FALLO_NUESTRO = "Algo falló de nuestro lado. Intenta de nuevo; si sigue, avísanos."
+
+/** Textos que un servidor manda cuando no sabe qué pasó: no explican nada. */
+const SIN_EXPLICACION = [
+  "Error interno del servidor",
+  "Internal Server Error",
+  "Bad Gateway",
+  "Service Unavailable",
+  "Gateway Timeout",
+]
 
 export class ApiError extends Error {
   status: number
@@ -90,7 +106,9 @@ async function errorDeRespuesta(response: Response): Promise<ApiError> {
   if (response.status === 403 && /cuenta est[aá] desactivada/i.test(detail)) {
     cerrarSesionDesactivada(detail)
   }
-  const error = new ApiError(response.status, detail)
+  explicado &&= !SIN_EXPLICACION.includes(detail)
+  const nuestro = response.status >= 500 && !explicado
+  const error = new ApiError(response.status, detail, null, nuestro ? FALLO_NUESTRO : undefined)
   error.faltantes = faltantes
   error.explicado = explicado
   return error
@@ -138,31 +156,89 @@ function leerDetail(body: unknown): string {
   return SIN_DETALLE
 }
 
+/** Lo que falla por la red, dicho en español. Una petición cancelada pasa intacta. */
+async function conRed<T>(pedir: () => Promise<T>, signal?: AbortSignal | null): Promise<T> {
+  try {
+    return await pedir()
+  } catch (error) {
+    throw error instanceof TypeError && !signal?.aborted ? new ErrorSinConexion() : error
+  }
+}
+
+/** Envía con el acceso de la sesión. Si venció, lo renueva y repite la petición una sola vez. */
+async function pedirConSesion(path: string, init: RequestInit, headers: Headers): Promise<Response> {
+  const pedir = (acceso?: string) => {
+    if (acceso) {
+      headers.set("Authorization", `Bearer ${acceso}`)
+    }
+    return conRed(() => fetch(`${apiBase()}${path}`, { ...init, headers: new Headers(headers) }), init.signal)
+  }
+
+  const { session } = useAuthStore.getState()
+  const response = await pedir(session?.access_token)
+  if (response.status !== 401 || !session?.access_token) {
+    return response
+  }
+  const acceso = await accesoNuevo(session)
+  if (acceso) {
+    const segunda = await pedir(acceso)
+    if (segunda.status !== 401) {
+      return segunda
+    }
+    terminarSesion(acceso)
+  }
+  throw new ApiError(401, SESION_TERMINADA)
+}
+
+/** Lo que comparten `apiFetch` y `apiFetchBlob`: envía, lee la respuesta y anota el último error. */
+async function enviar<T>(
+  path: string,
+  init: RequestInit,
+  headers: Headers,
+  leer: (response: Response) => Promise<T>,
+): Promise<T> {
+  try {
+    const response = await pedirConSesion(path, init, headers)
+    if (!response.ok) {
+      throw await errorDeRespuesta(response)
+    }
+    return await leer(response)
+  } catch (error) {
+    anotar(error, path, init.method)
+    throw error
+  }
+}
+
+/** Para «Algo no me funciona». Lo que falla al enviar ese aviso no cuenta: taparía el error que se quiere contar. */
+function anotar(error: unknown, path: string, metodo = "GET") {
+  const ruta = sinSolicitud(path.split(/[?#]/)[0])
+  if (ruta === "/reportes-problema" || !useAuthStore.getState().session) {
+    return
+  }
+  if (error instanceof ApiError || error instanceof ErrorSinConexion) {
+    const estado = error instanceof ApiError ? error.status : "sin conexión"
+    anotarError(`${metodo} ${ruta} · ${estado} · ${error.message}`)
+  }
+}
+
 /** `alRecibir` lee lo que no va en el cuerpo de una respuesta correcta (p. ej. una cabecera). */
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
   alRecibir?: (response: Response) => void,
 ): Promise<T> {
-  const session = useAuthStore.getState().session
   const headers = new Headers(init.headers)
   headers.set("Accept", "application/json")
   if (init.body && !headers.has("Content-Type") && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json")
   }
-  if (session?.access_token) {
-    headers.set("Authorization", `Bearer ${session.access_token}`)
-  }
-
-  const response = await fetch(`${apiBase()}${path}`, { ...init, headers })
-  if (!response.ok) {
-    throw await errorDeRespuesta(response)
-  }
-  alRecibir?.(response)
-  if (response.status === 204) {
-    return undefined as T
-  }
-  return (await response.json()) as T
+  return enviar(path, init, headers, async (response) => {
+    alRecibir?.(response)
+    if (response.status === 204) {
+      return undefined as T
+    }
+    return conRed(() => response.json() as Promise<T>, init.signal)
+  })
 }
 
 function extraerFilename(disposition: string | null): string | null {
@@ -189,19 +265,10 @@ export async function apiFetchBlob(
   path: string,
   init: RequestInit = {},
 ): Promise<{ blob: Blob; filename: string | null }> {
-  const session = useAuthStore.getState().session
-  const headers = new Headers(init.headers)
-  if (session?.access_token) {
-    headers.set("Authorization", `Bearer ${session.access_token}`)
-  }
-  const response = await fetch(`${apiBase()}${path}`, { ...init, headers })
-  if (!response.ok) {
-    throw await errorDeRespuesta(response)
-  }
-  return {
-    blob: await response.blob(),
+  return enviar(path, init, new Headers(init.headers), async (response) => ({
+    blob: await conRed(() => response.blob(), init.signal),
     filename: extraerFilename(response.headers.get("Content-Disposition")),
-  }
+  }))
 }
 
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i

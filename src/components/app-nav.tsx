@@ -16,6 +16,7 @@ import {
   Inbox,
   LayoutDashboard,
   LayoutList,
+  LifeBuoy,
   ListChecks,
   FileText,
   Receipt,
@@ -39,7 +40,9 @@ import { useModulos } from "@/hooks/use-modulos"
 import { RUTA_PUESTA_EN_MARCHA } from "@/hooks/use-paso-actual"
 import { faltaPuestaEnMarcha, usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import type { ClaveModulo } from "@/lib/modulos"
+import { abrirReporte } from "@/lib/reporte-problema-store"
 import { puedeVerModuloMarketing, puedeVerModuloVentas } from "@/lib/pipeline-acceso"
+import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
 
 type NavItem = {
@@ -262,6 +265,17 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
           <CircleUser className="size-[18px] shrink-0 opacity-80" aria-hidden />
           Mi cuenta
         </NavLink>
+        <button
+          type="button"
+          className={cn(sidebarNavClass(false), "min-h-11 w-full text-left md:min-h-0")}
+          onClick={() => {
+            onNavigate?.()
+            abrirReporte()
+          }}
+        >
+          <LifeBuoy className="size-[18px] shrink-0 opacity-80" aria-hidden />
+          Algo no me funciona
+        </button>
         <p className="truncate px-2 text-micro text-sidebar-foreground/60">
           {perfil?.email ?? user?.email}
         </p>

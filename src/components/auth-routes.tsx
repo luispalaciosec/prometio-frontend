@@ -1,9 +1,9 @@
 import { Navigate, useLocation } from "react-router-dom"
 import { Loader2 } from "lucide-react"
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 
 import { useModulo } from "@/hooks/use-modulos"
-import { regresoA, regresoDesdeEstado } from "@/lib/destino"
+import { borrarDestinoDeSesion, leerDestinoDeSesion, regresoA, regresoDesdeEstado } from "@/lib/destino"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -15,6 +15,12 @@ function SessionRoute({ children }: { children: ReactNode }) {
   const session = useAuthStore((state) => state.session)
   const loading = useAuthStore((state) => state.loading)
   const location = useLocation()
+  const dentro = Boolean(session) && !loading
+
+  // Ya está dentro: el destino de la sesión anterior se usó o no hacía falta.
+  useEffect(() => {
+    if (dentro) borrarDestinoDeSesion()
+  }, [dentro])
 
   if (loading) {
     return (
@@ -55,7 +61,7 @@ export function GuestRoute({ children }: { children: ReactNode }) {
   }
 
   if (session) {
-    return <Navigate to={regresoDesdeEstado(location.state) ?? "/"} replace />
+    return <Navigate to={regresoDesdeEstado(location.state) ?? leerDestinoDeSesion() ?? "/"} replace />
   }
 
   return children

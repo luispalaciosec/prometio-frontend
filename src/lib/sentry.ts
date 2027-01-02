@@ -6,13 +6,17 @@ import * as Sentry from "@sentry/react"
  */
 const SOLICITUD = /(solicitud(?:=|%(?:25)*3D)|(?:\/|%(?:25)*2F)conexion-ia(?:\/|%(?:25)*2F)solicitudes(?:\/|%(?:25)*2F))[^&#\s"'%/?]+/gi
 
+/** El texto sin identificadores de solicitudes. */
+export const sinSolicitud = (texto: string) =>
+  texto.replace(SOLICITUD, (_todo, antes: string) => `${antes}[filtrado]`)
+
 /** Lo más hondo que se revisa: lo que usa un error de Sentry cabe de sobra. */
 const HONDURA = 10
 
 /** Una copia sin identificadores, también dentro de listas y objetos. Lo que no es un dato simple queda tal cual. */
 function limpiar<T>(valor: T, hondura = HONDURA, hechos = new WeakMap<object, unknown>()): T {
   if (typeof valor === "string") {
-    return valor.replace(SOLICITUD, (_todo, antes: string) => `${antes}[filtrado]`) as T
+    return sinSolicitud(valor) as T
   }
   if (typeof valor !== "object" || valor === null || hondura === 0) return valor
   const tipo: unknown = Object.getPrototypeOf(valor)

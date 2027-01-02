@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import type { ClaveModulo } from "@/lib/modulos"
 import { reiniciarModulos } from "@/lib/modulos-store"
 import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
+import { reiniciarReporte, useReporteProblema } from "@/lib/reporte-problema-store"
 import { esperarConfiguracion } from "@/test/modulos"
 import { estadoPuesta, puestaInactiva, todoListo } from "@/test/puesta-en-marcha"
 import { useAuthStore } from "@/store/auth-store"
@@ -134,5 +135,14 @@ describe("AppNav y la puesta en marcha", () => {
   it("ventas no ve nada ni se pide el dato", async () => {
     expect(await enlaces(estadoPuesta(), "ventas")).toHaveLength(0)
     expect(apiFetch.mock.calls.some(([path]) => path === "/puesta-en-marcha")).toBe(false)
+  })
+})
+
+describe("AppNav: algo no me funciona", () => {
+  it.each(["marketing", "ventas", "proveedores"] as const)("lo ve %s y abre el aviso", async (equipo) => {
+    reiniciarReporte()
+    await montar({}, equipo)
+    fireEvent.click(screen.getByRole("button", { name: "Algo no me funciona" }))
+    expect(useReporteProblema.getState().abierto).toBe(true)
   })
 })

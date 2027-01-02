@@ -5,7 +5,7 @@ import type { Session } from "@supabase/supabase-js"
 
 import { Button } from "@/components/ui/button"
 import { conectarCalendar } from "@/lib/api/google-calendar"
-import { borrarDestino, destinoSeguro, leerDestino } from "@/lib/destino"
+import { borrarDestino, destinoSeguro, leerDestino, leerDestinoDeSesion } from "@/lib/destino"
 import { supabase } from "@/lib/supabase"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -26,7 +26,7 @@ export function AuthCallbackPage() {
   const [volverA, setVolverA] = useState("/login")
   const [mensaje, setMensaje] = useState("Completando acceso…")
   // Se lee una sola vez: el efecto puede correr dos veces y lo guardado se borra al usarlo.
-  const [guardado] = useState(leerDestino)
+  const [guardado] = useState(() => leerDestino() ?? leerDestinoDeSesion())
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
