@@ -21,6 +21,8 @@ vi.mock("@/lib/api-client", async (original) => ({
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }))
 vi.mock("sonner", () => ({ toast, Toaster: () => null }))
+// Al salir del asistente se vuelve al inicio, que pide datos que esta prueba no simula.
+vi.mock("@/pages/HomePage", () => ({ HomePage: () => <p>pagina inicio</p> }))
 
 type Fila = Record<string, unknown>
 type Causa = { id: string; nombre: string }
