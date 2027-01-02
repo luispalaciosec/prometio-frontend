@@ -18,6 +18,8 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test/setup.ts"],
     restoreMocks: true,
+    // Las pruebas de la barra del celular aplican sus reglas de verdad.
+    css: { include: [/barra-celular\.css/] },
     // Varias pruebas montan la app entera; con la máquina ocupada pasan de los 5 s por defecto.
     testTimeout: 15_000,
   },

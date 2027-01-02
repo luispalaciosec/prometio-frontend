@@ -65,9 +65,15 @@ const crmNav: NavItem[] = [
   { to: "/cumpleanos", label: "Cumpleaños", icon: Cake },
 ]
 
-const negociosNav: NavItem[] = [
-  { to: "/pipeline", label: "Pipeline", icon: Columns3 },
+/** Lo de todos los días: arriba y sin grupo. */
+const diarioNav: NavItem[] = [
+  { to: "/", label: "Mi día", icon: House, end: true },
+  { to: "/pipeline", label: "Ventas", icon: Columns3 },
   { to: "/cotizaciones", label: "Cotizaciones", icon: FileText },
+  { to: "/agenda/calendario", label: "Calendario", icon: Calendar },
+]
+
+const negociosNav: NavItem[] = [
   { to: "/contratos", label: "Contratos", icon: Repeat },
   { to: "/facturas", label: "Facturas", icon: Receipt, modulo: "contifico" },
   { to: "/alertas", label: "Alertas", icon: Bell },
@@ -112,7 +118,9 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
     return true
   })
   const negociosActivo = negociosNav.some((item) => itemActive(location.pathname, item))
-  const agendaActivo = location.pathname.startsWith("/agenda")
+  const agendaActivo = ["/agenda/actividades", "/agenda/timeline"].some((to) =>
+    location.pathname.startsWith(to),
+  )
   const saludActivo =
     location.pathname.startsWith("/salud") || location.pathname.startsWith("/auditoria")
   // SEO es de marketing; el Modo TV muestra datos de ventas (su API exige acceso a ventas).
@@ -129,15 +137,18 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {isVentas ? (
           <>
-            <NavLink
-              to="/"
-              end
-              onClick={onNavigate}
-              className={({ isActive }) => sidebarNavClass(isActive)}
-            >
-              <House className="size-[18px] shrink-0 opacity-80" aria-hidden />
-              Bienvenida
-            </NavLink>
+            {diarioNav.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={onNavigate}
+                className={({ isActive }) => sidebarNavClass(isActive)}
+              >
+                <item.icon className="size-[18px] shrink-0 opacity-80" aria-hidden />
+                {item.label}
+              </NavLink>
+            ))}
             {faltaPuestaEnMarcha(puestaEnMarcha) ? (
               <NavLink
                 to={RUTA_PUESTA_EN_MARCHA}
@@ -183,14 +194,6 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
               >
                 <CalendarClock className="size-[18px] shrink-0 opacity-80" aria-hidden />
                 Actividades
-              </NavLink>
-              <NavLink
-                to="/agenda/calendario"
-                onClick={onNavigate}
-                className={({ isActive }) => sidebarNavClass(isActive)}
-              >
-                <Calendar className="size-[18px] shrink-0 opacity-80" aria-hidden />
-                Calendario
               </NavLink>
               <NavLink
                 to="/agenda/timeline"

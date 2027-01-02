@@ -21,7 +21,7 @@ export function AgendaPorLetra<G extends { letra: string }>({
     <div className="flex flex-col md:flex-row-reverse md:items-start md:gap-4">
       <nav
         aria-label="Ir a una letra"
-        className="sticky top-0 z-20 -mx-4 flex gap-1 overflow-x-auto [scrollbar-width:none] bg-background px-4 py-2 md:top-4 md:mx-0 md:max-h-[calc(100svh-2rem)] md:flex-col md:gap-0 md:overflow-y-auto md:p-0"
+        className="sticky top-0 z-20 -mx-4 flex gap-1 overflow-x-auto [scrollbar-width:none] bg-background px-4 py-2 md:top-4 md:mx-0 md:max-h-[calc(100svh-2rem-var(--alto-barra,0px))] md:flex-col md:gap-0 md:overflow-y-auto md:p-0"
       >
         {grupos.map(({ letra }) => (
           <button

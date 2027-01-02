@@ -146,3 +146,42 @@ describe("AppNav: algo no me funciona", () => {
     expect(useReporteProblema.getState().abierto).toBe(true)
   })
 })
+
+const hrefs = () => Array.from(document.querySelectorAll("nav a")).map((a) => a.getAttribute("href"))
+
+describe("AppNav: lo de todos los días va arriba", () => {
+  beforeEach(() => {
+    apiFetch.mockReset()
+    reiniciarModulos()
+  })
+
+  it.each(["ventas", "administrativo"] as const)("%s lo ve arriba, sin grupo", async (equipo) => {
+    await montar({}, equipo)
+    const arriba = Array.from(document.querySelectorAll("nav > a")).slice(0, 4)
+    expect(arriba.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Mi día", "/"],
+      ["Ventas", "/pipeline"],
+      ["Cotizaciones", "/cotizaciones"],
+      ["Calendario", "/agenda/calendario"],
+    ])
+  })
+
+  it("no desaparece ningún destino ni se repite", async () => {
+    await montar({})
+    const destinos = [
+      "/", "/pipeline", "/cotizaciones", "/agenda/calendario", "/resumen", "/leads", "/prospeccion-linkedin",
+      "/contactos", "/empresas", "/bandeja", "/cumpleanos", "/contratos", "/facturas", "/alertas",
+      "/dashboard", "/embudo", "/proveedores", "/agenda/actividades", "/agenda/timeline",
+      "/atribucion", "/seo", "/tv", "/salud", "/auditoria",
+    ]
+    for (const href of destinos) {
+      expect(hrefs().filter((h) => h === href), href).toHaveLength(1)
+    }
+  })
+
+  it.each(["marketing", "proveedores"] as const)("%s no gana accesos de ventas", async (equipo) => {
+    await montar({}, equipo)
+    expect(enlace("/pipeline")).toBeNull()
+    expect(screen.queryByText("Mi día")).toBeNull()
+  })
+})
