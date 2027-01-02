@@ -580,6 +580,51 @@ describe("mientras está abierta", () => {
     expect(screen.queryByText("Llama a Persona 2")).toBeNull()
   })
 
+  it("si la tarea de la tarjeta ya no está, pasa a la siguiente y no la cuenta", async () => {
+    montar([{ ahora: tarea(1), despues: [tarea(2)] }, { ahora: tarea(2) }])
+    ;(await tarjeta()).getByRole("button", { name: "Ya lo hice" }).focus()
+    await minuto()
+    const siguiente = await (await tarjeta()).findByText("Llama a Persona 2")
+    expect(screen.queryByText("Llama a Persona 1")).toBeNull()
+    expect(titulo()).toContain("1 cosa.")
+    expect(document.activeElement).toBe(siguiente)
+  })
+
+  it("al cambiar el día, manda el orden del día nuevo", async () => {
+    montar([{ ahora: tarea(1) }, { fecha: "2027-01-05", ahora: tarea(5), despues: [tarea(1)] }])
+    await tarjeta()
+    await minuto()
+    expect(await (await tarjeta()).findByText("Llama a Persona 5")).toBeTruthy()
+  })
+
+  it("con una lectura en curso no pide otra ni la descarta, hasta los dos minutos", async () => {
+    const lenta = enEspera()
+    let veces = 0
+    const api = montar([], {
+      "GET /mi-dia": () => (veces++ === 1 ? lenta.respuesta : { json: miDia({ ahora: tarea(1) }) }),
+    })
+    await tarjeta()
+    await volver()
+    await minuto()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(2)
+    await lenta.llega({ json: miDia({ ahora: tarea(2) }) })
+    expect(await screen.findByText("Llama a Persona 2")).toBeTruthy()
+  })
+
+  it("una lectura que no responde no frena las demás para siempre", async () => {
+    let veces = 0
+    const api = montar([], {
+      "GET /mi-dia": () => (veces++ === 1 ? enEspera().respuesta : { json: miDia({ ahora: tarea(1) }) }),
+    })
+    await tarjeta()
+    await minuto()
+    await minuto()
+    expect(api.de("GET", "/mi-dia")).toHaveLength(2)
+    await minuto()
+    await minuto()
+    expect(api.de("GET", "/mi-dia").length).toBeGreaterThanOrEqual(3)
+  })
+
   it("con la pestaña escondida no lee", async () => {
     const api = montar([{ ahora: tarea(1) }])
     await tarjeta()
@@ -607,13 +652,16 @@ it("si no se puede actualizar lo dice arriba de la tarjeta, sin quitarla, y se p
   await waitFor(() => expect(document.activeElement).toBe(siguiente))
 })
 
-it("si ya la completaron en otro lado, lo dice y se actualiza", async () => {
+it.each([
+  [409, "Esa actividad ya estaba registrada."],
+  [403, "Esa actividad es de otra persona."],
+])("si ya la completaron o se la pasaron a alguien (%s), lo dice y se actualiza", async (status, detail) => {
   montar([{ ahora: tarea(1) }, { ahora: tarea(2) }], {
-    "POST /mi-dia/actividades/a1/manana": () => ({ status: 409, json: { detail: "Esa actividad ya estaba registrada." } }),
+    "POST /mi-dia/actividades/a1/manana": () => ({ status, json: { detail } }),
   })
   await enTarjeta(A_MANANA)
   expect(await screen.findByText("Llama a Persona 2")).toBeTruthy()
-  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Esa actividad ya estaba registrada."))
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail))
 })
 
 it("un viernes, lo del sábado dice que es el sábado", async () => {

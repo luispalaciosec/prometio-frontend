@@ -134,22 +134,18 @@ export async function borrarTarea(perfil: Perfil, id: string): Promise<void> {
   }
 }
 
-/** La terminaron o la borraron en otro lado: hay que volver a leer. */
+/** La terminaron, la borraron o se la pasaron a alguien en otro lado: hay que volver a leer. */
 export const yaNoEsta = (error: unknown): error is ApiError =>
-  error instanceof ApiError && (error.status === 404 || error.status === 409)
+  error instanceof ApiError && [403, 404, 409].includes(error.status)
 
-/** Lo nuevo, sin cambiar la tarjeta que alguien puede estar leyendo: lo que iría primero queda primero en «Después». */
+/**
+ * Lo nuevo, sin cambiar la tarjeta que alguien puede estar leyendo: lo que iría primero queda primero en «Después».
+ * Si su tarea ya no está, o empezó otro día, vale lo nuevo tal cual.
+ */
 export function conLaMismaTarjeta(previo: MiDia, nuevo: MiDia): MiDia {
-  const clave = previo.ahora?.clave
-  if (!clave || nuevo.ahora?.clave === clave) {
-    return nuevo
-  }
   const todas = [nuevo.ahora, ...nuevo.despues].filter((t) => t !== null)
-  return {
-    ...nuevo,
-    ahora: todas.find((t) => t.clave === clave) ?? previo.ahora,
-    despues: todas.filter((t) => t.clave !== clave),
-  }
+  const ahora = todas.find((t) => t.clave === previo.ahora?.clave)
+  return ahora && nuevo.fecha === previo.fecha ? { ...nuevo, ahora, despues: todas.filter((t) => t !== ahora) } : nuevo
 }
 
 export function sinTarea(dia: MiDia, clave: string): MiDia {

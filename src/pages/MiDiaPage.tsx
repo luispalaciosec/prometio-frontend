@@ -47,7 +47,11 @@ import type { MiDia, TareaDia } from "@/types/mi-dia"
 import type { Perfil } from "@/types/perfil"
 
 const ID_DESPUES = "mi-dia-despues"
+/** No es de ningún elemento: el foco va a la tarjeta nueva, solo si se fue el botón que lo tenía. */
+const SI_SE_VA_LA_TARJETA = "si-se-va-la-tarjeta"
 const CADA_MS = 60_000
+/** Pasado esto, una lectura sin respuesta ya no frena a la siguiente. */
+const LECTURA_PERDIDA_MS = 120_000
 const mensajeDe = (error: unknown) => (error instanceof Error ? error.message : FALLO_NUESTRO)
 const enfocar = (id: string) => {
   const destino = document.getElementById(id)
@@ -91,6 +95,8 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
   const refTitulo = useRef<HTMLHeadingElement>(null)
   const refAnotar = useRef<HTMLButtonElement>(null)
   const pedido = useRef(0)
+  /** Cuándo empezó la última lectura, si no ha terminado. */
+  const leyendoDesde = useRef<number | null>(null)
   /** A dónde va el foco cuando llegue la lista. */
   const focoPendiente = useRef<string | null>(null)
   const ventas = useVentasAbiertas(registrando?.ventasDe ?? null)
@@ -99,24 +105,36 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
   const despues = dia?.despues ?? []
   const sinToqueDoble = useToqueDoble([ahora, ...despues].map((t) => t?.clave).join() + String(fallo))
 
+  /** `vale`: no se pidió otra después. */
+  const pedir = useCallback(async () => {
+    const este = ++pedido.current
+    leyendoDesde.current = Date.now()
+    const respuesta = await getMiDia(ajeno).then(
+      (nuevo) => ({ nuevo }),
+      (error: unknown) => ({ error }),
+    )
+    const vale = este === pedido.current
+    if (vale) {
+      leyendoDesde.current = null
+    }
+    return { ...respuesta, este, vale }
+  }, [ajeno])
+
   /** Lo que se ve sigue en pantalla mientras llega lo nuevo. Responde si se pudo leer. */
   const leer = useCallback(async (): Promise<boolean> => {
-    const este = ++pedido.current
-    try {
-      const nuevo = await getMiDia(ajeno)
-      if (este === pedido.current) {
-        setDia(nuevo)
+    const respuesta = await pedir()
+    const sePudo = "nuevo" in respuesta
+    if (respuesta.vale) {
+      if (sePudo) {
+        setDia(respuesta.nuevo)
         setFallo(null)
-        setLectura(este)
+        setLectura(respuesta.este)
+      } else {
+        setFallo(mensajeDe(respuesta.error))
       }
-      return true
-    } catch (error) {
-      if (este === pedido.current) {
-        setFallo(mensajeDe(error))
-      }
-      return false
     }
-  }, [ajeno])
+    return sePudo
+  }, [pedir])
   useEffect(() => void leer(), [leer])
 
   // Con algo a medias no se cambia nada: al volver de una llamada tiene que estar la misma persona. Al día siguiente sí,
@@ -139,27 +157,30 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
     return () => document.removeEventListener("visibilitychange", alVolver)
   }, [leer])
 
-  // Un cliente nuevo no espera a que alguien recargue. En silencio: no cambia la tarjeta, no avisa si falla (lo dirá la
-  // próxima acción) y descarta lo que llegó tarde. Con el aviso de fallo a la vista, quitarlo movería la tarjeta.
+  // Un cliente nuevo no espera a que alguien recargue. En silencio: no cambia la tarjeta mientras su tarea siga ahí, no
+  // avisa si falla (lo dirá la próxima acción) y descarta lo que llegó tarde. Con el aviso de fallo a la vista, quitarlo
+  // movería la tarjeta.
   const conDia = dia !== null && fallo === null
   useEffect(() => {
     if (!conDia) {
       return
     }
     const reloj = setInterval(async () => {
-      if (!sePuedeCambiar.current()) {
+      const leyendo = leyendoDesde.current !== null && Date.now() - leyendoDesde.current < LECTURA_PERDIDA_MS
+      if (leyendo || !sePuedeCambiar.current()) {
         return
       }
-      const este = ++pedido.current
-      const nuevo = await getMiDia(ajeno).catch(() => null)
-      if (nuevo && este === pedido.current && sePuedeCambiar.current()) {
-        // Si se va la fila que tenía el foco, el foco no se pierde.
-        focoPendiente.current = document.activeElement === document.body ? null : ID_DESPUES
-        setDia((previo) => (previo ? conLaMismaTarjeta(previo, nuevo) : nuevo))
+      const respuesta = await pedir()
+      if ("nuevo" in respuesta && respuesta.vale && sePuedeCambiar.current()) {
+        // Si se va lo que tenía el foco, el foco no se pierde.
+        const enfocado = document.activeElement
+        focoPendiente.current =
+          enfocado === document.body ? null : enfocado?.closest('[aria-label="Ahora"]') ? SI_SE_VA_LA_TARJETA : ID_DESPUES
+        setDia((previo) => (previo ? conLaMismaTarjeta(previo, respuesta.nuevo) : respuesta.nuevo))
       }
     }, CADA_MS)
     return () => clearInterval(reloj)
-  }, [ajeno, conDia])
+  }, [pedir, conDia])
   useActividadCambiada(() => void (aMedias || leer()))
 
   useEffect(() => {
@@ -250,7 +271,7 @@ function Dia({ perfil, ajeno }: { perfil: Perfil; ajeno?: string }) {
     ajeno && cosas !== null ? `Le ${cosas === 1 ? "toca" : "tocan"} ${cuantas(cosas, "cosa", "cosas")}` : null,
     dia && dia.hechas_hoy > 0 ? `${ajeno ? "Ya hizo" : "Ya hiciste"} ${dia.hechas_hoy}` : null,
   ]
-  const alContactar = (tarea: TareaDia) => (tipo: CanalTelefono) => 
+  const alContactar = (tarea: TareaDia) => (tipo: CanalTelefono) =>
     setContactada({ clave: tarea.clave, contactoId: tarea.contacto_id, tipo })
 
   return (

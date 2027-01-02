@@ -165,15 +165,15 @@ export function RepasarAntiguas({
                   >
                     {ocupada ? "Pasando…" : nombresProximoDia(hoy).pasar}
                   </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={BOTON}
-                  aria-disabled={ocupada || undefined}
-                  onClick={() => !ocupada && setBorrando(true)}
-                >
-                  Ya no hace falta
-                </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={BOTON}
+                    aria-disabled={ocupada || undefined}
+                    onClick={() => !ocupada && setBorrando(true)}
+                  >
+                    Ya no hace falta
+                  </Button>
                 </>
               ) : (
                 <Button
