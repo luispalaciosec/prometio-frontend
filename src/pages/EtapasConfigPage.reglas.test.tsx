@@ -451,6 +451,16 @@ describe("campos propios", () => {
     expect(document.activeElement).toBe(screen.getByLabelText(etiqueta))
   })
 
+  it("la muestra pone una sola vez lo repetido", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {})
+    await abrirCampo(campo("decide", "Quién decide", { pregunta: null, sugerencias: [] }))
+    escribir("Respuestas para tocar", "Ella\nella\nElla\nSu jefe")
+    expect(within(vista()).getAllByText(/^ella$/i)).toHaveLength(1)
+    expect(within(vista()).getByText("Su jefe")).toBeTruthy()
+    expect(consola).not.toHaveBeenCalled()
+    consola.mockRestore()
+  })
+
   it("las respuestas para tocar son solo de los campos de texto", async () => {
     await abrirCampo(campo("monto", "Presupuesto", { tipo: "numero", pregunta: null, sugerencias: [] }))
     expect(screen.queryByLabelText("Respuestas para tocar")).toBeNull()
@@ -475,7 +485,10 @@ describe("campos propios", () => {
     await pulsar("Agregar campo")
     escribir("Nombre del campo", "Fecha límite")
     escribir("Respuestas para tocar", "Ya")
+    expect(within(vista()).getByText("Ya")).toBeTruthy()
     await elegir("Tipo de respuesta", "Fecha")
+    // La muestra tampoco: prometería botones que no se guardan.
+    expect(within(vista()).queryByText("Ya")).toBeNull()
     await guardar()
     expect(crearCampoOportunidad).toHaveBeenLastCalledWith({ etiqueta: "Fecha límite", tipo: "fecha" })
   })

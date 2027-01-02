@@ -29,11 +29,13 @@ import {
 } from "@/lib/api/requisitos"
 import { ApiError } from "@/lib/api-client"
 import { INACTIVO } from "@/lib/etapa-borrador"
+import { cn } from "@/lib/utils"
 import type { CampoOportunidad } from "@/types/requisitos"
 
 const MAX_ACTIVOS = 20
 const MAX_RESPUESTAS = 6
 const ALTO = "h-11 sm:h-9"
+const EN_FILA = "h-11 sm:h-7"
 const TIPOS: Record<CampoOportunidad["tipo"], string> = {
   texto: "Texto",
   numero: "Número",
@@ -42,6 +44,9 @@ const TIPOS: Record<CampoOportunidad["tipo"], string> = {
 }
 const lineas = (texto: string) => texto.split("\n").map((linea) => linea.trim()).filter(Boolean)
 const hayRepetidas = (lista: string[]) => new Set(lista.map((o) => o.toLowerCase())).size < lista.length
+/** La muestra, mientras se escribe: lo repetido va una vez (al guardar se avisa). */
+const distintas = (lista: string[]) =>
+  lista.filter((o, i) => lista.findIndex((otra) => otra.toLowerCase() === o.toLowerCase()) === i)
 const mensaje = (error: unknown) => (error instanceof Error ? error.message : "No se pudo guardar.")
 
 /** Los datos que la empresa agrega a sus ventas. Cada cambio se guarda al momento. */
@@ -66,7 +71,7 @@ export function CamposPropiosConfig({
 
   const activos = campos.filter((c) => c.activo).length
   const lleno = activos >= MAX_ACTIVOS
-  const topado = { className: INACTIVO, "aria-describedby": lleno ? "campos-limite" : undefined }
+  const topado = { "aria-describedby": lleno ? "campos-limite" : undefined }
 
   function abrir(cual: "editar" | "borrar", campo: CampoOportunidad | null) {
     setElegido(campo)
@@ -106,6 +111,7 @@ export function CamposPropiosConfig({
           type="button"
           variant="outline"
           {...topado}
+          className={cn("h-11 sm:h-8", INACTIVO)}
           aria-disabled={lleno}
           onClick={() => !lleno && abrir("editar", null)}
         >
@@ -134,6 +140,7 @@ export function CamposPropiosConfig({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className={EN_FILA}
                   aria-label={`Editar ${campo.etiqueta}`}
                   onClick={() => abrir("editar", campo)}
                 >
@@ -144,7 +151,8 @@ export function CamposPropiosConfig({
                   variant="ghost"
                   size="sm"
                   aria-label={`${campo.activo ? "Desactivar" : "Activar"} ${campo.etiqueta}`}
-                  {...(campo.activo ? { className: INACTIVO } : topado)}
+                  {...(campo.activo ? {} : topado)}
+                  className={cn(EN_FILA, INACTIVO)}
                   aria-disabled={cambiando || (!campo.activo && lleno)}
                   onClick={() => void alternarActivo(campo)}
                 >
@@ -155,6 +163,7 @@ export function CamposPropiosConfig({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className={EN_FILA}
                   aria-label={`Borrar ${campo.etiqueta}`}
                   onClick={() => abrir("borrar", campo)}
                 >
@@ -410,9 +419,9 @@ function FormularioCampo({
             clave: "vista",
             etiqueta: etiqueta.trim() || "Tu campo",
             tipo,
-            opciones: lineas(opciones),
+            opciones: distintas(lineas(opciones)),
             pregunta,
-            sugerencias: lineas(respuestas).slice(0, MAX_RESPUESTAS),
+            sugerencias: tipo === "texto" ? distintas(lineas(respuestas)).slice(0, MAX_RESPUESTAS) : [],
           }}
         />
       </div>
@@ -468,10 +477,10 @@ function BorrarCampo({
       </DialogHeader>
       {error ? <MensajeError>{error}</MensajeError> : null}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancelar}>
+        <Button type="button" variant="outline" className={BOTON} onClick={onCancelar}>
           Cancelar
         </Button>
-        <Button type="button" variant="destructive" aria-disabled={ocupado} onClick={() => void borrar()}>
+        <Button type="button" variant="destructive" className={BOTON} aria-disabled={ocupado} onClick={() => void borrar()}>
           {ocupado ? "Borrando…" : "Borrar campo"}
         </Button>
       </DialogFooter>

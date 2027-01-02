@@ -16,7 +16,7 @@ export function VistaPregunta({ pregunta }: { pregunta: CampoPregunta }) {
       <h3 id={id} className="text-kicker leading-none">
         Así la verá el vendedor (es una muestra)
       </h3>
-      <div {...QUIETA} className="space-y-4 rounded-2xl border border-dashed border-input bg-popover p-4 select-none">
+      <div {...QUIETA} className="space-y-4 rounded-2xl border border-dashed border-input bg-popover p-4 opacity-60 select-none">
         <div className="space-y-2">
           <p className="text-section leading-snug text-balance wrap-anywhere">{preguntaDeCampo(pregunta)}</p>
           <p className="text-kicker">{POR_QUE_SE_PREGUNTA}</p>
