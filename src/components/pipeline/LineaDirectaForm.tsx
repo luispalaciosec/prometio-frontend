@@ -12,9 +12,9 @@ import { Label } from "@/components/ui/label"
 import { SearchCombobox } from "@/components/ui/search-combobox"
 import { Textarea } from "@/components/ui/textarea"
 import { useRegional } from "@/hooks/use-regional"
-import { parseOptionalNumber, precioDirectoServicio } from "@/lib/calculo-cotizacion"
+import { parseOptionalNumber, pideMotivoDePrecio, precioDirectoServicio } from "@/lib/calculo-cotizacion"
 import { palabraUnidad } from "@/lib/cantidad-unidad"
-import { AYUDA_DESCRIPCION_MEDIDA } from "@/lib/linea-cotizacion-ayuda"
+import { AYUDA_DESCRIPCION_MEDIDA, textoGuardarLinea } from "@/lib/linea-cotizacion-ayuda"
 import type { LineaFormPrefillAlta } from "@/lib/linea-cotizacion-prefill"
 import { leerMonto, mensajeMonto, textoEditableMonto } from "@/lib/monto-escrito"
 import { formatMoney } from "@/lib/regional"
@@ -24,9 +24,12 @@ import type { LineaCotizacionCalculada } from "@/types/linea-cotizacion"
 import type { Servicio } from "@/types/servicio"
 
 /** En el orden de la pantalla: al enviar, el foco va al primero con error. */
-const CAMPOS = ["servicio", "nombre", "categoria", "cantidad", "precio", "motivo"] as const
+const CAMPOS = ["servicio", "nombre", "cantidad", "precio", "motivo"] as const
 type Campo = (typeof CAMPOS)[number]
 type Errores = Partial<Record<Campo, string>>
+
+/** 44 px en el teléfono. */
+const CLASE_BOTON = "h-11 aria-disabled:cursor-progress aria-disabled:opacity-50 sm:h-9"
 
 const textoPrecio = (precio: number | null | undefined) =>
   precio == null ? "" : textoEditableMonto(precio)
@@ -44,6 +47,7 @@ export function LineaDirectaForm({
   categorias,
   categoriaInteresId,
   config,
+  ocupado = false,
   onSubmit,
   onCancel,
 }: {
@@ -55,6 +59,8 @@ export function LineaDirectaForm({
   categorias: CategoriaServicio[]
   categoriaInteresId?: string | null
   config: ConfiguracionGeneral | null
+  /** Se está guardando: un segundo envío no hace nada y el formulario no se cierra. */
+  ocupado?: boolean
   onSubmit: (input: LineaCotizacionFormInput) => void
   onCancel?: () => void
 }) {
@@ -70,7 +76,10 @@ export function LineaDirectaForm({
   /** Lo que la persona escribió se conserva al cambiar de servicio u origen; lo precargado, no. */
   const [descripcionEscrita, setDescripcionEscrita] = useState(false)
   const [categoriaId, setCategoriaId] = useState<string | null>(
-    linea?.categoria_servicio_id ?? prefillAlta?.categoria_servicio_id ?? categoriaInteresId ?? null,
+    // Al editar vale solo la de la línea: sin categoría también es una elección.
+    esEdicion
+      ? (linea?.categoria_servicio_id ?? null)
+      : (prefillAlta?.categoria_servicio_id ?? categoriaInteresId ?? null),
   )
   const [cantidadRaw, setCantidadRaw] = useState(String(linea?.cantidad ?? prefillAlta?.cantidad ?? 1))
   const [precioTexto, setPrecioTexto] = useState(() =>
@@ -105,7 +114,10 @@ export function LineaDirectaForm({
       : leerMonto(texto).valor
   const esPrecioCatalogo = !conservaGuardado && precioCatalogo != null && precio === precioCatalogo
   const sinServicio = !aMedida && servicioId === ""
-  const pideMotivo = !sinServicio && !esPrecioCatalogo
+  const pideMotivo = !esPrecioCatalogo && pideMotivoDePrecio(precio, precioCatalogo)
+  // Al editar, el servidor solo lo exige si cambia el precio o el motivo.
+  const motivoGuardado = (linea?.justificacion_precio ?? "").trim()
+  const exigeMotivo = pideMotivo && !(conservaGuardado && motivo.trim() === motivoGuardado)
 
   const cantidadLeida = parseOptionalNumber(cantidadRaw)
   const cantidad = cantidadLeida === "invalid" ? null : cantidadLeida
@@ -173,9 +185,6 @@ export function LineaDirectaForm({
     if (aMedida && !descripcion.trim()) {
       encontrados.nombre = "Escribe el nombre del ítem."
     }
-    if (aMedida && !categoriaId) {
-      encontrados.categoria = "Elige una categoría."
-    }
     if (cantidad == null || cantidad < 0) {
       encontrados.cantidad = "Escribe una cantidad de 0 o más."
     }
@@ -185,7 +194,7 @@ export function LineaDirectaForm({
       } else if (precio < 0) {
         encontrados.precio = "El precio no puede ser negativo."
       }
-      if (pideMotivo && !motivo.trim()) {
+      if (exigeMotivo && !motivo.trim()) {
         encontrados.motivo = "Escribe el motivo del precio."
       }
     }
@@ -209,7 +218,7 @@ export function LineaDirectaForm({
       cantidad: cantidad ?? 1,
       descripcion: descripcion.trim() || null,
       precio_venta_base_manual: esPrecioCatalogo ? null : precio,
-      justificacion_precio: esPrecioCatalogo ? null : motivo.trim(),
+      justificacion_precio: pideMotivo || conservaGuardado ? motivo.trim() || null : null,
       categoria_servicio_id: aMedida ? categoriaId : null,
     })
   }
@@ -228,7 +237,9 @@ export function LineaDirectaForm({
       className="surface-muted grid gap-4 p-4"
       onSubmit={(event) => {
         event.preventDefault()
-        enviar()
+        if (!ocupado) {
+          enviar()
+        }
       }}
     >
       {notaContexto ? (
@@ -243,6 +254,7 @@ export function LineaDirectaForm({
           <Button
             type="button"
             size="sm"
+            className="max-sm:h-11"
             variant={aMedida ? "outline" : "default"}
             aria-pressed={!aMedida}
             onClick={() => cambiarOrigen(false)}
@@ -252,6 +264,7 @@ export function LineaDirectaForm({
           <Button
             type="button"
             size="sm"
+            className="max-sm:h-11"
             variant={aMedida ? "default" : "outline"}
             aria-pressed={aMedida}
             onClick={() => cambiarOrigen(true)}
@@ -285,16 +298,7 @@ export function LineaDirectaForm({
               {AYUDA_DESCRIPCION_MEDIDA}
             </p>
           </div>
-          <CategoriaServicioPicker
-            id={id("categoria")}
-            categorias={categorias}
-            value={categoriaId}
-            onChange={(categoria) => {
-              setCategoriaId(categoria)
-              limpiar("categoria")
-            }}
-            mensaje={errores.categoria}
-          />
+          <CategoriaServicioPicker categorias={categorias} value={categoriaId} onChange={setCategoriaId} />
         </>
       ) : (
         <div className="flex flex-col gap-2">
@@ -330,7 +334,7 @@ export function LineaDirectaForm({
         <div className="flex items-center gap-2">
           <Input
             id={id("cantidad")}
-            className="w-32 shrink-0"
+            className="w-32 shrink-0 max-sm:h-11"
             type="number"
             inputMode="decimal"
             step="any"
@@ -394,7 +398,7 @@ export function LineaDirectaForm({
               limpiar("motivo")
             }}
             placeholder="Ej. urgencia, volumen, alcance acotado…"
-            aria-required
+            aria-required={exigeMotivo}
             aria-invalid={errores.motivo ? true : undefined}
             aria-describedby={errores.motivo ? idError("motivo") : undefined}
           />
@@ -424,9 +428,17 @@ export function LineaDirectaForm({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit">{esEdicion ? "Guardar" : "Agregar línea"}</Button>
+        <Button type="submit" className={CLASE_BOTON} aria-disabled={ocupado || undefined}>
+          {textoGuardarLinea(modo, ocupado)}
+        </Button>
         {onCancel ? (
-          <Button type="button" variant={esEdicion ? "outline" : "ghost"} onClick={onCancel}>
+          <Button
+            type="button"
+            className={CLASE_BOTON}
+            variant={esEdicion ? "outline" : "ghost"}
+            aria-disabled={ocupado || undefined}
+            onClick={() => !ocupado && onCancel()}
+          >
             Cancelar
           </Button>
         ) : null}

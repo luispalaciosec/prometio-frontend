@@ -90,7 +90,7 @@ export function DashboardCicloVenta({ oportunidades }: { oportunidades: Oportuni
           {tarjeta(
             "Ver ventas ganadas",
             <KpiCard
-              title="Mayor deal"
+              title="Mayor venta"
               value={datos.mayorDeal != null ? formatMoney(datos.mayorDeal) : "—"}
               icon={Gem}
               tone="bg-success/15 text-success"

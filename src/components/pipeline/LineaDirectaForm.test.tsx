@@ -155,33 +155,34 @@ describe("LineaDirectaForm: agregar", () => {
     })
   })
 
-  it("un servicio sin precio exige precio y motivo", () => {
+  it("un servicio sin precio pide el precio y no un motivo", () => {
     const onSubmit = montar()
     elegirServicio(/sin precio/)
     pulsar("Agregar línea")
     expect(onSubmit).not.toHaveBeenCalled()
     expect(descripcionDe(campo("Precio"))).toContain("Escribe el precio.")
-    expect(campo("Motivo del precio").getAttribute("aria-invalid")).toBe("true")
     escribir("Precio", "200")
-    escribir("Motivo del precio", "Alcance")
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
     pulsar("Agregar línea")
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ servicio_id: "s3", precio_venta_base_manual: 200 })
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      servicio_id: "s3",
+      precio_venta_base_manual: 200,
+      justificacion_precio: null,
+    })
   })
 
-  it("a medida pide nombre, categoría, precio y motivo", () => {
+  it("a medida pide solo nombre y precio", () => {
     const onSubmit = montar()
     pulsar("No está en el catálogo")
     pulsar("Agregar línea")
     expect(onSubmit).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(campo("Nombre del ítem"))
     expect(screen.getByText("Escribe el nombre del ítem.")).toBeTruthy()
-    expect(descripcionDe(screen.getByRole("group", { name: "Categoría" }))).toContain("Elige una categoría.")
     expect(screen.getByText("Escribe el precio.")).toBeTruthy()
-    expect(screen.getByText("Escribe el motivo del precio.")).toBeTruthy()
+    expect(screen.getByText("Categoría (opcional)")).toBeTruthy()
     escribir("Nombre del ítem", "Taller")
-    pulsar("Software")
     escribir("Precio", "1.500,50")
-    escribir("Motivo del precio", "Único")
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
     pulsar("Agregar línea")
     expect(onSubmit.mock.calls[0][0]).toEqual({
       servicio_id: null,
@@ -192,9 +193,23 @@ describe("LineaDirectaForm: agregar", () => {
       cantidad: 1,
       descripcion: "Taller",
       precio_venta_base_manual: 1500.5,
-      justificacion_precio: "Único",
-      categoria_servicio_id: "cat1",
+      justificacion_precio: null,
+      categoria_servicio_id: null,
     })
+  })
+
+  it("la categoría elegida se puede quitar", () => {
+    const onSubmit = montar()
+    pulsar("No está en el catálogo")
+    escribir("Nombre del ítem", "Taller")
+    escribir("Precio", "10")
+    pulsar("Software")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0].categoria_servicio_id).toBe("cat1")
+    pulsar("Software")
+    expect(screen.getByRole("button", { name: "Software" }).getAttribute("aria-pressed")).toBe("false")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[1][0].categoria_servicio_id).toBeNull()
   })
 
   it.each([
@@ -205,7 +220,6 @@ describe("LineaDirectaForm: agregar", () => {
     const onSubmit = montar()
     elegirServicio(/Soporte/)
     escribir("Precio", texto)
-    escribir("Motivo del precio", "x")
     pulsar("Agregar línea")
     expect(onSubmit).not.toHaveBeenCalled()
     expect(descripcionDe(campo("Precio"))).toMatch(mensaje)
@@ -379,15 +393,14 @@ describe("LineaDirectaForm: precio negativo, descripción y accesibilidad", () =
     expect(campo("Precio").getAttribute("aria-required")).toBe("true")
   })
 
-  it("a medida sin categorías conserva el error y un destino para el foco", () => {
-    montar({ categorias: [] })
+  it("a medida sin categorías creadas no muestra ningún error y se agrega", () => {
+    const onSubmit = montar({ categorias: [] })
     pulsar("No está en el catálogo")
+    expect(screen.queryByText(/categoría/i)).toBeNull()
     escribir("Nombre del ítem", "Taller")
+    escribir("Precio", "10")
     pulsar("Agregar línea")
-    const grupo = screen.getByRole("group", { name: "Categoría" })
-    expect(grupo.textContent).toContain("No hay categorías de servicio")
-    expect(descripcionDe(grupo)).toContain("Elige una categoría.")
-    expect(document.activeElement).toBe(grupo)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -417,4 +430,25 @@ describe("LineaDirectaForm: cantidad y catálogo cambiado", () => {
       justificacion_precio: "Compra anual",
     })
   })
+
+  it("editar la cantidad de una línea con precio distinto y sin motivo no se frena; cambiar el precio sí", () => {
+    const onSubmit = montar({ modo: "edicion", linea: { ...LINEA, justificacion_precio: null } })
+    escribir("Cantidad", "5")
+    pulsar("Guardar")
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    escribir("Precio", "45")
+    pulsar("Guardar")
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(campo("Motivo del precio"))
+  })
+})
+
+it("al editar una línea sin categoría no le pone la de la venta", () => {
+  const onSubmit = montar({
+    modo: "edicion",
+    linea: { ...LINEA, servicio_id: null, categoria_servicio_id: null },
+    categoriaInteresId: "cat1",
+  })
+  pulsar("Guardar")
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoria_servicio_id: null })
 })

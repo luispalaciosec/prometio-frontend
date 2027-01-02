@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import {
@@ -10,18 +10,22 @@ import {
 } from "lucide-react"
 
 import { SugerenciasCard } from "@/components/bienvenida/SugerenciasCard"
+import { TeQuedoPendiente } from "@/components/bienvenida/TeQuedoPendiente"
 import { EmptyState } from "@/components/empty-state"
 import { KindMark } from "@/components/kind-mark"
 import { PageHeader } from "@/components/page-header"
 import { TarjetaAvance } from "@/components/puesta-en-marcha/TarjetaAvance"
-import { TilesSkeleton } from "@/components/skeleton"
+import { Button } from "@/components/ui/button"
+import { Skeleton, TilesSkeleton } from "@/components/skeleton"
 import { useLeadsPendientes } from "@/hooks/use-leads-pendientes"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
 import { getInicio } from "@/lib/api/inicio"
+import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { formatMoney, formatPorcentaje } from "@/lib/regional"
 import { cn } from "@/lib/utils"
+import { useAuthStore } from "@/store/auth-store"
 import type { LeadPendiente } from "@/types/atencion-lead"
-import type { Inicio } from "@/types/inicio"
+import type { ActividadesVencidas, Inicio } from "@/types/inicio"
 
 type Bloque = {
   label: string
@@ -32,7 +36,7 @@ type Bloque = {
   tone: string
 }
 
-function bloquesDe(data: Inicio): Bloque[] {
+function bloquesDe(data: Inicio, veEquipo: boolean): Bloque[] {
   const dias = data.dias_ventana
   const metas = data.metas
   const hayMeta = metas.meta_total != null
@@ -42,7 +46,8 @@ function bloquesDe(data: Inicio): Bloque[] {
   return [
     {
       label: "Actividades próximas",
-      to: "/agenda/actividades",
+      // Cuenta lo que ve cada quien: para quien dirige, todo el equipo.
+      to: veEquipo ? "/agenda/actividades?responsable=equipo" : "/agenda/actividades",
       value: String(data.actividades_proximas.length),
       hint: `Próximos ${dias} días`,
       icon: CalendarClock,
@@ -86,7 +91,7 @@ function bloquesDe(data: Inicio): Bloque[] {
 function bloqueLeads(leads: LeadPendiente[]): Bloque {
   const fueraDeTiempo = leads.filter((lead) => lead.estado !== "a_tiempo").length
   return {
-    label: "Leads por atender",
+    label: "Clientes nuevos",
     to: "/leads",
     value: String(leads.length),
     hint:
@@ -122,15 +127,20 @@ function BloqueCard({ bloque, className }: { bloque: Bloque; className?: string 
 
 export function BienvenidaPage() {
   const [bloques, setBloques] = useState<Bloque[] | null>(null)
+  const [vencidas, setVencidas] = useState<ActividadesVencidas>()
   const [error, setError] = useState(false)
+  const [intento, setIntento] = useState(0)
+  const refTitulo = useRef<HTMLHeadingElement>(null)
   const { leads } = useLeadsPendientes()
+  const veEquipo = useAuthStore(({ perfil }) => perfil != null && puedeVerEquipo(perfil))
 
   useEffect(() => {
     let cancelled = false
     void getInicio()
       .then((data) => {
         if (!cancelled) {
-          setBloques(bloquesDe(data))
+          setBloques(bloquesDe(data, veEquipo))
+          setVencidas(data.actividades_vencidas)
         }
       })
       .catch((reason: unknown) => {
@@ -144,11 +154,26 @@ export function BienvenidaPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [veEquipo, intento])
+
+  function reintentar() {
+    setError(false)
+    setBloques(null)
+    setIntento((n) => n + 1)
+    // El botón desaparece mientras carga.
+    refTitulo.current?.focus({ preventScroll: true })
+  }
 
   return (
     <>
-      <PageHeader title="Bienvenida" description="Tu día en el CRM." />
+      <PageHeader refTitulo={refTitulo} title="Bienvenida" description="Tu día en el CRM." />
+      {bloques == null ? (
+        <div aria-hidden>
+          <Skeleton className="mb-4 h-28 w-full rounded-xl" />
+        </div>
+      ) : vencidas ? (
+        <TeQuedoPendiente vencidas={vencidas} />
+      ) : null}
       <TarjetaAvance />
       <div className="grid gap-4 sm:grid-cols-2">
         {leads ? <BloqueCard bloque={bloqueLeads(leads)} className="sm:col-span-2" /> : null}
@@ -158,8 +183,13 @@ export function BienvenidaPage() {
           <div className="sm:col-span-2">
             <EmptyState
               icon={CalendarClock}
-              title="Sin el día"
-              body="No se pudieron cargar actividades, cotizaciones, alertas ni la meta."
+              title="No pudimos cargar tu día"
+              body="Revisa tu conexión e intenta de nuevo."
+              action={
+                <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={reintentar}>
+                  Intentar de nuevo
+                </Button>
+              }
             />
           </div>
         ) : (

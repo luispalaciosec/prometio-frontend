@@ -1,16 +1,12 @@
-import { useEffect, useMemo, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
-import { CalendarClock } from "lucide-react"
 
-import { EmptyState } from "@/components/empty-state"
+import { ActividadesPendientes } from "@/components/actividades/ActividadesPendientes"
+import { ActividadesTabla, type EstadoFiltro, type Periodo } from "@/components/actividades/ActividadesTabla"
 import { ContactoBuscador } from "@/components/contactos/ContactoBuscador"
 import { FiltroMes } from "@/components/filtro-mes"
 import { PageHeader } from "@/components/page-header"
-import { ActividadEstadoBadge } from "@/components/pipeline/ActividadEstadoBadge"
-import { estadoActividad } from "@/lib/actividad-estado"
-import { TipoActividadMark } from "@/components/pipeline/TipoActividadMark"
-import { TableSkeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -21,171 +17,119 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { listActividades } from "@/lib/api/actividad"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getEstadoCalendar } from "@/lib/api/google-calendar"
-import { listPerfiles, listPerfilesElegiblesEjecutivo } from "@/lib/api/perfiles"
-import { formatPeriodo } from "@/lib/contrato-recurrente"
-import { formatDateTime } from "@/lib/datetime-local"
+import { esPerfilElegibleEjecutivo, listPerfiles } from "@/lib/api/perfiles"
 import { puedeVerEquipo } from "@/lib/pipeline-acceso"
+import { mesActualEmpresa } from "@/lib/regional"
+import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
-import { TIPO_ACTIVIDAD_LABELS, TIPOS_ACTIVIDAD, type Actividad, type TipoActividad } from "@/types/actividad"
+import { TIPO_ACTIVIDAD_LABELS, TIPOS_ACTIVIDAD, type TipoActividad } from "@/types/actividad"
 import type { ContactoElegido } from "@/types/contacto"
 import type { Perfil } from "@/types/perfil"
-import { mesActualEmpresa } from "@/lib/regional"
+
+type Pestana = "pendientes" | "todas"
+const EQUIPO = "equipo"
+const PESTANA = "max-sm:h-11"
 
 export function ActividadesPage() {
-  const navigate = useNavigate()
   const perfil = useAuthStore((state) => state.perfil)
-  const mostrarAlcance = perfil ? puedeVerEquipo(perfil) : false
-  const [rows, setRows] = useState<Actividad[] | null>(null)
-  const [responsables, setResponsables] = useState(new Map<string, string>())
-  const [ejecutivos, setEjecutivos] = useState<Perfil[]>([])
-  // Mes y rango se excluyen: el backend responde 422 si llegan los dos.
-  const [mes, setMes] = useState(mesActualEmpresa)
-  const [desde, setDesde] = useState("")
-  const [hasta, setHasta] = useState("")
-  const [responsableId, setResponsableId] = useState<string | null>(null)
-  const [tipo, setTipo] = useState<TipoActividad | null>(null)
-  const [contacto, setContacto] = useState<ContactoElegido | null>(null)
-  const [estadoFiltro, setEstadoFiltro] = useState<"programada" | "reportada" | null>(null)
+  return perfil ? <Actividades perfil={perfil} /> : null
+}
+
+function Actividades({ perfil }: { perfil: Perfil }) {
+  const dirige = puedeVerEquipo(perfil)
+  const [params, setParams] = useSearchParams()
+  const pestana: Pestana = params.get("tab") === "todas" ? "todas" : "pendientes"
+  const [vista, setVista] = useState(false)
+  if (pestana === "pendientes" && !vista) {
+    setVista(true)
+  }
+  const refTitulo = useRef<HTMLHeadingElement>(null)
+  const [equipo, setEquipo] = useState<Perfil[]>([])
+  const nombres = useMemo(() => new Map(equipo.map((row) => [row.id, row.nombre_completo])), [equipo])
   const [calendarConectado, setCalendarConectado] = useState<boolean | null>(null)
 
-  async function reload(filtro?: { mes?: string; desde?: string; hasta?: string; responsable_id?: string | null }) {
-    if (!perfil) {
-      return
-    }
-    const mesFiltro = filtro?.mes ?? mes
-    const desdeFiltro = filtro?.desde ?? desde
-    const hastaFiltro = filtro?.hasta ?? hasta
-    const responsableFiltro = filtro && "responsable_id" in filtro ? filtro.responsable_id : responsableId
-    setRows(null)
-    try {
-      const query: Parameters<typeof listActividades>[0] = { perfil }
-      if (mesFiltro) {
-        query.mes = mesFiltro
-      } else if (desdeFiltro && hastaFiltro) {
-        query.desde = `${desdeFiltro}T00:00:00`
-        query.hasta = `${hastaFiltro}T23:59:59`
-      }
-      if (mostrarAlcance) {
-        if (responsableFiltro) {
-          query.responsable_id = responsableFiltro
-        }
-      } else {
-        query.responsable_id = perfil.id
-      }
-      const [actividades, perfiles] = await Promise.all([
-        listActividades(query),
-        listPerfiles(),
-      ])
-      setRows(actividades)
-      setResponsables(new Map(perfiles.map((row) => [row.id, row.nombre_completo])))
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudieron cargar las actividades.")
-      setRows([])
-    }
-  }
+  /** Va en la dirección. `null` = sin elegir: «Pendientes» abre con lo propio y «Todas» con el equipo. */
+  const responsable = dirige ? params.get("responsable") : null
+  const [tipo, setTipo] = useState<TipoActividad | null>(null)
+  const [contacto, setContacto] = useState<ContactoElegido | null>(null)
+  const [estado, setEstado] = useState<EstadoFiltro>(null)
+  const [periodo, setPeriodo] = useState<Periodo>(() => ({ mes: mesActualEmpresa(), desde: "", hasta: "" }))
+  // Lo que se ve en los campos: un rango no se pide hasta tocar «Aplicar».
+  const [puesto, setPuesto] = useState(periodo)
 
   useEffect(() => {
-    if (!perfil) {
-      return
+    let vigente = true
+    if (dirige) {
+      listPerfiles().then(
+        (rows) => vigente && setEquipo(rows),
+        () => {},
+      )
     }
-    let cancelled = false
-    void (async () => {
-      try {
-        // Arranca en el mes actual.
-        const query: Parameters<typeof listActividades>[0] = { perfil, mes: mesActualEmpresa() }
-        if (!mostrarAlcance) {
-          query.responsable_id = perfil.id
-        }
-        const [actividades, perfiles] = await Promise.all([
-          listActividades(query),
-          listPerfiles(),
-        ])
-        if (cancelled) {
-          return
-        }
-        setRows(actividades)
-        setResponsables(new Map(perfiles.map((row) => [row.id, row.nombre_completo])))
-      } catch (error) {
-        if (cancelled) {
-          return
-        }
-        toast.error(error instanceof Error ? error.message : "No se pudieron cargar las actividades.")
-        setRows([])
-      }
-    })()
-    if (mostrarAlcance) {
-      void listPerfilesElegiblesEjecutivo()
-        .then(setEjecutivos)
-        .catch(() => setEjecutivos([]))
-    }
-    void getEstadoCalendar()
-      .then((estado) => {
-        if (!cancelled) {
-          setCalendarConectado(estado.conectado)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCalendarConectado(null)
-        }
-      })
+    getEstadoCalendar().then(
+      ({ conectado }) => vigente && setCalendarConectado(conectado),
+      () => {},
+    )
     return () => {
-      cancelled = true
+      vigente = false
     }
-  }, [perfil, mostrarAlcance])
+  }, [dirige])
 
-  function elegirMes(next: string) {
-    setMes(next)
-    setDesde("")
-    setHasta("")
-    void reload({ mes: next, desde: "", hasta: "" })
+  function elegidoEn(cual: Pestana): string {
+    if (!dirige) {
+      return perfil.id
+    }
+    // Una sugerencia enlaza a una actividad que puede ser de alguien del equipo.
+    const propio = cual === "pendientes" && !params.has("actividad")
+    return responsable ?? (propio ? perfil.id : EQUIPO)
+  }
+  const responsableEn = (cual: Pestana) => {
+    const elegido = elegidoEn(cual)
+    return elegido === EQUIPO ? null : elegido
   }
 
-  const hayFiltro =
-    Boolean(desde && hasta) ||
-    Boolean(responsableId) ||
-    Boolean(tipo) ||
-    Boolean(contacto) ||
-    Boolean(estadoFiltro)
+  function aplicarPeriodo(nuevo: Periodo) {
+    setPuesto(nuevo)
+    setPeriodo(nuevo)
+  }
+  const elegirMes = (mes: string) => aplicarPeriodo({ mes, desde: "", hasta: "" })
 
-  const visibles = useMemo(() => {
-    if (rows == null) {
-      return []
-    }
-    return rows.filter((row) => {
-      if (tipo && row.tipo !== tipo) {
-        return false
-      }
-      if (contacto && row.contacto_id !== contacto.id) {
-        return false
-      }
-      if (estadoFiltro && estadoActividad(row) !== estadoFiltro) {
-        return false
-      }
-      return true
-    })
-  }, [rows, tipo, contacto, estadoFiltro])
+  function elegirResponsable(valor: string | null) {
+    setParams(
+      (prev) => {
+        const siguiente = new URLSearchParams(prev)
+        if (valor) {
+          siguiente.set("responsable", valor)
+        } else {
+          siguiente.delete("responsable")
+        }
+        return siguiente
+      },
+      { replace: true },
+    )
+  }
 
-  const tituloRango = useMemo(() => {
-    if (mostrarAlcance && !responsableId) {
-      return "Agenda del equipo. Programar o reportar sigue en la oportunidad."
-    }
-    return "Tu agenda. Programar o reportar sigue en la oportunidad."
-  }, [mostrarAlcance, responsableId])
+  /** El mes elegido se conserva. */
+  function limpiar() {
+    elegirResponsable(null)
+    setTipo(null)
+    setContacto(null)
+    setEstado(null)
+    aplicarPeriodo({ mes: periodo.mes, desde: "", hasta: "" })
+  }
+
+  const hayFiltro = Boolean(
+    (periodo.desde && periodo.hasta) || responsableEn("todas") !== (dirige ? null : perfil.id) || tipo || contacto || estado,
+  )
 
   return (
     <>
-      <PageHeader title="Actividades" description={tituloRango} />
+      <PageHeader
+        refTitulo={refTitulo}
+        title="Actividades"
+        description={`${dirige ? "Lo que tú y tu equipo tienen" : "Lo que tienes"} por hacer y lo ya hecho. Con «Ya lo hice» lo registras aquí mismo.`}
+      />
       {calendarConectado === false ? (
         <p className="mb-4 text-kicker">
           Las visitas y videollamadas no llegan a Google Calendar hasta que lo conectes en{" "}
@@ -195,212 +139,170 @@ export function ActividadesPage() {
           .
         </p>
       ) : null}
-      <form
-        className="filter-bar"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if ((desde && !hasta) || (!desde && hasta)) {
-            toast.error("Elige desde y hasta.")
-            return
-          }
-          void reload()
-        }}
+      {/* Con el teclado se elige con Enter: cambiar de pestaña cambia la dirección y pide datos. */}
+      <Tabs
+        activationMode="manual"
+        value={pestana}
+        onValueChange={(valor) =>
+          setParams((prev) => {
+            const siguiente = new URLSearchParams(prev)
+            if (valor === "todas") {
+              siguiente.set("tab", valor)
+            } else {
+              siguiente.delete("tab")
+            }
+            return siguiente
+          })
+        }
       >
-        <div className="filter-field">
-          <FiltroMes id="agenda-mes" value={mes} onChange={elegirMes} />
-        </div>
-        <div className="filter-field">
-          <Label htmlFor="agenda-desde">Desde</Label>
-          <Input
-            id="agenda-desde"
-            type="date"
-            value={desde}
-            onChange={(event) => {
-              setDesde(event.target.value)
-              setMes("")
-            }}
-          />
-        </div>
-        <div className="filter-field">
-          <Label htmlFor="agenda-hasta">Hasta</Label>
-          <Input
-            id="agenda-hasta"
-            type="date"
-            value={hasta}
-            onChange={(event) => {
-              setHasta(event.target.value)
-              setMes("")
-            }}
-          />
-        </div>
-        {mostrarAlcance ? (
+        <TabsList aria-label="Qué actividades ver" className="self-start max-sm:h-auto">
+          <TabsTrigger value="pendientes" className={PESTANA}>
+            Pendientes
+          </TabsTrigger>
+          <TabsTrigger value="todas" className={PESTANA}>
+            Todas
+          </TabsTrigger>
+        </TabsList>
+        <form
+          className={cn(
+            "filter-bar mb-2 max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11",
+            pestana === "pendientes" && "max-sm:grid! max-sm:grid-cols-2",
+          )}
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (Boolean(puesto.desde) !== Boolean(puesto.hasta)) {
+              toast.error("Elige desde y hasta.")
+              return
+            }
+            setPeriodo(puesto)
+          }}
+        >
+          {pestana === "todas" ? (
+            <>
+              <div className="filter-field">
+                <FiltroMes id="agenda-mes" value={puesto.mes} onChange={elegirMes} />
+              </div>
+              <div className="filter-field">
+                <Label htmlFor="agenda-desde">Desde</Label>
+                <Input
+                  id="agenda-desde"
+                  type="date"
+                  value={puesto.desde}
+                  onChange={(event) => setPuesto({ ...puesto, mes: "", desde: event.target.value })}
+                />
+              </div>
+              <div className="filter-field">
+                <Label htmlFor="agenda-hasta">Hasta</Label>
+                <Input
+                  id="agenda-hasta"
+                  type="date"
+                  value={puesto.hasta}
+                  onChange={(event) => setPuesto({ ...puesto, mes: "", hasta: event.target.value })}
+                />
+              </div>
+            </>
+          ) : null}
+          {dirige ? (
+            <div className="filter-field">
+              <Label htmlFor="agenda-responsable">Responsable</Label>
+              <Select value={elegidoEn(pestana)} onValueChange={elegirResponsable}>
+                <SelectTrigger id="agenda-responsable" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={perfil.id}>Lo mío</SelectItem>
+                  <SelectItem value={EQUIPO}>Todo el equipo</SelectItem>
+                  {equipo
+                    .filter((row) => row.id !== perfil.id && esPerfilElegibleEjecutivo(row))
+                    .map((row) => (
+                      <SelectItem key={row.id} value={row.id}>
+                        {row.nombre_completo}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
           <div className="filter-field">
-            <Label htmlFor="agenda-responsable">Responsable</Label>
+            <Label htmlFor="agenda-tipo">Tipo</Label>
             <Select
-              value={responsableId ?? "all"}
-              onValueChange={(value) => setResponsableId(value === "all" ? null : value)}
+              value={tipo ?? "all"}
+              onValueChange={(value) => setTipo(value === "all" ? null : (value as TipoActividad))}
             >
-              <SelectTrigger id="agenda-responsable">
-                <SelectValue placeholder="Todo el equipo" />
+              <SelectTrigger id="agenda-tipo" className="w-full">
+                <SelectValue placeholder="Todos" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todo el equipo</SelectItem>
-                {ejecutivos.map((row) => (
-                  <SelectItem key={row.id} value={row.id}>
-                    {row.nombre_completo}
+                <SelectItem value="all">Todos</SelectItem>
+                {TIPOS_ACTIVIDAD.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {TIPO_ACTIVIDAD_LABELS[item]}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-        ) : null}
-        <div className="filter-field">
-          <Label htmlFor="agenda-tipo">Tipo</Label>
-          <Select
-            value={tipo ?? "all"}
-            onValueChange={(value) => setTipo(value === "all" ? null : (value as TipoActividad))}
-          >
-            <SelectTrigger id="agenda-tipo">
-              <SelectValue placeholder="Todos" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              {TIPOS_ACTIVIDAD.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {TIPO_ACTIVIDAD_LABELS[item]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="filter-field">
-          <Label htmlFor="agenda-contacto">Contacto</Label>
-          <ContactoBuscador
-            id="agenda-contacto"
-            elegido={contacto}
-            onElegir={setContacto}
-            opcionTodos="Todos"
-            incluirInactivos
-          />
-        </div>
-        <div className="filter-field">
-          <Label htmlFor="agenda-estado">Estado</Label>
-          <Select
-            value={estadoFiltro ?? "all"}
-            onValueChange={(value) =>
-              setEstadoFiltro(value === "all" ? null : (value as "programada" | "reportada"))
-            }
-          >
-            <SelectTrigger id="agenda-estado">
-              <SelectValue placeholder="Todos" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="programada">Programada</SelectItem>
-              <SelectItem value="reportada">Reportada</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <Button type="submit" variant="outline">
-          Aplicar
-        </Button>
-      </form>
-      {rows == null ? (
-        <TableSkeleton />
-      ) : visibles.length === 0 ? (
-        <EmptyState
-          icon={CalendarClock}
-          title={mes ? `No hay actividades en ${formatPeriodo(mes, true)}` : hayFiltro ? "Nada coincide" : "Sin actividades"}
-          body={
-            hayFiltro
-              ? "Ninguna actividad pasa esos filtros. Prueba otro mes, rango, tipo, contacto o estado."
-              : mes
-                ? "Prueba otro mes con las flechas o mira todos los meses."
-                : "Cuando el equipo programe o reporte, aparecen aquí. No están anidadas a una sola oportunidad."
-          }
-          action={
-            !hayFiltro && mes ? (
-              <Button type="button" variant="ghost" size="sm" onClick={() => elegirMes("")}>
-                Ver todos los meses
-              </Button>
-            ) : hayFiltro ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setDesde("")
-                  setHasta("")
-                  setResponsableId(null)
-                  setTipo(null)
-                  setContacto(null)
-                  setEstadoFiltro(null)
-                  void reload({ desde: "", hasta: "", responsable_id: null })
-                  // El mes elegido se conserva: «Limpiar» quita los demás filtros.
-                }}
-              >
-                Limpiar filtros
-              </Button>
-            ) : null
-          }
-        />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>Programada</TableHead>
-              <TableHead>Reportada</TableHead>
-              {mostrarAlcance ? <TableHead>Responsable</TableHead> : null}
-              <TableHead>Contacto</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visibles.map((row) => {
-              const destino = row.oportunidad_id
-                ? `/pipeline/${row.oportunidad_id}`
-                : row.contacto_id
-                  ? `/contactos/${row.contacto_id}`
-                  : null
-              return (
-                <TableRow
-                  key={row.id}
-                  className={destino ? "cursor-pointer" : undefined}
-                  onClick={() => {
-                    if (destino) {
-                      navigate(destino)
-                    }
-                  }}
+          <div className="filter-field">
+            <Label htmlFor="agenda-contacto">Contacto</Label>
+            <ContactoBuscador
+              id="agenda-contacto"
+              elegido={contacto}
+              onElegir={setContacto}
+              opcionTodos="Todos"
+              incluirInactivos
+            />
+          </div>
+          {pestana === "todas" ? (
+            <>
+              <div className="filter-field">
+                <Label htmlFor="agenda-estado">Estado</Label>
+                <Select
+                  value={estado ?? "all"}
+                  onValueChange={(value) => setEstado(value === "all" ? null : (value as EstadoFiltro))}
                 >
-                  <TableCell className="min-w-48 whitespace-normal">
-                    <TipoActividadMark tipo={row.tipo} />
-                    {row.automatica ? (
-                      <>
-                        <p className="mt-1 text-ui">{row.comentario}</p>
-                        <p className="text-kicker text-muted-foreground">La creó el sistema</p>
-                      </>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <ActividadEstadoBadge actividad={row} />
-                  </TableCell>
-                  <TableCell className="text-ui">{formatDateTime(row.programada_para)}</TableCell>
-                  <TableCell className="text-ui">{formatDateTime(row.reportada_en)}</TableCell>
-                  {mostrarAlcance ? (
-                    <TableCell className="text-ui">
-                      {responsables.get(row.responsable_id) ?? "—"}
-                    </TableCell>
-                  ) : null}
-                  <TableCell className="text-ui">
-                    {row.contacto_nombre ?? "—"}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      )}
+                  <SelectTrigger id="agenda-estado" className="w-full">
+                    <SelectValue placeholder="Todos" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos</SelectItem>
+                    <SelectItem value="programada">Programada</SelectItem>
+                    <SelectItem value="reportada">Hecha</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button type="submit" variant="outline">
+                Aplicar
+              </Button>
+            </>
+          ) : null}
+        </form>
+        {/* Una vez vista sigue montada: cambiar de pestaña no pierde lo que se guarda o se escribe. */}
+        <TabsContent value="pendientes" forceMount={vista || undefined} hidden={pestana !== "pendientes"}>
+          <ActividadesPendientes
+            perfil={perfil}
+            responsableId={responsableEn("pendientes")}
+            tipo={tipo}
+            contactoId={contacto?.id ?? null}
+            nombres={nombres}
+            refTitulo={refTitulo}
+            onLimpiar={limpiar}
+          />
+        </TabsContent>
+        <TabsContent value="todas">
+          <ActividadesTabla
+            perfil={perfil}
+            periodo={periodo}
+            responsableId={responsableEn("todas")}
+            tipo={tipo}
+            contactoId={contacto?.id ?? null}
+            estado={estado}
+            hayFiltro={hayFiltro}
+            nombres={dirige ? nombres : null}
+            onVerTodosLosMeses={() => elegirMes("")}
+            onLimpiar={limpiar}
+          />
+        </TabsContent>
+      </Tabs>
     </>
   )
 }

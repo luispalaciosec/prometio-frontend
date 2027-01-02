@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react"
 import { getOrganizacion } from "@/lib/api/organizacion"
 import { debeEsperarProcesamientoAuth } from "@/lib/auth-invite"
 import { fetchPerfil } from "@/lib/perfil-api"
+import { alCerrarseSola } from "@/lib/sesion-api"
 import { supabase } from "@/lib/supabase"
 import { applyOrganizationTheme, clearOrganizationTheme } from "@/lib/theme"
 import { limpiarSesion, useAuthStore } from "@/store/auth-store"
@@ -39,7 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!vigente()) {
         return
       }
-      setPerfil(perfil)
+      // Al volver a la pestaña se relee a quien ya estaba. Si falla se conserva lo suyo: sin perfil, la pantalla se
+      // cerraría con lo que tenga escrito.
+      const yaEstaba = useAuthStore.getState().perfil?.id === userId
+      if (perfil || !yaEstaba) {
+        setPerfil(perfil)
+      }
       try {
         const org = await getOrganizacion()
         if (!vigente()) {
@@ -56,8 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!vigente()) {
           return
         }
-        useOrgStore.getState().setOrganizacion(null)
-        clearOrganizationTheme()
+        if (!yaEstaba) {
+          useOrgStore.getState().setOrganizacion(null)
+          clearOrganizationTheme()
+        }
       }
       setLoading(false)
     }
@@ -67,8 +75,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // mandaba a /login, borrando el code de Supabase.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const { session: anterior, perfil } = useAuthStore.getState()
+      // Antes de quitarla: la pantalla todavía es la de la persona.
+      if (event === "SIGNED_OUT" && anterior) {
+        alCerrarseSola(anterior)
+      }
+      const deOtra = Boolean(session && anterior && session.user.id !== anterior.user.id)
+      if (deOtra) {
+        // Otra persona entró en otra pestaña: la pantalla de antes, con lo escrito, se va primero. Si no, se
+        // guardaría a nombre de quien entra.
+        limpiarSesion()
+        setLoading(true)
+      }
       setSession(session)
+      // Solo cambió el acceso: volver a leer el perfil, si falla, sacaría a la persona de la pantalla.
+      if (event === "TOKEN_REFRESHED" && perfil && session && session.user.id === anterior?.user.id) {
+        return
+      }
+      // Al entrar se espera el perfil: sin él, las rutas por equipo mandan a Inicio y no se vuelve a donde estaba.
+      if (session && !anterior) {
+        setLoading(true)
+      }
       void hydrate(session?.user.id)
     })
 

@@ -2,7 +2,8 @@ import type { Session, User } from "@supabase/supabase-js"
 import { flushSync } from "react-dom"
 import { create } from "zustand"
 
-import { borrarDestino } from "@/lib/destino"
+import { borrarDestino, borrarDestinoDeSesion } from "@/lib/destino"
+import { marcarSalida, mismaSesion } from "@/lib/salida"
 import { sentryUsuario } from "@/lib/sentry"
 import { supabase } from "@/lib/supabase"
 import { clearOrganizationTheme } from "@/lib/theme"
@@ -10,6 +11,7 @@ import { reiniciarModulos } from "@/lib/modulos-store"
 import { reiniciarPilares } from "@/lib/pilares-store"
 import { reiniciarPuestaEnMarcha } from "@/lib/puesta-en-marcha-store"
 import { reiniciarRegional } from "@/lib/regional-store"
+import { reiniciarReporte } from "@/lib/reporte-problema-store"
 import { reiniciarUsaPilares } from "@/lib/usa-pilares-store"
 import { reiniciarVendeAPersonas } from "@/lib/vende-a-personas-store"
 import { useOrgStore } from "@/store/org-store"
@@ -27,6 +29,11 @@ type AuthState = {
   signOut: (scope?: "global" | "local") => Promise<void>
 }
 
+let saliendo = false
+
+/** ¿La persona pulsó «Cerrar sesión»? Hasta que alguien vuelva a entrar. */
+export const salioAProposito = () => saliendo
+
 /** Deja el navegador sin nada de la sesión anterior: al salir, al vencer o al cerrarla en otra pestaña. */
 export function limpiarSesion() {
   // Primero la sesión, pintada ya: así las pantallas que estaban montadas desaparecen antes de reiniciar los
@@ -42,6 +49,15 @@ export function limpiarSesion() {
   reiniciarPuestaEnMarcha()
   reiniciarModulos()
   reiniciarRegional()
+  reiniciarReporte()
+}
+
+async function cerrarEnSupabase(scope: "global" | "local"): Promise<{ error: unknown }> {
+  try {
+    return await supabase.auth.signOut({ scope })
+  } catch (error) {
+    return { error }
+  }
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -49,11 +65,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   perfil: null,
   loading: true,
-  setSession: (session) =>
+  setSession: (session) => {
+    if (session && !get().session) saliendo = false
     set({
       session,
       user: session?.user ?? null,
-    }),
+    })
+  },
   setPerfil: (perfil) => {
     sentryUsuario(perfil?.id ?? null)
     set({ perfil })
@@ -61,10 +79,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setLoading: (loading) => set({ loading }),
   signOut: async (scope = "global") => {
     const cerrada = get().session
-    await supabase.auth.signOut({ scope })
+    saliendo = true
+    marcarSalida(cerrada)
+    borrarDestinoDeSesion()
+    const sigue = () => mismaSesion(get().session, cerrada)
+    if (scope === "global") {
+      const { error } = await cerrarEnSupabase("global")
+      if (!error) {
+        limpiarSesion()
+        return
+      }
+      // Sin red, Supabase conserva la sesión guardada y al recargar entraría la misma persona: se cierra aquí.
+      if (!sigue()) return
+    }
     // El cierre local quita la sesión antes de avisar al servidor. Si ese aviso tarda, puede haber entrado otra
     // persona: lo suyo no se toca.
-    if (scope === "local" && get().session !== cerrada) return
-    limpiarSesion()
+    await cerrarEnSupabase("local")
+    if (sigue()) limpiarSesion()
   },
 }))

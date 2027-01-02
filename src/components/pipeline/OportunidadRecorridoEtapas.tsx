@@ -4,7 +4,6 @@ import { Route } from "lucide-react"
 import { EmptyState } from "@/components/empty-state"
 import { Skeleton } from "@/components/skeleton"
 import { Button } from "@/components/ui/button"
-import { ApiError } from "@/lib/api-client"
 import { listHistorialEtapas } from "@/lib/api/oportunidad"
 import { formatDateOnly } from "@/lib/datetime-local"
 import { nombreEtapa } from "@/lib/etapa-tono"
@@ -51,11 +50,9 @@ export function OportunidadRecorridoEtapas({
           setEstado({
             status: "error",
             message:
-              error instanceof ApiError
-                ? error.detail
-                : error instanceof Error
-                  ? error.message
-                  : "No se pudo cargar el recorrido.",
+              error instanceof Error
+                ? error.message
+                : "No se pudo cargar el recorrido.",
           })
         }
       })

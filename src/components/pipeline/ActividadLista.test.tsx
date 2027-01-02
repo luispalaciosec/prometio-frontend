@@ -20,12 +20,11 @@ const manual = {
 } as Actividad
 const automatica = { ...manual, id: "a2", comentario: TEXTO, automatica: "seguimiento" } as Actividad
 
-const nada = () => {}
+const nada = async () => {}
 const lista = (actividades: Actividad[]) => (
   <ActividadLista
     actividades={actividades}
-    editandoId={null}
-    reportandoId={null}
+    formularioDe={() => undefined}
     onEditar={nada}
     onReportar={nada}
     onBorrar={nada}
@@ -50,7 +49,7 @@ it("también en la agenda", async () => {
   useAuthStore.setState({ perfil: VENDEDOR })
   servidor({ "GET /actividades": () => ({ json: [manual, automatica] }) })
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={["/agenda/actividades?tab=todas"]}>
       <ActividadesPage />
     </MemoryRouter>,
   )

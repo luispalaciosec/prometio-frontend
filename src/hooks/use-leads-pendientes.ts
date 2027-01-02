@@ -14,7 +14,10 @@ export function useLeadsPendientes() {
   const [error, setError] = useState(false)
   // Subirla vuelve a pedir la lista ya (p. ej. después de reasignar un lead).
   const [version, setVersion] = useState(0)
-  const recargar = useCallback(() => setVersion((n) => n + 1), [])
+  const recargar = useCallback(() => {
+    setError(false)
+    setVersion((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     let cancelled = false

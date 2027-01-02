@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -120,6 +120,16 @@ describe("DashboardPage: facturación y meta según los módulos", () => {
     expect(screen.getByText(/Nada contratado para/)).toBeTruthy()
     expect(screen.getByText("Pendiente por facturar")).toBeTruthy()
     expect(getFacturasResumen).not.toHaveBeenCalled()
+  })
+
+  it("sin actividades en el rango lo dice sin nombres de columnas", async () => {
+    montar(metas())
+    await screen.findByText("Total facturado")
+    fireEvent.change(document.getElementById("dash-desde")!, { target: { value: "2026-12-01" } })
+    fireEvent.change(document.getElementById("dash-hasta")!, { target: { value: "2026-12-31" } })
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }))
+    expect(await screen.findByText("No hay actividades programadas ni registradas en esas fechas.")).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/programada_para|reportada_en/)
   })
 
   it("la meta propia de un vendedor no se reetiqueta", async () => {

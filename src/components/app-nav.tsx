@@ -16,6 +16,7 @@ import {
   Inbox,
   LayoutDashboard,
   LayoutList,
+  LifeBuoy,
   ListChecks,
   FileText,
   Receipt,
@@ -39,7 +40,9 @@ import { useModulos } from "@/hooks/use-modulos"
 import { RUTA_PUESTA_EN_MARCHA } from "@/hooks/use-paso-actual"
 import { faltaPuestaEnMarcha, usePuestaEnMarcha } from "@/hooks/use-puesta-en-marcha"
 import type { ClaveModulo } from "@/lib/modulos"
+import { abrirReporte } from "@/lib/reporte-problema-store"
 import { puedeVerModuloMarketing, puedeVerModuloVentas } from "@/lib/pipeline-acceso"
+import { cn } from "@/lib/utils"
 import { useAuthStore } from "@/store/auth-store"
 
 type NavItem = {
@@ -54,7 +57,7 @@ type NavItem = {
 
 const crmNav: NavItem[] = [
   { to: "/resumen", label: "Resumen", icon: LayoutList },
-  { to: "/leads", label: "Leads por atender", icon: AlarmClock },
+  { to: "/leads", label: "Clientes nuevos", icon: AlarmClock },
   { to: "/prospeccion-linkedin", label: "LinkedIn", icon: UserSearch, modulo: "linkedin" },
   { to: "/contactos", label: "Contactos", icon: Users },
   { to: "/empresas", label: "Empresas", icon: Building2 },
@@ -262,6 +265,18 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
           <CircleUser className="size-[18px] shrink-0 opacity-80" aria-hidden />
           Mi cuenta
         </NavLink>
+        <button
+          type="button"
+          data-abre-reporte=""
+          className={cn(sidebarNavClass(false), "w-full text-left")}
+          onClick={() => {
+            onNavigate?.()
+            abrirReporte()
+          }}
+        >
+          <LifeBuoy className="size-[18px] shrink-0 opacity-80" aria-hidden />
+          Algo no me funciona
+        </button>
         <p className="truncate px-2 text-micro text-sidebar-foreground/60">
           {perfil?.email ?? user?.email}
         </p>
@@ -269,14 +284,14 @@ export function AppNav({ onNavigate }: { onNavigate?: () => void }) {
           <Button
             variant="ghost"
             size="sm"
-            className="text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="max-md:h-11 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             onClick={() => void signOut()}
           >
             Cerrar sesión
           </Button>
           <ModeToggle
             menuSide="top"
-            className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="max-md:size-11 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           />
         </div>
       </div>

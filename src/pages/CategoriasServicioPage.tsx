@@ -96,7 +96,7 @@ export function CategoriasServicioPage() {
       await reload()
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        toast.error(error.detail)
+        toast.error(error.message)
         return
       }
       toast.error(error instanceof Error ? error.message : "No se pudo eliminar la categoría.")

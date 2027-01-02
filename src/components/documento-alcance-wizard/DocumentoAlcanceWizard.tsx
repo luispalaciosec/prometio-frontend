@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Download,
   Loader2,
-  PartyPopper,
   Upload,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -17,9 +16,11 @@ import {
   type DocumentoAlcanceDraft,
 } from "@/components/pipeline/DocumentoAlcanceEditor"
 import { DocumentoAlcanceRichText } from "@/components/pipeline/DocumentoAlcanceRichText"
+import { MensajeError } from "@/components/marca/MensajeError"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ApiError, esConflicto } from "@/lib/api-client"
+import { ApiError, esConflicto, sinConfirmar } from "@/lib/api-client"
+import { quedoEsperando, quienAprueba } from "@/lib/aviso-aprobacion"
 import {
   auditarDocumentoAlcance,
   descargarDocxDocumentoAlcance,
@@ -51,6 +52,7 @@ import {
 
 const AUTOSAVE_MS = 900
 const POLL_MS = 2500
+const FALLO_GENERACION = "No se pudo generar el borrador con IA."
 
 export type LineaCotizacionResumen = {
   titulo: string
@@ -66,6 +68,7 @@ export function DocumentoAlcanceWizard({
   lineas,
   config,
   editable,
+  puedeAprobar = false,
   onGuardado,
   onNuevaVersionTrasWord,
   onSolicitarGeneracion,
@@ -78,6 +81,8 @@ export function DocumentoAlcanceWizard({
   lineas: LineaCotizacionResumen[]
   config: ConfiguracionGeneral | null
   editable: boolean
+  /** Quien mira también puede aprobarlo. */
+  puedeAprobar?: boolean
   onGuardado?: (doc: DocumentoAlcance) => void
   onNuevaVersionTrasWord?: (doc: DocumentoAlcance) => void
   onSolicitarGeneracion?: () => Promise<void>
@@ -102,7 +107,11 @@ export function DocumentoAlcanceWizard({
 
   const [subiendoWord, setSubiendoWord] = useState(false)
   const [enviando, setEnviando] = useState(false)
-  const [enviadoOk, setEnviadoOk] = useState(false)
+  const [avisoEnviado, setAvisoEnviado] = useState<boolean | null>(null)
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
+  const enviandoRef = useRef(false)
+  const [solicitando, setSolicitando] = useState(false)
+  const solicitandoRef = useRef(false)
   const inputDocxRef = useRef<HTMLInputElement>(null)
 
   // Último borrador para el guardado y las propuestas, que corren fuera del render. Se sincroniza después de cada
@@ -117,27 +126,37 @@ export function DocumentoAlcanceWizard({
     if (generando) {
       setPaso("generando")
     } else if (paso === "generando") {
-      setPaso("objetivo")
-      toast.success("Borrador listo. Sigue editando cuando quieras.")
+      setPaso(pasoInicial(documento))
+      if (documento.generacion_ia_estado !== "fallido") {
+        toast.success("Borrador listo. Sigue editando cuando quieras.")
+      }
     }
-  }, [generando, documento.objetivo, paso])
+  }, [generando, documento, paso])
 
   useEffect(() => {
     if (!generando) {
       return
     }
+    let vigente = true
     const timer = window.setInterval(() => {
-      void getDocumentoAlcance(documento.id).then((row) => {
-        onDocumentoChange(row)
-        onDraftChange(importDraft(row))
-        if (row.generacion_ia_estado === "completado") {
-          toast.success("Borrador listo.")
-        } else if (row.generacion_ia_estado === "fallido") {
-          toast.error(row.generacion_ia_error ?? "La generación del borrador falló.")
-        }
-      })
+      getDocumentoAlcance(documento.id)
+        .then((row) => {
+          if (!vigente) {
+            return
+          }
+          onDocumentoChange(row)
+          onDraftChange(importDraft(row))
+          if (row.generacion_ia_estado === "fallido") {
+            toast.error(FALLO_GENERACION)
+          }
+        })
+        // No poder leerlo no dice que falló: se vuelve a consultar.
+        .catch(() => {})
     }, POLL_MS)
-    return () => window.clearInterval(timer)
+    return () => {
+      vigente = false
+      window.clearInterval(timer)
+    }
   }, [documento.id, generando, onDocumentoChange, onDraftChange, documento])
 
   useEffect(() => {
@@ -194,11 +213,11 @@ export function DocumentoAlcanceWizard({
     if (auditoria) {
       set.add("auditoria")
     }
-    if (documento.estado === "pendiente_aprobacion" || enviadoOk) {
+    if (documento.estado === "pendiente_aprobacion") {
       set.add("word")
     }
     return set
-  }, [draft, auditoria, documento.estado, enviadoOk])
+  }, [draft, auditoria, documento.estado])
 
   const guardadoTexto = errorGuardado
     ? errorGuardado
@@ -206,9 +225,10 @@ export function DocumentoAlcanceWizard({
       ? "Guardando…"
       : guardadoHaceTexto(guardadoEn)
 
-  async function guardarSilencioso() {
+  /** Responde qué falló, o `null` si quedó guardado. */
+  async function guardarSilencioso(): Promise<string | null> {
     if (!editable) {
-      return
+      return null
     }
     setGuardando(true)
     setErrorGuardado(null)
@@ -220,8 +240,11 @@ export function DocumentoAlcanceWizard({
       if (row.auditoria_ia == null && auditoria) {
         setAuditoria(null)
       }
+      return null
     } catch (error) {
-      setErrorGuardado(error instanceof Error ? error.message : "No se pudo guardar.")
+      const mensaje = error instanceof Error ? error.message : "No se pudo guardar."
+      setErrorGuardado(mensaje)
+      return mensaje
     } finally {
       setGuardando(false)
     }
@@ -288,26 +311,68 @@ export function DocumentoAlcanceWizard({
     }
   }
 
-  async function enviarAprobacion() {
-    setEnviando(true)
+  function quedoPendiente(row: DocumentoAlcance) {
+    onDocumentoChange(row)
+    setAvisoEnviado(row.aviso_enviado ?? null)
+    toast.success(quedoEsperando(row.aviso_enviado, puedeAprobar, "lo"))
+  }
+
+  function fallaEnvio(mensaje: string) {
+    setErrorEnvio(mensaje)
+    toast.error(mensaje)
+  }
+
+  /** El paso cambia cuando el documento dice que se está generando, no al pedirlo. */
+  async function solicitarGeneracion() {
+    if (solicitandoRef.current) {
+      return
+    }
+    solicitandoRef.current = true
+    setSolicitando(true)
     try {
-      await guardarSilencioso()
-      const row = await enviarAprobacionDocumento(documento.id)
-      onDocumentoChange(row)
-      setEnviadoOk(true)
-      toast.success("Enviado a aprobación. Tu supervisor lo revisa.")
+      await onSolicitarGeneracion?.()
+    } finally {
+      solicitandoRef.current = false
+      setSolicitando(false)
+    }
+  }
+
+  async function enviarAprobacion() {
+    if (enviandoRef.current) {
+      return
+    }
+    enviandoRef.current = true
+    setEnviando(true)
+    setErrorEnvio(null)
+    try {
+      // Sin lo último guardado se aprobaría un texto viejo.
+      const falloGuardar = await guardarSilencioso()
+      if (falloGuardar) {
+        fallaEnvio(falloGuardar)
+        return
+      }
+      quedoPendiente(await enviarAprobacionDocumento(documento.id))
     } catch (error) {
-      if (esConflicto(error)) {
-        toast.error(error.detail)
-        try {
-          onDocumentoChange(await getDocumentoAlcance(documento.id))
-        } catch {
-          /* el aviso ya pide actualizar la pantalla */
+      const mensaje = error instanceof Error ? error.message : "No se pudo enviar."
+      if (!esConflicto(error) && !sinConfirmar(error)) {
+        fallaEnvio(mensaje)
+        return
+      }
+      const actual = await getDocumentoAlcance(documento.id).catch(() => null)
+      if (sinConfirmar(error)) {
+        if (actual?.estado === "pendiente_aprobacion") {
+          quedoPendiente(actual)
+        } else {
+          fallaEnvio("No pudimos confirmar si se envió. Actualiza la página y revisa el estado antes de repetirlo.")
         }
         return
       }
-      toast.error(error instanceof Error ? error.message : "No se pudo enviar.")
+      fallaEnvio(mensaje)
+      if (actual) {
+        onDocumentoChange(actual)
+      }
     } finally {
+      enviandoRef.current = false
       setEnviando(false)
     }
   }
@@ -342,12 +407,9 @@ export function DocumentoAlcanceWizard({
         <PasoArranque
           clienteNombre={clienteNombre}
           lineas={lineas}
-          errorGeneracion={
-            documento.generacion_ia_estado === "fallido" ? documento.generacion_ia_error : null
-          }
-          onGenerar={() => {
-            void onSolicitarGeneracion?.().then(() => setPaso("generando"))
-          }}
+          fallo={documento.generacion_ia_estado === "fallido"}
+          ocupado={solicitando}
+          onGenerar={() => void solicitarGeneracion()}
           onBlanco={() => {
             setPaso("objetivo")
             toast.message("Sigue en blanco: escribe tú o pídele propuestas al copiloto en cada paso.")
@@ -392,7 +454,7 @@ export function DocumentoAlcanceWizard({
             ) : null}
             {paso === "word" ? (
               <PasoEncabezado
-                titulo="Word y envío a aprobación"
+                titulo="Word y aprobación"
                 ayuda="Descarga, edita en Word sin borrar títulos de sección, y sube de nuevo si hace falta."
               />
             ) : null}
@@ -552,7 +614,9 @@ export function DocumentoAlcanceWizard({
                 editable={editable}
                 subiendo={subiendoWord}
                 enviando={enviando}
-                enviadoOk={enviadoOk || documento.estado === "pendiente_aprobacion"}
+                enviadoOk={documento.estado === "pendiente_aprobacion"}
+                error={errorEnvio}
+                sigue={quienAprueba(avisoEnviado, puedeAprobar, "lo")}
                 inputRef={inputDocxRef}
                 onSubir={onSubirWord}
                 onEnviar={() => void enviarAprobacion()}
@@ -637,13 +701,15 @@ function PasoEncabezado({ titulo, ayuda }: { titulo: string; ayuda: string }) {
 function PasoArranque({
   clienteNombre,
   lineas,
-  errorGeneracion,
+  fallo,
+  ocupado,
   onGenerar,
   onBlanco,
 }: {
   clienteNombre: string
   lineas: LineaCotizacionResumen[]
-  errorGeneracion: string | null
+  fallo: boolean
+  ocupado: boolean
   onGenerar: () => void
   onBlanco: () => void
 }) {
@@ -667,16 +733,17 @@ function PasoArranque({
       ) : (
         <p className="text-kicker text-muted-foreground">Todavía no hay líneas en la cotización.</p>
       )}
-      {errorGeneracion ? (
+      {fallo ? (
         <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-kicker text-destructive" role="alert">
-          La última generación falló: {errorGeneracion}. Puedes reintentar o empezar en blanco.
+          {FALLO_GENERACION} Puedes intentarlo de nuevo o empezar en blanco.
         </p>
       ) : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Button type="button" onClick={onGenerar}>
+        <Button type="button" className="max-sm:h-11" disabled={ocupado} onClick={onGenerar}>
+          {ocupado ? <Loader2 className="size-4 animate-spin" /> : null}
           Generar borrador con IA
         </Button>
-        <Button type="button" variant="outline" onClick={onBlanco}>
+        <Button type="button" variant="outline" className="max-sm:h-11" disabled={ocupado} onClick={onBlanco}>
           Prefiero empezar en blanco
         </Button>
       </div>
@@ -754,18 +821,18 @@ function WizardNav({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-      <Button type="button" variant="outline" size="sm" disabled={!hayAtras} onClick={onAtras}>
+      <Button type="button" variant="outline" size="sm" className="max-sm:h-11" disabled={!hayAtras} onClick={onAtras}>
         <ChevronLeft className="size-4" strokeWidth={1.75} />
         Atrás
       </Button>
       <div className="flex flex-wrap gap-2">
         {paso === "condiciones" && editable ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onSaltarCondiciones}>
+          <Button type="button" variant="ghost" size="sm" className="max-sm:h-11" onClick={onSaltarCondiciones}>
             Saltar este paso
           </Button>
         ) : null}
         {haySiguiente ? (
-          <Button type="button" size="sm" onClick={onSiguiente}>
+          <Button type="button" size="sm" className="max-sm:h-11" onClick={onSiguiente}>
             Siguiente
             <ChevronRight className="size-4" strokeWidth={1.75} />
           </Button>
@@ -817,7 +884,7 @@ function PasoAuditoria({
       <div className="surface-card space-y-3 p-6">
         <p className="text-ui-medium">No pudimos auditar</p>
         <p className="text-kicker text-destructive">{error}</p>
-        <Button type="button" size="sm" onClick={onReintentar}>
+        <Button type="button" size="sm" className="max-sm:h-11" onClick={onReintentar}>
           Reintentar
         </Button>
       </div>
@@ -867,10 +934,10 @@ function PasoAuditoria({
                 </blockquote>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" size="xs" variant="outline" onClick={() => onIr(adv.seccion)}>
+                <Button type="button" size="xs" className="max-sm:h-11" variant="outline" onClick={() => onIr(adv.seccion)}>
                   Ir a la sección
                 </Button>
-                <Button type="button" size="xs" variant="ghost" onClick={() => onIgnorar(advKey(adv, i))}>
+                <Button type="button" size="xs" className="max-sm:h-11" variant="ghost" onClick={() => onIgnorar(advKey(adv, i))}>
                   Es correcto, ignorar
                 </Button>
               </div>
@@ -921,6 +988,8 @@ function PasoWord({
   subiendo,
   enviando,
   enviadoOk,
+  error,
+  sigue,
   inputRef,
   onSubir,
   onEnviar,
@@ -930,6 +999,9 @@ function PasoWord({
   subiendo: boolean
   enviando: boolean
   enviadoOk: boolean
+  error: string | null
+  /** A quién le toca ahora; `null` si no se sabe si hubo aviso. */
+  sigue: string | null
   inputRef: RefObject<HTMLInputElement | null>
   onSubir: (file: File) => void
   onEnviar: () => void
@@ -962,12 +1034,12 @@ function PasoWord({
       />
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => void descargarDocxDocumentoAlcance(documento.id)}>
+        <Button type="button" variant="outline" size="sm" className="max-sm:h-11" onClick={() => void descargarDocxDocumentoAlcance(documento.id)}>
           <Download className="size-4" strokeWidth={1.75} />
           Descargar Word
         </Button>
         {editable ? (
-          <Button type="button" variant="outline" size="sm" disabled={subiendo} onClick={() => inputRef.current?.click()}>
+          <Button type="button" variant="outline" size="sm" className="max-sm:h-11" disabled={subiendo} onClick={() => inputRef.current?.click()}>
             {subiendo ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" strokeWidth={1.75} />}
             {subiendo ? "Leyendo tu Word…" : "Subir Word editado"}
           </Button>
@@ -1015,18 +1087,28 @@ function PasoWord({
       ) : null}
 
       {editable && !enviadoOk ? (
-        <Button type="button" disabled={enviando || subiendo} onClick={onEnviar}>
-          {enviando ? <Loader2 className="size-4 animate-spin" /> : null}
-          Enviar a aprobación
-        </Button>
+        <div className="space-y-2">
+          <Button
+            type="button"
+            className="h-11 aria-disabled:cursor-progress aria-disabled:opacity-50 sm:h-9"
+            aria-disabled={enviando || subiendo || undefined}
+            onClick={() => !enviando && !subiendo && onEnviar()}
+          >
+            {enviando ? <Loader2 className="size-4 animate-spin" /> : null}
+            Pedir aprobación
+          </Button>
+          {error ? <MensajeError>{error}</MensajeError> : null}
+        </div>
       ) : null}
 
       {enviadoOk ? (
         <div className="surface-card flex items-start gap-3 border-success/20 bg-success/5 p-6">
-          <PartyPopper className="size-6 text-success" strokeWidth={1.75} />
+          <CheckCircle2 className="size-6 shrink-0 text-success" strokeWidth={1.75} />
           <div>
-            <p className="text-section">Listo, quedó en la bandeja de aprobación</p>
-            <p className="mt-1 text-kicker">Tu supervisor recibe el aviso. Mientras tanto puedes seguir la cotización.</p>
+            <p className="text-section">Quedó esperando aprobación</p>
+            <p className="mt-1 text-kicker">
+              {sigue ? `${sigue} ` : null}Mientras tanto puedes seguir la cotización.
+            </p>
           </div>
         </div>
       ) : null}

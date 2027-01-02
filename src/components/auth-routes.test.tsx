@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GuestRoute, ProtectedRoute } from "@/components/auth-routes"
+import { guardarDestinoDeSesion } from "@/lib/destino"
 import { LoginPage } from "@/pages/LoginPage"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -128,6 +129,30 @@ describe("volver a donde ibas después de entrar", () => {
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },
     })
+  })
+
+  it("si la sesión terminó sola, vuelve a donde estaba y lo olvida", async () => {
+    guardarDestinoDeSesion("/pipeline/op-1?vista=notas", "u1")
+    renderApp("/login")
+    await entrarConCorreo()
+    expect(ruta()).toBe("/pipeline/op-1?vista=notas")
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it("si quien entra es otra persona, va a Inicio y se olvida", async () => {
+    guardarDestinoDeSesion("/pipeline/op-1", "otra")
+    renderApp("/login")
+    await entrarConCorreo()
+    expect(ruta()).toBe("/")
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
+  it("salir a propósito no deja dónde volver", async () => {
+    guardarDestinoDeSesion("/pipeline/op-1", "u1")
+    await act(() => useAuthStore.getState().signOut())
+    renderApp("/login")
+    await entrarConCorreo()
+    expect(ruta()).toBe("/")
   })
 
   it("no deja nada guardado si Google no llega a abrirse", async () => {

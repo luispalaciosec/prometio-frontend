@@ -33,7 +33,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { usePilares } from "@/hooks/use-pilares"
-import { ApiError } from "@/lib/api-client"
 import {
   cambiarPilarContificoProducto,
   crearContificoProductoPilar,
@@ -48,11 +47,7 @@ type ListaEstado =
   | { status: "error"; message: string }
   | { status: "ok"; rows: ContificoProductoPilar[] }
 
-/** El texto del servidor tal cual (403 sin permiso, 404, etc.). */
 function mensajeDeError(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    return error.detail
-  }
   return error instanceof Error ? error.message : fallback
 }
 

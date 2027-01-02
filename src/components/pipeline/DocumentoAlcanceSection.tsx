@@ -21,7 +21,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { esConflicto } from "@/lib/api-client"
+import { esConflicto, sinConfirmar } from "@/lib/api-client"
+import { avisoAlEjecutivo, frases, SIN_PANTALLA } from "@/lib/aviso-aprobacion"
+import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import {
   aprobarDocumentoAlcance,
   crearDocumentoAlcance,
@@ -51,7 +53,7 @@ import type { DocumentoAlcance } from "@/types/documento-alcance"
 import type { Perfil } from "@/types/perfil"
 
 const ACCION_LABEL: Record<AccionDocumentoAlcance, string> = {
-  enviar: "Enviar a aprobación",
+  enviar: "Pedir aprobación",
   aprobar: "Aprobar",
   rechazar: "Rechazar",
   reabrir: "Reabrir",
@@ -59,9 +61,13 @@ const ACCION_LABEL: Record<AccionDocumentoAlcance, string> = {
   descargar_pdf: "Descargar PDF",
 }
 
+const SIN_CONFIRMAR =
+  "No pudimos confirmar si el cambio quedó. Revisa el estado del documento antes de repetirlo."
+
 export function DocumentoAlcanceSection({
   cotizacionId,
   perfil,
+  ejecutivoId,
   config,
   requiereDocumento,
   documentoIdInicial,
@@ -71,6 +77,8 @@ export function DocumentoAlcanceSection({
 }: {
   cotizacionId: string
   perfil: Perfil
+  /** Quien lleva la venta. */
+  ejecutivoId: string
   config: ConfiguracionGeneral | null
   requiereDocumento: boolean
   documentoIdInicial?: string | null
@@ -115,7 +123,8 @@ export function DocumentoAlcanceSection({
   useEffect(() => {
     void reloadLista(documentoIdInicial).catch((error: unknown) => {
       toast.error(error instanceof Error ? error.message : "No se pudieron cargar los documentos de alcance.")
-      publicarLista([])
+      // No se sabe qué hay: la cotización conserva lo que ya había leído.
+      setDocs([])
     })
     // Solo al montar / cambiar de cotización.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,17 +171,33 @@ export function DocumentoAlcanceSection({
   }, [abiertoId])
 
   async function generar(opts?: { generarIa?: boolean }) {
+    const reintento = abierto?.generacion_ia_estado === "fallido"
     setCreando(true)
     try {
       const creado = await crearDocumentoAlcance(cotizacionId, opts)
-      await reloadLista(creado.id)
+      // Al reintentar, el servidor reutiliza el documento que ya está abierto.
+      setAbierto((prev) => (prev?.id === creado.id ? creado : prev))
+      await reloadLista(creado.id).catch(() => toast.error(SIN_PANTALLA))
       if (opts?.generarIa === false) {
         toast.success("Documento en blanco listo. Escribe tú o usa el copiloto en cada paso.")
       } else {
         toast.success("Generando el borrador. Suele tardar entre 10 y 20 segundos.")
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo generar el documento.")
+      const incierto = sinConfirmar(error)
+      if (incierto) {
+        toast.error(
+          reintento
+            ? SIN_CONFIRMAR
+            : "No pudimos confirmar si el documento se creó. Revisa si ya aparece antes de repetirlo.",
+        )
+      } else {
+        toast.error(error instanceof Error ? error.message : "No se pudo generar el documento.")
+      }
+      if (incierto || esConflicto(error)) {
+        const rows = await reloadLista().catch(() => [])
+        setAbierto((prev) => rows.find((row) => row.id === prev?.id) ?? prev)
+      }
     } finally {
       setCreando(false)
     }
@@ -222,15 +247,22 @@ export function DocumentoAlcanceSection({
               : await crearNuevaVersionDocumento(abierto.id)
       setAbierto(row)
       setDraft(draftDesdeDocumento(row))
-      await reloadLista(row.id)
+      const aviso = avisoAlEjecutivo(row.aviso_enviado, perfil.id === ejecutivoId)
       if (accion === "aprobar") {
-        toast.success("Documento aprobado. El PDF ya está listo.")
+        toast.success(frases("Documento aprobado. El PDF ya está listo.", aviso))
+      } else if (accion === "rechazar") {
+        toast.success(frases("El documento no quedó aprobado.", aviso))
       } else if (accion === "nueva_version") {
         toast.success("Nueva versión creada a partir de esta.")
       }
+      await reloadLista(row.id).catch(() => toast.error(SIN_PANTALLA))
     } catch (error) {
+      if (sinConfirmar(error)) {
+        await recargarTrasConflicto(abierto.id, SIN_CONFIRMAR)
+        return
+      }
       if (esConflicto(error)) {
-        await recargarTrasConflicto(abierto.id, error.detail)
+        await recargarTrasConflicto(abierto.id, error.message)
         return
       }
       toast.error(error instanceof Error ? error.message : "No se pudo completar la acción.")
@@ -248,13 +280,18 @@ export function DocumentoAlcanceSection({
       const row = await reabrirDocumentoAlcance(abierto.id)
       setAbierto(row)
       setDraft(draftDesdeDocumento(row))
-      await reloadLista(row.id)
       setReabrirOpen(false)
       toast.success("Documento reabierto. Volvió a borrador.")
+      await reloadLista(row.id).catch(() => toast.error(SIN_PANTALLA))
     } catch (error) {
+      if (sinConfirmar(error)) {
+        setReabrirOpen(false)
+        await recargarTrasConflicto(abierto.id, SIN_CONFIRMAR)
+        return
+      }
       if (esConflicto(error)) {
         setReabrirOpen(false)
-        await recargarTrasConflicto(abierto.id, error.detail)
+        await recargarTrasConflicto(abierto.id, error.message)
         return
       }
       toast.error(error instanceof Error ? error.message : "No se pudo reabrir el documento.")
@@ -286,13 +323,14 @@ export function DocumentoAlcanceSection({
         </div>
         {puedeGenerar ? (
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" disabled={creando} onClick={() => void generar()}>
+            <Button type="button" size="sm" className="max-sm:h-11" disabled={creando} onClick={() => void generar()}>
               {creando ? <Loader2 className="size-4 animate-spin" /> : null}
               Generar con IA
             </Button>
             <Button
               type="button"
               size="sm"
+              className="max-sm:h-11"
               variant="outline"
               disabled={creando}
               onClick={() => void generar({ generarIa: false })}
@@ -312,13 +350,14 @@ export function DocumentoAlcanceSection({
           body="Se arma con las líneas de esta cotización. La IA escribe un borrador; después lo editas."
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Button type="button" variant="ghost" size="sm" disabled={creando} onClick={() => void generar()}>
+              <Button type="button" variant="ghost" size="sm" className="max-sm:h-11" disabled={creando} onClick={() => void generar()}>
                 Generar con IA
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="max-sm:h-11"
                 disabled={creando}
                 onClick={() => void generar({ generarIa: false })}
               >
@@ -355,6 +394,7 @@ export function DocumentoAlcanceSection({
                     key={accion}
                     type="button"
                     size="sm"
+                    className="max-sm:h-11"
                     variant={accion === "rechazar" || accion === "reabrir" ? "outline" : "default"}
                     disabled={accionPendiente != null}
                     onClick={() => void ejecutar(accion)}
@@ -374,6 +414,7 @@ export function DocumentoAlcanceSection({
                 documento={abierto}
                 draft={draft}
                 editable={editable}
+                puedeAprobar={puedeVerEquipo(perfil)}
                 clienteNombre={clienteNombre ?? "tu cliente"}
                 lineas={lineasResumen ?? []}
                 config={config}
@@ -390,11 +431,11 @@ export function DocumentoAlcanceSection({
                   })
                 }}
                 onGuardado={(row) => {
-                  void reloadLista(row.id)
+                  void reloadLista(row.id).catch(() => toast.error(SIN_PANTALLA))
                 }}
                 onNuevaVersionTrasWord={(nueva) => {
                   setAbiertoId(nueva.id)
-                  void reloadLista(nueva.id)
+                  void reloadLista(nueva.id).catch(() => toast.error(SIN_PANTALLA))
                 }}
                 onSolicitarGeneracion={async () => {
                   if (generacionEnCurso(abierto)) {
@@ -423,11 +464,12 @@ export function DocumentoAlcanceSection({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setReabrirOpen(false)}>
+            <Button type="button" className="max-sm:h-11" variant="outline" onClick={() => setReabrirOpen(false)}>
               Cancelar
             </Button>
             <Button
               type="button"
+              className="max-sm:h-11"
               disabled={accionPendiente === "reabrir"}
               onClick={() => void confirmarReabrir()}
             >

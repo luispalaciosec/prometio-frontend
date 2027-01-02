@@ -7,7 +7,6 @@ import { FacturasResumenPanel } from "@/components/facturas/FacturasResumenPanel
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { TableSkeleton } from "@/components/skeleton"
-import { ApiError } from "@/lib/api-client"
 import {
   FACTURAS_PAGE_SIZE,
   etiquetaPeriodoFacturas,
@@ -143,11 +142,9 @@ export function FacturasPage() {
       })
       .catch((err: unknown) => {
         const mensaje =
-          err instanceof ApiError
-            ? err.detail
-            : err instanceof Error
-              ? err.message
-              : "No se pudo cargar el resumen."
+          err instanceof Error
+            ? err.message
+            : "No se pudo cargar el resumen."
         setResumenError(mensaje)
       })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -201,11 +198,9 @@ export function FacturasPage() {
       })
       .catch((err: unknown) => {
         const mensaje =
-          err instanceof ApiError
-            ? err.detail
-            : err instanceof Error
-              ? err.message
-              : "No se pudieron cargar las facturas."
+          err instanceof Error
+            ? err.message
+            : "No se pudieron cargar las facturas."
         setError(mensaje)
       })
   }, [periodoRangoIncompleto, bounds.desde, bounds.hasta, clienteDebounced, ordenPor, ordenDireccion, offset])
@@ -239,7 +234,7 @@ export function FacturasPage() {
       setMediosRucs((prev) => new Set(prev).add(row.cliente_ruc!.trim()))
       void getFacturasResumen(bounds).then(setResumen)
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "No se pudo marcar como medios.")
+      toast.error(err instanceof Error ? err.message : "No se pudo marcar como medios.")
     } finally {
       setMarcandoRuc(null)
     }

@@ -8,9 +8,10 @@ import { listPilares } from "@/lib/api/pilar"
 import { leerConfigGeneralCompartida } from "@/lib/config-general-compartida"
 import { leerVendeAPersonas, setVendeAPersonas } from "@/lib/vende-a-personas-store"
 import { leerSnapshotPilares, reiniciarPilares } from "@/lib/pilares-store"
+import { supabase } from "@/lib/supabase"
 import { useAuthStore } from "@/store/auth-store"
 
-vi.mock("@/lib/supabase", () => ({ supabase: { auth: { signOut: vi.fn(async () => {}) } } }))
+vi.mock("@/lib/supabase", () => ({ supabase: { auth: { signOut: vi.fn(async () => ({ error: null })) } } }))
 vi.mock("@/lib/api/pilar", async (original) => ({
   ...(await original<typeof import("@/lib/api/pilar")>()),
   listPilares: vi.fn(),
@@ -57,5 +58,60 @@ describe("cierre de sesión", () => {
     expect(leerConfigGeneralCompartida).not.toHaveBeenCalled()
     expect(leerSnapshotPilares().pilares).toBeNull()
     expect(leerVendeAPersonas()).toBe(false)
+  })
+})
+
+describe("cerrar sesión sin conexión", () => {
+  const sesion = (id: string, version = 1) =>
+    ({ access_token: `x.${btoa(JSON.stringify({ session_id: id, version }))}.x`, user: { id } }) as never
+  const sinRed = new Error("Failed to fetch")
+  /** Lo que Supabase tiene guardado en el navegador: con eso se entra al recargar. */
+  let guardada: unknown
+
+  /** Como auth-js 2.120: «global» que falla conserva la sesión; «local» la quita antes de avisar al servidor. */
+  function supabaseSinRed(como: "responde" | "lanza", alPedirGlobal?: () => void) {
+    vi.mocked(supabase.auth.signOut).mockImplementation((async ({ scope } = { scope: "global" }) => {
+      if (scope === "local") {
+        guardada = null
+        useAuthStore.setState({ session: null, user: null })
+        return { error: sinRed }
+      }
+      alPedirGlobal?.()
+      if (como === "lanza") throw sinRed
+      return { error: sinRed }
+    }) as never)
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    guardada = sesion("ana")
+    useAuthStore.setState({ session: guardada as never, user: { id: "ana" } as never, loading: false })
+  })
+
+  it.each(["responde", "lanza"] as const)("si «global» %s con un fallo, la sesión no queda guardada", async (como) => {
+    supabaseSinRed(como)
+    await useAuthStore.getState().signOut()
+    expect(guardada).toBeNull()
+    expect(useAuthStore.getState().session).toBeNull()
+  })
+
+  it("renovar el acceso mientras tanto no impide cerrarla", async () => {
+    supabaseSinRed("responde", () => {
+      guardada = sesion("ana", 2)
+      useAuthStore.setState({ session: guardada as never })
+    })
+    await useAuthStore.getState().signOut()
+    expect(guardada).toBeNull()
+  })
+
+  it("si entró otra persona mientras tanto, su sesión no se toca", async () => {
+    const deOtra = sesion("beto")
+    supabaseSinRed("responde", () => {
+      guardada = deOtra
+      useAuthStore.setState({ session: deOtra })
+    })
+    await useAuthStore.getState().signOut()
+    expect(guardada).toBe(deOtra)
+    expect(useAuthStore.getState().session).toBe(deOtra)
   })
 })

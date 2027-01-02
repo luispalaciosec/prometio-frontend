@@ -111,7 +111,7 @@ export function createLinea(input: CrearLineaInput): Promise<LineaCotizacionCalc
     precio_venta_base_manual: input.precio_venta_base_manual ?? null,
     justificacion_precio: input.justificacion_precio ?? null,
   }
-  // Línea a medida: backend exige UUID. Con catálogo no enviar — se hereda del servicio.
+  // A medida la categoría es opcional. Con catálogo no se envía: se hereda del servicio.
   if (input.servicio_id == null) {
     body.categoria_servicio_id = input.categoria_servicio_id ?? null
   }

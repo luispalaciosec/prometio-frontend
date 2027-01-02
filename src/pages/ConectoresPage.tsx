@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { useConexionIa } from "@/hooks/use-conexion-ia"
-import { ApiError } from "@/lib/api-client"
+import { sinConfirmar } from "@/lib/api-client"
 import { getConexionIaEquipo, PLAZO_MS } from "@/lib/api/conexion-ia"
 import { motivoPasajero, QUE_CONSULTA_IA, QUE_NO_SE_ENVIA_IA } from "@/lib/conexion-ia-textos"
 import { updateParametrosGenerales } from "@/lib/config-api"
@@ -33,9 +33,6 @@ const DIALOGO = {
     botonOcupado: "Guardando…",
   },
 }
-
-/** Sin respuesta, o con un 5xx, el cambio pudo quedar guardado. */
-const sinConfirmar = (error: unknown) => !(error instanceof ApiError) || error.status >= 500
 
 export function ConectoresPage() {
   const { datos, fallo, sinRuta, reintentar, releer, quitar, marcarEncendida } = useConexionIa(getConexionIaEquipo)

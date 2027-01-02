@@ -10,5 +10,5 @@ const VARIANTE = {
 
 export function ActividadEstadoBadge({ actividad }: { actividad: Actividad }) {
   const estado = estadoActividad(actividad)
-  return <Badge variant={VARIANTE[estado]}>{estado}</Badge>
+  return <Badge variant={VARIANTE[estado]}>{estado === "reportada" ? "hecha" : estado}</Badge>
 }

@@ -114,8 +114,8 @@ export function CotizacionPage() {
       toast.success(`Nueva versión creada: ${nueva.numero}. Ya puedes editarla.`)
       navigate(rutaConstructorCotizacion(nueva.id))
     } catch (error) {
-      // 403 (sin permiso sobre la oportunidad) y 409 (otra persona la dejó en borrador) traen el motivo en detail.
-      toast.error(error instanceof ApiError ? error.detail : "No se pudo crear la nueva versión.")
+      // 403 (sin permiso sobre la oportunidad) y 409 (otra persona la dejó en borrador) traen el motivo.
+      toast.error(error instanceof Error ? error.message : "No se pudo crear la nueva versión.")
     } finally {
       setCreandoVersion(false)
     }
@@ -328,7 +328,7 @@ export function CotizacionPage() {
               <Button asChild variant="outline">
                 {/* El botón con el que se aprobó ya no está: al cerrar el contrato, el foco viene aquí. */}
                 <Link to={`/pipeline/${oportunidad.id}`} data-mover={oportunidad.id}>
-                  Volver al deal
+                  Volver a la venta
                 </Link>
               </Button>
             </div>
@@ -371,7 +371,7 @@ export function CotizacionPage() {
         ) : null}
       </div>
       <aside className="surface-card top-4 space-y-4 p-4 lg:sticky">
-        <h2 className="text-section">Contexto del deal</h2>
+        <h2 className="text-section">Datos de la venta</h2>
         <dl className="space-y-3">
           <ContextField label="Contacto" value={oportunidad.contacto.nombre_completo} />
           {oportunidad.empresa ? <ContextField label="Empresa" value={oportunidad.empresa.nombre} /> : null}

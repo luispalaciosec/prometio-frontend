@@ -12,7 +12,7 @@ export const TIPOS_TIMELINE = [
 export type TipoTimeline = (typeof TIPOS_TIMELINE)[number]
 
 export const TIPO_TIMELINE_LABELS: Record<TipoTimeline, string> = {
-  actividad_reportada: "Actividad reportada",
+  actividad_reportada: "Actividad registrada",
   oportunidad_cierre_ganado: "Oportunidad ganada",
   oportunidad_cierre_perdido: "Oportunidad perdida",
   cotizacion_aprobada: "Cotización aprobada",

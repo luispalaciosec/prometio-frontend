@@ -188,7 +188,7 @@ function ToolbarButton({
       aria-pressed={pressed}
       aria-label={label}
       title={label}
-      className={cn("gap-1", pressed && "bg-muted")}
+      className={cn("gap-1 max-sm:h-11 max-sm:min-w-11", pressed && "bg-muted")}
       onClick={onClick}
     >
       {children}

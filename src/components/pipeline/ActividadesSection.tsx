@@ -1,19 +1,41 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { ConfirmarDialog } from "@/components/conectores/ConfirmarDialog"
 import { ActividadForm, type ActividadFormValores } from "@/components/pipeline/ActividadForm"
 import { ActividadLista } from "@/components/pipeline/ActividadLista"
+import type { ActividadReportarValores } from "@/components/pipeline/ActividadReportar"
 import { Button } from "@/components/ui/button"
+import { useGuardar } from "@/hooks/use-guardar"
+import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
+import { ApiError } from "@/lib/api-client"
 import {
-  createActividad,
   deleteActividad,
   listActividades,
   reportarActividad,
   sincronizarCalendar,
   updateActividad,
 } from "@/lib/api/actividad"
+import { formatDateTime } from "@/lib/datetime-local"
+import { QUEDO_REGISTRADO, registrarActividad } from "@/lib/registrar-actividad"
+import { SIN_PANTALLA } from "@/lib/aviso-aprobacion"
+import { ventasPara } from "@/lib/venta-actividad"
 import { useAuthStore } from "@/store/auth-store"
-import type { Actividad, TipoActividad } from "@/types/actividad"
+import { TIPO_ACTIVIDAD_LABELS, type Actividad, type TipoActividad } from "@/types/actividad"
+
+type ModoAlta = "programar" | "reportar"
+
+/**
+ * Un formulario abierto. El `id` es el de la actividad; en un alta se conserva al reintentar y cambia al guardar o
+ * cerrar.
+ */
+type Abierto = { id: string; modo: ModoAlta | "editar" | "completar" }
+
+const nuevaAlta = (modo: ModoAlta): Abierto => ({ id: crypto.randomUUID(), modo })
+const esAlta = (abierto: Abierto): abierto is Abierto & { modo: ModoAlta } =>
+  abierto.modo === "programar" || abierto.modo === "reportar"
+
+const BOTON = "h-11 px-4 sm:h-8 sm:px-3"
 
 export function ActividadesSection({
   oportunidadId,
@@ -27,18 +49,25 @@ export function ActividadesSection({
   oportunidadId: string | null
   contactoId: string | null
   listarPor?: "oportunidad" | "contacto"
-  /** Abre el alta en modo reportar; `tipo` la preselecciona. */
+  /** Abre el alta de algo ya hecho; `tipo` lo preselecciona. */
   reportarInicial?: { tipo?: TipoActividad }
   /** Al subir se pide la lista de nuevo, sin cerrar lo que esté abierto. */
   version?: number
-  /** Se creó, editó o reportó una: el servidor pudo mover la venta. Quien lo pasa sube `version` y así se recarga. */
+  /** Se creó, editó o completó una: el servidor pudo mover la venta. Quien lo pasa sube `version` y así se recarga. */
   onCambio?: () => void
 }) {
   const perfil = useAuthStore((state) => state.perfil)
   const [actividades, setActividades] = useState<Actividad[] | null>(null)
-  const [alta, setAlta] = useState<"programar" | "reportar" | null>(reportarInicial ? "reportar" : null)
-  const [editandoId, setEditandoId] = useState<string | null>(null)
-  const [reportandoId, setReportandoId] = useState<string | null>(null)
+  // Uno a la vez, salvo los que se están guardando: esos no se quitan hasta saber si se guardó.
+  const [abiertos, setAbiertos] = useState<Abierto[]>(() => (reportarInicial ? [nuevaAlta("reportar")] : []))
+  // Por cuál se pregunta. Se queda al cerrar: el texto sigue a la vista mientras el diálogo se va.
+  const [borrando, setBorrando] = useState<Actividad | null>(null)
+  const [preguntando, setPreguntando] = useState(false)
+  const titulo = useRef<HTMLHeadingElement>(null)
+  const { guardar, estadoDe, olvidar } = useGuardar()
+  const registra = abiertos.some(({ modo }) => modo !== "programar")
+  const alta = (modo: ModoAlta) => abiertos.find((abierto) => abierto.modo === modo)
+  const ventas = useVentasAbiertas(listarPor === "contacto" && registra ? contactoId : null)
 
   const reload = useCallback(async () => {
     if (!perfil) {
@@ -52,9 +81,9 @@ export function ActividadesSection({
   }, [perfil, listarPor, oportunidadId, contactoId])
 
   const recargar = useCallback(
-    () =>
+    (aviso?: string) =>
       reload().catch((error: unknown) => {
-        toast.error(error instanceof Error ? error.message : "No se pudieron cargar las actividades.")
+        toast.error(aviso ?? (error instanceof Error ? error.message : "No se pudieron cargar las actividades."))
         setActividades((prev) => prev ?? [])
       }),
     [reload],
@@ -68,35 +97,52 @@ export function ActividadesSection({
     if (onCambio) {
       onCambio()
     } else {
-      await recargar()
+      await recargar(SIN_PANTALLA)
     }
   }
 
-  function resetAcciones() {
-    setAlta(null)
-    setEditandoId(null)
-    setReportandoId(null)
+  const cerrar = (id: string) => setAbiertos((prev) => prev.filter((abierto) => abierto.id !== id))
+
+  /** Si un envío falló sin respuesta, quizá sí se guardó: que se vea en la lista. */
+  const recargarPorSiAcaso = () => void reload().catch(() => {})
+
+  function abrir(nuevo: Abierto) {
+    if (abiertos.some(({ id }) => id !== nuevo.id && estadoDe(id).error)) {
+      recargarPorSiAcaso()
+    }
+    olvidar(nuevo.id)
+    setAbiertos((prev) => [...prev.filter(({ id }) => id !== nuevo.id && estadoDe(id).guardando), nuevo])
+  }
+
+  function alternarAlta(modo: ModoAlta) {
+    const abierta = alta(modo)
+    if (!abierta) {
+      abrir(nuevaAlta(modo))
+    } else if (!estadoDe(abierta.id).guardando) {
+      cerrar(abierta.id)
+      if (estadoDe(abierta.id).error) {
+        recargarPorSiAcaso()
+      }
+    }
   }
 
   // Al terminar se cierra solo lo enviado: mientras respondía el servidor se pudo abrir otra cosa.
-  async function crear(modo: "programar" | "reportar", input: ActividadFormValores) {
+  async function crear(id: string, { oportunidad_id, ...input }: ActividadFormValores) {
     if (!perfil) {
       return
     }
-    try {
-      await createActividad({
+    const ok = await guardar(id, () =>
+      registrarActividad({
+        ...input,
         perfil,
-        tipo: input.tipo,
-        oportunidad_id: oportunidadId,
+        id,
         contacto_id: contactoId,
-        programada_para: modo === "programar" ? input.programada_para : null,
-        reportada_en: modo === "reportar" ? input.reportada_en : null,
-        feedback: modo === "reportar" ? input.feedback : null,
-      })
-      setAlta((prev) => (prev === modo ? null : prev))
+        oportunidad_id: oportunidad_id ?? (input.sin_oportunidad ? null : oportunidadId),
+      }),
+    )
+    if (ok) {
+      cerrar(id)
       await guardada()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo crear la actividad.")
     }
   }
 
@@ -104,37 +150,27 @@ export function ActividadesSection({
     if (!perfil) {
       return
     }
-    try {
-      await updateActividad({
-        perfil,
-        id,
-        tipo: input.tipo,
-        programada_para: input.programada_para,
-        reportada_en: input.reportada_en,
-        feedback: input.feedback,
-      })
-      setEditandoId((prev) => (prev === id ? null : prev))
+    const ok = await guardar(id, async () => {
+      await updateActividad({ ...input, perfil, id })
+      return "Cambios guardados."
+    })
+    if (ok) {
+      cerrar(id)
       await guardada()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar la actividad.")
     }
   }
 
-  async function confirmarReporte(id: string, input: { reportada_en: string; feedback: string }) {
+  async function confirmarReporte(id: string, input: ActividadReportarValores) {
     if (!perfil) {
       return
     }
-    try {
-      await reportarActividad({
-        perfil,
-        id,
-        reportada_en: input.reportada_en,
-        feedback: input.feedback,
-      })
-      setReportandoId((prev) => (prev === id ? null : prev))
+    const ok = await guardar(id, async () => {
+      await reportarActividad({ ...input, perfil, id })
+      return QUEDO_REGISTRADO
+    })
+    if (ok) {
+      cerrar(id)
       await guardada()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo reportar la actividad.")
     }
   }
 
@@ -148,88 +184,106 @@ export function ActividadesSection({
     }
   }
 
-  async function borrar(id: string) {
-    if (!perfil) {
+  /** Lo llama el diálogo, que muestra el fallo. */
+  async function borrar() {
+    if (!perfil || !borrando) {
       return
     }
+    const { id } = borrando
     try {
       await deleteActividad({ perfil, id })
-      if (editandoId === id || reportandoId === id) {
-        resetAcciones()
-      }
-      await reload()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo borrar la actividad.")
+      // Ya no está: un intento anterior la borró y se perdió la respuesta.
+      if (!(error instanceof ApiError && error.status === 404)) {
+        throw error
+      }
     }
+    toast.success("Actividad borrada.")
+    setActividades((prev) => prev?.filter((actividad) => actividad.id !== id) ?? null)
+    cerrar(id)
+    setPreguntando(false)
+    void recargar(SIN_PANTALLA)
   }
 
   return (
     <section className="surface-card p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-section">Actividades</h2>
-        <div className="flex gap-2">
+        <h2 ref={titulo} tabIndex={-1} className="text-section outline-none">Actividades</h2>
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             size="sm"
-            variant={alta === "programar" ? "secondary" : "outline"}
-            onClick={() => {
-              setEditandoId(null)
-              setReportandoId(null)
-              setAlta((prev) => (prev === "programar" ? null : "programar"))
-            }}
+            className={BOTON}
+            variant={alta("programar") ? "secondary" : "outline"}
+            onClick={() => alternarAlta("programar")}
           >
             Programar
           </Button>
           <Button
             type="button"
             size="sm"
-            onClick={() => {
-              setEditandoId(null)
-              setReportandoId(null)
-              setAlta((prev) => (prev === "reportar" ? null : "reportar"))
-            }}
+            className={BOTON}
+            onClick={() => alternarAlta("reportar")}
           >
-            Reportar
+            Registrar algo hecho
           </Button>
         </div>
       </div>
-      {alta ? (
-        <div className="mb-4">
+      {abiertos.filter(esAlta).map(({ id, modo }) => (
+        <div key={id} className="mb-4">
           <ActividadForm
-            key={alta}
-            modo={alta}
-            tipoInicial={alta === "reportar" ? reportarInicial?.tipo : undefined}
-            onSubmit={(input) => void crear(alta, input)}
-            onCancel={() => setAlta(null)}
+            modo={modo}
+            tipoInicial={modo === "reportar" ? reportarInicial?.tipo : undefined}
+            ventas={ventas}
+            ventaInicial={oportunidadId}
+            {...estadoDe(id)}
+            onSubmit={(input) => crear(id, input)}
+            onCancel={() => {
+              cerrar(id)
+              recargarPorSiAcaso()
+            }}
           />
         </div>
-      ) : null}
+      ))}
       <ActividadLista
         actividades={actividades ?? []}
         cargando={actividades == null}
-        onProgramar={() => {
-          setEditandoId(null)
-          setReportandoId(null)
-          setAlta("programar")
+        onProgramar={() => !alta("programar") && alternarAlta("programar")}
+        formularioDe={(id) => {
+          const modo = abiertos.find((abierto) => abierto.id === id)?.modo
+          return modo === "editar" || modo === "completar" ? modo : undefined
         }}
-        editandoId={editandoId}
-        reportandoId={reportandoId}
-        onEditar={(id) => {
-          setAlta(null)
-          setReportandoId(null)
-          setEditandoId(id)
+        estadoDe={estadoDe}
+        ventasDe={(actividad) => (actividad.oportunidad_id ? undefined : ventasPara(actividad, ventas, perfil?.id))}
+        onEditar={(id) => abrir({ id, modo: "editar" })}
+        onReportar={(id) => abrir({ id, modo: "completar" })}
+        onBorrar={(id) => {
+          setBorrando(actividades?.find((actividad) => actividad.id === id) ?? null)
+          setPreguntando(true)
         }}
-        onReportar={(id) => {
-          setAlta(null)
-          setEditandoId(null)
-          setReportandoId(id)
-        }}
-        onBorrar={(id) => void borrar(id)}
-        onGuardarEdicion={(id, input) => void guardarEdicion(id, input)}
-        onConfirmarReporte={(id, input) => void confirmarReporte(id, input)}
+        onGuardarEdicion={guardarEdicion}
+        onConfirmarReporte={confirmarReporte}
         onSincronizar={(id) => void sincronizar(id)}
-        onCancelar={resetAcciones}
+        onCancelar={cerrar}
+      />
+      <ConfirmarDialog
+        open={preguntando}
+        titulo="¿Borrar esta actividad?"
+        descripcion={borrando ? describir(borrando) : ""}
+        boton="Borrar"
+        botonOcupado="Borrando…"
+        destructivo
+        onConfirmar={borrar}
+        onCerrar={() => setPreguntando(false)}
+        onFoco={() =>
+          ((borrando && document.getElementById(`borrar-actividad-${borrando.id}`)) ?? titulo.current)?.focus()
+        }
       />
     </section>
   )
+}
+
+function describir({ tipo, reportada_en, programada_para }: Actividad): string {
+  const fecha = reportada_en ?? programada_para
+  return `No se puede deshacer. ${TIPO_ACTIVIDAD_LABELS[tipo]}${fecha ? ` · ${formatDateTime(fecha)}` : ""}`
 }

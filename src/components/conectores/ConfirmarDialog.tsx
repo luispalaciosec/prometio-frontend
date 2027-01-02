@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { motivoPasajero } from "@/lib/conexion-ia-textos"
 
-const CLASE_OCUPADO = "aria-disabled:cursor-progress aria-disabled:opacity-50"
+const CLASE_OCUPADO = "h-11 sm:h-9 aria-disabled:cursor-progress aria-disabled:opacity-50"
 
 type Props = {
   titulo: string
@@ -20,6 +20,7 @@ type Props = {
   children?: ReactNode
   boton: string
   botonOcupado: string
+  botonCancelar?: string
   destructivo?: boolean
   /** Hace el cambio. Si falla, el diálogo sigue abierto y dice por qué. */
   onConfirmar: () => Promise<void>
@@ -64,6 +65,7 @@ function Contenido({
   children,
   boton,
   botonOcupado,
+  botonCancelar = "Cancelar",
   destructivo,
   ocupado,
   setOcupado,
@@ -102,7 +104,7 @@ function Contenido({
           aria-disabled={ocupado || undefined}
           onClick={onCerrar}
         >
-          Cancelar
+          {botonCancelar}
         </Button>
         <Button
           type="button"

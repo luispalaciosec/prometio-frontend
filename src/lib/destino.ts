@@ -31,14 +31,18 @@ export function regresoDesdeEstado(state: unknown): string | null {
   return typeof volverA === "string" ? regresoA(volverA) : null
 }
 
-// Con Google se sale del sitio: el destino viaja en sessionStorage. Si no está disponible, se va a Inicio.
-export function guardarDestino(destino: string | null) {
+function escribir(clave: string, destino: string | null) {
   try {
-    if (destino) window.sessionStorage.setItem(CLAVE, destino)
-    else window.sessionStorage.removeItem(CLAVE)
+    if (destino) window.sessionStorage.setItem(clave, destino)
+    else window.sessionStorage.removeItem(clave)
   } catch {
     // almacenamiento no disponible: se ignora
   }
+}
+
+// Con Google se sale del sitio: el destino viaja en sessionStorage. Si no está disponible, se va a Inicio.
+export function guardarDestino(destino: string | null) {
+  escribir(CLAVE, destino)
 }
 
 export function leerDestino(): string | null {
@@ -51,4 +55,38 @@ export function leerDestino(): string | null {
 
 export function borrarDestino() {
   guardarDestino(null)
+}
+
+/**
+ * Dónde estaba la persona cuando la sesión terminó sola: «<id de la persona> <ruta>». Va aparte y admite cualquier
+ * pantalla propia: lo guarda la app con la sesión abierta, nunca sale de un enlace. Solo le sirve a esa persona.
+ */
+const CLAVE_SESION = "prometio-destino-sesion"
+/** Pantallas de entrar: volver a ellas no lleva a ningún lado. */
+const DE_ENTRADA = /^\/(login|restablecer|auth\/.*)?$/
+
+function pantallaPropia(raw: string | null): string | null {
+  const destino = destinoSeguro(raw)
+  return DE_ENTRADA.test(new URL(destino, BASE).pathname) ? null : destino
+}
+
+export function guardarDestinoDeSesion(ruta: string, persona: string) {
+  const destino = pantallaPropia(ruta)
+  if (destino) escribir(CLAVE_SESION, `${persona} ${destino}`)
+}
+
+/** Si lo guardado es de otra persona, se borra. */
+export function leerDestinoDeSesion(persona: string): string | null {
+  try {
+    const guardado = window.sessionStorage.getItem(CLAVE_SESION)
+    if (guardado?.startsWith(`${persona} `)) return pantallaPropia(guardado.slice(persona.length + 1))
+    if (guardado) borrarDestinoDeSesion()
+  } catch {
+    // almacenamiento no disponible: se ignora
+  }
+  return null
+}
+
+export function borrarDestinoDeSesion() {
+  escribir(CLAVE_SESION, null)
 }

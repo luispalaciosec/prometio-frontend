@@ -169,6 +169,16 @@ describe("CotizacionConstructor: guardar una línea con costo", () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  it("si el costo cambió y solo falla la recarga, lo dice", async () => {
+    vi.mocked(deleteLineaCosto).mockResolvedValue(CON_COSTO as never)
+    const { onChange } = montar({ ...CON_COSTO, costos: COSTOS })
+    onChange.mockRejectedValue(new Error("caído"))
+    pulsar("Eliminar costo")
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Ya quedó, pero la pantalla no se actualizó. Recarga la página."),
+    )
+  })
+
   it("al quitar el último costo muestra el mensaje del servidor", async () => {
     apagarModulos("proveedores")
     const detalle =
@@ -348,6 +358,28 @@ describe("CotizacionConstructor: foco y doble envío al agregar una línea", () 
       expect(screen.queryByRole("listbox")).toBeNull()
     },
   )
+
+  it.each([
+    ["única", false, "smooth"],
+    ["por pasos", true, "auto"],
+  ] as const)("pantalla %s: dice «Agregando…», qué se agregó, y lo muestra", async (pantalla, menosMovimiento, behavior) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: menosMovimiento }))
+    const mostrar = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {})
+    let terminar!: () => void
+    vi.mocked(createLinea).mockReturnValue(
+      new Promise((resolve) => (terminar = () => resolve({ ...LINEA, cantidad: 2 } as never))),
+    )
+    preparar(pantalla)
+    pulsar("Agregar línea")
+    expect(screen.getByRole("button", { name: "Agregando…" }).getAttribute("aria-disabled")).toBe("true")
+    expect(toast.success).not.toHaveBeenCalled()
+    await act(async () => terminar())
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith("Agregaste Licencia CRM: $100,00.")
+    expect(mostrar).toHaveBeenCalledWith({ behavior, block: "nearest" })
+    expect(mostrar.mock.contexts.at(-1)).toBe(document.getElementById("linea-l1"))
+    mostrar.mockRestore()
+    vi.unstubAllGlobals()
+  })
 
   it.each(["única", "por pasos"] as const)(
     "pantalla %s: si el foco está en otro campo no se mueve",

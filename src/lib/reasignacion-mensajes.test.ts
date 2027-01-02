@@ -27,7 +27,7 @@ describe("avisoDesactivacion", () => {
 
   it("avisa los leads que quedaron sin reasignar", () => {
     expect(avisoDesactivacion({ leads_sin_reasignar: 1 }).pendiente).toBe(
-      "1 lead quedó sin reasignar (nadie estaba disponible). Revísalos en Leads por atender.",
+      "1 lead quedó sin reasignar (nadie estaba disponible). Revísalos en Clientes nuevos.",
     )
     expect(avisoDesactivacion({ leads_sin_reasignar: 2 }).pendiente).toContain("2 leads quedaron sin reasignar")
   })

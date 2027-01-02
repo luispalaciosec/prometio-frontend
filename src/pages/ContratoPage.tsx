@@ -122,7 +122,7 @@ export function ContratoPage() {
       await reload(contrato.id)
     } catch (err) {
       if (esConflicto(err)) {
-        toast.error(err.detail)
+        toast.error(err.message)
         setFacturando(null)
         await reload(contrato.id)
         return

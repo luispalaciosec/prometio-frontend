@@ -13,6 +13,7 @@ import {
   VentasRoute,
 } from "@/components/auth-routes"
 import { ModuloRoute } from "@/components/modulo-route"
+import { ReportarProblemaDialog } from "@/components/ReportarProblemaDialog"
 import { RegionalGate } from "@/components/regional-gate"
 import { ServicioWizardPage } from "@/components/servicio-wizard/ServicioWizardPage"
 import { ServiciosConfigLayout } from "@/components/servicios-config-layout"
@@ -575,6 +576,7 @@ export default function App() {
         <BrowserRouter>
           <AppRoutes />
         </BrowserRouter>
+        <ReportarProblemaDialog />
         <Toaster />
       </AuthProvider>
     </ThemeProvider>

@@ -214,9 +214,7 @@ export function ExportarDialog({
             reintentoId = window.setTimeout(() => setReintento((n) => n + 1), (error.retryAfter ?? 5) * 1000)
             return
           }
-          setErrorVista(
-            error instanceof ApiError ? error.detail : error instanceof Error ? error.message : "No se pudo armar la vista previa.",
-          )
+          setErrorVista(error instanceof Error ? error.message : "No se pudo armar la vista previa.")
           setVista(null)
           setCargandoVista(false)
         })
@@ -241,7 +239,7 @@ export function ExportarDialog({
       await descargarExportacion(recurso, formato, parametrosExportacion(seleccion))
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {
-        toast.error(error.detail)
+        toast.error(error.message)
       } else if (error instanceof ApiError && error.status === 429) {
         toast.error(
           error.retryAfter

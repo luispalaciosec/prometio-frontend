@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
 
 import { useModulo } from "@/hooks/use-modulos"
 import { useRegional } from "@/hooks/use-regional"
+import { useVentasAbiertas } from "@/hooks/use-ventas-abiertas"
 import { useVendeAPersonas } from "@/hooks/use-vende-a-personas"
 import { etiquetaProvincia } from "@/lib/asignacion-leads"
 import { ContactoRecorrido } from "@/components/contactos/ContactoRecorrido"
 import { EliminarDatosContacto } from "@/components/contactos/EliminarDatosContacto"
 import { IdentificacionCampo } from "@/components/contactos/IdentificacionCampo"
+import { ComoTeFueDialog } from "@/components/contactos/ComoTeFueDialog"
+import { BotonesTelefono } from "@/components/lista/BotonesTelefono"
 import { ActividadesSection } from "@/components/pipeline/ActividadesSection"
 import { DetailSkeleton } from "@/components/skeleton"
 import { EntityAvatar } from "@/components/entity-avatar"
@@ -33,6 +36,7 @@ import {
   reactivarContacto,
   updateContacto,
 } from "@/lib/api/contacto"
+import { enlaceLlamar } from "@/lib/contactos-lista"
 import { fraseIngreso } from "@/lib/lista-ingresos"
 import { useAuthStore } from "@/store/auth-store"
 import { TIPOS_ACTIVIDAD_MANUALES, type TipoActividad } from "@/types/actividad"
@@ -47,7 +51,8 @@ export function ContactoPage() {
   const { id } = useParams()
   const [searchParams] = useSearchParams()
   // Con los filtros que había en la lista, si se llegó desde ella; una ruta completa viene de otra (la agenda de Empresas).
-  const estado = useLocation().state as { volver?: unknown } | null
+  const { state, hash } = useLocation()
+  const estado = state as { volver?: unknown } | null
   const volver = typeof estado?.volver === "string" ? estado.volver : ""
   const lista = volver.startsWith("/") ? volver : `/contactos${volver}`
   const reportar = searchParams.get("reportar")
@@ -77,6 +82,12 @@ export function ContactoPage() {
   const [enriqueciendo, setEnriqueciendo] = useState(false)
   // Tras borrar los datos, actividades y recorrido se vuelven a pedir.
   const [version, setVersion] = useState(0)
+  const [contactando, setContactando] = useState<"llamada" | "whatsapp" | null>(null)
+  const enlaceTocado = useRef<HTMLElement | null>(null)
+  const refTitulo = useRef<HTMLHeadingElement>(null)
+  const ventas = useVentasAbiertas(contactando && contacto ? contacto.id : null)
+  // Lo registrado desde «Llamar» o «WhatsApp»: la lista de actividades se vuelve a pedir.
+  const [registradas, setRegistradas] = useState(0)
 
   async function reload(contactoId: string) {
     setContacto(null)
@@ -120,6 +131,14 @@ export function ContactoPage() {
     }
     void reload(id)
   }, [id])
+
+  // «Agregar teléfono» desde otra pantalla.
+  const cargado = contacto != null
+  useEffect(() => {
+    if (cargado && hash === "#telefono") {
+      enfocarTelefono()
+    }
+  }, [cargado, hash])
 
   async function guardar() {
     if (!id) {
@@ -165,8 +184,11 @@ export function ContactoPage() {
       toast.success("Etapa actualizada.")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo cambiar la etapa.")
-      if (id) {
-        await reload(id)
+      // Sin vaciar la ficha: puede haber una actividad guardándose o a medio escribir.
+      try {
+        aplicar(await getContacto(id))
+      } catch {
+        setEtapa(contacto?.etapa_ciclo_vida ?? next)
       }
     }
   }
@@ -234,6 +256,7 @@ export function ContactoPage() {
   return (
     <>
       <PageHeader
+        refTitulo={refTitulo}
         leading={
           <EntityAvatar
             name={contacto.nombre_completo}
@@ -252,6 +275,20 @@ export function ContactoPage() {
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {enlaceLlamar(contacto.telefono_movil) ? (
+              <BotonesTelefono
+                nombre={contacto.nombre_completo}
+                telefono={contacto.telefono_movil}
+                onContactar={(tipo, enlace) => {
+                  enlaceTocado.current = enlace
+                  setContactando(tipo)
+                }}
+              />
+            ) : (
+              <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={enfocarTelefono}>
+                Agregar teléfono
+              </Button>
+            )}
             <Select value={etapa} onValueChange={(value) => void cambiarEtapa(value as EtapaCicloVida)}>
               <SelectTrigger className="w-40" aria-label="Etapa del ciclo de vida">
                 <SelectValue />
@@ -288,6 +325,7 @@ export function ContactoPage() {
       <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
         <ActividadesSection
           key={`actividades-${version}`}
+          version={registradas}
           oportunidadId={searchParams.get("oportunidad")}
           contactoId={contacto.id}
           listarPor="contacto"
@@ -312,8 +350,8 @@ export function ContactoPage() {
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="det-tel">Teléfono móvil</Label>
-            <Input id="det-tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} />
+            <Label htmlFor={CAMPO_TELEFONO}>Teléfono móvil</Label>
+            <Input id={CAMPO_TELEFONO} type="tel" value={telefono} onChange={(event) => setTelefono(event.target.value)} />
           </div>
           {vendeAPersonas || contacto.identificacion_fiscal ? (
             <IdentificacionCampo id="det-identificacion" value={identificacion} onChange={setIdentificacion} />
@@ -402,6 +440,25 @@ export function ContactoPage() {
           </dl>
         </section>
       ) : null}
+      {contactando ? (
+        <ComoTeFueDialog
+          contactoId={contacto.id}
+          nombre={contacto.nombre_completo}
+          tipo={contactando}
+          oportunidadId={searchParams.get("oportunidad")}
+          ventas={ventas}
+          onGuardada={() => {
+            setContactando(null)
+            setRegistradas((n) => n + 1)
+          }}
+          onCerrar={() => {
+            setContactando(null)
+            // Si un envío falló sin respuesta, quizá sí se guardó.
+            setRegistradas((n) => n + 1)
+          }}
+          onFoco={() => (enlaceTocado.current?.isConnected ? enlaceTocado.current : refTitulo.current)?.focus()}
+        />
+      ) : null}
       {esAdmin ? (
         <EliminarDatosContacto
           key={contacto.id}
@@ -412,6 +469,12 @@ export function ContactoPage() {
       ) : null}
     </>
   )
+}
+
+const CAMPO_TELEFONO = "det-tel"
+
+function enfocarTelefono() {
+  document.getElementById(CAMPO_TELEFONO)?.focus()
 }
 
 function esTipoManual(value: string): value is TipoActividad {

@@ -31,7 +31,7 @@ export function avisoDesactivacion(resultado: ResultadoDesactivacion): AvisoDesa
 
   const pendiente =
     sinReasignar > 0
-      ? `${cantidad(sinReasignar, "lead quedó", "leads quedaron")} sin reasignar (nadie estaba disponible). Revísalos en Leads por atender.`
+      ? `${cantidad(sinReasignar, "lead quedó", "leads quedaron")} sin reasignar (nadie estaba disponible). Revísalos en Clientes nuevos.`
       : null
   return { exito, pendiente }
 }

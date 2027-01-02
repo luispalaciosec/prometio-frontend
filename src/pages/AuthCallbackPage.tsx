@@ -5,7 +5,7 @@ import type { Session } from "@supabase/supabase-js"
 
 import { Button } from "@/components/ui/button"
 import { conectarCalendar } from "@/lib/api/google-calendar"
-import { borrarDestino, destinoSeguro, leerDestino } from "@/lib/destino"
+import { borrarDestino, destinoSeguro, leerDestino, leerDestinoDeSesion } from "@/lib/destino"
 import { supabase } from "@/lib/supabase"
 import { useAuthStore } from "@/store/auth-store"
 
@@ -31,7 +31,7 @@ export function AuthCallbackPage() {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
     const calendar = query.get("calendar") === "1"
-    const next = query.has("next") ? destinoSeguro(query.get("next")) : (guardado ?? "/")
+    const next = query.has("next") ? destinoSeguro(query.get("next")) : guardado
 
     const oauthError = errorDesdeUrl()
     if (oauthError) {
@@ -101,7 +101,7 @@ export function AuthCallbackPage() {
       done = true
       window.clearTimeout(timeout)
       borrarDestino()
-      navigate(next, { replace: true })
+      navigate(next ?? leerDestinoDeSesion(session.user.id) ?? "/", { replace: true })
     }
 
     const pendingCode = query.has("code")

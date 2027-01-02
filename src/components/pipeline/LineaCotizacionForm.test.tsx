@@ -197,7 +197,7 @@ describe("LineaCotizacionForm con Proveedores encendido (el flujo de siempre)", 
     })
   })
 
-  it("a medida a precio directo: nombre, categoría, precio y motivo", () => {
+  it("a medida a precio directo: nombre, categoría y precio, sin motivo", () => {
     const onSubmit = montar()
     pulsar("No está en el catálogo")
     escribir("Nombre del ítem", "Taller interno")
@@ -207,7 +207,7 @@ describe("LineaCotizacionForm con Proveedores encendido (el flujo de siempre)", 
     pulsar(/^Precio directo/)
     pulsar("Continuar")
     escribir("Precio base al cliente", "500")
-    escribir("Motivo del precio", "Alcance acotado")
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
     pulsar("Continuar")
     pulsar("Agregar línea")
     expect(onSubmit.mock.calls[0][0]).toEqual({
@@ -219,7 +219,7 @@ describe("LineaCotizacionForm con Proveedores encendido (el flujo de siempre)", 
       cantidad: 1,
       descripcion: "Taller interno",
       precio_venta_base_manual: 500,
-      justificacion_precio: "Alcance acotado",
+      justificacion_precio: null,
       categoria_servicio_id: "cat1",
     })
   })
@@ -372,5 +372,210 @@ describe("LineaCotizacionForm: cantidad con decimales", () => {
     const onSubmit = montar({ modo: "edicion", linea: { ...LINEA, cantidad: 1.5 }, cotizacionId: "cot1" })
     pulsar("Guardar")
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ servicio_id: "s1", cantidad: 1.5 })
+  })
+})
+
+describe("LineaCotizacionForm: menos frenos", () => {
+  const SIN_PRECIO = [{ ...SERVICIOS[0], precio_base_cliente: null }] as unknown as Props["servicios"]
+  function hastaMontos() {
+    elegir("Servicio", /Diagnóstico/)
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+  }
+
+  it("un clic en «Continuar» del paso 4 muestra el paso 5 y no agrega; son dos botones distintos", () => {
+    const onSubmit = montar()
+    hastaMontos()
+    const continuar = screen.getByRole("button", { name: "Continuar" })
+    fireEvent.click(continuar)
+    expect(screen.getByText("Paso 5 de 5")).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
+    const agregar = screen.getByRole("button", { name: "Agregar línea" })
+    expect(agregar).not.toBe(continuar)
+    // Segundo clic de un doble clic: uno cae en el botón que ya no está, el otro en el que apareció debajo.
+    fireEvent.click(continuar)
+    fireEvent.click(agregar, { detail: 2 })
+    expect(onSubmit).not.toHaveBeenCalled()
+    fireEvent.click(agregar, { detail: 1 })
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it("al cambiar de paso el foco va al título del paso, no al abrir", () => {
+    montar()
+    expect(document.activeElement).toBe(document.body)
+    elegir("Servicio", /Diagnóstico/)
+    pulsar("Continuar")
+    expect(document.activeElement?.textContent).toBe("Clasificación comercial")
+  })
+
+  it("a medida sin categoría se agrega, y el resumen lo dice", () => {
+    const onSubmit = montar({ categorias: [] })
+    pulsar("No está en el catálogo")
+    escribir("Nombre del ítem", "Taller")
+    pulsar("Continuar")
+    expect(document.querySelector(".text-destructive")).toBeNull()
+    pulsar("Continuar")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+    escribir("Precio base al cliente", "500")
+    pulsar("Continuar")
+    expect(screen.getByText("Categoría:").parentElement?.textContent).toBe("Categoría: Sin categoría")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoria_servicio_id: null, justificacion_precio: null })
+  })
+
+  it("un servicio sin precio en el catálogo solo pide el precio", () => {
+    const onSubmit = montar({ servicios: SIN_PRECIO })
+    hastaMontos()
+    expect(screen.queryByLabelText(/Ajustar precio/)).toBeNull()
+    expect(screen.getByText("Escribe el precio para continuar.")).toBeTruthy()
+    escribir("Precio base al cliente", "70")
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
+    pulsar("Continuar")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ precio_venta_base_manual: 70, justificacion_precio: null })
+  })
+
+  it("el motivo solo aparece si el precio es distinto al del catálogo, al centavo", () => {
+    montar()
+    hastaMontos()
+    fireEvent.click(screen.getByLabelText(/Ajustar precio/))
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
+    escribir("Precio base al cliente", "100.001")
+    expect(screen.queryByLabelText("Motivo del precio")).toBeNull()
+    escribir("Precio base al cliente", "99.99")
+    expect(screen.getByLabelText("Motivo del precio")).toBeTruthy()
+    expect(screen.getByText("Escribe el motivo del precio para continuar.")).toBeTruthy()
+  })
+
+  it("editar la cantidad de una línea vieja sin motivo no se frena", () => {
+    const onSubmit = montar({
+      modo: "edicion",
+      linea: { ...LINEA, precio_venta_base_manual: 90 },
+      cotizacionId: "cot1",
+    })
+    escribir("Cantidad", "4")
+    pulsar("Guardar")
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+})
+
+it("al editar una línea sin categoría no le pone la de la venta", () => {
+  const onSubmit = montar({
+    modo: "edicion",
+    linea: { ...LINEA, servicio_id: null, descripcion: "Taller", categoria_servicio_id: null, precio_venta_base_manual: 50 },
+    categoriaInteresId: "cat1",
+  })
+  pulsar("Guardar")
+  expect(onSubmit.mock.calls[0][0]).toMatchObject({ categoria_servicio_id: null })
+})
+
+describe("LineaCotizacionForm: el paso 4 solo pide lo del cobro elegido", () => {
+  const COSTOS = ["Costo del proveedor", "Margen (%)", "Comisión (%)"]
+
+  it("con precio directo no muestra ni usa el costo; al volver a costo, sí", () => {
+    const onSubmit = montar()
+    elegir("Servicio", /Diagnóstico/)
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar("Con proveedor externo")
+    pulsar("Continuar")
+    escribir("Costo del proveedor", "80")
+    escribir("Margen (%)", "40")
+    pulsar("Atrás")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+    for (const campo of COSTOS) expect(screen.queryByLabelText(campo)).toBeNull()
+    expect(document.body.textContent).not.toMatch(/defaults globales/)
+
+    pulsar("Atrás")
+    pulsar("Con proveedor externo")
+    pulsar("Continuar")
+    for (const campo of COSTOS) expect(screen.getByLabelText(campo)).toBeTruthy()
+
+    pulsar("Atrás")
+    pulsar("Precio directo")
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      proveedor_id: null,
+      costo_proveedor: null,
+      margen_pct: null,
+      comision_agencia_pct: null,
+      precio_venta_base_manual: null,
+    })
+  })
+})
+
+describe("LineaCotizacionForm: el subtotal es el de la línea completa", () => {
+  const subtotal = () => screen.getByText(/^Subtotal línea/).parentElement?.textContent
+  function hastaMontos(cobro: string) {
+    elegir("Servicio", /Diagnóstico/)
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar(cobro)
+    pulsar("Continuar")
+  }
+
+  it("precio directo: 10 × 12 en los pasos 4 y 5", () => {
+    montar()
+    hastaMontos("Precio directo")
+    fireEvent.click(screen.getByLabelText(/Ajustar precio/))
+    escribir("Precio base al cliente", "12")
+    escribir("Motivo del precio", "Volumen")
+    escribir("Cantidad", "10")
+    expect(subtotal()).toContain("$120,00")
+    pulsar("Continuar")
+    expect(subtotal()).toContain("$120,00")
+  })
+
+  it("con costos: costo, margen y comisión por 10 en los pasos 4 y 5", () => {
+    montar()
+    hastaMontos("Con proveedor externo")
+    escribir("Costo del proveedor", "100")
+    escribir("Margen (%)", "30")
+    escribir("Comisión (%)", "10")
+    escribir("Cantidad", "10")
+    expect(subtotal()).toContain("$1.430,00")
+    pulsar("Continuar")
+    expect(subtotal()).toContain("$1.430,00")
+  })
+
+  it("al agregar con margen y comisión en blanco usa los que pondrá el servidor", () => {
+    const onSubmit = montar()
+    hastaMontos("Con proveedor externo")
+    escribir("Costo del proveedor", "100")
+    escribir("Margen (%)", "")
+    escribir("Comisión (%)", "")
+    escribir("Cantidad", "10")
+    // 100 + 25 % del servicio + 13 % de la empresa.
+    expect(subtotal()).toContain("$1.412,50")
+    pulsar("Continuar")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ margen_pct: null, comision_agencia_pct: null })
+  })
+
+  it.each([
+    ["precio directo", LINEA, "$1.000,00"],
+    ["con costos", { ...LINEA_CON_COSTO, costo_proveedor: 100, comision_agencia_pct: 10 }, "$1.430,00"],
+  ])("al editar, %s", (_, linea, total) => {
+    montar({ modo: "edicion", linea, cotizacionId: "cot1" })
+    escribir("Cantidad", "10")
+    expect(subtotal()).toContain(total)
+  })
+
+  it("con cantidad 0 es 0 y sin cantidad no inventa un monto", () => {
+    montar()
+    hastaMontos("Precio directo")
+    escribir("Cantidad", "0")
+    expect(subtotal()).toContain("$0,00")
+    pulsar("Continuar")
+    expect(subtotal()).toContain("$0,00")
+    pulsar("Atrás")
+    escribir("Cantidad", "")
+    expect(subtotal()).toContain("—")
   })
 })

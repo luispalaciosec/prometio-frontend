@@ -58,7 +58,7 @@ export function mensajeSinAccionDocumento(doc: DocumentoAlcance, perfil: Perfil)
     return "El borrador todavía se está generando."
   }
   if (doc.estado === "pendiente_aprobacion") {
-    return "Enviado a aprobación. Solo un supervisor o admin puede aprobar o rechazar."
+    return "Espera aprobación. Solo un supervisor o admin puede aprobar o rechazar."
   }
   return ""
 }

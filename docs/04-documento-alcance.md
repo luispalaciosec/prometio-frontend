@@ -48,7 +48,7 @@ Después, los pasos:
 | 3. Entregables | ¿Qué entregamos y en qué plazos? | Entregables, tiempos, supuestos, modelo de inversión |
 | 4. Condiciones (opcional) | Condiciones y textos de agencia | Condiciones de pago, exclusiones, consideraciones, por qué Geeks |
 | 5. Revisión IA | Revisión con el auditor de IA | Advertencias del auditor |
-| 6. Word y envío | Word y envío a aprobación | Descargar y subir Word, enviar a aprobación |
+| 6. Word y aprobación | Word y aprobación | Descargar y subir Word, pedir aprobación |
 
 El paso de condiciones se puede omitir: si no lo tocas, el documento usa los textos por defecto de la agencia.
 
@@ -115,7 +115,7 @@ stateDiagram-v2
 | Acción | Endpoint | Desde | Quién |
 |---|---|---|---|
 | Editar | `PATCH /documentos-alcance/{id}` | `borrador` o `rechazado` | Quien tenga acceso a la cotización |
-| Enviar a aprobación | `POST /documentos-alcance/{id}/enviar-aprobacion` | `borrador`, sin generación en curso | Quien tenga acceso a la cotización |
+| Pedir aprobación | `POST /documentos-alcance/{id}/enviar-aprobacion` | `borrador`, sin generación en curso | Quien tenga acceso a la cotización |
 | Aprobar | `POST /documentos-alcance/{id}/aprobar` | `pendiente_aprobacion` | Supervisor o admin |
 | Rechazar | `POST /documentos-alcance/{id}/rechazar` | `pendiente_aprobacion` | Supervisor o admin |
 | Reabrir | `POST /documentos-alcance/{id}/reabrir` | `aprobado` | Quien tenga acceso a la cotización |
