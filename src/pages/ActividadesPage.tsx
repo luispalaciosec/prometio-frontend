@@ -61,7 +61,7 @@ function Actividades({ perfil }: { perfil: Perfil }) {
   // Lo que se ve en los campos: un rango no se pide hasta tocar «Aplicar».
   const [puesto, setPuesto] = useState(periodo)
   const [masFiltros, setMasFiltros] = useState(false)
-  const enTelefono = masFiltros ? undefined : "max-sm:hidden"
+  const enTelefono = masFiltros ? undefined : "max-sm:hidden!"
 
   useEffect(() => {
     let vigente = true

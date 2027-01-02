@@ -2,13 +2,14 @@ import { useState } from "react"
 
 import { cn } from "@/lib/utils"
 
+/** El color va en el fondo: como letra, varios no llegan a 4,5:1 en el tema claro. */
 const TONOS = [
-  "bg-primary/15 text-primary",
+  "bg-primary/15 text-foreground",
   "bg-secondary text-secondary-foreground",
-  "bg-success/15 text-success",
-  "bg-warning/15 text-warning",
-  "bg-highlight/15 text-highlight",
-  "bg-muted text-muted-foreground",
+  "bg-success/15 text-foreground",
+  "bg-warning/15 text-foreground",
+  "bg-highlight/15 text-foreground",
+  "bg-muted text-foreground",
 ] as const
 
 const SUFIJO_EMPRESA = /^(s\.?a\.?|c\.?a\.?|llc|inc|ltd|cia)$/i
