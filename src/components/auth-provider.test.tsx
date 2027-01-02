@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react"
 import { toast } from "sonner"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AuthProvider } from "@/components/auth-provider"
 import { usePilares } from "@/hooks/use-pilares"
@@ -210,6 +210,9 @@ describe("AuthProvider: respuestas que llegan tarde", () => {
     const access_token = `x.${btoa(JSON.stringify({ session_id: "s1" }))}.x`
     let aviso: ReturnType<typeof vi.spyOn>
     const esperar = () => act(async () => void (await vi.advanceTimersByTimeAsync(1_000)))
+
+    // Las pruebas de arriba cierran sesión con el reloj real: sus avisos, a los 300 ms, caerían dentro de estas.
+    beforeAll(() => new Promise((resolve) => setTimeout(resolve, 350)))
 
     beforeEach(async () => {
       aviso = vi.spyOn(toast, "error")
