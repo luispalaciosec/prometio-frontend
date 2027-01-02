@@ -4,9 +4,12 @@ import type { CalculoLinea } from "@/types/linea-cotizacion"
 
 export function LineaCalculoVivo({
   calculo,
+  cantidad,
   conProveedor,
 }: {
+  /** Montos de una unidad. */
   calculo: CalculoLinea | null
+  cantidad: number | null
   conProveedor: boolean
 }) {
   const { nombre_impuesto: impuesto } = useRegional()
@@ -39,7 +42,7 @@ export function LineaCalculoVivo({
       <div className="flex justify-between gap-4">
         <dt className="text-muted-foreground">Subtotal línea (sin {impuesto})</dt>
         <dd className="tabular-nums font-medium text-foreground">
-          {formatMoney(calculo.subtotal_con_comision)}
+          {cantidad == null ? "—" : formatMoney(calculo.subtotal_con_comision * cantidad)}
         </dd>
       </div>
     </dl>

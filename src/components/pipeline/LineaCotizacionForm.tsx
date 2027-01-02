@@ -267,8 +267,9 @@ function LineaConCostosForm({
   const costoParsed = parseOptionalNumber(costoRaw)
   // La unidad de una línea ya creada es su copia congelada, no la del catálogo de hoy.
   const origenUnidad = modo === "edicion" ? linea : servicio
+  const cantidadLinea = numeroOpcional(cantidadRaw)
   const unidadCantidad = palabraUnidad(
-    numeroOpcional(cantidadRaw),
+    cantidadLinea,
     origenUnidad?.unidad,
     origenUnidad?.unidad_plural,
   )
@@ -333,8 +334,10 @@ function LineaConCostosForm({
       if (costo == null || costo === "invalid") {
         return null
       }
-      const margenEfectivo = margen === "invalid" || margen == null ? 0 : margen
-      const comisionEfectivo = comision === "invalid" || comision == null ? 0 : comision
+      // Al agregar, lo que va en blanco lo pone el servidor con estos mismos valores.
+      const defaults = modo === "alta" ? defaultsDeServicio(sinCatalogo ? undefined : servicio, config) : null
+      const margenEfectivo = (margen === "invalid" ? null : margen) ?? Number(defaults?.margen ?? 0)
+      const comisionEfectivo = (comision === "invalid" ? null : comision) ?? Number(defaults?.comision ?? 0)
       return calcularLineaConProveedor(
         costo,
         margenEfectivo,
@@ -355,6 +358,9 @@ function LineaConCostosForm({
     precioSinProveedor,
     costoFijo,
     linea?.costo_proveedor,
+    modo,
+    sinCatalogo,
+    servicio,
   ])
 
   function submit() {
@@ -602,7 +608,7 @@ function LineaConCostosForm({
           </p>
         ) : null}
       </div>
-      <LineaCalculoVivo calculo={calculo} conProveedor={conProveedor} />
+      <LineaCalculoVivo calculo={calculo} cantidad={cantidadLinea} conProveedor={conProveedor} />
       {!config ? (
         <p className="text-kicker text-destructive">
           Falta la tasa de impuesto en Márgenes e impuestos. No se puede calcular.
@@ -805,10 +811,10 @@ function LineaConCostosForm({
                   ? cantidadConUnidad(Number(cantidadRaw), servicio?.unidad, servicio?.unidad_plural)
                   : cantidadRaw}
               </p>
-              {calculo ? (
+              {calculo && cantidadLinea != null ? (
                 <p className="text-ui-medium text-foreground">
                   Subtotal línea (sin {impuesto}):{" "}
-                  {formatMoney(calculo.subtotal_con_comision * (Number(cantidadRaw) || 1))}
+                  {formatMoney(calculo.subtotal_con_comision * cantidadLinea)}
                 </p>
               ) : null}
             </div>

@@ -10,7 +10,7 @@ describe("LineaCalculoVivo", () => {
     [true, "Precio de venta base"],
     [false, "Precio directo"],
   ])("usa nombres legibles (con proveedor: %s)", (conProveedor, primero) => {
-    render(<LineaCalculoVivo calculo={CALCULO} conProveedor={conProveedor} />)
+    render(<LineaCalculoVivo calculo={CALCULO} cantidad={1} conProveedor={conProveedor} />)
     expect(screen.getByText(primero)).toBeTruthy()
     expect(screen.getByText("Con comisión")).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/[a-z]_[a-z]/)

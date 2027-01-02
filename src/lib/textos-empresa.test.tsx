@@ -35,7 +35,7 @@ const proveedor = { id: "p1", nombre: "Prov", ruc: null, servicios: [], califica
 function pantallas() {
   render(
     <MemoryRouter>
-      <LineaCalculoVivo calculo={calculo} conProveedor />
+      <LineaCalculoVivo calculo={calculo} cantidad={1} conProveedor />
       <CotizacionVersiones actualId="v2" estado={{ status: "ok", versiones }} onReintentar={() => {}} />
       <ContratoLineasEditor lineas={[lineaBorradorVacia()]} onChange={() => {}} servicios={[]} categorias={[]} />
       <EmpresaCard empresa={empresa} onOpen={() => {}} />

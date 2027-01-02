@@ -509,3 +509,73 @@ describe("LineaCotizacionForm: el paso 4 solo pide lo del cobro elegido", () => 
     })
   })
 })
+
+describe("LineaCotizacionForm: el subtotal es el de la línea completa", () => {
+  const subtotal = () => screen.getByText(/^Subtotal línea/).parentElement?.textContent
+  function hastaMontos(cobro: string) {
+    elegir("Servicio", /Diagnóstico/)
+    pulsar("Continuar")
+    pulsar("Continuar")
+    pulsar(cobro)
+    pulsar("Continuar")
+  }
+
+  it("precio directo: 10 × 12 en los pasos 4 y 5", () => {
+    montar()
+    hastaMontos("Precio directo")
+    fireEvent.click(screen.getByLabelText(/Ajustar precio/))
+    escribir("Precio base al cliente", "12")
+    escribir("Motivo del precio", "Volumen")
+    escribir("Cantidad", "10")
+    expect(subtotal()).toContain("$120,00")
+    pulsar("Continuar")
+    expect(subtotal()).toContain("$120,00")
+  })
+
+  it("con costos: costo, margen y comisión por 10 en los pasos 4 y 5", () => {
+    montar()
+    hastaMontos("Con proveedor externo")
+    escribir("Costo del proveedor", "100")
+    escribir("Margen (%)", "30")
+    escribir("Comisión (%)", "10")
+    escribir("Cantidad", "10")
+    expect(subtotal()).toContain("$1.430,00")
+    pulsar("Continuar")
+    expect(subtotal()).toContain("$1.430,00")
+  })
+
+  it("al agregar con margen y comisión en blanco usa los que pondrá el servidor", () => {
+    const onSubmit = montar()
+    hastaMontos("Con proveedor externo")
+    escribir("Costo del proveedor", "100")
+    escribir("Margen (%)", "")
+    escribir("Comisión (%)", "")
+    escribir("Cantidad", "10")
+    // 100 + 25 % del servicio + 13 % de la empresa.
+    expect(subtotal()).toContain("$1.412,50")
+    pulsar("Continuar")
+    pulsar("Agregar línea")
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ margen_pct: null, comision_agencia_pct: null })
+  })
+
+  it.each([
+    ["precio directo", LINEA, "$1.000,00"],
+    ["con costos", { ...LINEA_CON_COSTO, costo_proveedor: 100, comision_agencia_pct: 10 }, "$1.430,00"],
+  ])("al editar, %s", (_, linea, total) => {
+    montar({ modo: "edicion", linea, cotizacionId: "cot1" })
+    escribir("Cantidad", "10")
+    expect(subtotal()).toContain(total)
+  })
+
+  it("con cantidad 0 es 0 y sin cantidad no inventa un monto", () => {
+    montar()
+    hastaMontos("Precio directo")
+    escribir("Cantidad", "0")
+    expect(subtotal()).toContain("$0,00")
+    pulsar("Continuar")
+    expect(subtotal()).toContain("$0,00")
+    pulsar("Atrás")
+    escribir("Cantidad", "")
+    expect(subtotal()).toContain("—")
+  })
+})
