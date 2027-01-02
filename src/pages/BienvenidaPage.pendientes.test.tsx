@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { formatDateTime } from "@/lib/datetime-local"
 import { BienvenidaPage } from "@/pages/BienvenidaPage"
 import { useAuthStore } from "@/store/auth-store"
-import { enEspera, servidor, VENDEDOR } from "@/test/mover"
+import { enEspera, servidor, SUPERVISOR, VENDEDOR } from "@/test/mover"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock("@/components/bienvenida/SugerenciasCard", () => ({ SugerenciasCard: () => <p>Sugerencias</p> }))
@@ -30,7 +30,7 @@ beforeEach(() => useAuthStore.setState({ perfil: VENDEDOR }))
 afterEach(() => vi.unstubAllGlobals())
 
 describe("«Te quedó pendiente»", () => {
-  it("es lo primero, con quién, qué y cuándo tocaba, hasta 5, y el total completo", async () => {
+  it("es lo primero, con quién, qué y cuándo tocaba, hasta 5", async () => {
     montar({ total: 43, filas: filas(8) })
     const b = await bloque()
     const items = b.getAllByRole("listitem")
@@ -38,7 +38,7 @@ describe("«Te quedó pendiente»", () => {
     expect(items[0].textContent).toContain("Persona 9")
     expect(items[0].textContent).toContain("Llamada")
     expect(items[0].textContent).toContain(`Tocaba: ${formatDateTime("2026-03-09T15:00:00Z")}`)
-    expect(b.getByRole("link", { name: "Ver las 43" }).getAttribute("href")).toBe("/agenda/actividades")
+    expect(b.getByRole("link", { name: "Ver todo lo pendiente" }).getAttribute("href")).toBe("/agenda/actividades")
     const titulo = b.getByRole("heading", { level: 2 })
     expect(titulo.compareDocumentPosition(screen.getByText("Actividades próximas"))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -52,11 +52,12 @@ describe("«Te quedó pendiente»", () => {
     expect(b.getByRole("link", { name: /Persona 1/ }).getAttribute("href")).toBe("/contactos/c1")
   })
 
-  it("si ya se ven todas, el enlace no promete más", async () => {
-    montar({ total: 3, filas: filas(3) })
-    const b = await bloque()
-    expect(b.queryByText(/Ver las/)).toBeNull()
-    expect(b.getByRole("link", { name: "Ir a Actividades" }).getAttribute("href")).toBe("/agenda/actividades")
+  // El total no cuenta los clientes nuevos, que en Actividades sí salen: aquí no se promete un número.
+  it("el enlace no lleva número y abre lo propio, también para quien dirige", async () => {
+    useAuthStore.setState({ perfil: SUPERVISOR })
+    montar({ total: 6, filas: filas(6) })
+    const enlace = (await bloque()).getByRole("link", { name: "Ver todo lo pendiente" })
+    expect(enlace.getAttribute("href")).toBe("/agenda/actividades")
   })
 
   it.each([
@@ -77,4 +78,13 @@ describe("«Te quedó pendiente»", () => {
     expect(screen.getByText("Clientes nuevos")).toBeTruthy()
     expect(screen.getByText("Sugerencias")).toBeTruthy()
   })
+})
+
+it.each([
+  ["quien dirige, con el equipo, que es lo que cuenta", SUPERVISOR, "/agenda/actividades?responsable=equipo"],
+  ["un vendedor, con lo suyo", VENDEDOR, "/agenda/actividades"],
+])("«Actividades próximas» abre para %s", async (_, perfil, destino) => {
+  useAuthStore.setState({ perfil })
+  montar()
+  expect((await screen.findByText("Actividades próximas")).closest("a")!.getAttribute("href")).toBe(destino)
 })

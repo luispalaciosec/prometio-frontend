@@ -9,7 +9,10 @@ export const GRUPOS = [
 
 export type Grupo = (typeof GRUPOS)[number]["clave"]
 
-/** Atrasada es que ya pasó su hora, como en Inicio. «Hoy» es el día de la empresa. */
+/**
+ * Atrasada es que ya pasó su hora. Inicio usa la misma regla, pero deja fuera los clientes nuevos: su total
+ * puede ser menor. «Hoy» es el día de la empresa.
+ */
 export function grupoDe({ programada_para }: Actividad, ahora: number): Grupo {
   if (!programada_para) {
     return "proximas"

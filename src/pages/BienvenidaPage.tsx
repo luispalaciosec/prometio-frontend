@@ -19,8 +19,10 @@ import { Skeleton, TilesSkeleton } from "@/components/skeleton"
 import { useLeadsPendientes } from "@/hooks/use-leads-pendientes"
 import { TIPO_ACTIVIDAD_VISUAL } from "@/lib/actividad-visual"
 import { getInicio } from "@/lib/api/inicio"
+import { puedeVerEquipo } from "@/lib/pipeline-acceso"
 import { formatMoney, formatPorcentaje } from "@/lib/regional"
 import { cn } from "@/lib/utils"
+import { useAuthStore } from "@/store/auth-store"
 import type { LeadPendiente } from "@/types/atencion-lead"
 import type { ActividadesVencidas, Inicio } from "@/types/inicio"
 
@@ -33,7 +35,7 @@ type Bloque = {
   tone: string
 }
 
-function bloquesDe(data: Inicio): Bloque[] {
+function bloquesDe(data: Inicio, veEquipo: boolean): Bloque[] {
   const dias = data.dias_ventana
   const metas = data.metas
   const hayMeta = metas.meta_total != null
@@ -43,7 +45,8 @@ function bloquesDe(data: Inicio): Bloque[] {
   return [
     {
       label: "Actividades próximas",
-      to: "/agenda/actividades",
+      // Cuenta lo que ve cada quien: para quien dirige, todo el equipo.
+      to: veEquipo ? "/agenda/actividades?responsable=equipo" : "/agenda/actividades",
       value: String(data.actividades_proximas.length),
       hint: `Próximos ${dias} días`,
       icon: CalendarClock,
@@ -126,13 +129,14 @@ export function BienvenidaPage() {
   const [vencidas, setVencidas] = useState<ActividadesVencidas>()
   const [error, setError] = useState(false)
   const { leads } = useLeadsPendientes()
+  const veEquipo = useAuthStore(({ perfil }) => perfil != null && puedeVerEquipo(perfil))
 
   useEffect(() => {
     let cancelled = false
     void getInicio()
       .then((data) => {
         if (!cancelled) {
-          setBloques(bloquesDe(data))
+          setBloques(bloquesDe(data, veEquipo))
           setVencidas(data.actividades_vencidas)
         }
       })
@@ -147,7 +151,7 @@ export function BienvenidaPage() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [veEquipo])
 
   return (
     <>

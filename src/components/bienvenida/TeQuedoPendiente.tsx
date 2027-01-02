@@ -12,7 +12,7 @@ const MAXIMO = 5
 const FILA = "flex min-h-11 items-center gap-3 px-4 py-2.5"
 
 /** Lo atrasado de quien mira. Sin nada atrasado, no aparece. */
-export function TeQuedoPendiente({ vencidas: { total, filas } }: { vencidas: ActividadesVencidas }) {
+export function TeQuedoPendiente({ vencidas: { filas } }: { vencidas: ActividadesVencidas }) {
   const visibles = filas.slice(0, MAXIMO)
   if (visibles.length === 0) {
     return null
@@ -24,7 +24,7 @@ export function TeQuedoPendiente({ vencidas: { total, filas } }: { vencidas: Act
           Te quedó pendiente
         </h2>
         <Button asChild variant="ghost" size="sm" className="-mr-3 h-11 px-3 sm:h-8">
-          <Link to="/agenda/actividades">{total > visibles.length ? `Ver las ${total}` : "Ir a Actividades"}</Link>
+          <Link to="/agenda/actividades">Ver todo lo pendiente</Link>
         </Button>
       </div>
       <ul role="list" className="divide-y divide-border">

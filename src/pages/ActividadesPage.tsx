@@ -29,7 +29,7 @@ import type { ContactoElegido } from "@/types/contacto"
 import type { Perfil } from "@/types/perfil"
 
 type Pestana = "pendientes" | "todas"
-const EQUIPO = "all"
+const EQUIPO = "equipo"
 const PESTANA = "max-sm:h-11"
 
 export function ActividadesPage() {
@@ -50,8 +50,8 @@ function Actividades({ perfil }: { perfil: Perfil }) {
   const nombres = useMemo(() => new Map(equipo.map((row) => [row.id, row.nombre_completo])), [equipo])
   const [calendarConectado, setCalendarConectado] = useState<boolean | null>(null)
 
-  /** `null` = sin elegir: «Pendientes» abre con lo propio y «Todas» con el equipo. */
-  const [responsable, setResponsable] = useState<string | null>(null)
+  /** Va en la dirección. `null` = sin elegir: «Pendientes» abre con lo propio y «Todas» con el equipo. */
+  const responsable = dirige ? params.get("responsable") : null
   const [tipo, setTipo] = useState<TipoActividad | null>(null)
   const [contacto, setContacto] = useState<ContactoElegido | null>(null)
   const [estado, setEstado] = useState<EstadoFiltro>(null)
@@ -95,16 +95,33 @@ function Actividades({ perfil }: { perfil: Perfil }) {
   }
   const elegirMes = (mes: string) => aplicarPeriodo({ mes, desde: "", hasta: "" })
 
+  function elegirResponsable(valor: string | null) {
+    setParams(
+      (prev) => {
+        const siguiente = new URLSearchParams(prev)
+        if (valor) {
+          siguiente.set("responsable", valor)
+        } else {
+          siguiente.delete("responsable")
+        }
+        return siguiente
+      },
+      { replace: true },
+    )
+  }
+
   /** El mes elegido se conserva. */
   function limpiar() {
-    setResponsable(null)
+    elegirResponsable(null)
     setTipo(null)
     setContacto(null)
     setEstado(null)
     aplicarPeriodo({ mes: periodo.mes, desde: "", hasta: "" })
   }
 
-  const hayFiltro = Boolean((periodo.desde && periodo.hasta) || responsable || tipo || contacto || estado)
+  const hayFiltro = Boolean(
+    (periodo.desde && periodo.hasta) || responsableEn("todas") !== (dirige ? null : perfil.id) || tipo || contacto || estado,
+  )
 
   return (
     <>
@@ -188,7 +205,7 @@ function Actividades({ perfil }: { perfil: Perfil }) {
           {dirige ? (
             <div className="filter-field">
               <Label htmlFor="agenda-responsable">Responsable</Label>
-              <Select value={elegidoEn(pestana)} onValueChange={setResponsable}>
+              <Select value={elegidoEn(pestana)} onValueChange={elegirResponsable}>
                 <SelectTrigger id="agenda-responsable" className="w-full">
                   <SelectValue />
                 </SelectTrigger>

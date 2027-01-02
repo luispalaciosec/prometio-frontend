@@ -52,18 +52,20 @@ export function ActividadesPendientes({
 
   useEffect(() => {
     let vigente = true
-    const siFalla = aviso.current
-    aviso.current = null
     listActividades({ perfil, pendientes: true, responsable_id: responsableId ?? undefined }).then(
-      (filas) =>
-        vigente &&
-        setCarga({ de: responsableId, filas: filas.filter((fila) => !fila.reportada_en), ahora: Date.now() }),
+      (filas) => {
+        if (vigente) {
+          aviso.current = null
+          setCarga({ de: responsableId, filas: filas.filter((fila) => !fila.reportada_en), ahora: Date.now() })
+        }
+      },
       () => {
         if (!vigente) {
           return
         }
-        if (siFalla) {
-          toast.error(siFalla)
+        if (aviso.current) {
+          toast.error(aviso.current)
+          aviso.current = null
         }
         setCarga((prev) =>
           prev?.filas && prev.de === responsableId ? prev : { de: responsableId, filas: null, ahora: Date.now() },
@@ -75,6 +77,18 @@ export function ActividadesPendientes({
     }
   }, [perfil, responsableId, pedido])
 
+  // La pestaña pudo quedar abierta horas: lo que ya pasó de hora sube a «Atrasadas» sin esperar la lectura.
+  useEffect(() => {
+    function alVolver() {
+      if (document.visibilityState === "visible") {
+        setCarga((prev) => prev && { ...prev, ahora: Date.now() })
+        setPedido({})
+      }
+    }
+    document.addEventListener("visibilitychange", alVolver)
+    return () => document.removeEventListener("visibilitychange", alVolver)
+  }, [])
+
   // Al quitarse una fila o su formulario se va también el botón que tenía el foco.
   useEffect(() => {
     const grupo = enfocar.current
@@ -84,8 +98,8 @@ export function ActividadesPendientes({
     }
   }, [abiertas, refTitulo])
 
-  const recargar = (siFalla: string | null = null) => {
-    aviso.current = siFalla
+  const recargar = (siFalla?: string) => {
+    aviso.current = siFalla ?? aviso.current
     setPedido({})
   }
   const quitar = (id: string) => setAbiertas((prev) => prev.filter(({ actividad }) => actividad.id !== id))
@@ -176,7 +190,7 @@ export function ActividadesPendientes({
               className="mb-2 flex items-baseline gap-2 text-section outline-none"
             >
               {nombre}
-              <span className="text-kicker tabular-nums">{porGrupo[clave].length}</span>
+              {alDia?.filas ? <span className="text-kicker tabular-nums">{porGrupo[clave].length}</span> : null}
             </h2>
             <ul role="list" className="space-y-2">
               {ordenarGrupo(clave, porGrupo[clave]).map((actividad) => {
@@ -186,7 +200,7 @@ export function ActividadesPendientes({
                     key={id}
                     actividad={actividad}
                     atrasada={clave === "atrasadas"}
-                    responsable={responsable_id === perfil.id ? undefined : nombres.get(responsable_id)}
+                    responsable={responsable_id === perfil.id ? undefined : (nombres.get(responsable_id) ?? "De otra persona")}
                     perfilId={perfil.id}
                     abierta={abiertas.some((abierta) => abierta.actividad.id === id)}
                     estado={estadoDe(id)}

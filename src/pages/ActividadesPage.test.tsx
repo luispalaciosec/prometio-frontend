@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ECUADOR, setRegional } from "@/lib/regional-store"
+import { listPerfiles } from "@/lib/perfil-api"
 import { ActividadesPage } from "@/pages/ActividadesPage"
 import { useAuthStore } from "@/store/auth-store"
 import { elegirOpcion, enEspera, escribir, OPORTUNIDAD, pulsar, servidor, SUPERVISOR, VENDEDOR } from "@/test/mover"
@@ -141,6 +142,47 @@ describe("«Pendientes»", () => {
     caida = false
     await pulsar("Intentar de nuevo")
     expect(await screen.findByText("Persona a")).toBeTruthy()
+  })
+})
+
+describe("al volver a la página", () => {
+  const volver = () => act(async () => void fireEvent(document, new Event("visibilitychange")))
+
+  it("lo que ya pasó de hora sube a Atrasadas y la lista se lee de nuevo, sin cerrar lo abierto", async () => {
+    let filas = [act_("a", "2026-03-10T14:05:00Z"), act_("b", "2026-03-10T14:06:00Z")]
+    montar(() => filas)
+    await grupo("Hoy")
+    await yaLoHice("a")
+    await sinBuscar()
+    escribir("Qué pasó", "A medias")
+    const texto = screen.getByLabelText("Qué pasó") as HTMLTextAreaElement
+    vi.setSystemTime(new Date("2026-03-10T15:00:00Z"))
+    filas = [...filas, act_("c", "2026-03-10T14:07:00Z")]
+    await volver()
+    expect(personas(await grupo("Atrasadas"))).toEqual(["Persona c", "Persona b"])
+    expect(consultas).toHaveLength(2)
+    expect(texto.isConnected).toBe(true)
+    expect(texto.value).toBe("A medias")
+  })
+
+  it("si no se puede leer, quedan las que había, en su grupo de ahora", async () => {
+    let caida = false
+    montar(() => (caida ? sinRed() : [act_("a", "2026-03-10T14:05:00Z")]))
+    await grupo("Hoy")
+    caida = true
+    vi.setSystemTime(new Date("2026-03-10T15:00:00Z"))
+    await volver()
+    expect(personas(await grupo("Atrasadas"))).toEqual(["Persona a"])
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("no hace nada mientras está oculta", async () => {
+    montar(() => [act_("a", AHORA)])
+    await screen.findByText("Persona a")
+    const oculta = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+    await volver()
+    oculta.mockRestore()
+    expect(consultas).toHaveLength(1)
   })
 })
 
@@ -317,6 +359,48 @@ describe("quien dirige", () => {
     expect(await screen.findByText("Se guarda para la venta Venta o1.")).toBeTruthy()
   })
 
+  it("«responsable=equipo» abre con el equipo; lo que se elige después reemplaza a la dirección", async () => {
+    montar(() => [], { ruta: "/agenda/actividades?responsable=equipo" })
+    await waitFor(() => expect(consultas.map(String)).toEqual(["pendientes=true"]))
+    expect(screen.getByRole("combobox", { name: "Responsable" }).textContent).toBe("Todo el equipo")
+    await elegirOpcion("Responsable", "Lo mío")
+    await waitFor(() => expect(consultas.at(-1)!.get("responsable_id")).toBe("p1"))
+    expect(direccion()).toBe("/agenda/actividades?responsable=p1")
+    await elegirOpcion("Responsable", "Todo el equipo")
+    expect(direccion()).toBe("/agenda/actividades?responsable=equipo")
+    await elegirPestana("Todas")
+    expect(direccion()).toBe("/agenda/actividades?responsable=equipo&tab=todas")
+  })
+
+  it("si no cargan los nombres, la de otra persona lo dice", async () => {
+    vi.mocked(listPerfiles).mockRejectedValueOnce(new Error("x"))
+    montar(() => [act_("a", AHORA, { responsable_id: "p2" }), act_("b", AHORA)], {
+      ruta: "/agenda/actividades?responsable=equipo",
+    })
+    await screen.findByText("Persona a")
+    expect(fila("a").getByText(/De otra persona/)).toBeTruthy()
+    expect(fila("b").queryByText(/De otra persona/)).toBeNull()
+  })
+
+  it("sin la lista de esa persona, el grupo de lo abierto no lleva número", async () => {
+    const lenta = enEspera()
+    montar(() => [], {
+      rutas: {
+        "GET /actividades": (_, q) =>
+          q.get("responsable_id") === "p1" ? { json: [act_("a", "2026-03-09T15:00:00Z")] } : lenta.respuesta,
+      },
+    })
+    const numero = async () => within(await grupo("Atrasadas")).getByRole("heading").textContent
+    await screen.findByText("Persona a")
+    await yaLoHice("a")
+    expect(await numero()).toBe("Atrasadas1")
+    await elegirOpcion("Responsable", "María Paz")
+    expect(await numero()).toBe("Atrasadas")
+    await lenta.llega({ status: 500, json: {} })
+    await screen.findByText("No se pudieron cargar los pendientes")
+    expect(await numero()).toBe("Atrasadas")
+  })
+
   it("una respuesta vieja que llega tarde no reemplaza a la que se eligió", async () => {
     const lenta = enEspera()
     montar(() => [], {
@@ -345,6 +429,13 @@ describe("quien dirige", () => {
     await waitFor(() => expect(consultas).toHaveLength(1))
     expect(consultas[0].get("responsable_id")).toBeNull()
   })
+})
+
+it("un vendedor con «responsable=equipo» ve lo suyo", async () => {
+  montar(() => [act_("a", AHORA)], { ruta: "/agenda/actividades?responsable=equipo" })
+  await screen.findByText("Persona a")
+  expect(consultas.map(String)).toEqual(["pendientes=true&responsable_id=p1"])
+  expect(screen.queryByRole("combobox", { name: "Responsable" })).toBeNull()
 })
 
 describe("«Todas»", () => {

@@ -396,7 +396,7 @@ export function DashboardPage() {
                 title="Sin actividades en el rango"
                 body={
                   rangoActividades
-                    ? "Ninguna actividad tiene programada_para o reportada_en en esas fechas."
+                    ? "No hay actividades programadas ni registradas en esas fechas."
                     : "Cuando haya actividades registradas, el conteo por vendedor aparece aquí."
                 }
               />
